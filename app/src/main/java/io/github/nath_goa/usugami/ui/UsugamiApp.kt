@@ -2,6 +2,7 @@ package io.github.nath_goa.usugami.ui
 
 import android.content.ActivityNotFoundException
 import android.content.Intent
+import android.net.Uri
 import android.os.SystemClock
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -256,8 +257,19 @@ fun UsugamiApp(
         if (tool != null && unsavedPdf) confirmLeavePdf = true else route = "images"
     }
 
-    val photoPicker = rememberLauncherForActivityResult(ActivityResultContracts.PickMultipleVisualMedia()) { vm.addImages(it) }
-    val filePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { vm.addImages(it) }
+    // Home's Scan document opened the editor, which hasn't been left since (see where it ends, below).
+    // Empty again (Start over on the scan's PDF, or its pages removed), it is still a scan's: the
+    // images picked with its Photos and Files are cropped one after another and given their filters,
+    // as those picked with Home's Upload images are. With pages in it, the images picked join them as
+    // they are, as in an editor opened any other way.
+    var editorForScan by rememberSaveable { mutableStateOf(false) }
+
+    /** The images picked in the editor, at [uris]: a scan's in an empty editor that is one's (see [editorForScan]), else added as they are. */
+    fun addPicked(uris: List<Uri>) {
+        if (editorForScan && vm.items.value.isEmpty() && vm.pendingImports.value == 0) vm.scanImages(uris) else vm.addImages(uris)
+    }
+    val photoPicker = rememberLauncherForActivityResult(ActivityResultContracts.PickMultipleVisualMedia()) { addPicked(it) }
+    val filePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { addPicked(it) }
     // The editor was opened by Home's Scan document, whose scan is still going on.
     var scanFromHome by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(route) {
@@ -286,6 +298,7 @@ fun UsugamiApp(
             if (route == "home") {
                 route = "images"
                 scanFromHome = true
+                editorForScan = true
             }
         }
     }
@@ -347,6 +360,12 @@ fun UsugamiApp(
     // whose first photo is still in the camera app.
     fun afterTool(): String =
         if (vm.items.value.isNotEmpty() || vm.pendingImports.value > 0 || vm.card.value != null || vm.scan.value != null) "images" else "home"
+
+    // The editor Scan document opened is left once Home shows, or a tool opened over it while it held
+    // nothing, which Back from there doesn't lead back to: opened again, it adds images as they are.
+    LaunchedEffect(route) {
+        if (route == "home" || (route != "images" && afterTool() == "home")) editorForScan = false
+    }
 
     /**
      * Where the shared files waiting, or else being copied in, open (see [sharedRoute]); null for none.
@@ -561,6 +580,7 @@ fun UsugamiApp(
         if (takePhoto()) {
             route = "images"
             scanFromHome = true
+            editorForScan = true
         }
     }
 
@@ -900,6 +920,7 @@ fun UsugamiApp(
                             vm.startCard()
                             route = "images"
                             scanFromHome = true
+                            editorForScan = true
                         },
                         onScanUpload = {
                             launch(R.string.msg_no_picker) {

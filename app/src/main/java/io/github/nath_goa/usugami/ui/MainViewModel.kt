@@ -620,8 +620,9 @@ class MainViewModel(private val app: Application, private val handle: SavedState
 
     /**
      * Adds the images picked with Home's Upload images as a scan, which takes each through the crop
-     * screen in turn, the first as soon as it is added (see [ScanQueue]). Over a scan or an ID card
-     * already going on, they are added as images picked in the editor are.
+     * screen in turn, the first as soon as it is added (see [ScanQueue]); so are those picked in the
+     * editor Scan document opened, once it is empty again (after Start over, say). Over a scan or an
+     * ID card already going on, they are added as images picked in the editor are.
      */
     fun scanImages(uris: List<Uri>) {
         if (uris.isEmpty()) return

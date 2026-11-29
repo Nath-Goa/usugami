@@ -262,7 +262,9 @@ old "PDFer".
   look, brightness and contrast, and whatever you choose after; turning it off changes nothing. A
   scan of one page has no row and no switch. Back goes to the last page's crop screen.
 - **Save** puts the scan's pages in Images to PDF, after any pages already there, where you reorder
-  them and make the PDF as usual.
+  them and make the PDF as usual. After **Start over** on that PDF, Images to PDF is empty and
+  still the scan's: the images you pick there with Photos or Files are cropped and given their
+  filters the same way, until you go back to Home.
 - If Android stops Usugami in the background during a scan, the scan comes back where it was: the
   photos (also one taken while Usugami was stopped), the page being cropped with its corners, the
   looks and the page chosen. Uploaded images that were still being added don't come back: Usugami

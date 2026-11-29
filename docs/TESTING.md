@@ -584,8 +584,11 @@ opening Choose a tool;
   started from the pages screen adding its pages after the others and giving them alone its looks;
   the pages screen out of reach while a scan goes on, and the Scan document and Images to PDF
   shortcuts bringing the scan back at the same stage after Merge PDF opened over it; each stage
-  kept when the phone is turned and when Android stops Usugami; and a screen reader working the
-  scan's screens
+  kept when the phone is turned and when Android stops Usugami; a screen reader working the
+  scan's screens; and Start over on the PDF of a scan from Home, after which the images picked
+  with Photos on the empty pages screen go through the crop screen and Filters again (one picked
+  with pages there joins them as it is), while Images to PDF opened with its shortcut, after that
+  scan was left for Home, adds the images picked as they are, also after Start over
 - page looks, with a photo of a page in shadow: each look in the PDF as it needs (black and white
   and Ink saver a 1-bit CCITT G4 image, grayscale a one-component JPEG) at the compression levels'
   sizes, drawn by Android's renderer and by PDFBox with the paper white and a black bar black (in
@@ -894,6 +897,12 @@ On a phone or emulator, with the release APKs:
   then Filters, then Save. Again, with Stop cropping on page 3: pages 3 to 5 go on to Filters whole.
   Again, with Back on page 1: Filters with every image whole, as Stop cropping does, and Back there
   returns to the last image. Picking nothing leaves Home as it was.
+- A second scan after Start over: scan with Upload images, make the PDF, tap Start over, then pick
+  images with Photos on the empty Images to PDF screen: they go through the crop screen and
+  Filters like the first ones, and so do images picked with Files. The same after a scan started
+  with Take photo. Then add one more with Add images → Photos while pages are there: it joins them
+  as it is. Go back to Home, open Images to PDF from its row, add images, make the PDF and Start
+  over: the images picked are added as they are, before and after.
 - Android closing Usugami during a scan: put Usugami in the background on the Photos screen, also
   with the camera open for the next photo, on the crop screen with a corner moved, on page 3 of an
   upload, and on Filters with a page chosen, a look, the sliders moved and Same filter for all pages

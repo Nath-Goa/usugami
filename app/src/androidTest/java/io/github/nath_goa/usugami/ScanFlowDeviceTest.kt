@@ -3,6 +3,7 @@ package io.github.nath_goa.usugami
 import android.app.Activity
 import android.app.Application
 import android.app.Instrumentation
+import android.content.ClipData
 import android.content.Intent
 import android.graphics.Bitmap
 import android.net.Uri
@@ -18,6 +19,7 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.runner.lifecycle.ActivityLifecycleMonitorRegistry
 import androidx.test.runner.lifecycle.Stage
+import io.github.nath_goa.usugami.core.Compression
 import io.github.nath_goa.usugami.core.CropQuad
 import io.github.nath_goa.usugami.core.LookAdjustments
 import io.github.nath_goa.usugami.core.PageLook
@@ -44,8 +46,9 @@ import java.io.File
  * uses, with the camera app stood in for: its photos taken first, then each cropped in turn, then its
  * pages' filters, and Save. Back at each stage, Discard photo, the camera closed without a photo, Take
  * another after cropping, a scan from the pages screen, the pages screen kept out of reach meanwhile,
- * each stage kept when the phone is turned and when Android stops Usugami, and what a screen reader
- * hears and does on its screens.
+ * each stage kept when the phone is turned and when Android stops Usugami, what a screen reader
+ * hears and does on its screens, and Start over on a scan's PDF, after which the images picked on the
+ * empty pages screen are a scan again, while Images to PDF opened on its own adds them as they are.
  */
 class ScanFlowDeviceTest {
     private val instrumentation = InstrumentationRegistry.getInstrumentation()
@@ -372,6 +375,57 @@ class ScanFlowDeviceTest {
     /** The launcher shortcut to [target], used while Usugami shows. */
     private fun shortcut(target: ShortcutTarget) = onMain { activity!!.startActivity(AppShortcuts.intent(activity!!, target)) }
 
+    /** [count] made-up images of a page on a table, as a picker gives them, in files named after [name]. */
+    private fun images(name: String, count: Int): List<Uri> =
+        (1..count).map { Uri.fromFile(PagePhotos.jpeg(PagePhotos.photo(), File(app.cacheDir, "test-photos/$name$it.jpg"))) }
+
+    /** Picks the images at [uris] with the button [label] (Home's Upload images, or the pages screen's Photos), the picker stood in for. */
+    private fun pick(label: Int, uris: List<Uri>) {
+        val picked = Instrumentation.ActivityResult(
+            Activity.RESULT_OK,
+            Intent().apply {
+                data = uris[0]
+                clipData = ClipData.newRawUri(null, uris[0]).apply { uris.drop(1).forEach { addItem(ClipData.Item(it)) } }
+            },
+        )
+        // The photo picker, or the file picker where there is none.
+        val pickers = setOf(MediaStore.ACTION_PICK_IMAGES, "androidx.activity.result.contract.action.PICK_IMAGES", Intent.ACTION_OPEN_DOCUMENT, Intent.ACTION_GET_CONTENT)
+        val picker = object : Instrumentation.ActivityMonitor() {
+            override fun onStartActivity(intent: Intent) = picked.takeIf { intent.action in pickers }
+        }
+        instrumentation.addMonitor(picker)
+        try {
+            press(label)
+            waitUntil("the picker") { picker.hits == 1 }
+        } finally {
+            instrumentation.removeMonitor(picker)
+        }
+    }
+
+    /** The pages screen's pages made into a PDF, whose result screen then shows. */
+    private fun pdfMade(vm: MainViewModel) {
+        onMain { vm.convert(merge = true, fileName = "Scan", compression = Compression.RECOMMENDED) }
+        find("the result screen") { it.says(app.getString(R.string.result_heading_one)) }
+    }
+
+    /**
+     * Start over on the result screen, whose PDF isn't saved, so it asks first: the button is scrolled
+     * down to as a screen reader would (Compose leaves what is off the screen out of the tree). The
+     * empty pages screen then shows.
+     */
+    private fun startOver() {
+        val down = AccessibilityAction.ACTION_SCROLL_DOWN
+        var scrolls = 0
+        while (!says(R.string.start_over) && scrolls++ < 10) {
+            nodes().firstOrNull { down in it.actionList }?.performAction(down.id)
+            Thread.sleep(500)
+        }
+        press(R.string.start_over)
+        find("the question") { it.says(app.getString(R.string.start_over_title)) }
+        press(R.string.start_over)
+        waitUntil("the empty pages screen") { says(R.string.empty_title) }
+    }
+
     /**
      * Scan document from Home: three photos, Take photo then Take another, in the order taken; Done
      * crops each in that order, Next on each; the Filters screen gives the second page a look of its
@@ -591,6 +645,69 @@ class ScanFlowDeviceTest {
         val pages = pagesMade(4)
         assertEquals(olderIds + photos, pages.map { it.id })
         assertEquals(listOf(PageLook.ORIGINAL, PageLook.ORIGINAL, PageLook.GRAYSCALE, PageLook.GRAYSCALE), pages.map { it.look })
+    }
+
+    /**
+     * Start over on the PDF of a scan from Home leaves the pages screen empty, and a scan's still: the
+     * images picked there with Photos are cropped one after another and given their filters, as those
+     * picked with Home's Upload images were, rather than added as they are. With pages there again,
+     * the images picked join them as they are.
+     */
+    @Test fun afterStartOverOnAScansPdfTheImagesPickedAreAScanAgain() {
+        val vm = launch()
+        pick(R.string.scan_upload, images("first", 2))
+        nextOnEach(2)
+        press(R.string.save)
+        editor()
+        val first = pagesMade(2)
+        pdfMade(vm)
+        startOver()
+        assertTrue(onMain { vm.items.value.isEmpty() })
+
+        pick(R.string.add_from_photos, images("second", 2))
+        nextOnEach(2)
+        press(R.string.save)
+        editor()
+        val scanned = pagesMade(2)
+        assertTrue("$scanned", scanned.none { page -> first.any { it.id == page.id } })
+        assertTrue("$scanned", scanned.all { it.original != null && it.look == PageLook.ENHANCED })
+
+        click(button(R.string.add_images))
+        pick(R.string.add_from_photos, images("third", 1))
+        val pages = pagesMade(3)
+        assertEquals(scanned.map { it.id }, pages.take(2).map { it.id })
+        assertNull("${pages[2]}", pages[2].original)
+        assertEquals(PageLook.ORIGINAL, pages[2].look)
+    }
+
+    /**
+     * Images to PDF opened on its own adds the images picked as they are, also once a scan from Home
+     * was left for Home, and after Start over on its PDF too.
+     */
+    @Test fun imagesToPdfAddsTheImagesPickedAsTheyAreAlsoAfterAScanWasLeftForHome() {
+        val vm = launch()
+        pick(R.string.scan_upload, images("scanned", 1))
+        nextOnEach(1)
+        press(R.string.save)
+        editor()
+        pagesMade(1)
+        backKey()
+        click(button(R.string.discard))
+        home()
+
+        shortcut(ShortcutTarget.IMAGES)
+        waitUntil("the empty pages screen") { says(R.string.empty_title) }
+        pick(R.string.add_from_photos, images("plain", 2))
+        editor()
+        val pages = pagesMade(2)
+        assertTrue("$pages", pages.all { it.original == null && it.look == PageLook.ORIGINAL })
+        pdfMade(vm)
+        startOver()
+
+        pick(R.string.add_from_photos, images("again", 1))
+        editor()
+        val again = pagesMade(1)
+        assertTrue("$again", again.all { it.original == null && it.look == PageLook.ORIGINAL })
     }
 
     /**
