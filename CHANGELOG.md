@@ -6,6 +6,8 @@ All notable changes to Usugami are listed here. The format is based on
 
 ## [Unreleased]
 
+## [4.0.2] - 2026-11-29
+
 ### Fixed
 
 - **Scan document, after Start over:** the next scan no longer skips the crop screen and Filters.
@@ -1208,7 +1210,8 @@ Private test build, named PDFer (package `com.nathan.pdfer`), not published.
 - Open, Share, Save to Downloads, or Save as… to any folder.
 - No internet permission: nothing is uploaded.
 
-[Unreleased]: https://github.com/Nath-Goa/usugami/compare/v4.0.1...HEAD
+[Unreleased]: https://github.com/Nath-Goa/usugami/compare/v4.0.2...HEAD
+[4.0.2]: https://github.com/Nath-Goa/usugami/compare/v4.0.1...v4.0.2
 [4.0.1]: https://github.com/Nath-Goa/usugami/compare/v4.0.0...v4.0.1
 [4.0.0]: https://github.com/Nath-Goa/usugami/compare/v3.0.1...v4.0.0
 [3.0.1]: https://github.com/Nath-Goa/usugami/compare/v3.0.0...v3.0.1

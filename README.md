@@ -73,12 +73,17 @@ the main edition, with Translate PDF and the internet permission. A listing in t
 repository is planned; the builds are
 [reproducible](https://f-droid.org/docs/Reproducible_Builds/) for that.
 
-## What's new in 4.0.1
+## What's new in 4.0.2
 
-The optional **Usugami watermark** writes the word as the app's banners do, in the logo's deep
-purple, with the app's logo to its right. The opacity slider fades both together.
+A fix for **Scan document**: after **Start over** on a scan's PDF, the images you pick for the next
+one are cropped and given their filters again, like the first ones. Before, they went onto the
+pages screen as they were, unless you went back to Home first.
 
-4.0.0, earlier the same day, brought:
+4.0.1, the day before: the optional **Usugami watermark** writes the word as the app's banners do,
+in the logo's deep purple, with the app's logo to its right. The opacity slider fades both
+together.
+
+4.0.0, earlier that day, brought:
 
 - **Translate PDF**, in Usugami.apk: a new tool under Convert from PDF that makes a copy of a PDF
   in another language, on your phone, with Google's ML Kit. Usugami works out the PDF's language

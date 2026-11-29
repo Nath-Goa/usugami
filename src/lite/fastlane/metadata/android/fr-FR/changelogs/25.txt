@@ -1,0 +1,1 @@
+• Numériser un document : après Recommencer, les images choisies pour le PDF suivant sont de nouveau recadrées et reçoivent leurs filtres, au lieu d'arriver telles quelles sur l'écran des pages

@@ -1,0 +1,1 @@
+• Scan document: after Start over, the images you pick for the next PDF are cropped and given their filters again, instead of going onto the pages screen as they are
