@@ -1,21 +1,21 @@
 # Usugami Privacy Policy
 
-Effective date: 28 November 2026
+Effective date: 1 December 2026
 
 Usugami is an Android app that turns images, Word documents, PowerPoint presentations, Excel
 workbooks and EPUB e-books into PDFs; opens, annotates, prints, splits, merges, reorganizes,
 compresses, signs, redacts and translates PDFs; and turns PDFs into images or text. It works on
 your phone. It has no ads, no analytics of its own, no tracking, no accounts and no in-app
 purchases, and it does not collect, share or sell any data about you. In Usugami (the main
-edition), Google's libraries inside the app hand records of their use to Google Play services on
-your phone, which may send them to Google (see below).
+edition, which is not the one on Google Play), Google's libraries inside the app hand records of
+their use to Google Play services on your phone, which may send them to Google (see below).
 
 This policy covers all three editions of Usugami: "Usugami" (the main edition, Usugami.apk, from
-GitHub and Obtainium only), "Usugami Lite" and "Usugami OCR". The app called "Usugami" in
-Usugami's F-Droid repository is Usugami OCR, and so is the edition made for Google Play
-(Usugami-ocr.aab): they have no Translate PDF, no internet permission and no Google code. The
-differences that matter for privacy are text recognition (OCR) and, in the main edition only,
-Translate PDF and the internet permission its language packs need, explained below.
+GitHub and Obtainium only), "Usugami Lite" and "Usugami OCR". The app called "Usugami" on Google
+Play is Usugami OCR, and so is the one in Usugami's F-Droid repository: they have no Translate PDF,
+no internet permission and no Google code. The differences that matter for privacy are text
+recognition (OCR) and, in the main edition only, Translate PDF and the internet permission its
+language packs need, explained below.
 
 ## Who is responsible
 
@@ -180,10 +180,30 @@ If you want no network use of any kind, install Usugami OCR or Usugami Lite.
 
 ## Data collection and sharing
 
-Usugami does not collect personal data. It has no analytics of its own, crash reporting,
-advertising IDs or accounts; in Usugami (the main edition), what Google's libraries hand to Google
-Play services is described above. The developer receives nothing from the app and cannot see what
-you do with it.
+Usugami does not collect personal data. It has no analytics or crash reporting of its own, no
+advertising IDs and no accounts; in Usugami (the main edition), what Google's libraries hand to
+Google Play services is described above. The developer receives nothing from the app and cannot
+see what you do with it.
+
+If you install Usugami from Google Play, Google Play shows the developer figures and reports that
+Google collects itself, not through any code in Usugami:
+
+- How many people install and uninstall the app, counted by country, language, mobile network,
+  kind of phone, Android version and version of Usugami, and how people found its page on Google
+  Play. These are totals.
+- From phones set to share usage and diagnostics with Google: reports of crashes and freezes,
+  grouped by cause, and figures on how the app runs, such as how fast it starts and how much memory
+  and battery it uses. A crash report gives technical details, such as the name of the error, where
+  in the code it happened, the version of Usugami and the phone's model and Android version. The
+  contents of your files are not part of it, but an error message can sometimes include a file's
+  name.
+- A rating or review you leave on Google Play is public, under the name and picture of your Google
+  account. With it, Google Play can show the developer the kind of phone and the versions of
+  Android and Usugami it came from.
+
+None of this tells the developer who you are, apart from the name on a rating or review you choose
+to leave. Google's Privacy Policy covers what Google Play collects:
+https://policies.google.com/privacy
 
 ## Children
 

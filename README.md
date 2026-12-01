@@ -13,24 +13,33 @@ It was called PDFer before version 1.2.0.
 [![CI](https://github.com/Nath-Goa/usugami/actions/workflows/ci.yml/badge.svg)](https://github.com/Nath-Goa/usugami/actions/workflows/ci.yml)
 ![Android 8.0+](https://img.shields.io/badge/Android-8.0%2B-3DDC84?logo=android&logoColor=white)
 
-⭐ **Like Usugami?** Please star the repository. It's free
-and helps other people find the app.
+⭐ **Like Usugami?** Please star the repository, or rate it on
+[Google Play](https://play.google.com/store/apps/details?id=io.github.nath_goa.usugami). Both are
+free and help other people find the app.
 
 ## Download
 
+<a href="https://play.google.com/store/apps/details?id=io.github.nath_goa.usugami"><img src="docs/badges/get-it-on-google-play.png" alt="Get it on Google Play" height="80"></a>
 <a href="https://github.com/Nath-Goa/usugami/releases/latest/download/Usugami.apk"><img src="docs/badges/get-it-on-github.png" alt="Get Usugami on GitHub" height="80"></a>
 <a href="https://apps.obtainium.imranr.dev/redirect?r=obtainium://app/%7B%22id%22%3A%22io.github.nath_goa.usugami%22%2C%22url%22%3A%22https%3A%2F%2Fgithub.com%2FNath-Goa%2Fusugami%22%2C%22author%22%3A%22Nath-Goa%22%2C%22name%22%3A%22Usugami%22%2C%22additionalSettings%22%3A%22%7B%5C%22apkFilterRegEx%5C%22%3A%5C%22%5EUsugami%5C%5C%5C%5C.apk%24%5C%22%2C%5C%22autoApkFilterByArch%5C%22%3Afalse%2C%5C%22allowedSigningCertHashes%5C%22%3A%5C%226F%3A4F%3A23%3AAD%3AE0%3A3E%3A63%3A6A%3A7C%3AC3%3A68%3A16%3A89%3A44%3AD0%3ACC%3AFC%3A81%3A32%3AEF%3A34%3AC5%3A0B%3AC5%3AA4%3A6B%3A0C%3AA4%3ACB%3ABD%3AF4%3AED%5C%22%7D%22%7D"><img src="docs/badges/badge_obtainium.png" alt="Get it on Obtainium" height="80"></a>
 
-On your phone, tap **Get it on GitHub** to download **Usugami.apk** (about 19 MB), then follow the
-[install steps](#install). Usugami comes in three editions, compared below; if you're not sure,
-take this one.
+**Usugami is on Google Play.** On your phone, tap **Get it on Google Play** and install it like any
+other app; Google Play keeps it up to date. The Usugami there is the Usugami OCR edition: text
+recognition built in, no Translate PDF. If you want Translate PDF, take **Usugami.apk** instead:
+the two can't be installed over each other, so moving from one to the other later means
+uninstalling first (see **Google Play** below).
 
-Use Obtainium? Its badge adds Usugami with automatic updates. On Android 8.0 or 8.1,
-[add it by hand](#automatic-updates-with-obtainium) instead.
+Or tap **Get it on GitHub** to download **Usugami.apk** (about 19 MB), the main edition, then
+follow the [install steps](#install). Usugami comes in three editions, compared below; if you're
+not sure which APK to take, take this one.
+
+Use Obtainium? Its badge adds Usugami.apk, the main edition, with automatic updates. On Android 8.0
+or 8.1, [add it by hand](#automatic-updates-with-obtainium) instead.
 
 | | **Usugami** (recommended) | **Usugami Lite** | **Usugami OCR** |
 |---|---|---|---|
 | Download | **[Usugami.apk](https://github.com/Nath-Goa/usugami/releases/latest/download/Usugami.apk)**, about 19 MB: the translation engine is inside | **[Usugami-lite.apk](https://github.com/Nath-Goa/usugami/releases/latest/download/Usugami-lite.apk)**, about 4.8 MB | **[Usugami-ocr.apk](https://github.com/Nath-Goa/usugami/releases/latest/download/Usugami-ocr.apk)**, about 16 MB: the recognition engine and models are inside |
+| On Google Play | No | No | **Yes: [Usugami on Google Play](https://play.google.com/store/apps/details?id=io.github.nath_goa.usugami) is this edition**, under the name Usugami |
 | Downloads | [![Usugami downloads](https://img.shields.io/github/downloads/Nath-Goa/usugami/Usugami.apk?logo=github&label=all%20versions)](https://github.com/Nath-Goa/usugami/releases) | [![Usugami Lite downloads](https://img.shields.io/github/downloads/Nath-Goa/usugami/Usugami-lite.apk?logo=github&label=all%20versions)](https://github.com/Nath-Goa/usugami/releases) | [![Usugami OCR downloads](https://img.shields.io/github/downloads/Nath-Goa/usugami/Usugami-ocr.apk?logo=github&label=all%20versions)](https://github.com/Nath-Goa/usugami/releases) |
 | The reader, images, Word, PowerPoint, Excel and EPUB to PDF, and every other PDF tool | Fully offline | Fully offline | Fully offline |
 | [Translate PDF](#translate-pdf) | On your phone, with Google's ML Kit. Each language's pack (about 40 MB) downloads once; after that, translating needs no internet. | Not included | Not included |
@@ -40,7 +49,7 @@ Use Obtainium? Its badge adds Usugami with automatic updates. On Android 8.0 or 
 | Needs Google Play services | For text recognition (Translate PDF has only been tried with them) | No | No |
 | Google code inside | Google's ML Kit and Play services libraries, for text recognition and Translate PDF | None | None |
 | Works on | Android 8.0 or newer, ARM phones (virtually all phones) | Android 8.0 or newer | Android 8.0 or newer, ARM phones (virtually all phones) |
-| Pick it if | You're not sure, or you want Translate PDF | You don't need text recognition and want the smallest app, with no Google code at all | Your phone has no Google services (for example Huawei or a de-Googled phone), or you want text recognition with no network use at all |
+| Pick it if | You're not sure, or you want Translate PDF | You don't need text recognition and want the smallest app, with no Google code at all | Your phone has no Google services (for example Huawei or a de-Googled phone), or you want text recognition with no network use at all, or you want Usugami from Google Play or F-Droid |
 
 > [!NOTE]
 > **About internet access:** no edition uploads your files or anything made from them. Usugami
@@ -52,15 +61,29 @@ Use Obtainium? Its badge adds Usugami with automatic updates. On Android 8.0 or 
 > (one model reads English, French, Spanish, German, Portuguese and Indonesian, and Hindi has a
 > second one), and again if Play services has removed it since. Everything else works offline. If
 > you want text recognition built in, with no download ever, get **[Usugami-ocr.apk](https://github.com/Nath-Goa/usugami/releases/latest/download/Usugami-ocr.apk)**
-> instead. If you don't need text recognition at all, **[Usugami-lite.apk](https://github.com/Nath-Goa/usugami/releases/latest/download/Usugami-lite.apk)**
-> is the smallest. Neither has Translate PDF.
+> instead, or Usugami from Google Play, which is that edition.
+> If you don't need text recognition at all, **[Usugami-lite.apk](https://github.com/Nath-Goa/usugami/releases/latest/download/Usugami-lite.apk)**
+> is the smallest. None of them has Translate PDF.
 
-All three editions are signed with the same key. Usugami and Usugami OCR are the same app (package
-name `io.github.nath_goa.usugami`), so you can switch between them at any time by installing one
-over the other; your files and settings are kept. Usugami Lite is an app of its own
-(`io.github.nath_goa.usugami.lite`, since version 1.5.1), so it installs next to them. Every
-[release](https://github.com/Nath-Goa/usugami/releases) also has a `SHA256SUMS.txt` file for
-[checking your download](#verify-your-download).
+The three APKs are signed with the same key. Usugami.apk and Usugami-ocr.apk are the same app
+(package name `io.github.nath_goa.usugami`), so you can switch between them at any time by
+installing one over the other; your files and settings are kept. (Usugami from Google Play is
+signed with another key and can't be switched this way: see **Google Play** below.) Usugami Lite is
+an app of its own (`io.github.nath_goa.usugami.lite`, since version 1.5.1), so it installs next to
+them. Every [release](https://github.com/Nath-Goa/usugami/releases) also has a `SHA256SUMS.txt`
+file for [checking your download](#verify-your-download).
+
+**Google Play:** [Usugami on Google Play](https://play.google.com/store/apps/details?id=io.github.nath_goa.usugami)
+is Usugami OCR, under the name Usugami (About, in the app, says Usugami OCR): text recognition
+built in, no Translate PDF, no internet permission and no Google code. Each version there is made
+from the `Usugami-ocr.aab` of a release here, and can come a little later, since Google reviews it
+first. Google Play signs the app it delivers with its own key for Usugami, not with the key the
+APKs here are signed with. So Usugami from Google Play and an APK from GitHub, F-Droid or Obtainium
+can't be installed over each other, and neither can update the other: to move from one to the
+other, save any PDFs you need to Downloads, uninstall the one you have, then install the other.
+Uninstalling removes Usugami's settings, its Recent files list, any PDF you made but haven't saved
+and, with Usugami.apk, Translate PDF's language packs; the PDFs you saved to Downloads or another
+folder stay. Usugami Lite is an app of its own and installs next to either.
 
 **F-Droid:** add Usugami's own F-Droid repository, easiest from **[nathank.me/usugami](https://nathank.me/usugami/)**
 on your phone (one tap in F-Droid, Droid-ify or Neo Store), or by hand: address
@@ -73,14 +96,23 @@ the main edition, with Translate PDF and the internet permission. A listing in t
 repository is planned; the builds are
 [reproducible](https://f-droid.org/docs/Reproducible_Builds/) for that.
 
-## What's new in 4.0.2
+## What's new in 4.0.3
 
-A fix for **Scan document**: after **Start over** on a scan's PDF, the images you pick for the next
-one are cropped and given their filters again, like the first ones. Before, they went onto the
-pages screen as they were, unless you went back to Home first.
+**Usugami is on Google Play:** [get it there](https://play.google.com/store/apps/details?id=io.github.nath_goa.usugami).
+The Usugami on Google Play is Usugami OCR. Google Play signs it with its own key, so it can't be
+installed over an APK from here, or the other way round (see **Google Play** under
+[Download](#download)).
 
-4.0.1, the day before: the optional **Usugami watermark** writes the word as the app's banners do,
-in the logo's deep purple, with the app's logo to its right. The opacity slider fades both
+Two small things change in the app. In Settings, **Donate** no longer has "Buy Me a Coffee" written
+under it, since its page leads to GitHub Sponsors as well. And the privacy policy says which
+figures and reports Google Play shows the developer when you install Usugami there.
+
+4.0.2, two days before, fixed **Scan document**: after **Start over** on a scan's PDF, the images
+you pick for the next one are cropped and given their filters again, like the first ones. Before,
+they went onto the pages screen as they were, unless you went back to Home first.
+
+4.0.1, the day before that: the optional **Usugami watermark** writes the word as the app's banners
+do, in the logo's deep purple, with the app's logo to its right. The opacity slider fades both
 together.
 
 4.0.0, earlier that day, brought:
@@ -177,9 +209,16 @@ sharing files straight to Usugami, safer redaction, Usugami's own
 
 ## Install
 
-Usugami isn't on the Play Store, so you install the APK file yourself. It takes about a minute and
-works on Android 8.0 or newer; Usugami.apk and Usugami-ocr.apk need an ARM phone (virtually all
-phones are). Menu names differ a little between phones.
+**From Google Play:** open [Usugami on Google Play](https://play.google.com/store/apps/details?id=io.github.nath_goa.usugami)
+on your phone and tap **Install**. That is all: Google Play installs Usugami OCR and keeps it up to
+date, and you don't need the steps below.
+
+**From an APK file:** for Usugami (the main edition, with Translate PDF) or Usugami Lite, or if you
+don't use Google Play, you install the APK file yourself. It takes about a minute and works on
+Android 8.0 or newer; Usugami.apk and Usugami-ocr.apk need an ARM phone (virtually all phones are).
+Menu names differ a little between phones. If Usugami from Google Play is on your phone, uninstall
+it before you install Usugami.apk or Usugami-ocr.apk (see **Google Play** under
+[Download](#download)); Usugami Lite installs next to it.
 
 1. **Download.** On your phone, open this page and tap **[Usugami.apk](https://github.com/Nath-Goa/usugami/releases/latest/download/Usugami.apk)**
    (or **[Usugami-lite.apk](https://github.com/Nath-Goa/usugami/releases/latest/download/Usugami-lite.apk)** or **[Usugami-ocr.apk](https://github.com/Nath-Goa/usugami/releases/latest/download/Usugami-ocr.apk)**).
@@ -217,14 +256,20 @@ If you skipped step 3 or want to change it later:
 
 </details>
 
-**Updating:** download the new APK and install it over the old one, the same way. Your files and
-settings are kept. To get updates automatically, use [Obtainium](#automatic-updates-with-obtainium).
+**Updating:** Google Play updates the Usugami it installed. If you installed an APK, update it
+yourself: download the new APK and install it over the old one, the same way. Your files and
+settings are kept. To get an APK's updates automatically, use
+[Obtainium](#automatic-updates-with-obtainium).
 
-**Switching editions:** install Usugami.apk over Usugami OCR, or Usugami-ocr.apk over Usugami. No
-need to uninstall first. Usugami.apk brings Translate PDF and the internet permission. Usugami OCR
-keeps any language packs Translate PDF downloaded, but can't show or delete them: delete them under
-Language packs first if you don't want them. Usugami Lite is a separate app: install it next to
-the others, and uninstall the one you no longer want (save any PDFs you need to Downloads first).
+**Switching editions:** if your Usugami came from GitHub, F-Droid or Obtainium, install Usugami.apk
+over Usugami OCR, or Usugami-ocr.apk over Usugami. No need to uninstall first. Usugami.apk brings
+Translate PDF and the internet permission. Usugami OCR keeps any language packs Translate PDF
+downloaded, but can't show or delete them: delete them under Language packs first if you don't want
+them. If your Usugami came from Google Play, it can't be switched this way, because Google Play
+signs it with its own key: to get Usugami.apk (for Translate PDF, say), save any PDFs you need to
+Downloads, uninstall Usugami, then install the APK (see **Google Play** under
+[Download](#download)). Usugami Lite is a separate app: install it next to the others, and
+uninstall the one you no longer want (save any PDFs you need to Downloads first).
 
 **Had Usugami Lite 1.5.0?** It was still the same app as Usugami. Since 1.5.1, Usugami Lite has a
 package name of its own, so **[Usugami-lite.apk](https://github.com/Nath-Goa/usugami/releases/latest/download/Usugami-lite.apk)**
@@ -778,7 +823,7 @@ old "PDFer".
   any web address, and nothing else in it, Google's libraries included, opens one (checked in the
   app's code and by recording, on an emulator, the network traffic of its release build). The
   packs' downloads count as Usugami's in Android's data usage.
-- **No ads, no analytics, no tracking, no accounts, no in-app purchases.**
+- **No ads, no analytics of its own, no tracking, no accounts, no in-app purchases.**
 - **Only the files you pick.** Usugami asks for no permissions (Usugami.apk's two, internet access
   and seeing whether the phone is online, are ones Android grants when it installs an app, without
   asking); Android gives it access to just the
@@ -811,6 +856,11 @@ old "PDFer".
   allow it.
 - **Usugami Lite and Usugami OCR** contain no Google code, don't need Google Play services and
   make no network connections. Usugami OCR has text recognition built in; Usugami Lite has none.
+- **Usugami from Google Play:** Google Play, not Usugami, shows the developer totals of installs and
+  uninstalls and, from phones set to share usage and diagnostics with Google, reports of crashes
+  and freezes and figures on how the app runs. Google collects them itself, with no code in
+  Usugami, and the contents of your files are never part of them. The
+  [privacy policy](PRIVACY.md) lists them.
 
 Read the full [privacy policy](PRIVACY.md). It's also inside the app.
 
@@ -825,9 +875,13 @@ certificate, and only the developer has the key.
 | Package name | `io.github.nath_goa.usugami` (Usugami and Usugami OCR) or `io.github.nath_goa.usugami.lite` (Usugami Lite) |
 | Signing certificate SHA-256 | `6F:4F:23:AD:E0:3E:63:6A:7C:C3:68:16:89:44:D0:CC:FC:81:32:EF:34:C5:0B:C5:A4:6B:0C:A4:CB:BD:F4:ED` |
 
+This is the certificate of the APKs from GitHub, Usugami's F-Droid repository and Obtainium.
+Usugami installed from Google Play carries another one, that of the key Google Play signs it with,
+so AppVerifier shows a different certificate for it, and the checks below aren't for that copy.
+
 - **On your phone (Android 9 or newer):** install
   [AppVerifier](https://github.com/soupslurpr/AppVerifier), then paste these two lines into it
-  after installing Usugami or Usugami OCR (for Usugami Lite, the first line is
+  after installing Usugami or Usugami OCR from an APK (for Usugami Lite, the first line is
   `io.github.nath_goa.usugami.lite`):
 
   ```text
@@ -890,7 +944,9 @@ key:
 Open the link on your phone with Obtainium installed, and confirm. Usugami and Usugami OCR share a
 package name, so add only one of those two; Usugami Lite is an app of its own and can be added next
 to either. (Added Usugami Lite before version 1.5.1? Remove it and add it again with its link
-above, which has its new package name.)
+above, which has its new package name.) Obtainium can't update a Usugami that came from Google
+Play, which is signed with another key: leave that one to Google Play, or uninstall it before you
+add Usugami here.
 
 On Android 8.0 and 8.1, Obtainium can't read signing certificates, so it refuses to install an
 app that has a certificate set. On those versions, add Usugami by hand (below) and leave the
@@ -920,6 +976,10 @@ Can't find your answer below? Ask in [Discussions](https://github.com/Nath-Goa/u
 <details>
 <summary><b>"App not installed" or "the package conflicts with an existing package"</b></summary>
 
+- **Usugami from Google Play is installed, and you're installing an APK from this page,** or the
+  other way round. Google Play signs its Usugami with a key of its own, and Android only puts one
+  app over another when both are signed with the same key. Save any PDFs you need to Downloads,
+  uninstall the one you have (its settings and Recent files list go), then install the other.
 - **A Usugami from somewhere else is installed.** Android only updates an app with an APK signed by
   the same key. If you got Usugami from another site, uninstall it first (save any PDFs you need to
   Downloads before you do), then install the APK from this page.
@@ -1249,7 +1309,8 @@ again.
 
 Usugami takes about 19 MB to download, most of it the translation engine, and about 37 MB on the
 phone, because Android unpacks the engine when it installs the app. Usugami Lite takes about
-4.8 MB, and Usugami OCR about 16 MB, since its recognition engine and models are inside. A file
+4.8 MB, and Usugami OCR about 16 MB, since its recognition engine and models are inside (from
+Google Play its download is smaller, as Google Play leaves out what your phone doesn't need). A file
 you open in the reader is copied into Usugami's cache while it is open, so a very large one needs
 that much free storage.
 While you work, Usugami keeps temporary copies of your files in its cache and deletes them
@@ -1277,10 +1338,19 @@ open such a file.
 <details>
 <summary><b>Will Android's new developer verification stop me installing Usugami?</b></summary>
 
-Google has announced that Android will check that apps come from verified developers. As of
-October 2026 these checks don't apply to apps downloaded from GitHub, so you can install Usugami as
-described above. Google has said it plans to extend the checks to all countries in 2027. If that
-changes how you install Usugami, this page will be updated.
+Not today. On certified phones with Android 8 or newer, Google's developer verification checks
+that an app comes from a developer who has registered the app's name and signing key with Google.
+As of December 2026 it is enforced only for installs from some app stores, in Brazil, Indonesia,
+Singapore and Thailand; it doesn't apply to APK files downloaded from GitHub, or to installs
+through F-Droid or Obtainium, so you can install Usugami as described above. Usugami from Google
+Play isn't held back by it either.
+
+Google has said that from January 2027 it will extend the checks, over several months, to all
+countries and all the ways of installing an app. If a check ever stops an APK from this page,
+Android's setting for apps from unverified developers (in Developer options: a one-time setup with
+a one-day wait) still lets you install it, and so does installing from a computer with adb. Google
+keeps the current rules at
+[developer.android.com/developer-verification](https://developer.android.com/developer-verification).
 
 </details>
 
@@ -1374,9 +1444,11 @@ Release builds are shrunk and obfuscated by R8. Each release also has a `mapping
 with the three editions' R8 mapping files, for turning stack traces in crash reports back into
 readable code.
 
-Each release has `Usugami-ocr.aab` as well: Usugami OCR as an Android App Bundle, the file Google
-Play takes (`gradlew :app:bundleOcrRelease`). It is signed with the same key as the APKs and
-carries its own R8 mapping and native debug symbols, which Google Play reads.
+Each release has `Usugami-ocr.aab` as well: Usugami OCR as an Android App Bundle, the file
+[Usugami on Google Play](https://play.google.com/store/apps/details?id=io.github.nath_goa.usugami)
+is made from (`gradlew :app:bundleOcrRelease`). It is signed with the same key as the APKs and
+carries its own R8 mapping and native debug symbols, which Google Play reads. Google Play then
+signs the app it delivers to phones with its own key.
 
 Usugami OCR's and Usugami Lite's release builds are reproducible: the same commit gives the same
 APK byte for byte, wherever and by whoever it is built (apart from the signature). This is how
@@ -1477,7 +1549,9 @@ Components by others are listed, with their licenses, in
 - [Reorderable](https://github.com/Calvin-LL/Reorderable) by Calvin Liang, for drag-to-reorder.
 - [Jetpack Compose](https://developer.android.com/compose) and the AndroidX libraries.
 - Badge artwork: "Get it on GitHub" from [Kunzisoft/Github-badge](https://github.com/Kunzisoft/Github-badge)
-  (CC BY-SA 3.0, based on the F-Droid badge by flocke), and the Obtainium badge from
-  [Obtainium](https://github.com/ImranR98/Obtainium) (GPL-3.0). See [docs/badges](docs/badges/README.md).
+  (CC BY-SA 3.0, based on the F-Droid badge by flocke), the Obtainium badge from
+  [Obtainium](https://github.com/ImranR98/Obtainium) (GPL-3.0), and Google's "Get it on Google Play"
+  badge, used under Google's badge guidelines. See [docs/badges](docs/badges/README.md).
 
-Usugami is not affiliated with or endorsed by Google, Microsoft, GitHub or Obtainium.
+Usugami is not affiliated with or endorsed by Google, Microsoft, GitHub or Obtainium. Android,
+Google Play and the Google Play logo are trademarks of Google LLC.

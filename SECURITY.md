@@ -3,7 +3,9 @@
 ## Supported versions
 
 Only the latest release of Usugami gets security fixes. All three editions (Usugami, Usugami Lite
-and Usugami OCR) are covered. Please update before reporting: https://github.com/Nath-Goa/usugami/releases/latest
+and Usugami OCR) are covered. Please update before reporting: in Google Play if you got Usugami
+there (a release can reach Google Play a little later; the newest version there is fine), or from
+https://github.com/Nath-Goa/usugami/releases/latest
 
 ## Reporting a vulnerability
 
@@ -32,5 +34,7 @@ Out of scope (please report these to their own projects):
 - Bugs in Google ML Kit, Google Play services, Android itself or the PDF viewer you open files
   with.
 - Problems that need a rooted or already compromised phone.
-- Copies of Usugami from anywhere other than this repository's releases. Check the signing
-  certificate (see the README) to make sure you have the real app.
+- Copies of Usugami from anywhere other than this repository's releases, Usugami's own F-Droid
+  repository (which serves the same APKs) and
+  [Usugami on Google Play](https://play.google.com/store/apps/details?id=io.github.nath_goa.usugami).
+  For an APK, check the signing certificate (see the README) to make sure you have the real app.
