@@ -1,0 +1,2 @@
+• Usugami is now on Google Play too; Usugami Lite isn't. The privacy policy in the app says which figures Google Play shows the developer
+• Settings: Donate no longer has Buy Me a Coffee written under it, as its page leads to GitHub Sponsors as well

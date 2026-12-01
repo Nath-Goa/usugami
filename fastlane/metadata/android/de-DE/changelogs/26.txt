@@ -1,0 +1,2 @@
+• Usugami gibt es jetzt auch bei Google Play. Die Datenschutzerklärung in der App sagt, welche Zahlen Google Play dem Entwickler zeigt
+• Einstellungen: Unter „Spenden“ steht nicht mehr „Buy Me a Coffee“, da die Seite dahinter auch zu GitHub Sponsors führt

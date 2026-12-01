@@ -1,0 +1,2 @@
+• Usugami est désormais aussi sur Google Play. Dans l'application, les Règles de confidentialité précisent quels chiffres Google Play fournit au développeur
+• Paramètres → Faire un don n'affiche plus Buy Me a Coffee sous son nom, car la page qu'il ouvre mène aussi à GitHub Sponsors

@@ -6,6 +6,29 @@ All notable changes to Usugami are listed here. The format is based on
 
 ## [Unreleased]
 
+## [4.0.3] - 2026-12-01
+
+### Changed
+
+- **Usugami is on Google Play:**
+  [Usugami on Google Play](https://play.google.com/store/apps/details?id=io.github.nath_goa.usugami)
+  is Usugami OCR, under the name Usugami. The README has a Get it on Google Play badge and says how
+  that copy and the APKs go together: Google Play signs the app it delivers with its own key, so
+  Usugami from Google Play and an APK of Usugami or Usugami OCR from GitHub, F-Droid or Obtainium
+  can't be installed over each other, and neither updates the other. To move between them, save
+  any PDFs you need to Downloads, uninstall the one you have, then install the other. Usugami Lite
+  installs next to either.
+- **Settings:** **Donate** no longer has "Buy Me a Coffee" written under it. The page it opens
+  still shows the steps for Buy Me a Coffee first and leads on to those for GitHub Sponsors, which
+  the line under Donate didn't tell.
+- **Privacy policy** (Settings → About): a new part says which figures and reports Google Play
+  shows the developer when you install Usugami there: totals of installs and uninstalls, and, from
+  phones set to share usage and diagnostics with Google, reports of crashes and freezes and figures
+  on how the app runs. Google collects them itself, not through any code in Usugami, and the
+  contents of your files are not part of them. Where the policy said "the edition made for Google
+  Play", it now says "the app called Usugami on Google Play".
+- Nothing else changes in the app: every tool works as in 4.0.2.
+
 ## [4.0.2] - 2026-11-29
 
 ### Fixed
@@ -1210,7 +1233,8 @@ Private test build, named PDFer (package `com.nathan.pdfer`), not published.
 - Open, Share, Save to Downloads, or Save as… to any folder.
 - No internet permission: nothing is uploaded.
 
-[Unreleased]: https://github.com/Nath-Goa/usugami/compare/v4.0.2...HEAD
+[Unreleased]: https://github.com/Nath-Goa/usugami/compare/v4.0.3...HEAD
+[4.0.3]: https://github.com/Nath-Goa/usugami/compare/v4.0.2...v4.0.3
 [4.0.2]: https://github.com/Nath-Goa/usugami/compare/v4.0.1...v4.0.2
 [4.0.1]: https://github.com/Nath-Goa/usugami/compare/v4.0.0...v4.0.1
 [4.0.0]: https://github.com/Nath-Goa/usugami/compare/v3.0.1...v4.0.0
