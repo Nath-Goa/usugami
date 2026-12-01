@@ -873,11 +873,12 @@ certificate, and only the developer has the key.
 | | |
 |---|---|
 | Package name | `io.github.nath_goa.usugami` (Usugami and Usugami OCR) or `io.github.nath_goa.usugami.lite` (Usugami Lite) |
-| Signing certificate SHA-256 | `6F:4F:23:AD:E0:3E:63:6A:7C:C3:68:16:89:44:D0:CC:FC:81:32:EF:34:C5:0B:C5:A4:6B:0C:A4:CB:BD:F4:ED` |
+| Signing certificate SHA-256, APKs from GitHub, F-Droid and Obtainium | `6F:4F:23:AD:E0:3E:63:6A:7C:C3:68:16:89:44:D0:CC:FC:81:32:EF:34:C5:0B:C5:A4:6B:0C:A4:CB:BD:F4:ED` |
+| Signing certificate SHA-256, Usugami from Google Play | `7B:E5:1C:5A:67:E3:F8:12:2F:76:09:55:6B:AC:20:EE:98:A3:7C:FE:03:35:A2:87:33:B3:8F:93:BC:98:F4:5C` |
 
-This is the certificate of the APKs from GitHub, Usugami's F-Droid repository and Obtainium.
-Usugami installed from Google Play carries another one, that of the key Google Play signs it with,
-so AppVerifier shows a different certificate for it, and the checks below aren't for that copy.
+The first is the certificate of the APKs from GitHub, Usugami's F-Droid repository and Obtainium.
+Usugami installed from Google Play carries the second: Google Play signs that copy with its own key
+for Usugami, and this is the certificate Google Play's developer console shows for it.
 
 - **On your phone (Android 9 or newer):** install
   [AppVerifier](https://github.com/soupslurpr/AppVerifier), then paste these two lines into it
@@ -887,6 +888,13 @@ so AppVerifier shows a different certificate for it, and the checks below aren't
   ```text
   io.github.nath_goa.usugami
   6F:4F:23:AD:E0:3E:63:6A:7C:C3:68:16:89:44:D0:CC:FC:81:32:EF:34:C5:0B:C5:A4:6B:0C:A4:CB:BD:F4:ED
+  ```
+
+  For Usugami from Google Play, paste these instead:
+
+  ```text
+  io.github.nath_goa.usugami
+  7B:E5:1C:5A:67:E3:F8:12:2F:76:09:55:6B:AC:20:EE:98:A3:7C:FE:03:35:A2:87:33:B3:8F:93:BC:98:F4:5C
   ```
 
   AppVerifier doesn't run on Android 8.0 or 8.1; use a computer (below) instead.
