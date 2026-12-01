@@ -118,7 +118,8 @@ fun SettingsScreen(
                     ListRow(Icons.Rounded.Language, stringResource(R.string.settings_language), current.nativeName) { choosing = true }
                     ListRow(Icons.Rounded.BrightnessMedium, stringResource(R.string.settings_appearance), stringResource(appearance.label)) { choosingAppearance = true }
                     ListRow(Icons.Rounded.Code, stringResource(R.string.settings_github), stringResource(R.string.about_source_detail), external = true, onClick = onSourceCode)
-                    ListRow(Icons.Rounded.VolunteerActivism, stringResource(R.string.settings_donate), stringResource(R.string.settings_donate_detail), onClick = onDonate)
+                    // No line under it: the page it opens leads to GitHub Sponsors as well as Buy Me a Coffee.
+                    ListRow(Icons.Rounded.VolunteerActivism, stringResource(R.string.settings_donate), onClick = onDonate)
                     ListRow(Icons.Outlined.Info, stringResource(R.string.about), stringResource(R.string.settings_about_detail), onClick = onAbout)
                 }
             }

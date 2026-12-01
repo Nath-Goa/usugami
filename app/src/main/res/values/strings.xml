@@ -871,7 +871,6 @@
     <string name="appearance_dark">Dark</string>
     <string name="settings_github">Source code on GitHub</string>
     <string name="settings_donate">Donate</string>
-    <string name="settings_donate_detail" translatable="false">Buy Me a Coffee</string>
     <string name="settings_about_detail">Version, privacy policy and licenses</string>
 
     <!-- Donate: how to donate through Buy Me a Coffee. Its page is in English, with its Support button, unless the
