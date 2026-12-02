@@ -32,7 +32,8 @@ internal object PageCleanup {
      * Cuts every link to [removed] pages that are no longer in [doc]'s page tree: their form fields
      * go, bookmarks to them go (unless they hold bookmarks to pages that stay), so do their tags and
      * the pictures and forms only they drew, and any other reference to them or their annotations,
-     * such as a link's destination, is emptied. [check] is called now and then.
+     * such as a link's destination, is emptied. A static XFA form goes too: it would keep the
+     * fields' values. [check] is called now and then.
      */
     fun dropRemovedPages(doc: PDDocument, removed: Collection<PDPage>, check: () -> Unit = {}) {
         val (gone, goneAnnotations) = goneObjects(doc, removed) ?: return
@@ -214,11 +215,23 @@ internal object PageCleanup {
         for (i in 0 until annotations.size()) (annotations.getObject(i) as? COSDictionary)?.let(into::add)
     }
 
-    /** Form fields whose widgets were all on removed pages go, so their values don't stay behind. */
+    /**
+     * Form fields whose widgets were all on removed pages go, so their values don't stay behind. A
+     * static XFA form goes too, as it holds every field's value again, those of the pages gone too:
+     * also (and above all) when every field went with them. A form drawn by XFA alone had no fields
+     * to begin with, and stays.
+     */
     private fun pruneForm(doc: PDDocument, widgets: Set<COSDictionary>) {
-        val form = doc.documentCatalog.cosObject.getDictionaryObject(COSName.ACRO_FORM) as? COSDictionary ?: return
+        val catalog = doc.documentCatalog.cosObject
+        val form = catalog.getDictionaryObject(COSName.ACRO_FORM) as? COSDictionary ?: return
         val fields = form.getDictionaryObject(COSName.FIELDS) as? COSArray ?: return
+        // Asked before any field goes: a form whose fields all went with their pages had fields.
+        val hadFields = fields.size() > 0
         if (widgets.isNotEmpty()) pruneFields(fields, widgets, 0)
+        if (hadFields && form.containsKey(COSName.XFA)) {
+            form.removeItem(COSName.XFA)
+            catalog.removeItem(NEEDS_RENDERING)
+        }
         // The calculation order lists fields too; one that has gone mustn't stay in it.
         val order = form.getDictionaryObject(COSName.CO) as? COSArray ?: return
         val remaining = identitySet<COSDictionary>().also { collectFields(fields, it, 0) }
@@ -445,6 +458,9 @@ internal object PageCleanup {
 
     /** Bookmarks, fields and tags nest; a damaged file could make them loop or nest without end. */
     private const val MAX_DEPTH = 64
+
+    /** The catalog's flag of a dynamic XFA form, which draws the pages itself. */
+    private val NEEDS_RENDERING = COSName.getPDFName("NeedsRendering")
 
     /** The types of a tag's references to marked content and to objects, such as annotations. */
     private val MARKED_CONTENT = COSName.getPDFName("MCR")

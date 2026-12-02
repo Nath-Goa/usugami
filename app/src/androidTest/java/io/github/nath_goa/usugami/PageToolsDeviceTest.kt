@@ -14,7 +14,10 @@ import androidx.test.platform.app.InstrumentationRegistry
 import com.tom_roush.pdfbox.cos.COSArray
 import com.tom_roush.pdfbox.cos.COSBase
 import com.tom_roush.pdfbox.cos.COSDictionary
+import com.tom_roush.pdfbox.cos.COSFloat
+import com.tom_roush.pdfbox.cos.COSInteger
 import com.tom_roush.pdfbox.cos.COSName
+import com.tom_roush.pdfbox.cos.COSNull
 import com.tom_roush.pdfbox.cos.COSObject
 import com.tom_roush.pdfbox.cos.COSStream
 import com.tom_roush.pdfbox.cos.COSString
@@ -35,6 +38,7 @@ import com.tom_roush.pdfbox.pdmodel.interactive.documentnavigation.outline.PDDoc
 import com.tom_roush.pdfbox.pdmodel.interactive.documentnavigation.outline.PDOutlineItem
 import com.tom_roush.pdfbox.pdmodel.interactive.form.PDAcroForm
 import com.tom_roush.pdfbox.pdmodel.interactive.form.PDComboBox
+import com.tom_roush.pdfbox.pdmodel.interactive.form.PDXFAResource
 import com.tom_roush.pdfbox.text.PDFTextStripper
 import io.github.nath_goa.usugami.data.Flattening
 import io.github.nath_goa.usugami.data.NothingToFlatten
@@ -1038,5 +1042,65 @@ class PageToolsDeviceTest {
         } catch (_: Stop) {
         }
         assertTrue(File(app.cacheDir, "output/tools").listFiles().isNullOrEmpty())
+    }
+
+    // Made-up PDFs written object by object, for what the page tools must leave out or keep.
+
+    private fun name(text: String): COSName = COSName.getPDFName(text)
+
+    private fun dict(vararg entries: Pair<String, COSBase>) = COSDictionary().apply { for ((key, value) in entries) setItem(name(key), value) }
+
+    private fun array(vararg items: COSBase) = COSArray().apply { items.forEach(::add) }
+
+    private fun numbers(vararg values: Number) = COSArray().apply { values.forEach { add(if (it is Int) COSInteger.get(it.toLong()) else COSFloat(it.toFloat())) } }
+
+    /** A stream of [doc] holding [content], compressed, so its words are found only once it is read. */
+    private fun stream(doc: PDDocument, content: String, vararg entries: Pair<String, COSBase>): COSStream =
+        doc.document.createCOSStream().apply {
+            createOutputStream(COSName.FLATE_DECODE).use { it.write(content.toByteArray(Charsets.ISO_8859_1)) }
+            for ((key, value) in entries) setItem(name(key), value)
+        }
+
+    /** An A4 page of [doc] saying [words] and drawing [content] with [resources] (which name Helvetica /F1), or with those it inherits. */
+    private fun page(doc: PDDocument, words: String, content: String = "", resources: COSBase? = dict("Font" to dict("F1" to PDType1Font.HELVETICA.cosObject))): PDPage =
+        PDPage(PDRectangle.A4).also { page ->
+            doc.addPage(page)
+            page.cosObject.setItem(COSName.CONTENTS, stream(doc, "BT /F1 14 Tf 72 760 Td ($words) Tj ET $content"))
+            resources?.let { page.cosObject.setItem(COSName.RESOURCES, it) }
+        }
+
+    /** A widget on [page] at height [y], with [entries]. */
+    private fun widget(page: PDPage, y: Int, vararg entries: Pair<String, COSBase>) = dict(
+        "Type" to COSName.ANNOT, "Subtype" to COSName.WIDGET, "Rect" to numbers(72, y, 300, y + 20), "P" to page.cosObject, "F" to COSInteger.get(4), *entries,
+    )
+
+    /**
+     * A static XFA form (ordinary fields, and the XFA part holding every value again) goes when
+     * pages are removed, also when every field went with them: a cover sheet kept, the filled pages
+     * left out. Static XFA stayed then, values and all.
+     */
+    @Test fun aStaticXfaFormGoesWithItsLastField() {
+        val file = made("xfa_cover.pdf")
+        PDDocument().use { doc ->
+            val pages = listOf("COVER SHEET", "FORM ONE", "FORM TWO").map { page(doc, it) }
+            val form = PDAcroForm(doc).also { doc.documentCatalog.acroForm = it }
+            for ((index, value) in listOf("SECRET SURNAME", "SECRET PASSPORT").withIndex()) {
+                val field = widget(pages[index + 1], 400, "FT" to COSName.TX, "T" to COSString("field$index"), "V" to COSString(value))
+                pages[index + 1].cosObject.setItem(COSName.ANNOTS, array(field))
+                form.cosObject.getCOSArray(COSName.FIELDS).add(field)
+            }
+            form.xfa = PDXFAResource(stream(doc, "<xdp:xdp><surname>XFA SURNAME</surname><passport>XFA PASSPORT</passport></xdp:xdp>"))
+            doc.save(file)
+        }
+        val source = import(file)
+        assertTrue("The fixture holds the words checked below", everythingIn(source.file).contains("XFA SURNAME"))
+        fun assertGone(result: File, what: String) {
+            val everything = everythingIn(result)
+            for (gone in listOf("XFA SURNAME", "XFA PASSPORT", "SECRET SURNAME", "SECRET PASSPORT")) assertFalse("$what: \"$gone\" is still in the file", everything.contains(gone))
+            PDDocument.load(result).use { doc -> assertFalse("$what: an XFA form is left", doc.documentCatalog.acroForm?.hasXFA() == true) }
+        }
+        assertGone(engine.reorganize(source, emptyList(), pagesOf(source, 0), "xfa_cover").file, "The form's pages removed")
+        val alpha = import(asset("alpha.pdf"))
+        assertGone(engine.merge(listOf(source, alpha), listOf(PdfPageRef(source.id, 0), PdfPageRef(alpha.id, 0)), "xfa_merged").file, "Merged without them")
     }
 }
