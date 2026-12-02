@@ -92,8 +92,10 @@ internal class RowReader(private val strings: SharedStrings, private val date190
             "b" -> v?.trim()?.let { SheetCell(column, format, CellKind.BOOLEAN, number = if (it == "1" || it.equals("true", ignoreCase = true)) 1.0 else 0.0) }
             "e" -> v?.trim()?.let { SheetCell(column, format, CellKind.ERROR, text = SheetText(it, null)) }
             "d" -> v?.let { iso -> SheetDates.serial(iso, date1904)?.let { SheetCell(column, format, CellKind.NUMBER, number = it) } ?: plain(iso) }
-            // A value kept but empty is a formula's empty text: the cell shows nothing, but isn't empty.
-            else -> v?.trim()?.let { n ->
+            // A value kept but empty: the cell shows nothing, but isn't empty. With a formula, though,
+            // it means no value was kept for it (openpyxl writes every formula so, and pandas through
+            // it; Excel writes a formula's empty text with t="str"): the formula shows, below.
+            else -> v?.trim()?.takeUnless { it.isEmpty() && formula != null }?.let { n ->
                 n.toDoubleOrNull()?.takeIf { it.isFinite() }?.let { SheetCell(column, format, CellKind.NUMBER, number = it) } ?: plain(n)
             }
         }

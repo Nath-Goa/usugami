@@ -6,6 +6,34 @@ All notable changes to Usugami are listed here. The format is based on
 
 ## [Unreleased]
 
+### Fixed
+
+- **Document info:** a title, author, subject or keywords changed or emptied no longer stays in
+  the PDF under another name. PDFs made with Acrobat 5 and its Distiller keep each of these texts
+  three times in their XMP metadata (the author as `dc:creator`, `pdf:Author` and `xap:Author`),
+  and image tools add names of their own (`photoshop:Caption`, `tiff:Artist`). Usugami changed
+  the first and left the others, where Adobe's readers show the old text once the first has gone,
+  and where anyone who opens the file as text can read it. Now every name a field goes by is
+  removed, and the new text is written once. A field the metadata gives only under one of those
+  other names is also shown on the screen now, so it can be seen and removed. **Remove all info**
+  was not affected: it takes the whole metadata out.
+- **Excel to PDF:**
+  - **Formulas in workbooks made with Python** (openpyxl, and pandas through it) show as
+    themselves, such as `=A1*A2`, as a formula does when the file keeps no value for it. These
+    workbooks write every formula with an empty value, which Usugami took for a formula's empty
+    text, so every total in them printed as a blank cell.
+  - **Dates in workbooks from Chinese, Japanese, Korean and Thai Excel** show as dates. Those
+    versions of Excel have built-in formats of their own (58 is Chinese Excel's everyday month and
+    day), which a workbook names by number alone; Usugami knew the first 50 and showed the rest
+    as General, so a date printed as its serial number, such as 45000.
+  - **Text such as `pos_x-100_y`** keeps all its characters. Excel writes a character XML can't
+    hold as `_x000D_`, with four hexadecimal digits; Usugami also took a sign for a digit there,
+    and such text lost characters or gained a stray one.
+- **EPUB to PDF:** a chapter or picture whose file name has a character beyond the common ones (an
+  emoji, a rare Chinese character such as 𠮷) beside an escaped one (a space written `%20`) is
+  found in the book. Its name was read with "??" in that character's place, so the chapter was
+  left out of the PDF without a word, or the picture was missing.
+
 ## [4.0.3] - 2026-12-01
 
 ### Changed

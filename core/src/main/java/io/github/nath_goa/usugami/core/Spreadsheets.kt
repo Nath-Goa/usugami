@@ -477,13 +477,13 @@ object SheetStrings {
         val out = StringBuilder(text.length)
         var i = 0
         while (i < text.length) {
-            if (text[i] == '_' && i + 6 < text.length && text[i + 1] == 'x' && text[i + 6] == '_') {
-                val code = text.substring(i + 2, i + 6).toIntOrNull(16)
-                if (code != null) {
-                    out.append(code.toChar())
-                    i += 7
-                    continue
-                }
+            // Four hexadecimal digits, no sign: "pos_x-100_y" is text as it stands.
+            if (text[i] == '_' && i + 6 < text.length && text[i + 1] == 'x' && text[i + 6] == '_' &&
+                (i + 2..i + 5).all { text[it] in '0'..'9' || text[it] in 'a'..'f' || text[it] in 'A'..'F' }
+            ) {
+                out.append(text.substring(i + 2, i + 6).toInt(16).toChar())
+                i += 7
+                continue
             }
             out.append(text[i])
             i++

@@ -240,6 +240,66 @@ class DocumentInfoTest {
         assertFalse("padding" in out)
     }
 
+    /**
+     * A packet as Acrobat Distiller 5 wrote them: each text three times, in the pdf:, xap: and dc:
+     * properties, with `about` unprefixed.
+     */
+    private val DISTILLER_5 = """<?xpacket begin='' id='W5M0MpCehiHzreSzNTczkc9d'?>
+<x:xmpmeta xmlns:x='adobe:ns:meta/' x:xmptk='XMP toolkit 2.9.1-13, framework 1.6'>
+<rdf:RDF xmlns:rdf='http://www.w3.org/1999/02/22-rdf-syntax-ns#' xmlns:iX='http://ns.adobe.com/iX/1.0/'>
+<rdf:Description about='' xmlns:pdf='http://ns.adobe.com/pdf/1.3/' pdf:Subject='Layoffs in Q3'>
+<pdf:Producer>Acrobat Distiller 5.0.5 (Windows)</pdf:Producer>
+<pdf:Author>Jane Doe</pdf:Author>
+<pdf:Title>Secret merger plan</pdf:Title>
+</rdf:Description>
+<rdf:Description about='' xmlns:xap='http://ns.adobe.com/xap/1.0/'>
+<xap:CreateDate>2003-05-06T10:11:12Z</xap:CreateDate>
+<xap:Author>Jane Doe</xap:Author>
+<xap:Title><rdf:Alt><rdf:li xml:lang='x-default'>Secret merger plan</rdf:li></rdf:Alt></xap:Title>
+<xap:Description><rdf:Alt><rdf:li xml:lang='x-default'>Layoffs in Q3</rdf:li></rdf:Alt></xap:Description>
+<xap:Keywords><rdf:Bag><rdf:li>merger</rdf:li></rdf:Bag></xap:Keywords>
+</rdf:Description>
+<rdf:Description about='' xmlns:dc='http://purl.org/dc/elements/1.1/'>
+<dc:creator>Jane Doe</dc:creator>
+<dc:title>Secret merger plan</dc:title>
+</rdf:Description>
+<rdf:Description about='' xmlns:photoshop='http://ns.adobe.com/photoshop/1.0/' xmlns:tiff='http://ns.adobe.com/tiff/1.0/' photoshop:Author='Jane Doe' tiff:Artist='Jane Doe'>
+<photoshop:Caption>Layoffs in Q3</photoshop:Caption>
+<photoshop:City>Pune</photoshop:City>
+</rdf:Description>
+</rdf:RDF>
+</x:xmpmeta>
+<?xpacket end='w'?>"""
+
+    @Test
+    fun aFieldChangedOrEmptiedLosesItsOtherNamesToo() {
+        val packet = DISTILLER_5.toByteArray(Charsets.UTF_8)
+        // Read: the standard property, else another name the text goes by (the subject and the keywords here).
+        val read = XmpPacket.read(packet)!!
+        assertEquals(listOf("Secret merger plan", "Jane Doe", "Layoffs in Q3", "merger"), listOf(read.title, read.author, read.subject, read.keywords))
+
+        // Emptied: the text is in the packet under no name at all.
+        val emptied = XmpPacket.withTexts(packet, mapOf(InfoField.AUTHOR to "", InfoField.TITLE to "", InfoField.SUBJECT to "", InfoField.KEYWORDS to ""))!!.text()
+        for (old in listOf("Jane Doe", "Secret merger plan", "Layoffs in Q3", "merger", "Author", "Artist", "Title", "Caption", "xap:Description", "Keywords")) {
+            assertFalse(old, old in emptied)
+        }
+        val after = XmpPacket.read(emptied.toByteArray(Charsets.UTF_8))!!
+        assertEquals(listOf(null, null, null, null), listOf(after.title, after.author, after.subject, after.keywords))
+        // What isn't one of the fields stays as it was written.
+        for (kept in listOf("<pdf:Producer>Acrobat Distiller 5.0.5 (Windows)</pdf:Producer>", "<xap:CreateDate>2003-05-06T10:11:12Z</xap:CreateDate>", "<photoshop:City>Pune</photoshop:City>")) {
+            assertTrue(kept, kept in emptied)
+        }
+
+        // Changed: the new text once, in the standard property, and the old one nowhere; the other fields untouched.
+        val changed = XmpPacket.withTexts(packet, mapOf(InfoField.AUTHOR to "Anonymous"))!!.text()
+        assertFalse("Jane Doe" in changed)
+        assertEquals(1, Regex("Anonymous").findAll(changed).count())
+        assertTrue("<dc:creator><rdf:Seq><rdf:li>Anonymous</rdf:li></rdf:Seq></dc:creator>" in changed)
+        assertTrue("<pdf:Title>Secret merger plan</pdf:Title>" in changed)
+        val changedInfo = XmpPacket.read(changed.toByteArray(Charsets.UTF_8))!!
+        assertEquals(listOf("Secret merger plan", "Anonymous", "Layoffs in Q3", "merger"), listOf(changedInfo.title, changedInfo.author, changedInfo.subject, changedInfo.keywords))
+    }
+
     @Test
     fun anEmptyTextRemovesAFieldAndKeywordsAreWrittenTwice() {
         val packet = ACROBAT.toByteArray(Charsets.UTF_8)

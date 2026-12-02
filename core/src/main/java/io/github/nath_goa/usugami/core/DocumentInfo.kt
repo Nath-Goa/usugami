@@ -219,6 +219,24 @@ object XmpPacket {
     private const val DC = "http://purl.org/dc/elements/1.1/"
     private const val PDF = "http://ns.adobe.com/pdf/1.3/"
     private const val XMP = "http://ns.adobe.com/xap/1.0/"
+    private const val PHOTOSHOP = "http://ns.adobe.com/photoshop/1.0/"
+    private const val TIFF = "http://ns.adobe.com/tiff/1.0/"
+
+    /**
+     * The other properties a field's text is written in, as namespace + local name: those Adobe's XMP
+     * toolkit reads as the standard one (its aliases). Packets of Acrobat 5's time carry them beside
+     * it (pdf:Author and xap:Author with dc:creator, each with the same name), and image tools write
+     * some (photoshop:Caption, tiff:Artist). A field changed or emptied loses them too ([withTexts]),
+     * or the old text would stay in the file under another name, where Adobe's readers show it once
+     * the standard property has gone; and [read] takes one where the standard property is missing,
+     * so the screen shows what the file holds.
+     */
+    private val ALIASES: Map<InfoField, List<String>> = mapOf(
+        InfoField.TITLE to listOf(PDF + "Title", XMP + "Title", PHOTOSHOP + "Title"),
+        InfoField.AUTHOR to listOf(PDF + "Author", XMP + "Author", XMP + "Authors", PHOTOSHOP + "Author", TIFF + "Artist"),
+        InfoField.SUBJECT to listOf(PDF + "Subject", XMP + "Description", PHOTOSHOP + "Caption", TIFF + "ImageDescription"),
+        InfoField.KEYWORDS to listOf(XMP + "Keywords", PHOTOSHOP + "Keywords"),
+    )
 
     /** How far below the root rdf:RDF is looked for. */
     private const val RDF_DEPTH = 3
@@ -245,11 +263,13 @@ object XmpPacket {
                 found.putIfNotBlank(key, valueOf(property))
             }
         }
+        // A field's standard property, else the first of its other names that says something.
+        fun text(field: InfoField) = propertiesOf(field).firstNotNullOfOrNull { found[it] }
         return XmpInfo(
-            title = found[DC + "title"],
-            author = found[DC + "creator"],
-            subject = found[DC + "description"],
-            keywords = found[PDF + "Keywords"] ?: found[DC + "subject"],
+            title = text(InfoField.TITLE),
+            author = text(InfoField.AUTHOR),
+            subject = text(InfoField.SUBJECT),
+            keywords = text(InfoField.KEYWORDS),
             creatorTool = found[XMP + "CreatorTool"],
             producer = found[PDF + "Producer"],
             created = found[XMP + "CreateDate"],
@@ -264,7 +284,8 @@ object XmpPacket {
      *
      * Each field's properties go from every description in rdf:RDF, written as attributes or as
      * elements: the title's dc:title, the author's dc:creator, the subject's dc:description, the
-     * keywords' pdf:Keywords and dc:subject. The fields whose text isn't empty then come back in one
+     * keywords' pdf:Keywords and dc:subject, and the other names each goes by ([ALIASES]: pdf:Author,
+     * xmp:Author and so on). The fields whose text isn't empty then come back in one
      * rdf:Description added at the end, which declares its own prefixes and has the rdf:about of the
      * packet's other descriptions (Adobe's reader refuses a packet whose descriptions differ there).
      * Fields not in [texts] are not touched. Characters XML can't carry (U+FFFE, U+FFFF, control
@@ -293,13 +314,13 @@ object XmpPacket {
         return write(root)
     }
 
-    /** The properties that hold [field], as namespace + local name. */
+    /** The properties that hold [field], as namespace + local name: the standard ones first, then its other names. */
     private fun propertiesOf(field: InfoField): List<String> = when (field) {
         InfoField.TITLE -> listOf(DC + "title")
         InfoField.AUTHOR -> listOf(DC + "creator")
         InfoField.SUBJECT -> listOf(DC + "description")
         InfoField.KEYWORDS -> listOf(PDF + "Keywords", DC + "subject")
-    }
+    } + ALIASES.getValue(field)
 
     /**
      * The rdf:about of the first description in [rdf] that has one, else the `about` without a prefix
@@ -485,7 +506,7 @@ object XmpPacket {
         DC + "title", DC + "creator", DC + "description", DC + "subject",
         PDF + "Keywords", PDF + "Producer",
         XMP + "CreatorTool", XMP + "CreateDate", XMP + "ModifyDate",
-    )
+    ) + ALIASES.values.flatten()
 
     private fun HashMap<String, String>.putIfNotBlank(key: String, value: String) {
         if (value.isNotEmpty() && key !in this) this[key] = value

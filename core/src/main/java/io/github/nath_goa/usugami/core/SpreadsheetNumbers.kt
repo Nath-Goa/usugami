@@ -143,18 +143,27 @@ object SpreadsheetNumbers {
     }
 
     /**
-     * The format code of built-in number format [id] (0..49, the ids Excel doesn't store in styles.xml),
-     * or null. Ids 5 to 8 are Excel's dollar formats; 23 to 26 have no format of their own and are
-     * General. Ids 27 to 36 are East Asian dates and times, which come out here as the short date, or
-     * as times for 32 and 33.
+     * The format code of built-in number format [id] (0..49, 50..62 and 67..81, the ids Excel doesn't
+     * store in styles.xml), or null. Ids 5 to 8 are Excel's dollar formats; 23 to 26 have no format of
+     * their own and are General. Ids 27 to 36 and 50 to 58 are East Asian dates and times (58 is
+     * Chinese Excel's everyday month and day), which come out here as the short date, or as times
+     * for 32 and 33: what 52, 53, 55 and 56 mean differs between the Chinese, Japanese and Korean
+     * lists, and a date is right for most. Ids 59 to 62 and 67 to 81 are Thai Excel's, each the same
+     * as one of 1 to 22 or 45 to 47 in Thai digits, which come out in the sheet's own.
      */
     fun builtInFormat(id: Int): String? = when (id) {
         in 23..26 -> "General"
-        in 27..31, in 34..36 -> "m/d/yyyy"
+        in 27..31, in 34..36, in 50..58 -> "m/d/yyyy"
         32 -> "h:mm"
         33 -> "h:mm:ss"
-        else -> BUILT_IN[id]
+        else -> BUILT_IN[THAI[id] ?: id]
     }
+
+    /** Thai Excel's built-in formats, by the format of 0..49 each one is. */
+    private val THAI = mapOf(
+        59 to 1, 60 to 2, 61 to 3, 62 to 4, 67 to 9, 68 to 10, 69 to 12, 70 to 13,
+        71 to 14, 72 to 15, 73 to 16, 74 to 17, 75 to 20, 76 to 21, 77 to 22, 78 to 45, 79 to 46, 80 to 47, 81 to 14,
+    )
 
     /** Whether [formatCode] shows a date or time (so the cell's number is a date serial). */
     fun isDateFormat(formatCode: String): Boolean = formatOf(formatCode).numeric.any { it.isDate }

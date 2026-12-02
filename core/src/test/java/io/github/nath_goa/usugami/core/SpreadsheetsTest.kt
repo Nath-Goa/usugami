@@ -122,6 +122,12 @@ class SpreadsheetsTest {
         assertEquals("Line\r\nnext", SheetStrings.unescape("Line_x000D_\nnext"))
         assertEquals("_x000D_", SheetStrings.unescape("_x005F_x000D_"))
         assertEquals("plain_text", SheetStrings.unescape("plain_text"))
+        // Four hexadecimal digits, in either case; a sign among them makes it ordinary text.
+        assertEquals("A\tB", SheetStrings.unescape("A_x0009_B"))
+        assertEquals("a\u00e9b", SheetStrings.unescape("a_x00e9_b"))
+        assertEquals("pos_x-100_y+20", SheetStrings.unescape("pos_x-100_y+20"))
+        assertEquals("d_x+00A_e", SheetStrings.unescape("d_x+00A_e"))
+        assertEquals("tile_x00g1_y", SheetStrings.unescape("tile_x00g1_y"))
     }
 
     @Test

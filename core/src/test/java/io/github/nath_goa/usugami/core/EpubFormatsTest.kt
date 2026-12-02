@@ -33,6 +33,13 @@ class EpubFormatsTest {
         assertEquals("images/a.png" to null, EpubPaths.resolve("OEBPS/x.xhtml", "/images/a.png"))
         assertEquals("C++.xhtml" to null, EpubPaths.resolve("a.opf", "C++.xhtml"))
         assertEquals("é.xhtml" to null, EpubPaths.resolve("a.opf", "%C3%A9.xhtml"))
+        // A character beyond U+FFFF (two chars) next to an escape stays whole, written out or escaped.
+        assertEquals("OEBPS/Text/𠮷野家 の朝.xhtml" to null, EpubPaths.resolve("OEBPS/content.opf", "Text/𠮷野家%20の朝.xhtml"))
+        assertEquals("images/😀 cover.png" to null, EpubPaths.resolve("a.opf", "images/😀%20cover.png"))
+        assertEquals("images/😀 cover.png" to null, EpubPaths.resolve("a.opf", "images/%F0%9F%98%80%20cover.png"))
+        // An escape is a % and two hexadecimal digits: a sign is no digit, and a % alone stays.
+        assertEquals("100%-1.xhtml", EpubPaths.decode("100%-1.xhtml"))
+        assertEquals("a%+2b %zz 50%", EpubPaths.decode("a%+2b%20%zz 50%"))
         assertNull(EpubPaths.resolve("a.xhtml", "https://example.com/"))
         assertNull(EpubPaths.resolve("a.xhtml", "mailto:someone@example.com"))
         assertNull(EpubPaths.resolve("a.xhtml", "  "))

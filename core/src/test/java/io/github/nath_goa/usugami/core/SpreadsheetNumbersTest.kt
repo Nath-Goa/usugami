@@ -59,8 +59,18 @@ class SpreadsheetNumbersTest {
         assertEquals("m/d/yyyy", SpreadsheetNumbers.builtInFormat(14))
         assertEquals("[h]:mm:ss", SpreadsheetNumbers.builtInFormat(46))
         assertEquals("@", SpreadsheetNumbers.builtInFormat(49))
-        assertNull(SpreadsheetNumbers.builtInFormat(50))
         assertNull(SpreadsheetNumbers.builtInFormat(-1))
+        // 50 to 58 are East Asian dates (Chinese Excel writes its month-and-day format as 58, with no
+        // format code in the file): a date, not the serial number General would show.
+        for (id in 50..58) assertEquals("id $id", "m/d/yyyy", SpreadsheetNumbers.builtInFormat(id))
+        // Thai Excel's: each the same as one of the first 50.
+        assertEquals(
+            listOf("0", "0.00", "#,##0", "#,##0.00", "0%", "0.00%", "# ?/?", "# ??/??", "m/d/yyyy", "d-mmm-yy", "d-mmm", "mmm-yy",
+                "h:mm", "h:mm:ss", "m/d/yyyy h:mm", "mm:ss", "[h]:mm:ss", "mm:ss.0", "m/d/yyyy"),
+            ((59..62) + (67..81)).map { SpreadsheetNumbers.builtInFormat(it) },
+        )
+        for (id in (63..66) + (82..90)) assertNull("id $id", SpreadsheetNumbers.builtInFormat(id))
+        check(row(45000.5637, SpreadsheetNumbers.builtInFormat(58)!!, "3/15/2023"))
         val dates = (14..22) + (27..36) + (45..47)
         for (id in 0..49) {
             val code = SpreadsheetNumbers.builtInFormat(id)!!

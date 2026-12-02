@@ -67,26 +67,31 @@ object EpubPaths {
         return segments.joinToString("/") to fragment
     }
 
-    /** %-escapes decoded as UTF-8. Unlike URLDecoder, "+" stays a plus. */
+    /**
+     * %-escapes decoded as UTF-8. Unlike URLDecoder, "+" stays a plus. An escape is a % and two
+     * hexadecimal digits ("%-1" is not one). The text between escapes goes a whole character at a
+     * time: one beyond U+FFFF (an emoji, a rare Chinese character) is two chars here, and either
+     * alone would come out as "?", so a file named with one would not be found in the book.
+     */
     fun decode(text: String): String {
         if ('%' !in text) return text
         val bytes = java.io.ByteArrayOutputStream()
         var i = 0
         while (i < text.length) {
             val c = text[i]
-            if (c == '%' && i + 2 < text.length) {
-                val value = text.substring(i + 1, i + 3).toIntOrNull(16)
-                if (value != null) {
-                    bytes.write(value)
-                    i += 3
-                    continue
-                }
+            if (c == '%' && i + 2 < text.length && isHexDigit(text[i + 1]) && isHexDigit(text[i + 2])) {
+                bytes.write(text.substring(i + 1, i + 3).toInt(16))
+                i += 3
+                continue
             }
-            bytes.write(c.toString().toByteArray(Charsets.UTF_8))
-            i++
+            val length = Character.charCount(text.codePointAt(i))
+            bytes.write(text.substring(i, i + length).toByteArray(Charsets.UTF_8))
+            i += length
         }
         return bytes.toString("UTF-8")
     }
+
+    private fun isHexDigit(c: Char) = c in '0'..'9' || c in 'a'..'f' || c in 'A'..'F'
 }
 
 /** Whether an EPUB is protected with DRM, from the files in its META-INF folder. */
