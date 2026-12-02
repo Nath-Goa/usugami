@@ -24,6 +24,24 @@ class TranslatableTextTest {
         assertTrue(worth("Visit www.example.org"))
     }
 
+    @Test fun anEmailAddressIsToldInTimeThatGrowsWithItsLength() {
+        // The pattern says what "[^\\s@]+@[^\\s@]+\\.[^\\s@]+" says, for every text of these characters up to nine long.
+        val old = Regex("^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$")
+        val email = TranslatableText::class.java.getDeclaredField("EMAIL").apply { isAccessible = true }.get(null) as Regex
+        var texts = listOf("")
+        repeat(9) {
+            texts = texts.flatMap { t -> listOf("a", ".", "@", " ").map { t + it } }
+            for (t in texts) assertEquals(t, old.matches(t), email.matches(t))
+        }
+        for (address in listOf("jane.doe@example.com", "a@b.c", "a@.b.c", "a@b..c", "\u00e9@\u00e9.\u00e9")) assertTrue(address, email.matches(address))
+        for (other in listOf("a@b", "a@b.", "a@.b", "@b.c", "a@b@c.d", "a b@c.d", "a@b.c d")) assertFalse(other, email.matches(other))
+        // One very long run of characters that is nearly an address: at once, not after minutes.
+        val started = System.nanoTime()
+        assertTrue(worth("\u00e9@" + "\u00e9.".repeat(100_000) + "@"))
+        assertFalse(worth("\u00e9@" + "\u00e9.".repeat(100_000) + "\u00e9"))
+        assertTrue("took ${(System.nanoTime() - started) / 1_000_000} ms", System.nanoTime() - started < 5_000_000_000)
+    }
+
     @Test fun numbersDatesAmountsAndCodesAreNotTranslated() {
         for (text in listOf("12.50", "A", "03/04/2025", "$1,200.00", "€ 3,50", "+33 1 23 45 67 89", "12:30", "A-12-B", "Q3", "p. 12", "", "  ", "—", "2025年3月")) {
             assertFalse(text, worth(text))

@@ -33,6 +33,9 @@ All notable changes to Usugami are listed here. The format is based on
   emoji, a rare Chinese character such as 𠮷) beside an escaped one (a space written `%20`) is
   found in the book. Its name was read with "??" in that character's place, so the chapter was
   left out of the PDF without a word, or the picture was missing.
+- **Translate PDF** (Usugami): one very long run of characters that looks nearly like an e-mail
+  address (tens of thousands of characters with an @ and dots, as only a PDF made to do so has) no
+  longer holds the translation up for minutes while Usugami works out that it isn't one.
 
 ## [4.0.3] - 2026-12-01
 

@@ -6,7 +6,10 @@ object TranslatableText {
     private const val LONG_TOKEN = 40
 
     private val WEB_ADDRESS = Regex("^(?:[a-z][a-z0-9+.-]*://|www\\.|mailto:)\\S+$", RegexOption.IGNORE_CASE)
-    private val EMAIL = Regex("^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$")
+    // After the @: a dot that is neither its first character nor its last. Written so that each
+    // character can be taken one way only ("[^\\s@]+\\.[^\\s@]+" says the same, but tries every dot in
+    // turn when what follows doesn't fit, and takes minutes over one very long run of characters).
+    private val EMAIL = Regex("^[^\\s@]+@[^\\s@][^\\s@.]*\\.[^\\s@]+$")
 
     /**
      * example.com, example.co.uk/page, report.pdf, 报告.pdf, रिपोर्ट.pdf: names separated by dots, the
