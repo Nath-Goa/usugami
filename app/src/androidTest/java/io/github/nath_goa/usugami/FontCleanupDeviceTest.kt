@@ -22,6 +22,7 @@ import com.tom_roush.pdfbox.pdmodel.PDPage
 import com.tom_roush.pdfbox.pdmodel.PDPageContentStream
 import com.tom_roush.pdfbox.pdmodel.common.PDRectangle
 import com.tom_roush.pdfbox.pdmodel.font.PDType0Font
+import com.tom_roush.pdfbox.pdmodel.font.PDFontFactory
 import com.tom_roush.pdfbox.pdmodel.font.PDType1Font
 import com.tom_roush.pdfbox.rendering.PDFRenderer
 import com.tom_roush.pdfbox.text.PDFTextStripper
@@ -414,7 +415,7 @@ class FontCleanupDeviceTest {
      * A font is not left for a viewer to read another way. pdf.js takes a font without /BaseEncoding
      * whose /Differences list is empty for one with no encoding, and an empty /ToUnicode map for
      * none: the code only page 1 shows (Ø) stays listed, as /.notdef, and the map that lists only it
-     * stays whole. It takes widths that are all one for a fixed-pitch font's, and draws one that isn't
+     * keeps it, giving no letter (U+FFFD). It takes widths that are all one for a fixed-pitch font's, and draws one that isn't
      * embedded so: page 2 shows only digits (the font has no other letters but Ø), and the widths
      * stay. So does the /W of a composite font whose CIDs left would all take its /DW.
      */
@@ -436,7 +437,7 @@ class FontCleanupDeviceTest {
             page(doc, resources, "BT /F1 20 Tf 72 700 Td (123) Tj ET")
             doc.save(source)
         }
-        val (widths, wholeMap) = PDDocument.load(source).use { doc -> fontsOf(doc).single().let { (it.getDictionaryObject(COSName.WIDTHS) as COSArray).map { w -> (w.resolved() as COSNumber).intValue() } to map(it)!! } }
+        val widths = PDDocument.load(source).use { doc -> (fontsOf(doc).single().getDictionaryObject(COSName.WIDTHS) as COSArray).map { w -> (w.resolved() as COSNumber).intValue() } }
 
         val result = forget(source, "custom-sans-forgotten.pdf", going = setOf(0))
         PDDocument.load(result).use { doc ->
@@ -444,8 +445,9 @@ class FontCleanupDeviceTest {
             val differences = ((font.getDictionaryObject(COSName.ENCODING) as COSDictionary).getDictionaryObject(COSName.DIFFERENCES) as COSArray)
                 .map { item -> item.resolved().let { if (it is COSName) "/${it.name}" else (it as COSNumber).intValue().toString() } }
             assertEquals("The code stays listed, without its name", listOf("128", "/.notdef"), differences)
-            assertArrayEquals("The map stays whole", wholeMap, map(font))
-            assertEquals("And the widths", widths, (font.getDictionaryObject(COSName.WIDTHS) as COSArray).map { (it.resolved() as COSNumber).intValue() })
+            assertEquals("The map gives its code no letter", "\uFFFD", PDFontFactory.createFont(font).toUnicode(0x80))
+            assertEquals("And no other", "\uFFFD", letters(font))
+            assertEquals("The widths stay", widths, (font.getDictionaryObject(COSName.WIDTHS) as COSArray).map { (it.resolved() as COSNumber).intValue() })
         }
         assertSamePage(source, result, 1)
 

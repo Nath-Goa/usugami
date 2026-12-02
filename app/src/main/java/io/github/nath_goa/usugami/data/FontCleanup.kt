@@ -270,7 +270,7 @@ internal object FontCleanup {
      * The codes a font forgets: those in [set] up to its last code, [last]; past it (codes no page
      * shows with it), all of them when what the pages that go show with it isn't known ([beyond]).
      */
-    private class Dropped(val set: BitSet, private val last: Int, private val beyond: Boolean) : (Int) -> Boolean {
+    private class Dropped(val set: BitSet, val last: Int, private val beyond: Boolean) : (Int) -> Boolean {
         override fun invoke(code: Int): Boolean = if (code <= last) code >= 0 && set[code] else beyond
     }
 
@@ -902,20 +902,50 @@ internal object FontCleanup {
 
     /**
      * Gives [font] a /ToUnicode map without the codes [dropped] says to drop (a new stream: the old
-     * one may be another font's too). Not where the cut would leave it without any entry: pdf.js
-     * takes an empty map for none, and makes one of its own from the font's encoding instead, also
-     * for the codes the pages that stay show (which the map didn't list).
+     * one may be another font's too). Where the cut would leave it without any entry, one stays: a
+     * code that goes gives U+FFFD (no letter). pdf.js takes an empty map for none, and makes one of
+     * its own from the font's encoding instead, also for the codes the pages that stay show; a map
+     * with an entry it reads as every viewer does, code by code, and the pages that stay show none
+     * of its codes, there as in the map whole. Not a space: PDFBox takes a map's space for the
+     * font's. Where that entry can't be written beyond doubt ([withNoLetter]), the map stays whole.
      */
     private fun pruneToUnicode(doc: PDDocument, font: COSDictionary, dropped: Dropped, cache: Cache) {
         val map = font.getDictionaryObject(COSName.TO_UNICODE) as? COSStream ?: return
+        val text = try {
+            String(cache.bytes(map), Charsets.ISO_8859_1)
+        } catch (_: Exception) {
+            return
+        }
+        // The first code the map lists that goes.
+        var gone = -1
         val cut = try {
-            FontForgetting.withoutCodes(String(cache.bytes(map), Charsets.ISO_8859_1), dropped)
+            FontForgetting.withoutCodes(text) { code -> dropped(code).also { if (it && gone < 0 && code <= dropped.last) gone = code } }
         } catch (_: Exception) {
             null
-        }
-        if (cut?.changed != true || !AN_ENTRY.containsMatchIn(cut.text)) return
-        font.setItem(COSName.TO_UNICODE, cache.stream(doc, cut.text.toByteArray(Charsets.ISO_8859_1)))
+        } ?: return
+        if (!cut.changed) return
+        val written = if (AN_ENTRY.containsMatchIn(cut.text)) cut.text else withNoLetter(text, cut.text, gone) ?: return
+        font.setItem(COSName.TO_UNICODE, cache.stream(doc, written.toByteArray(Charsets.ISO_8859_1)))
     }
+
+    /**
+     * [cut], a map left without any entry, with one: [code] gives U+FFFD, written with as many
+     * digits as the first code of the map as it was ([text]), before its end (`endcmap`). Null
+     * without a code, or where the map ends more than once or the code needs more digits.
+     */
+    private fun withNoLetter(text: String, cut: String, code: Int): String? {
+        if (code < 0) return null
+        val end = END_CMAP.findAll(cut).singleOrNull() ?: return null
+        val digits = FIRST_CODE.find(text)?.groupValues?.get(1)?.count { !it.isWhitespace() } ?: return null
+        val hex = code.toString(16).uppercase().padStart(digits, '0')
+        if (hex.length != digits) return null
+        return cut.substring(0, end.range.first) + "1 beginbfchar\n<$hex> <FFFD>\nendbfchar\n" + cut.substring(end.range.first)
+    }
+
+    private val END_CMAP = Regex("\\bendcmap\\b")
+
+    /** The first code of a map's first bfchar or bfrange section (its digits). */
+    private val FIRST_CODE = Regex("begin(?:bfchar|bfrange)\\s*<([0-9A-Fa-f\\s]*)>")
 
     /**
      * A bfchar or bfrange section with an entry, in a map FontForgetting.withoutCodes understood: it
