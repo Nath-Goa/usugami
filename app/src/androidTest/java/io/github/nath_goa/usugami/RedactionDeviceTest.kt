@@ -1059,7 +1059,7 @@ class RedactionDeviceTest {
      * Page 1 is redacted; page 2 stays, and still leads to what was on page 1 in every way a PDF
      * can: a button that resets a field it lists, a link that hides a comment, a field whose parent
      * the form's own list doesn't have, and a field with a second widget on no page. None of them
-     * keeps any of it in the file, and page 2 is as it was.
+     * keeps any of it in the file, and page 2 is as it was, with a comment both pages list.
      */
     @Test fun aFieldOrCommentOfARedactedPageStaysForNothingThatStillNamesIt() {
         val file = File(context.cacheDir, "kept-alive.pdf")
@@ -1134,8 +1134,15 @@ class RedactionDeviceTest {
                 setItem(COSName.KIDS, array(shown, orphan))
             }
             for (kid in listOf(shown, orphan)) kid.setItem(COSName.PARENT, twice)
-            first.cosObject.setItem(COSName.ANNOTS, array(nameWidget, note, street, shown))
-            second.cosObject.setItem(COSName.ANNOTS, array(reset, hide, city))
+            // A comment both pages list: it stays, whole, on page 2.
+            val both = COSDictionary().apply {
+                setItem(COSName.TYPE, COSName.ANNOT)
+                setItem(COSName.SUBTYPE, COSName.getPDFName("Text"))
+                setItem(COSName.RECT, PDRectangle(500f, 700f, 20f, 20f).cosArray)
+                setString(COSName.CONTENTS, "public note")
+            }
+            first.cosObject.setItem(COSName.ANNOTS, array(nameWidget, note, street, shown, both))
+            second.cosObject.setItem(COSName.ANNOTS, array(reset, hide, city, both))
             doc.documentCatalog.cosObject.setItem(COSName.ACRO_FORM, COSDictionary().apply {
                 setItem(COSName.FIELDS, array(name, reset, street, city, twice))
                 setItem(COSName.DR, COSDictionary().apply { setItem(COSName.FONT, fonts) })
@@ -1150,7 +1157,8 @@ class RedactionDeviceTest {
             // Page 2 is as it was: its button still resets, its link still hides, its field has its value.
             val list = doc.getPage(1).cosObject.getCOSArray(COSName.ANNOTS)
             val annotations = (0 until list.size()).map { list.getObject(it) as COSDictionary }
-            assertEquals(listOf("Widget", "Link", "Widget"), annotations.map { it.getCOSName(COSName.SUBTYPE)?.name })
+            assertEquals(listOf("Widget", "Link", "Widget", "Text"), annotations.map { it.getCOSName(COSName.SUBTYPE)?.name })
+            assertEquals("public note", annotations[3].getString(COSName.CONTENTS))
             val resets = annotations[0].getDictionaryObject(COSName.A) as COSDictionary
             assertEquals("ResetForm", resets.getCOSName(COSName.S)?.name)
             // It lists one field still, now empty: without it, "reset these" would become "reset all".
