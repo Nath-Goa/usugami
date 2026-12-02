@@ -10,22 +10,27 @@ All notable changes to Usugami are listed here. The format is based on
 
 - **Redact PDF, Reorganize PDF, Merge PDF (pages) and Split PDF:** the fonts left in the file no
   longer spell out what was removed. A page made a picture, or left out, shared its fonts with the
-  pages that stay, and those fonts stayed whole: their list of letters for copying text (/ToUnicode),
-  their widths and their glyphs, also for the letters only the removed page showed. Many PDF makers
-  number a font's letters in the order the text first uses them (LibreOffice, ReportLab), so that
-  list read like the removed text with its repeats left out, for anyone who opened the file as
-  text. Now each font forgets the letters no page that stays shows: they leave its list and its
-  widths (but for a font without a space of its own, such as TeX's bitmap fonts, whose widths set how
-  wide a copied-out space is), and, in the TrueType fonts where a letter leads to its glyph beyond
-  doubt (as LibreOffice, ReportLab and most PDF libraries embed them) and in Type 3 fonts, their
-  glyphs are emptied; the space stays. A font no page that stays shows text with is emptied. Every
-  page that stays looks and copies out exactly as before; a font that isn't fully understood is
-  left as it was, and so is every font when a page that stays can't be read with certainty. The
-  fonts a form lists for its fields, and those a field's or a comment's look is drawn with, are kept
-  whole (a viewer draws the field again with them as a value is typed in); so are a font's list of
-  letters where none would be left in it, and its widths where those left would all be one (a
-  viewer would then take another way to the letters, or draw a font that isn't embedded with all
-  letters as wide).
+  pages that stay, and those fonts stayed whole: their list of letters for copying text
+  (/ToUnicode), their widths and their glyphs, also for the letters only the removed page showed.
+  Many PDF makers number a font's letters in the order the text first uses them (LibreOffice,
+  ReportLab), so that list read like the removed text with its repeats left out, for anyone who
+  opened the file as text. Now each font forgets the letters only the removed pages showed (each
+  part of a split: every letter its own pages don't show): they leave its list and its widths (but
+  for a font without a space of its own, such as TeX's bitmap fonts, whose widths set how wide a
+  copied-out space is), and, in the TrueType fonts where a letter leads to its glyph beyond doubt
+  (as LibreOffice, ReportLab and most PDF libraries embed them) and in Type 3 fonts, their glyphs
+  are emptied; the space stays. A font only the removed pages showed text with is emptied. Every
+  page that stays looks and copies out exactly as before; a font that isn't fully understood is left
+  as it was, and so is every font when a page that stays can't be read with certainty. The fonts a
+  form lists for its fields, and those the look of a field or of a free-text comment is drawn with,
+  are kept whole (a viewer draws the field again with them as a value is typed in); so are a font's
+  widths where those left would all be one (a viewer would then draw a font that isn't embedded with
+  all letters as wide), and the names of a font's letters where without them PDFBox would take it
+  for another kind of font. A list of letters none of which would be left keeps one code of the
+  removed letters, giving no letter (a viewer takes an empty list for none, and finds the letters
+  another way). Split PDF takes longer for it: about a third longer for 300 pages split into single
+  pages, and up to ten times as long where a PDF embeds a large font whole (such as a Chinese font
+  of 20 MB), whose parts then keep only their own letters of it (156 KB a part instead of 11.7 MB).
 - **Redact PDF:**
   - **Form fields and comments of a redacted page** leave nothing of themselves in the file. A
     button on a page that stays that resets, sends or hides fields it lists, or a link that hides a

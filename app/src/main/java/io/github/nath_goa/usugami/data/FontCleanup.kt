@@ -39,21 +39,23 @@ import kotlin.math.floor
  * (LibreOffice, ReportLab), so that map reads like the removed text with its repeats left out.
  *
  * So, while those pages still have their content: the fonts they show text with are found, and what
- * the pages that stay show with them. A font no page that stays shows text with is emptied where it
- * is. One they do use loses the codes they never show: their entries in /ToUnicode and in /Widths (a
- * composite font's /W and /CIDToGIDMap), their glyph names in /Encoding /Differences become /.notdef,
- * and their glyphs go where a code leads to its glyph beyond doubt (see [pruneProgram]); but a code
- * that gives a space stays ([spaceCodes]). Ported from the web app's redact/fonts.js.
+ * the pages that stay show with them. A font only the pages that go show text with is emptied where
+ * it is. One the pages that stay use too loses the codes only the pages that go show (with
+ * [forget]'s everyFont, or where a page that goes can't be read, every code those that stay don't
+ * show): their entries in /ToUnicode and in /Widths (a composite font's /W and /CIDToGIDMap), their
+ * glyph names in /Encoding /Differences become /.notdef, and their glyphs go where a code leads to
+ * its glyph beyond doubt (see [pruneProgram]); but a code that gives a space stays ([spaceCodes]).
+ * Ported from the web app's redact/fonts.js.
  *
  * A page that stays must look, and copy out, exactly as before. Whatever isn't fully understood here
  * is therefore left whole: an operator or an operand that isn't as the PDF format has it, a resource
  * a name doesn't lead to, text shown where it isn't clear with which font, a font kind, an encoding
  * or a map this doesn't know. If a page that stays can't be read at all, no font is touched: it
- * might show any letter of any of them. So is what a viewer would read otherwise once cut: a map the
- * cut would leave without any entry ([pruneToUnicode]), widths that would all be one where they
- * weren't ([fixedPitch]), and glyph names whose cut would make PDFBox take a font for another kind
- * ([kindOf]); and the fonts a viewer draws a field's text with again (the form's, and those of the
- * looks of a field or of a comment with /DA).
+ * might show any letter of any of them. So is what a viewer would read otherwise once cut: widths
+ * that would all be one where they weren't ([fixedPitch]), and glyph names whose cut would make
+ * PDFBox take a font for another kind ([Seen]); and the fonts a viewer draws a field's text with
+ * again (the form's, and those of the looks of a field or of a comment with /DA). A map the cut
+ * would leave without any entry keeps one, a code that goes giving no letter ([pruneToUnicode]).
  */
 internal object FontCleanup {
     /**
