@@ -3,22 +3,27 @@ package io.github.nath_goa.usugami.data
 import com.tom_roush.fontbox.cmap.CMapParser
 import com.tom_roush.pdfbox.cos.COSArray
 import com.tom_roush.pdfbox.cos.COSBase
+import com.tom_roush.pdfbox.cos.COSBoolean
 import com.tom_roush.pdfbox.cos.COSDictionary
 import com.tom_roush.pdfbox.cos.COSInteger
 import com.tom_roush.pdfbox.cos.COSName
+import com.tom_roush.pdfbox.cos.COSNull
 import com.tom_roush.pdfbox.cos.COSNumber
 import com.tom_roush.pdfbox.cos.COSObject
 import com.tom_roush.pdfbox.cos.COSStream
+import com.tom_roush.pdfbox.cos.COSString
 import com.tom_roush.pdfbox.pdmodel.PDDocument
 import com.tom_roush.pdfbox.pdmodel.PDPage
 import com.tom_roush.pdfbox.pdmodel.font.PDFontFactory
 import com.tom_roush.pdfbox.pdmodel.font.PDSimpleFont
 import io.github.nath_goa.usugami.core.ContentTokens
 import io.github.nath_goa.usugami.core.FontForgetting
+import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import java.nio.ByteBuffer
 import java.nio.charset.CharacterCodingException
 import java.nio.charset.CodingErrorAction
+import java.security.MessageDigest
 import java.util.BitSet
 import java.util.Collections
 import java.util.IdentityHashMap
@@ -66,10 +71,12 @@ internal object FontCleanup {
      * again first. Afterwards save [doc] whole (nothing is marked for an incremental save), and not
      * while a font of it still waits for PDFBox to cut it down on saving (PDType0Font.load in the
      * same session): that would write over what was done here.
+     *
+     * [cache]: one [Cache] for all the parts of a split, which hold the same fonts.
      */
-    fun forget(doc: PDDocument, staying: Collection<PDPage>, going: Collection<PDPage>, everyFont: Boolean = false, check: () -> Unit = {}) {
+    fun forget(doc: PDDocument, staying: Collection<PDPage>, going: Collection<PDPage>, everyFont: Boolean = false, cache: Cache = Cache.NONE, check: () -> Unit = {}) {
         try {
-            forgetIn(doc, staying, going, everyFont) {
+            forgetIn(doc, staying, going, everyFont, cache) {
                 try {
                     check()
                 } catch (e: Exception) {
@@ -84,13 +91,190 @@ internal object FontCleanup {
             // A font program or a list too big to hold twice: the same.
         } catch (_: StackOverflowError) {
             // A map nested deeper than PDFBox reads (it calls itself for an array in an array): the same.
+        } finally {
+            cache.done()
+        }
+    }
+
+    /**
+     * What the parts of one split share while their fonts forget. Each part is read again from its
+     * own file, so its fonts are objects of its own, but they hold the bytes of the source's. What is
+     * read from them is kept by those bytes (a SHA-256 of a stream's bytes as written, with its
+     * dictionary), never by the objects: a font program or map decoded once, what PDFBox makes of a
+     * font (its space and its kind) and which of its codes give a space found once, and a cut that
+     * gives the bytes another part's gave compressed once. At most 64 of each kind, and 32 MB: a PDF
+     * with more fonts, or larger ones, only does some of the work again.
+     */
+    class Cache private constructor(private val keeps: Boolean) {
+        constructor() : this(true)
+
+        /** A stream's key → its bytes decoded; not to be written into. */
+        private val decoded = Kept<ByteArray>()
+
+        /** The SHA-256 of bytes to compress → them compressed, as [flateStream] writes them. */
+        private val packed = Kept<ByteArray>()
+
+        /** A font's key → what is found of it. */
+        private val facts = Kept<Facts>()
+
+        /** The keys of the streams of the document at hand, which isn't kept beyond one [forget]. */
+        private val keys = IdentityHashMap<COSStream, String>()
+
+        /** The decoded bytes of [stream]; not to be written into. */
+        internal fun bytes(stream: COSStream): ByteArray {
+            if (!keeps) return bytesOf(stream)
+            val key = keyOf(stream)
+            decoded[key]?.let { return it }
+            return bytesOf(stream).also { decoded.put(key, it, it.size.toLong()) }
+        }
+
+        /** A new stream of [doc] holding [bytes] compressed. */
+        internal fun stream(doc: PDDocument, bytes: ByteArray): COSStream {
+            if (!keeps) return flateStream(doc, bytes)
+            val key = hex(MessageDigest.getInstance("SHA-256").digest(bytes))
+            packed[key]?.let { known ->
+                return doc.document.createCOSStream().apply {
+                    setItem(COSName.FILTER, COSName.FLATE_DECODE)
+                    createRawOutputStream().use { it.write(known) }
+                }
+            }
+            return flateStream(doc, bytes).also { fresh ->
+                val raw = fresh.createRawInputStream().use { it.readBytes() }
+                packed.put(key, raw, raw.size.toLong())
+            }
+        }
+
+        /** What is found of [font], kept for a font of the same bytes (not where they lead too far to say). */
+        internal fun facts(font: COSDictionary): Facts {
+            if (!keeps) return Facts()
+            val key = fontKey(font) ?: return Facts()
+            facts[key]?.let { return it }
+            return Facts().also { facts.put(key, it, 1024) }
+        }
+
+        internal fun done() = keys.clear()
+
+        /** Keys no other stream has: for one whose dictionary leads too far. */
+        private var unique = 0
+
+        /** [stream]'s bytes as written, and its dictionary: how they decode (its filters) and what they are (Length1). */
+        private fun keyOf(stream: COSStream): String {
+            keys[stream]?.let { return it }
+            // Till it is known: a dictionary that leads back to its own stream gives a key of its own.
+            keys[stream] = "#${unique++}"
+            val digest = MessageDigest.getInstance("SHA-256")
+            stream.createRawInputStream().use { input ->
+                val buffer = ByteArray(1 shl 16)
+                while (true) digest.update(buffer, 0, input.read(buffer).takeIf { it >= 0 } ?: break)
+            }
+            val out = StringBuilder(hex(digest.digest()))
+            val dictionary = COSDictionary().apply { for ((key, value) in stream.entrySet()) if (key != COSName.LENGTH) setItem(key, value) }
+            val key = if (describe(dictionary, out, IdentityHashMap()) == null) "#${unique++}" else out.toString()
+            keys[stream] = key
+            return key
+        }
+
+        /**
+         * A key for everything [font] holds, its streams by [keyOf]; null when it leads to more than a
+         * font holds (a Type 3 font's resources may lead to the whole document).
+         */
+        private fun fontKey(font: COSDictionary): String? {
+            val out = StringBuilder()
+            return if (describe(font, out, IdentityHashMap()) == null) null else out.toString()
+        }
+
+        /** Writes [item], and what it holds, into [out]; null when that is more than [MAX_KEYED] objects. */
+        private fun describe(item: COSBase?, out: StringBuilder, seen: IdentityHashMap<COSBase, Int>): Unit? {
+            when (val value = item?.resolve()) {
+                null, is COSNull -> out.append('n')
+                is COSBoolean -> out.append(if (value.value) 't' else 'f')
+                is COSInteger -> out.append('i').append(value.longValue()).append(';')
+                is COSNumber -> out.append('r').append(value.floatValue().toRawBits()).append(';')
+                is COSName -> out.append('/').append(value.name.length).append(':').append(value.name)
+                is COSString -> out.append('(').append(value.bytes.size).append(':').append(hex(value.bytes))
+                is COSArray, is COSDictionary -> {
+                    seen[value]?.let {
+                        out.append('@').append(it).append(';')
+                        return Unit
+                    }
+                    if (seen.size >= MAX_KEYED) return null
+                    seen[value] = seen.size
+                    when (value) {
+                        is COSArray -> {
+                            out.append('[').append(value.size()).append(';')
+                            for (i in 0 until value.size()) describe(value.get(i), out, seen) ?: return null
+                        }
+                        is COSStream -> out.append('<').append(keyOf(value)).append('>')
+                        is COSDictionary -> {
+                            out.append('{').append(value.size()).append(';')
+                            for (key in value.keySet().sortedBy { it.name }) {
+                                out.append(key.name.length).append(':').append(key.name)
+                                describe(value.getItem(key), out, seen) ?: return null
+                            }
+                        }
+                    }
+                }
+                else -> return null
+            }
+            return Unit
+        }
+
+        companion object {
+            /** For a document cut once (Redact, Reorganize, Merge): nothing kept. */
+            val NONE = Cache(false)
+
+            /** At most this many objects make one font's key. */
+            private const val MAX_KEYED = 4096
+        }
+    }
+
+    /** What is found of a font: which codes give a space, and what PDFBox makes of it as it is. */
+    internal class Facts {
+        var spaces: BitSet? = null
+        var seen: Seen? = null
+        var seenKnown = false
+    }
+
+    /**
+     * What PDFBox makes of a font that cutting it must not change: how wide it takes its space to be
+     * as it copies text out, and the average of its widths when that is 0 (it then goes by that);
+     * and, for a one-byte font, whether it takes it for one of the standard 14 and for a symbolic one,
+     * which the names in its /Differences decide where nothing else does.
+     */
+    internal data class Seen(val space: Float, val average: Float, val standard: Boolean, val symbolic: Boolean)
+
+    /** Up to [most] values and [budget] bytes of them, the oldest going first to make room. */
+    private class Kept<T>(private val most: Int = 64, private val budget: Long = 32L shl 20) {
+        private val entries = LinkedHashMap<String, Pair<T, Long>>()
+        private var held = 0L
+
+        operator fun get(key: String): T? = entries[key]?.first
+
+        /** Keeps [value], of [size] bytes, under [key]; one larger than the whole budget isn't kept. */
+        fun put(key: String, value: T, size: Long) {
+            if (size > budget) return
+            entries.remove(key)?.let { held -= it.second }
+            while (entries.isNotEmpty() && (entries.size >= most || held + size > budget)) {
+                val oldest = entries.keys.first()
+                held -= entries.remove(oldest)!!.second
+            }
+            entries[key] = value to size
+            held += size
         }
     }
 
     /** What [forget]'s check threw, to be thrown again as it was. */
     private class Stopped(override val cause: Exception) : RuntimeException(cause)
 
-    private fun forgetIn(doc: PDDocument, staying: Collection<PDPage>, going: Collection<PDPage>, everyFont: Boolean, check: () -> Unit) {
+    /**
+     * The codes a font forgets: those in [set] up to its last code, [last]; past it (codes no page
+     * shows with it), all of them when what the pages that go show with it isn't known ([beyond]).
+     */
+    private class Dropped(val set: BitSet, private val last: Int, private val beyond: Boolean) : (Int) -> Boolean {
+        override fun invoke(code: Int): Boolean = if (code <= last) code >= 0 && set[code] else beyond
+    }
+
+    private fun forgetIn(doc: PDDocument, staying: Collection<PDPage>, going: Collection<PDPage>, everyFont: Boolean, cache: Cache, check: () -> Unit) {
         val stays = identitySet<COSDictionary>().apply { staying.mapTo(this) { it.cosObject } }
         val goes = identitySet<COSDictionary>().apply { going.forEach { if (it.cosObject !in stays) add(it.cosObject) } }
 
@@ -164,23 +348,35 @@ internal object FontCleanup {
             // The codes to forget: those the pages that go show and none that stays does, or, when
             // what the pages that go show isn't known, every code no page that stays shows. Never
             // those that give a space: a page that stays copies out with spaces as wide as they say.
-            val spaces = spaceCodes(font, size)
-            val dropped: (Int) -> Boolean =
-                if (codes.all) { code -> code >= 0 && !kept.set[code] && !spaces[code] } else { code -> code >= 0 && codes.set[code] && !kept.set[code] && !spaces[code] }
-            if (!codes.all && codes.set.codes().none(dropped)) continue
-            forgetCodes(doc, font, kept.set, spaces, dropped, usersOnce)
+            val facts = cache.facts(font)
+            val spaces = facts.spaces ?: spaceCodes(font, size, cache).also { facts.spaces = it }
+            val last = if (size == 1) 0xFF else 0xFFFF
+            val gone = if (codes.all) BitSet().apply { set(0, last + 1) } else codes.set.clone() as BitSet
+            gone.andNot(kept.set)
+            gone.andNot(spaces)
+            val dropped = Dropped(gone, last, codes.all)
+            if (gone.isEmpty) continue
+            if (!facts.seenKnown) {
+                facts.seen = seen(font)
+                facts.seenKnown = true
+            }
+            // A font PDFBox can't read stays whole: whether its space would stay as wide isn't known.
+            val before = facts.seen ?: continue
+            forgetCodes(doc, font, before, kept.set, spaces, dropped, usersOnce, cache)
         }
     }
 
     /**
-     * Makes [font] forget the codes [dropped] says to. PDFBox copies text out with a space where a
-     * gap is wider than a part of the font's space, and a font without a space of its own has the
-     * average of its widths taken for one: if the space isn't as wide as before once the widths are
-     * cut, they are put back, and if it still isn't, the whole font is.
+     * Makes [font] forget the codes [dropped] says to, and checks that PDFBox makes of it what it
+     * made [before] (see [Seen]). PDFBox copies text out with a space where a gap is wider than a
+     * part of the font's space, and a font without a space of its own has the average of its widths
+     * taken for one. PDFBox takes a font that isn't embedded for one of the standard 14 only while
+     * each name /Differences gives is the one of the encoding beneath, and otherwise draws each glyph
+     * as wide as /Widths says; and a name of no Latin letter makes a font without flags symbolic to
+     * it. So where that changes, the names are put back, and where the space isn't as wide as before,
+     * the widths; if it still isn't the same, the whole font is.
      */
-    private fun forgetCodes(doc: PDDocument, font: COSDictionary, kept: BitSet, spaces: BitSet, dropped: (Int) -> Boolean, users: () -> Map<COSBase, Int>) {
-        // A font PDFBox can't read stays whole: whether its space would stay as wide isn't known.
-        val space = spaceWidth(font) ?: return
+    private fun forgetCodes(doc: PDDocument, font: COSDictionary, before: Seen, kept: BitSet, spaces: BitSet, dropped: Dropped, users: () -> Map<COSBase, Int>, cache: Cache) {
         val descendant = items(font.getDictionaryObject(COSName.DESCENDANT_FONTS)).singleOrNull() as? COSDictionary
         val descriptor = (descendant ?: font).getDictionaryObject(COSName.FONT_DESC) as? COSDictionary
         val asItWas = listOfNotNull(font, descendant, descriptor).filter { it !is COSStream }.map { it to COSDictionary(it) }
@@ -191,38 +387,36 @@ internal object FontCleanup {
             }
         }
         try {
-            if (font.getCOSName(COSName.SUBTYPE) == COSName.TYPE3) pruneCharProcs(doc, font, kept, spaces, dropped) else pruneProgram(doc, font, kept, spaces, dropped, users)
-            pruneToUnicode(doc, font, dropped)
+            if (font.getCOSName(COSName.SUBTYPE) == COSName.TYPE3) pruneCharProcs(doc, font, kept, spaces, dropped) else pruneProgram(doc, font, kept, spaces, dropped, users, cache)
+            pruneToUnicode(doc, font, dropped, cache)
+            val names = font.getItem(COSName.ENCODING)
+            // The lists of widths as they were: the font's own, or its descendant's.
+            val widths = ArrayList<Triple<COSDictionary, COSName, COSBase?>>()
             if (font.getCOSName(COSName.SUBTYPE) != COSName.TYPE0) {
-                val names = font.getItem(COSName.ENCODING)
                 pruneDifferences(font, dropped)
-                // PDFBox takes a font that isn't embedded for one of the standard 14 only while each
-                // name /Differences gives is the one of the encoding beneath, and otherwise draws each
-                // glyph as wide as /Widths says; and a name of no Latin letter makes a font without
-                // flags symbolic to it. Where /.notdef would change either, the names stay as they were.
-                val cut = font.getItem(COSName.ENCODING)
-                if (cut !== names) {
-                    val now = kindOf(font)
-                    font.setItem(COSName.ENCODING, names)
-                    if (now != null && now == kindOf(font)) font.setItem(COSName.ENCODING, cut)
-                }
-                val widths = font.getItem(COSName.WIDTHS)
+                widths += Triple(font, COSName.WIDTHS, font.getItem(COSName.WIDTHS))
                 pruneWidths(font, dropped)
-                if (font.getItem(COSName.WIDTHS) !== widths && spaceWidth(font) != space) font.setItem(COSName.WIDTHS, widths)
             } else if (descendant != null && descendant !is COSStream && users()[descendant] == 1) {
                 // The descendant font lists its glyphs by CID too, which many PDF makers number as
                 // the whole font numbers its glyphs: its glyph map and its widths lose the CIDs dropped.
-                pruneGlyphMap(doc, descendant, dropped)
-                val widths = listOf(COSName.W, COSName.W2).associateWith { descendant.getItem(it) }
+                pruneGlyphMap(doc, descendant, dropped, cache)
+                for (key in listOf(COSName.W, COSName.W2)) widths += Triple(descendant, key, descendant.getItem(key))
                 if (!turnsFixedPitch(descendant, dropped)) {
                     cidMetrics(descendant.getDictionaryObject(COSName.W), 1, dropped)?.let { descendant.setItem(COSName.W, it) }
                 }
                 cidMetrics(descendant.getDictionaryObject(COSName.W2), 3, dropped)?.let { descendant.setItem(COSName.W2, it) }
-                if (widths.any { (key, was) -> descendant.getItem(key) !== was } && spaceWidth(font) != space) {
-                    for ((key, was) in widths) if (was == null) descendant.removeItem(key) else descendant.setItem(key, was)
-                }
             }
-            if (spaceWidth(font) != space) putBack()
+            var now = seen(font)
+            if (font.getItem(COSName.ENCODING) !== names && (now == null || now.standard != before.standard || now.symbolic != before.symbolic)) {
+                font.setItem(COSName.ENCODING, names)
+                now = seen(font)
+            }
+            val cut = widths.filter { (holder, key, was) -> holder.getItem(key) !== was }
+            if (cut.isNotEmpty() && (now == null || now.space != before.space || now.average != before.average)) {
+                for ((holder, key, was) in cut) if (was == null) holder.removeItem(key) else holder.setItem(key, was)
+                now = seen(font)
+            }
+            if (now != before) putBack()
         } catch (e: Throwable) {
             // Cut off halfway (out of memory, a stream that can't be read): the font as it was.
             putBack()
@@ -230,23 +424,12 @@ internal object FontCleanup {
         }
     }
 
-    /**
-     * How wide PDFBox takes [font]'s space to be as it copies text out, and the average of its widths
-     * when that is 0 (it then goes by that); null when PDFBox can't read the font.
-     */
-    private fun spaceWidth(font: COSDictionary): Pair<Float, Float>? = try {
+    /** What PDFBox makes of [font] (see [Seen]); null when it can't read it. */
+    private fun seen(font: COSDictionary): Seen? = try {
         val read = PDFontFactory.createFont(font)
-        read.spaceWidth.let { it to if (it == 0f) read.averageFontWidth else 0f }
-    } catch (_: Exception) {
-        null
-    }
-
-    /**
-     * Whether PDFBox takes a one-byte [font] for one of the standard 14 and for a symbolic one, which
-     * the names in its /Differences decide where nothing else does; null when it can't read it.
-     */
-    private fun kindOf(font: COSDictionary): Pair<Boolean, Boolean>? = try {
-        (PDFontFactory.createFont(font) as? PDSimpleFont)?.let { it.isStandard14 to it.isSymbolic }
+        val space = read.spaceWidth
+        val simple = read as? PDSimpleFont
+        Seen(space, if (space == 0f) read.averageFontWidth else 0f, simple?.isStandard14 == true, simple?.isSymbolic == true)
     } catch (_: Exception) {
         null
     }
@@ -685,15 +868,26 @@ internal object FontCleanup {
      * wider than a part of the font's space, whose width it takes from the code the /ToUnicode map
      * gives a space, and without one from code 32; another viewer may go by the /Differences.
      */
-    private fun spaceCodes(font: COSDictionary, size: Int): BitSet {
+    private fun spaceCodes(font: COSDictionary, size: Int, cache: Cache): BitSet {
         val out = BitSet()
         val last = if (size == 1) 0xFF else 0xFFFF
         (font.getDictionaryObject(COSName.TO_UNICODE) as? COSStream)?.let { map ->
             try {
                 // Read as PDFBox reads it.
-                val cmap = map.createInputStream().use { CMapParser(true).parse(it) }
+                val bytes = cache.bytes(map)
+                val cmap = CMapParser(true).parse(ByteArrayInputStream(bytes))
                 if (cmap.spaceMapping in 0..last) out.set(cmap.spaceMapping)
-                for (code in 0..last) if (cmap.toUnicode(code) == " ") out.set(code)
+                // The codes the map lists (FontForgetting reads the map as it would cut it): no
+                // other gives anything. Every code where it doesn't understand the map, and where a
+                // range lists its letters: PDFBox reads such a list to its end, also past the range.
+                val text = String(bytes, Charsets.ISO_8859_1)
+                val listed = BitSet()
+                if ('[' in text || FontForgetting.withoutCodes(text) { code -> if (code in 0..last) listed.set(code); false } == null) listed.set(0, last + 1)
+                var code = listed.nextSetBit(0)
+                while (code >= 0) {
+                    if (cmap.toUnicode(code) == " ") out.set(code)
+                    code = listed.nextSetBit(code + 1)
+                }
             } catch (_: Exception) {
                 // A map PDFBox can't read: it goes by code 32.
             }
@@ -712,15 +906,15 @@ internal object FontCleanup {
      * takes an empty map for none, and makes one of its own from the font's encoding instead, also
      * for the codes the pages that stay show (which the map didn't list).
      */
-    private fun pruneToUnicode(doc: PDDocument, font: COSDictionary, dropped: (Int) -> Boolean) {
+    private fun pruneToUnicode(doc: PDDocument, font: COSDictionary, dropped: Dropped, cache: Cache) {
         val map = font.getDictionaryObject(COSName.TO_UNICODE) as? COSStream ?: return
         val cut = try {
-            FontForgetting.withoutCodes(String(bytesOf(map), Charsets.ISO_8859_1), dropped)
+            FontForgetting.withoutCodes(String(cache.bytes(map), Charsets.ISO_8859_1), dropped)
         } catch (_: Exception) {
             null
         }
         if (cut?.changed != true || !AN_ENTRY.containsMatchIn(cut.text)) return
-        font.setItem(COSName.TO_UNICODE, flateStream(doc, cut.text.toByteArray(Charsets.ISO_8859_1)))
+        font.setItem(COSName.TO_UNICODE, cache.stream(doc, cut.text.toByteArray(Charsets.ISO_8859_1)))
     }
 
     /**
@@ -749,9 +943,10 @@ internal object FontCleanup {
      * code without one, 1000 without it). A CID listed again takes the width given last, as viewers
      * read it. False where /W isn't as the format has it ([cidMetrics] leaves that whole anyway).
      */
-    private fun turnsFixedPitch(descendant: COSDictionary, dropped: (Int) -> Boolean): Boolean {
+    private fun turnsFixedPitch(descendant: COSDictionary, dropped: Dropped): Boolean {
         val list = descendant.getDictionaryObject(COSName.W) as? COSArray ?: return false
-        val widths = HashMap<Int, Float>()
+        // Each CID's width; NaN where none is given, which counts as none.
+        val widths = FloatArray(0x10000) { Float.NaN }
         var i = 0
         while (i < list.size()) {
             val first = integer(list.getObject(i)) ?: return false
@@ -765,12 +960,22 @@ internal object FontCleanup {
                 val last = integer(next) ?: return false
                 if (last < first || last > 0xFFFF || i + 2 >= list.size()) return false
                 val width = list.getObject(i + 2) as? COSNumber ?: return false
-                for (cid in first..last) widths[cid] = width.floatValue()
+                widths.fill(width.floatValue(), first, last + 1)
                 i += 3
             }
         }
         val missing = (descendant.getDictionaryObject(COSName.DW) as? COSNumber)?.let { ceil(it.floatValue()) } ?: 1000f
-        return fixedPitch(widths.filterKeys { !dropped(it) }.values, missing) && !fixedPitch(widths.values, missing)
+        // As fixedPitch, of the CIDs that stay (or of all).
+        fun fixed(staying: Boolean): Boolean {
+            var one = missing
+            for (cid in widths.indices) {
+                val width = widths[cid]
+                if (width == 0f || width.isNaN() || staying && dropped(cid)) continue
+                if (one == 0f) one = width else if (one != width) return false
+            }
+            return true
+        }
+        return fixed(staying = true) && !fixed(staying = false)
     }
 
     /**
@@ -795,7 +1000,7 @@ internal object FontCleanup {
      * their order, which says which counts where two give one CID; one that loses a CID in its
      * middle becomes two. No page that stays shows a CID dropped, so the width it then has is none's.
      */
-    private fun cidMetrics(value: COSBase?, per: Int, dropped: (Int) -> Boolean): COSArray? {
+    private fun cidMetrics(value: COSBase?, per: Int, dropped: Dropped): COSArray? {
         val list = value as? COSArray ?: return null
         val out = COSArray()
         var changed = false
@@ -893,30 +1098,45 @@ internal object FontCleanup {
 
     // ---- Glyphs ----
 
+    /** Which glyph each code leads to: itself ([byCode] null), or its entry in [byCode], and 0 past its end. */
+    private class Glyphs(private val byCode: IntArray?) {
+        /** The glyphs the codes in [codes] lead to. */
+        fun of(codes: BitSet): BitSet {
+            if (byCode == null) return codes.clone() as BitSet
+            val out = BitSet()
+            var code = codes.nextSetBit(0)
+            while (code in byCode.indices) {
+                out.set(byCode[code])
+                code = codes.nextSetBit(code + 1)
+            }
+            if (code >= 0) out.set(0)
+            return out
+        }
+    }
+
     /** The glyph each code of a one-byte TrueType font leads to, where that is beyond doubt; else null. */
-    private fun simpleGlyphs(font: COSDictionary, descriptor: COSDictionary, program: ByteArray): ((Int) -> Int)? {
+    private fun simpleGlyphs(font: COSDictionary, descriptor: COSDictionary, program: ByteArray): Glyphs? {
         // Only a font that says it has its own, symbolic encoding, and names none: its codes are then
         // looked up in the program's own (1, 0) table, and with no other table there is no other way.
         if (font.containsKey(COSName.ENCODING)) return null
         val flags = integer(descriptor.getDictionaryObject(COSName.FLAGS)) ?: return null
         if (flags and 4 == 0 || flags and 32 != 0) return null
-        val glyphs = FontForgetting.symbolicGlyphs(program) ?: return null
-        return { code -> glyphs.getOrElse(code) { 0 } }
+        return Glyphs(FontForgetting.symbolicGlyphs(program) ?: return null)
     }
 
     /** The glyph each code of a composite TrueType font leads to, where that is beyond doubt; else null. */
-    private fun compositeGlyphs(descendant: COSDictionary): ((Int) -> Int)? {
+    private fun compositeGlyphs(descendant: COSDictionary, cache: Cache): Glyphs? {
         // Each code its CID (see codeBytes), and each CID its glyph: by itself, or by the font's own table.
         if (descendant.getCOSName(COSName.SUBTYPE) != COSName.CID_FONT_TYPE2) return null
         val map = descendant.getDictionaryObject(COSName.CID_TO_GID_MAP)
-        if (map == null || map == COSName.IDENTITY) return { code -> code }
+        if (map == null || map == COSName.IDENTITY) return Glyphs(null)
         if (map !is COSStream) return null
         val table = try {
-            bytesOf(map)
+            cache.bytes(map)
         } catch (_: Exception) {
             return null
         }
-        return { code -> if (2 * code + 1 < table.size) ((table[2 * code].toInt() and 0xFF) shl 8) or (table[2 * code + 1].toInt() and 0xFF) else 0 }
+        return Glyphs(IntArray(table.size / 2) { ((table[2 * it].toInt() and 0xFF) shl 8) or (table[2 * it + 1].toInt() and 0xFF) })
     }
 
     /**
@@ -926,7 +1146,7 @@ internal object FontCleanup {
      * TrueType font with its own encoding and a single (1, 0) table, as LibreOffice and ReportLab make
      * them. Every other kind of font program is left as it is, as is one two fonts share.
      */
-    private fun pruneProgram(doc: PDDocument, font: COSDictionary, kept: BitSet, spaces: BitSet, dropped: (Int) -> Boolean, users: () -> Map<COSBase, Int>) {
+    private fun pruneProgram(doc: PDDocument, font: COSDictionary, kept: BitSet, spaces: BitSet, dropped: Dropped, users: () -> Map<COSBase, Int>, cache: Cache) {
         val composite = font.getCOSName(COSName.SUBTYPE) == COSName.TYPE0
         var holder = font
         if (composite) {
@@ -941,40 +1161,47 @@ internal object FontCleanup {
         val file = descriptor.getDictionaryObject(COSName.FONT_FILE2) as? COSStream ?: return
         if (users()[descriptor] != 1 || users()[file] != 1) return
         val program = try {
-            bytesOf(file)
+            cache.bytes(file)
         } catch (_: Exception) {
             return
         }
-        val glyphOf = (if (composite) compositeGlyphs(holder) else simpleGlyphs(font, descriptor, program)) ?: return
-        val needed = kept.codes().mapTo(HashSet(), glyphOf)
-        spaces.codes().mapTo(needed, glyphOf)
-        val blanked = HashSet<Int>()
-        for (code in 0..(if (composite) 0xFFFF else 0xFF)) if (dropped(code)) blanked += glyphOf(code)
-        val result = FontForgetting.blankGlyphs(program, needed, { it in blanked }, names = composite) ?: return
+        val glyphs = (if (composite) compositeGlyphs(holder, cache) else simpleGlyphs(font, descriptor, program)) ?: return
+        val needed = glyphs.of(kept).apply { or(glyphs.of(spaces)) }
+        // The codes dropped are those up to the font's last code (see Dropped).
+        val blanked = glyphs.of(dropped.set)
+        val result = FontForgetting.blankGlyphs(program, needed.codes().toList(), { blanked[it] }, names = composite) ?: return
         if (result === program) return
-        descriptor.setItem(COSName.FONT_FILE2, flateStream(doc, result).apply { setInt(COSName.LENGTH1, result.size) })
+        descriptor.setItem(COSName.FONT_FILE2, cache.stream(doc, result).apply { setInt(COSName.LENGTH1, result.size) })
     }
 
     /**
      * Leads the CIDs [dropped] says to drop to no glyph in a composite font's /CIDToGIDMap (in a new
      * stream: the old one may be another font's too). No page that stays shows them.
      */
-    private fun pruneGlyphMap(doc: PDDocument, descendant: COSDictionary, dropped: (Int) -> Boolean) {
+    private fun pruneGlyphMap(doc: PDDocument, descendant: COSDictionary, dropped: Dropped, cache: Cache) {
         val map = descendant.getDictionaryObject(COSName.CID_TO_GID_MAP) as? COSStream ?: return
         val table = try {
-            bytesOf(map)
+            cache.bytes(map).copyOf()
         } catch (_: Exception) {
             return
         }
+        val cids = table.size / 2
         var changed = false
-        for (cid in 0 until table.size / 2) {
-            if (dropped(cid) && (table[2 * cid].toInt() or table[2 * cid + 1].toInt()) != 0) {
+        fun clear(cid: Int) {
+            if ((table[2 * cid].toInt() or table[2 * cid + 1].toInt()) != 0) {
                 table[2 * cid] = 0
                 table[2 * cid + 1] = 0
                 changed = true
             }
         }
-        if (changed) descendant.setItem(COSName.CID_TO_GID_MAP, flateStream(doc, table))
+        var cid = dropped.set.nextSetBit(0)
+        while (cid in 0 until cids) {
+            clear(cid)
+            cid = dropped.set.nextSetBit(cid + 1)
+        }
+        // A table longer than two bytes for each code: the CIDs past the last code.
+        for (past in 0x10000 until cids) if (dropped(past)) clear(past)
+        if (changed) descendant.setItem(COSName.CID_TO_GID_MAP, cache.stream(doc, table))
     }
 
     /** Empties the drawings of a Type 3 font's glyphs that only dropped codes lead to (in a new /CharProcs). */
@@ -1006,7 +1233,40 @@ internal object FontCleanup {
     /** The codes in this set, in order. */
     private fun BitSet.codes(): Sequence<Int> = generateSequence(nextSetBit(0).takeIf { it >= 0 }) { nextSetBit(it + 1).takeIf { next -> next >= 0 } }
 
-    private fun bytesOf(stream: COSStream): ByteArray = stream.createInputStream().use { it.readBytes() }
+    /**
+     * A stream's bytes decoded. A font program says how long it is (/Length1), which the bytes are
+     * read into at once rather than into one buffer after another twice as long (a program of 20 MB
+     * took 80 MB to read).
+     */
+    private fun bytesOf(stream: COSStream): ByteArray = stream.createInputStream().use { input ->
+        // Not believed where it is far more than the bytes as written could hold.
+        val said = integer(stream.getDictionaryObject(COSName.LENGTH1))?.takeIf { it in 1..(64 shl 20) && it <= 16L * stream.length } ?: return@use input.readBytes()
+        var bytes = ByteArray(said)
+        var size = 0
+        while (true) {
+            if (size == bytes.size) {
+                val more = input.read()
+                if (more < 0) break
+                bytes = bytes.copyOf(2 * bytes.size)
+                bytes[size++] = more.toByte()
+            }
+            val read = input.read(bytes, size, bytes.size - size)
+            if (read < 0) break
+            size += read
+        }
+        if (size == bytes.size) bytes else bytes.copyOf(size)
+    }
+
+    private fun hex(bytes: ByteArray): String {
+        val out = CharArray(2 * bytes.size)
+        for (i in bytes.indices) {
+            out[2 * i] = HEX_DIGITS[(bytes[i].toInt() shr 4) and 0xF]
+            out[2 * i + 1] = HEX_DIGITS[bytes[i].toInt() and 0xF]
+        }
+        return String(out)
+    }
+
+    private const val HEX_DIGITS = "0123456789abcdef"
 
     private fun flateStream(doc: PDDocument, bytes: ByteArray): COSStream =
         doc.document.createCOSStream().apply { createOutputStream(COSName.FLATE_DECODE).use { it.write(bytes) } }

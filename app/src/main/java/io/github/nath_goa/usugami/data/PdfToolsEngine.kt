@@ -288,8 +288,10 @@ class PdfToolsEngine(private val context: Context) {
                 val readings = sourcePages.map { page -> lazy { XObjectCleanup.namedBy(page) } }
                 val pageLists = Collections.newSetFromMap(IdentityHashMap<COSDictionary, Boolean>())
                 sourcePages.mapNotNullTo(pageLists) { it.resources?.cosObject }
-                // Where a part is written first, to be read again (see below).
+                // Where a part is written first, to be read again (see below); and what its fonts'
+                // bytes are found to hold, for the next parts, which hold the same fonts.
                 val first = File(outputDir, "part.tmp")
+                val fonts = FontCleanup.Cache()
                 return groups.mapIndexed { index, pages ->
                     check()
                     require(pages.all { it in sourcePages.indices })
@@ -334,7 +336,7 @@ class PdfToolsEngine(private val context: Context) {
                     // need whole. Read again from the file, they are its own (see FontCleanup.forget).
                     try {
                         load(first, "").use { own ->
-                            FontCleanup.forget(own, own.pages.toList(), emptyList(), everyFont = true, check = check)
+                            FontCleanup.forget(own, own.pages.toList(), emptyList(), everyFont = true, cache = fonts, check = check)
                             own.save(target)
                         }
                     } finally {
