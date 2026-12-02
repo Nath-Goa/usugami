@@ -25,7 +25,6 @@ object ContentTokens {
     private val WHITE = BooleanArray(256).also { for (c in intArrayOf(0, 9, 10, 12, 13, 32)) it[c] = true }
     private val DELIM = BooleanArray(256).also { for (c in "()<>[]{}/%") it[c.code] = true }
     private val NUMERIC = BooleanArray(256).also { for (c in "+-.0123456789") it[c.code] = true }
-    private val NUMBER = Regex("^-?(\\d+(\\.\\d*)?|\\.\\d+)")
 
     /** The most operands kept for one operator; more are damage, which the operator's check then finds. */
     private const val MAX_OPERANDS = 10_000
@@ -64,16 +63,25 @@ object ContentTokens {
                     i += 2
                 }
                 c == '<'.code -> {
-                    var j = i + 1
-                    val hex = StringBuilder()
-                    while (j < n && at(j) != '>'.code) {
-                        val d = at(j).toChar()
-                        if (d in '0'..'9' || d in 'a'..'f' || d in 'A'..'F') hex.append(d)
-                        j++
+                    // Its digits two by two, anything else between them left out; a last digit alone as if a 0 followed.
+                    var end = i + 1
+                    while (end < n && at(end) != '>'.code) end++
+                    val out = ByteArray((end - i) / 2 + 1)
+                    var size = 0
+                    var high = -1
+                    for (j in i + 1 until end) {
+                        val digit = hexDigit(at(j))
+                        if (digit < 0) continue
+                        if (high < 0) {
+                            high = digit
+                        } else {
+                            out[size++] = ((high shl 4) or digit).toByte()
+                            high = -1
+                        }
                     }
-                    if (hex.length % 2 == 1) hex.append('0')
-                    push(Str(ByteArray(hex.length / 2) { k -> hex.substring(2 * k, 2 * k + 2).toInt(16).toByte() }))
-                    i = j + 1
+                    if (high >= 0) out[size++] = (high shl 4).toByte()
+                    push(Str(out.copyOf(size)))
+                    i = end + 1
                 }
                 c == '>'.code -> {
                     if (i + 1 < n && at(i + 1) == '>'.code && stack.isNotEmpty() && stack.last().dict) {
@@ -101,7 +109,7 @@ object ContentTokens {
                 NUMERIC[c] -> {
                     var j = i
                     while (j < n && NUMERIC[at(j)]) j++
-                    push(number(String(bytes, i, j - i, Charsets.ISO_8859_1)))
+                    push(number(bytes, i, j))
                     i = j
                 }
                 // A stray ), { or }.
@@ -134,11 +142,39 @@ object ContentTokens {
         return ops
     }
 
-    /** A number as the web app reads it: signs in front run together, the longest number from the start, else 0. */
-    private fun number(text: String): Double {
-        val signs = text.takeWhile { it == '+' || it == '-' }
-        val rest = (if ('-' in signs) "-" else "") + text.substring(signs.length)
-        return NUMBER.find(rest)?.value?.toDoubleOrNull()?.takeIf { it.isFinite() } ?: 0.0
+    /**
+     * The number of [bytes] from [from] to [to] as the web app reads it: signs in front run together
+     * (negative with any minus), then the longest number from there (digits, a point and digits),
+     * else 0.
+     */
+    private fun number(bytes: ByteArray, from: Int, to: Int): Double {
+        fun digit(i: Int) = i < to && bytes[i] in '0'.code.toByte()..'9'.code.toByte()
+        var i = from
+        var negative = false
+        while (i < to && (bytes[i] == '+'.code.toByte() || bytes[i] == '-'.code.toByte())) {
+            if (bytes[i] == '-'.code.toByte()) negative = true
+            i++
+        }
+        val start = i
+        while (digit(i)) i++
+        var end = i
+        if (i < to && bytes[i] == '.'.code.toByte()) {
+            var k = i + 1
+            while (digit(k)) k++
+            // A point after digits takes the digits after it, if any; a point first needs one.
+            if (end > start || k > i + 1) end = k
+        }
+        if (end == start) return 0.0
+        val value = java.lang.Double.parseDouble(String(bytes, start, end - start, Charsets.ISO_8859_1))
+        if (!value.isFinite()) return 0.0
+        return if (negative) -value else value
+    }
+
+    private fun hexDigit(c: Int) = when (c) {
+        in '0'.code..'9'.code -> c - '0'.code
+        in 'a'.code..'f'.code -> c - 'a'.code + 10
+        in 'A'.code..'F'.code -> c - 'A'.code + 10
+        else -> -1
     }
 
     /** A name's bytes from [from] to [to], each #xx made the byte it stands for. */

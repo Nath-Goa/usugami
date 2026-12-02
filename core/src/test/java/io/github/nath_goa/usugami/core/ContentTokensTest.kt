@@ -22,6 +22,8 @@ class ContentTokensTest {
             listOf("/F#1 12 Tf", "[<41> -250 <28290A> <0102>] TJ", "/Span <</MCID 0>> BDC", "-5 0 Td", "<4142> Tj"),
             read("/F#231 12 Tf [(A) -250 (\\(\\)\\n) <0102>] TJ % a comment (no string)\n/Span<</MCID 0>>BDC --5 .0 Td <41 42> Tj"),
         )
+        // Signs run together, the longest number from the start, nothing of one 0; a last hex digit alone as if a 0 followed.
+        assertEquals(listOf("-3 5 0 1.2 0 <4140> X"), read("+-3 5. -. 1.2.3 + <4 1x4> X"))
         // An inline image's data is skipped; one that doesn't end has no dictionary, so that it isn't taken for one.
         assertEquals(listOf("q", "<<>> BI", "Q"), read("q BI /W 1 /H 1 ID \u0000ÿ( EI Q"))
         assertEquals(listOf("q", "BI"), read("q BI /W 1 ID \u0000(Tj"))
