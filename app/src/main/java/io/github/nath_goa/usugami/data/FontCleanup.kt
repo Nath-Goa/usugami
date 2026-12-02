@@ -82,6 +82,8 @@ internal object FontCleanup {
             // Something of the document that can't be read: the fonts not yet done stay as they are.
         } catch (_: OutOfMemoryError) {
             // A font program or a list too big to hold twice: the same.
+        } catch (_: StackOverflowError) {
+            // A map nested deeper than PDFBox reads (it calls itself for an array in an array): the same.
         }
     }
 

@@ -511,6 +511,24 @@ class FontCleanupDeviceTest {
     }
 
     /**
+     * A map nested deeper than PDFBox reads (it reads an array in an array by calling itself), in a
+     * font both pages show: the font stays whole, and nothing fails.
+     */
+    @Test fun aMapNestedTooDeepLeavesTheFontWhole() {
+        val source = File(dir, "deep-map.pdf")
+        PDDocument().use { doc ->
+            val font = helvetica().apply { setItem(COSName.TO_UNICODE, stream(doc, "/CIDInit /ProcSet findresource begin\n" + "[".repeat(300_000))) }
+            val resources = dict("Font" to dict("F1" to font))
+            page(doc, resources, "BT /F1 12 Tf 72 700 Td (Secret) Tj ET")
+            page(doc, resources, "BT /F1 12 Tf 72 700 Td (Kept) Tj ET")
+            doc.save(source)
+        }
+        val map = PDDocument.load(source).use { doc -> map(fontsOf(doc).single())!! }
+        val result = forget(source, "deep-map-forgotten.pdf", going = setOf(0))
+        PDDocument.load(result).use { doc -> assertArrayEquals("The map stays whole", map, map(fontsOf(doc).single())) }
+    }
+
+    /**
      * A text field on the page that stays, its look drawn with a font named in the look's own
      * resources (as pdf-lib makes one), not in the form's: a viewer draws the field again with it,
      * once a value is typed, and pdf.js looks for it there. That font stays whole, though only page
