@@ -1356,4 +1356,47 @@ class PageToolsDeviceTest {
         assertTrue("The article with a bead on page 1 stays", everything.contains("ARTICLE ON ONE AND TWO AUTHOR"))
         PDDocument.load(result).use { doc -> assertEquals(1, doc.documentCatalog.cosObject.getCOSArray(COSName.THREADS).size()) }
     }
+
+    /**
+     * A bookmark that leads nowhere itself and only holds others (a heading) stayed, with its title,
+     * when every bookmark under it went with a removed page. One that does something itself stays.
+     */
+    @Test fun aHeadingLeftWithoutBookmarksGoes() {
+        val file = made("headings.pdf")
+        PDDocument().use { doc ->
+            val pages = listOf("PAGE ONE", "PAGE TWO").map { page(doc, it) }
+            fun to(page: PDPage) = array(page.cosObject, name("Fit"))
+            val root = dict("Type" to name("Outlines"))
+            val intro = dict("Title" to COSString("Introduction"), "Parent" to root, "Dest" to to(pages[0]))
+            // A heading over a heading over a bookmark to page 2: both headings are left with nothing.
+            val heading = dict("Title" to COSString("SALARIES"), "Parent" to root, "Prev" to intro, "Count" to COSInteger.get(2))
+            val inner = dict("Title" to COSString("BOARD"), "Parent" to heading, "Count" to COSInteger.ONE)
+            val chair = dict("Title" to COSString("CHAIR"), "Parent" to inner, "Dest" to to(pages[1]))
+            // A heading that does something itself stays, though what it held went.
+            val links = dict("Title" to COSString("Links"), "Parent" to root, "Prev" to heading, "Count" to COSInteger.ONE, "A" to dict("S" to COSName.URI, "URI" to COSString("https://example.org/")))
+            val web = dict("Title" to COSString("TO PAGE TWO"), "Parent" to links, "Dest" to to(pages[1]))
+            intro.setItem(COSName.NEXT, heading)
+            heading.setItem(COSName.NEXT, links)
+            for ((parent, kid) in listOf(heading to inner, inner to chair, links to web)) {
+                parent.setItem(COSName.FIRST, kid)
+                parent.setItem(COSName.LAST, kid)
+            }
+            root.setItem(COSName.FIRST, intro)
+            root.setItem(COSName.LAST, links)
+            root.setInt(COSName.COUNT, 6)
+            doc.documentCatalog.cosObject.setItem(COSName.OUTLINES, root)
+            doc.save(file)
+        }
+        val source = import(file)
+        val result = engine.reorganize(source, emptyList(), pagesOf(source, 0), "headings").file
+        PDDocument.load(result).use { doc ->
+            val outline = doc.documentCatalog.documentOutline
+            val items = outline.children().toList()
+            assertEquals("The headings that held only page 2's bookmarks go", listOf("Introduction", "Links"), items.map { it.title })
+            assertTrue(items[1].children().none())
+            assertEquals(2, outline.cosObject.getInt(COSName.COUNT))
+        }
+        val everything = everythingIn(result)
+        for (gone in listOf("SALARIES", "BOARD", "CHAIR", "TO PAGE TWO")) assertFalse("\"$gone\" is still in the file", everything.contains(gone))
+    }
 }

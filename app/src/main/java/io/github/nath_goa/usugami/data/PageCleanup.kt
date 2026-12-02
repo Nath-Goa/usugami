@@ -386,8 +386,9 @@ internal object PageCleanup {
     }
 
     /**
-     * Bookmarks that lead only to removed pages go; their /Count is then put right. Each bookmark is
-     * read once: in a damaged outline, the bookmarks under one can lead back to those above it.
+     * Bookmarks that lead only to removed pages go, and so do headings (bookmarks that do nothing
+     * themselves) left without any; their /Count is then put right. Each bookmark is read once: in
+     * a damaged outline, the bookmarks under one can lead back to those above it.
      */
     private fun pruneOutline(doc: PDDocument, gone: Set<COSDictionary>, check: () -> Unit) {
         val root = doc.documentCatalog.cosObject.getDictionaryObject(COSName.OUTLINES) as? COSDictionary ?: return
@@ -401,6 +402,7 @@ internal object PageCleanup {
         while (item != null && seen.add(item)) {
             check()
             val next = item.getDictionaryObject(COSName.NEXT) as? COSDictionary
+            val heldSome = item.getDictionaryObject(COSName.FIRST) is COSDictionary
             pruneBookmarks(doc, item, gone, seen, check, depth + 1)
             val target = try {
                 PDOutlineItem(item).findDestinationPage(doc)?.cosObject
@@ -409,7 +411,11 @@ internal object PageCleanup {
             } catch (_: RuntimeException) {
                 null
             }
-            if (target != null && target in gone && item.getDictionaryObject(COSName.FIRST) == null) unlink(parent, item)
+            val holdsNone = item.getDictionaryObject(COSName.FIRST) == null
+            // A heading that leads nowhere itself and only held bookmarks, all gone now, names what
+            // the removed pages were about: it goes with them.
+            val emptied = heldSome && holdsNone && listOf(COSName.DEST, COSName.A, COSName.SE).none(item::containsKey)
+            if (holdsNone && ((target != null && target in gone) || emptied)) unlink(parent, item)
             item = next
         }
     }
