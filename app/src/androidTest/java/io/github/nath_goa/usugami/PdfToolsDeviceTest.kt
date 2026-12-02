@@ -316,6 +316,41 @@ class PdfToolsDeviceTest {
     }
 
     /**
+     * A picture in a layer that starts off (its own /OC) stays off once Compress replaces it with a
+     * smaller one: the new picture had none of the old one's dictionary, and showed.
+     */
+    @Test fun aPictureSwitchedOffByItsLayerStaysOff() {
+        val random = java.util.Random(4)
+        val bitmap = Bitmap.createBitmap(IntArray(1200 * 1600) { Color.BLACK or random.nextInt(0x1000000) }, 1200, 1600, Bitmap.Config.ARGB_8888).apply { setHasAlpha(false) }
+        val file = File(context.cacheDir, "layer.pdf")
+        PDDocument().use { doc ->
+            val page = PDPage(PDRectangle.A4).also(doc::addPage)
+            val layer = COSDictionary().apply {
+                setItem(COSName.TYPE, COSName.OCG)
+                setString(COSName.NAME, "Hidden")
+            }
+            val image = JPEGFactory.createFromImage(doc, bitmap, 0.95f)
+            image.cosObject.setItem(COSName.OC, layer)
+            PDPageContentStream(doc, page).use { it.drawImage(image, 0f, 0f, PDRectangle.A4.width, PDRectangle.A4.height) }
+            doc.documentCatalog.cosObject.setItem(COSName.OCPROPERTIES, COSDictionary().apply {
+                setItem(COSName.OCGS, COSArray().apply { add(layer) })
+                setItem(COSName.D, COSDictionary().apply { setItem(COSName.OFF, COSArray().apply { add(layer) }) })
+            })
+            doc.save(file)
+        }
+        bitmap.recycle()
+        val compressed = engine.compress(engine.import(Uri.fromFile(file), 1015), PdfCompression.EXTREME, "layer").file
+        PDDocument.load(compressed).use { doc ->
+            val image = imagesOn(doc.getPage(0)).single().image
+            assertTrue("The picture was replaced: ${image.height} pixels high", image.height <= 1169)
+            val layer = image.cosObject.getDictionaryObject(COSName.OC) as? COSDictionary
+            assertEquals("It is still in its layer", "Hidden", layer?.getString(COSName.NAME))
+            val off = doc.documentCatalog.cosObject.getCOSDictionary(COSName.OCPROPERTIES).getCOSDictionary(COSName.D).getCOSArray(COSName.OFF)
+            assertSame("which starts off", layer, off.getObject(0))
+        }
+    }
+
+    /**
      * A PDF with a few bytes before "%PDF-", as some web servers send them (a byte order mark, a
      * line break), opens, as it does in viewers. A file that starts otherwise isn't a PDF.
      */

@@ -1136,6 +1136,7 @@ class PdfToolsEngine(private val context: Context) {
                             if (gray == null) {
                                 val replacement = JPEGFactory.createFromImage(doc, bitmap, level.quality)
                                 if ((replacement.cosObject as COSStream).length < originalLength) {
+                                    keepDictionary(obj, replacement)
                                     done[stream] = replacement
                                     resources.put(name, replacement)
                                 }
@@ -1147,12 +1148,7 @@ class PdfToolsEngine(private val context: Context) {
                                 val inColor = !isGrayPicture(obj)
                                 val replacement = gray.jpeg(bitmap, level.quality)
                                 if ((replacement.cosObject as COSStream).length < originalLength || (inColor && obj.suffix == "jpg")) {
-                                    // Beyond its pixels the picture's dictionary stays: its layer (/OC, so a picture
-                                    // hidden by default stays hidden), /Interpolate, /Intent, its place in the tagged
-                                    // structure and its metadata.
-                                    for (key in listOf(COSName.OC, COSName.INTERPOLATE, COSName.INTENT, COSName.STRUCT_PARENT, COSName.METADATA)) {
-                                        obj.cosObject.getItem(key)?.let { replacement.cosObject.setItem(key, it) }
-                                    }
+                                    keepDictionary(obj, replacement)
                                     done[stream] = replacement
                                     resources.put(name, replacement)
                                     if (inColor) gray.turnedGray(replacement.cosObject)
@@ -1170,6 +1166,17 @@ class PdfToolsEngine(private val context: Context) {
                     }
                 }
             }
+        }
+    }
+
+    /**
+     * Gives [replacement], the smaller picture Compress puts in [original]'s place, what of
+     * [original]'s dictionary goes beyond its pixels: its layer (/OC, so a picture hidden by default
+     * stays hidden), /Interpolate, /Intent, its place in the tagged structure and its metadata.
+     */
+    private fun keepDictionary(original: PDImageXObject, replacement: PDImageXObject) {
+        for (key in listOf(COSName.OC, COSName.INTERPOLATE, COSName.INTENT, COSName.STRUCT_PARENT, COSName.METADATA)) {
+            original.cosObject.getItem(key)?.let { replacement.cosObject.setItem(key, it) }
         }
     }
 
