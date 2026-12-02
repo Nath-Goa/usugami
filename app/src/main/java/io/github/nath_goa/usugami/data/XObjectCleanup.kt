@@ -227,7 +227,7 @@ internal object XObjectCleanup {
         var reader: PlacedXObjects? = null
         for (item in annotations) {
             val dictionary = item.resolve() as? COSDictionary ?: continue
-            val held = identitySet<COSBase>().also { collect(dictionary.getDictionaryObject(COSName.AP), it) }
+            val held = identitySet<COSBase>().also { for (look in appearancesOf(dictionary)) collect(look, it) }
             held.retainAll(xobjects)
             if (held.isEmpty()) continue
             val shown = try {
@@ -321,34 +321,74 @@ internal object XObjectCleanup {
                 collect(page.resources?.cosObject, into)
             }
         }
+        // Each look by itself: a state of a check box can be named /P, which isn't a link up there.
         page.cosObject.getCOSArray(COSName.ANNOTS)?.forEach { annotation ->
-            collect((annotation.resolve() as? COSDictionary)?.getDictionaryObject(COSName.AP), into)
+            (annotation.resolve() as? COSDictionary)?.let { for (look in looksOf(it)) collect(look, into) }
         }
     }
 
-    /** Adds to [into] every image, form and (tiling) pattern stream reachable from [start], not following links up to pages. */
+    /** The streams [annotation] is drawn with: its appearances, in every state (see [appearancesOf]), and a button's icons. */
+    private fun looksOf(annotation: COSDictionary): List<COSStream> {
+        val icons = annotation.getDictionaryObject(COSName.MK) as? COSDictionary
+        return appearancesOf(annotation) + listOf(COSName.I, COSName.RI, COSName.IX).mapNotNull { icons?.getDictionaryObject(it) as? COSStream }
+    }
+
+    /** [annotation]'s appearances (normal, rollover, down), each in every state it has. */
+    private fun appearancesOf(annotation: COSDictionary): List<COSStream> {
+        val appearances = annotation.getDictionaryObject(COSName.AP) as? COSDictionary ?: return emptyList()
+        val found = ArrayList<COSStream>()
+        for (key in listOf(COSName.N, COSName.R, COSName.D)) {
+            when (val value = appearances.getDictionaryObject(key)) {
+                is COSStream -> found += value
+                is COSDictionary -> for (state in value.keySet()) (value.getDictionaryObject(state) as? COSStream)?.let(found::add)
+            }
+        }
+        return found
+    }
+
+    /**
+     * Adds to [into] every image, form and (tiling) pattern stream reachable from [start], not
+     * following links up to pages (/Parent, /P). In a list of resources those two are names like
+     * any other (a picture named /P): there they are followed.
+     */
     private fun collect(start: COSBase?, into: MutableSet<COSBase>) {
         val seen = identitySet<COSBase>()
-        val pending = ArrayDeque<COSBase>()
-        start?.resolve()?.let(pending::add)
+        // The lists of names read whole, their /P and /Parent too.
+        val whole = identitySet<COSBase>()
+        val pending = ArrayDeque<Pair<COSBase, Boolean>>()
+        start?.resolve()?.let { pending.add(it to false) }
         while (pending.isNotEmpty()) {
-            val item = pending.removeLast()
-            if (!seen.add(item)) continue
+            val (item, names) = pending.removeLast()
+            // Met before as something other than a list of names: only what was passed over then is read.
+            val again = item in seen
+            if (again && (!names || item in whole)) continue
+            seen += item
+            if (names) whole += item
             when (item) {
                 is COSDictionary -> {
-                    if (item is COSStream) {
+                    if (!again && item is COSStream) {
                         val subtype = item.getCOSName(COSName.SUBTYPE)
                         if (subtype == COSName.IMAGE || subtype == COSName.FORM || item.containsKey(COSName.PATTERN_TYPE)) into += item
                     }
                     for ((key, value) in item.entrySet()) {
-                        if (key == COSName.PARENT || key == COSName.P) continue
-                        value.resolve()?.let(pending::add)
+                        val up = key == COSName.PARENT || key == COSName.P
+                        if (if (up) !names else again) continue
+                        value.resolve()?.let { pending.add(it to (key in NAME_LISTS)) }
                     }
                 }
-                is COSArray -> item.forEach { value -> value.resolve()?.let(pending::add) }
+                is COSArray -> if (!again) item.forEach { value -> value.resolve()?.let { pending.add(it to false) } }
             }
         }
     }
+
+    /**
+     * The entries of resources whose keys are names a PDF's maker chose (/Im1, /P, /Parent...), not
+     * keys PDF gives a meaning: those of a list of images and forms, of patterns and so on, and the
+     * glyphs of a Type 3 font.
+     */
+    private val NAME_LISTS = setOf(
+        COSName.XOBJECT, COSName.PATTERN, COSName.EXT_G_STATE, COSName.FONT, COSName.SHADING, COSName.COLORSPACE, COSName.PROPERTIES, COSName.CHAR_PROCS,
+    )
 
     /** Empties an image, form or pattern that only pages which have gone drew: a white pixel, or nothing to draw. */
     private fun empty(stream: COSStream) {

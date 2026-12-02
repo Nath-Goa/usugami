@@ -1061,6 +1061,17 @@ class PageToolsDeviceTest {
             for ((key, value) in entries) setItem(name(key), value)
         }
 
+    /** A 16 by 2 gray picture whose bytes are [marker]. */
+    private fun picture(doc: PDDocument, marker: String): COSStream = stream(
+        doc, marker.padEnd(32, '.'),
+        "Type" to COSName.XOBJECT, "Subtype" to COSName.IMAGE, "Width" to COSInteger.get(16), "Height" to COSInteger.get(2),
+        "BitsPerComponent" to COSInteger.get(8), "ColorSpace" to COSName.DEVICEGRAY,
+    )
+
+    /** A form of [doc] drawing [content] in [box]. */
+    private fun form(doc: PDDocument, content: String, box: COSArray, vararg entries: Pair<String, COSBase>): COSStream =
+        stream(doc, content, "Type" to COSName.XOBJECT, "Subtype" to COSName.FORM, "BBox" to box, *entries)
+
     /** An A4 page of [doc] saying [words] and drawing [content] with [resources] (which name Helvetica /F1), or with those it inherits. */
     private fun page(doc: PDDocument, words: String, content: String = "", resources: COSBase? = dict("Font" to dict("F1" to PDType1Font.HELVETICA.cosObject))): PDPage =
         PDPage(PDRectangle.A4).also { page ->
@@ -1156,5 +1167,32 @@ class PageToolsDeviceTest {
         assertEquals(2, pageTexts(merged).size)
         val everything = everythingIn(merged)
         for (gone in listOf("SECOND ONE", "SECOND TITLE", "SECOND SCRIPT")) assertFalse("\"$gone\" is in the result", everything.contains(gone))
+    }
+
+    /**
+     * /P and /Parent lead up to a page from an annotation or a field. As the name of a picture in a
+     * list of resources, or of a check box's state, they are names like any other: a kept page lost
+     * a picture it draws under such a name when a removed page drew it too.
+     */
+    @Test fun aPictureNamedPIsStillDrawn() {
+        for (named in listOf("P", "Parent")) {
+            val file = made("named_$named.pdf")
+            PDDocument().use { doc ->
+                val logo = picture(doc, "LOGO OF BOTH")
+                val tick = picture(doc, "TICK OF BOTH")
+                val font = dict("F1" to PDType1Font.HELVETICA.cosObject)
+                val first = page(doc, "PAGE ONE", "q 100 0 0 20 100 300 cm /$named Do Q", dict("Font" to font, "XObject" to dict(named to logo)))
+                // A check box whose "on" look is the state named the same, drawing the other picture.
+                val on = form(doc, "q 10 0 0 10 0 0 cm /T Do Q", numbers(0, 0, 10, 10), "Resources" to dict("XObject" to dict("T" to tick)))
+                val box = widget(first, 400, "FT" to COSName.BTN, "T" to COSString("box"), "V" to name(named), "AS" to name(named), "AP" to dict("N" to dict(named to on)))
+                first.cosObject.setItem(COSName.ANNOTS, array(box))
+                page(doc, "PAGE TWO", "q 100 0 0 20 100 300 cm /Logo Do Q q 10 0 0 10 100 400 cm /Tick Do Q", dict("Font" to font, "XObject" to dict("Logo" to logo, "Tick" to tick)))
+                doc.save(file)
+            }
+            val source = import(file)
+            val everything = everythingIn(engine.reorganize(source, emptyList(), pagesOf(source, 0), "named_$named").file)
+            assertTrue("A picture page 1 draws as /$named stays when page 2, which drew it too, goes", everything.contains("LOGO OF BOTH"))
+            assertTrue("and so does the picture of its check box's state /$named", everything.contains("TICK OF BOTH"))
+        }
     }
 }
