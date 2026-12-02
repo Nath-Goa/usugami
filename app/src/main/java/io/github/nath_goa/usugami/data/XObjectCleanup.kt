@@ -304,8 +304,10 @@ internal object XObjectCleanup {
     /**
      * Adds to [into] every image, form and pattern [page] might draw: what its content draws and
      * paints with, and, to be safe, all those reachable from its fonts, shadings and annotation
-     * appearances, which aren't followed in detail. If its content can't be read, everything its
-     * resources list counts. Without [readContent], only its annotations' appearances are looked at.
+     * appearances, which aren't followed in detail; and every name its content, or content drawn
+     * without resources of its own, asks of a list (see [namedBy]). If its content can't be read
+     * with certainty, everything its resources list counts. Without [readContent], only its
+     * annotations' appearances are looked at.
      */
     private fun usedBy(page: PDPage, into: MutableSet<COSBase>, readContent: Boolean) {
         if (readContent) {
@@ -318,6 +320,22 @@ internal object XObjectCleanup {
                     val resources = context as? COSDictionary ?: continue
                     for (key in listOf(COSName.FONT, COSName.SHADING, COSName.PROPERTIES)) {
                         collect(resources.getDictionaryObject(key), into)
+                    }
+                }
+                // And what content without resources of its own takes from the page's list by
+                // name: the glyph of a Type 3 font, an annotation's look, a form asking for a name
+                // its own list lacks. None of that is a Do of the page's content, and a picture a
+                // removed page drew too was emptied under the page that still shows it so.
+                val named = namedBy(page) ?: throw IOException("Content not read with certainty")
+                for ((list, kinds) in named) {
+                    for (kind in NAMED_KINDS) {
+                        val entries = list.getDictionaryObject(kind) as? COSDictionary ?: continue
+                        for (name in kinds[kind].orEmpty()) {
+                            // An image, a form or a pattern cell itself; of a graphics state, its soft mask.
+                            val value = entries.getDictionaryObject(name)
+                            val stream = value as? COSStream ?: ((value as? COSDictionary)?.getDictionaryObject(COSName.SMASK) as? COSDictionary)?.getDictionaryObject(COSName.G)
+                            if (stream is COSStream) into += stream
+                        }
                     }
                 }
             } catch (_: Exception) {

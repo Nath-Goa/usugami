@@ -1460,4 +1460,39 @@ class PageToolsDeviceTest {
         assertEquals("The usual way first", each, shown(engine.merge(listOf(usual, other), null, "usual_first").file))
         assertEquals("The usual way second", each, shown(engine.merge(listOf(other, usual), null, "usual_second").file))
     }
+
+    /**
+     * Content without resources of its own takes the page's: the glyph of a Type 3 font, the look
+     * of an annotation, and (for some viewers) a form that asks for a name its own list lacks. A
+     * picture a kept page shows only that way was emptied when a removed page drew it too.
+     */
+    @Test fun whatAGlyphOrALookTakesFromThePagesListStays() {
+        val file = made("glyph.pdf")
+        val pictures = listOf("GLYPH IMAGE OF BOTH", "NOTE IMAGE OF BOTH", "FORM IMAGE OF BOTH")
+        PDDocument().use { doc ->
+            val glyph = stream(doc, "100 0 d0 q 100 0 0 100 0 0 cm /GlyphImg Do Q")
+            val type3 = dict(
+                "Type" to COSName.FONT, "Subtype" to COSName.TYPE3, "FontBBox" to numbers(0, 0, 100, 100), "FontMatrix" to numbers(0.01f, 0, 0, 0.01f, 0, 0),
+                "CharProcs" to dict("a" to glyph), "Encoding" to dict("Type" to COSName.ENCODING, "Differences" to array(COSInteger.get(97), name("a"))),
+                "FirstChar" to COSInteger.get(97), "LastChar" to COSInteger.get(97), "Widths" to numbers(100),
+            )
+            val font = dict("F1" to PDType1Font.HELVETICA.cosObject)
+            val lenient = form(doc, "q 100 0 0 50 300 600 cm /FormImg Do Q", numbers(0, 0, 600, 850), "Resources" to dict("Font" to font))
+            val (glyphImage, noteImage, formImage) = pictures.map { picture(doc, it) }
+            val shared = COSObject(dict(
+                "Font" to dict("F1" to PDType1Font.HELVETICA.cosObject, "T3" to type3),
+                "XObject" to dict("GlyphImg" to glyphImage, "NoteImg" to noteImage, "FormImg" to formImage, "Lenient" to lenient),
+            ))
+            val first = page(doc, "PAGE ONE", "BT /T3 40 Tf 100 300 Td (a) Tj ET /Lenient Do", shared)
+            val look = form(doc, "q 50 0 0 50 0 0 cm /NoteImg Do Q", numbers(0, 0, 50, 50))
+            first.cosObject.setItem(COSName.ANNOTS, array(dict("Type" to COSName.ANNOT, "Subtype" to name("Stamp"), "Rect" to numbers(100, 100, 150, 150), "F" to COSInteger.get(4), "P" to first.cosObject, "AP" to dict("N" to look))))
+            page(doc, "PAGE TWO", "q 100 0 0 20 100 300 cm /GlyphImg Do Q q 100 0 0 20 100 400 cm /NoteImg Do Q q 100 0 0 20 100 500 cm /FormImg Do Q", shared)
+            doc.save(file)
+        }
+        val source = import(file)
+        val result = engine.reorganize(source, emptyList(), pagesOf(source, 0), "glyph").file
+        val everything = everythingIn(result)
+        for (kept in pictures) assertTrue("Page 2 removed: \"$kept\", which page 1 still shows, is in the file", everything.contains(kept))
+        assertTrue("Page 1 looks as it did", render(result, 0).sameAs(render(source.file, 0)))
+    }
 }
