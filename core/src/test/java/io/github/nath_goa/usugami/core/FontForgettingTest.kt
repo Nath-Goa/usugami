@@ -1,0 +1,320 @@
+package io.github.nath_goa.usugami.core
+
+import org.junit.Assert.assertArrayEquals
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertSame
+import org.junit.Assert.assertTrue
+import org.junit.Assume.assumeTrue
+import org.junit.Test
+import java.io.ByteArrayOutputStream
+import java.io.File
+import kotlin.random.Random
+
+class FontForgettingTest {
+    // ---- /ToUnicode: the web app's vectors ----
+
+    private val head = "/CIDInit /ProcSet findresource begin\n1 begincodespacerange <00> <FF> endcodespacerange\n"
+    private val map = "${head}3 beginbfchar\n<01> <0041>\n<02> <0042>\n<03> <D83DDE00>\nendbfchar\n" +
+        "2 beginbfrange\n<10> <14> <0061>\n<20> <22> [<0031> <0032> <0033>]\nendbfrange\nendcmap"
+
+    private fun cut(text: String, vararg gone: Int) = FontForgetting.withoutCodes(text) { it in gone }
+
+    @Test fun aMapIsCutEntryByEntryAndLeftAloneWhenItIsNotUnderstood() {
+        cut(map, 0x50)!!.let {
+            assertEquals("Nothing to drop: as it was", map, it.text)
+            assertFalse(it.changed)
+        }
+        assertEquals(
+            "Entries dropped, ranges cut in two",
+            "${head}2 beginbfchar\n<01> <0041>\n<03> <D83DDE00>\nendbfchar\n4 beginbfrange\n<10> <11> <0061>\n<13> <14> <0064>\n" +
+                "<20> <20> [<0031>]\n<22> <22> [<0033>]\nendbfrange\nendcmap",
+            cut(map, 0x02, 0x12, 0x21)!!.text,
+        )
+        assertEquals(
+            "A section left empty goes",
+            "${head}\n2 beginbfrange\n<10> <14> <0061>\n<20> <22> [<0031> <0032> <0033>]\nendbfrange\nendcmap",
+            cut(map, 0x01, 0x02, 0x03)!!.text,
+        )
+        // Counting up past the last byte, another map to build on, something that is no entry: not understood.
+        assertNull("A range that counts past its last byte", cut("${head}1 beginbfrange\n<10> <14> <00FE>\nendbfrange", 0x11))
+        assertNull("usecmap", cut("/Other usecmap\n$map", 0x01))
+        assertNull("A name where a letter belongs", cut("${head}1 beginbfchar\n<01> /A\nendbfchar", 0x01))
+        assertNull("A section without its count", cut("${head}beginbfchar\n<01> <0041>\nendbfchar", 0x01))
+        assertNull("A range listing fewer letters than codes", cut("${head}1 beginbfrange\n<10> <12> [<0031> <0032>]\nendbfrange", 0x11))
+    }
+
+    // ---- Glyphs ----
+
+    private fun u16(b: ByteArray, at: Int) = ((b[at].toInt() and 0xFF) shl 8) or (b[at + 1].toInt() and 0xFF)
+    private fun u32(b: ByteArray, at: Int) = (u16(b, at).toLong() shl 16) or u16(b, at + 2).toLong()
+
+    private class Writer {
+        val out = ByteArrayOutputStream()
+        fun w16(vararg values: Int) = values.forEach { out.write(it shr 8); out.write(it) }
+        fun w32(vararg values: Long) = values.forEach { w16((it shr 16).toInt() and 0xFFFF, it.toInt() and 0xFFFF) }
+        fun bytes(): ByteArray = out.toByteArray()
+    }
+
+    /** A simple glyph: one contour, then [size] - 10 bytes of made-up outline marked with [mark]. */
+    private fun simple(size: Int, mark: Int) = ByteArray(size).also {
+        it[1] = 1
+        for (i in 10 until size) it[i] = mark.toByte()
+    }
+
+    /** A composite glyph made of [parts]. */
+    private fun composite(vararg parts: Int) = Writer().apply {
+        w16(0xFFFF, 0, 0, 0, 0)
+        parts.forEachIndexed { i, part -> w16(0x0001 or (if (i < parts.lastIndex) 0x0020 else 0), part, 5, 7) }
+    }.bytes()
+
+    // Character map subtables, each mapping [chars] (character to glyph) one by one.
+    private fun format0(chars: Map<Int, Int>) = Writer().apply {
+        w16(0, 262, 0)
+        for (c in 0 until 256) out.write(chars[c] ?: 0)
+    }.bytes()
+
+    private fun format6(first: Int, chars: Map<Int, Int>) = Writer().apply {
+        val last = chars.keys.max()
+        w16(6, 10 + 2 * (last - first + 1), 0, first, last - first + 1)
+        for (c in first..last) w16(chars[c] ?: 0)
+    }.bytes()
+
+    private fun format4(chars: Map<Int, Int>) = Writer().apply {
+        val segments = chars.entries.map { it.key to it.value }.sortedBy { it.first } + (0xFFFF to 0)
+        w16(4, 16 + segments.size * 8, 0, segments.size * 2, 0, 0, 0)
+        segments.forEach { w16(it.first) }
+        w16(0)
+        segments.forEach { w16(it.first) }
+        segments.forEach { (c, g) -> w16(if (c == 0xFFFF) 1 else (g - c) and 0xFFFF) }
+        segments.forEach { _ -> w16(0) }
+    }.bytes()
+
+    private fun format12(chars: Map<Int, Int>) = Writer().apply {
+        w16(12, 0)
+        w32(16L + 12 * chars.size, 0, chars.size.toLong())
+        chars.toSortedMap().forEach { (c, g) -> w32(c.toLong(), c.toLong(), g.toLong()) }
+    }.bytes()
+
+    /** A cmap table of [subtables] (platform, encoding, subtable), a subtable met twice written once. */
+    private fun cmap(vararg subtables: Triple<Int, Int, ByteArray>) = Writer().apply {
+        val distinct = subtables.map { it.third }.distinct()
+        w16(0, subtables.size)
+        var offset = 4 + 8 * subtables.size
+        val places = distinct.associateWith { bytes -> offset.also { offset += bytes.size } }
+        subtables.forEach { (platform, encoding, bytes) ->
+            w16(platform, encoding)
+            w32(places.getValue(bytes).toLong())
+        }
+        distinct.forEach { out.write(it) }
+    }.bytes()
+
+    /** A font file with [tables], with their checksums. */
+    private fun sfnt(tables: Map<String, ByteArray>, version: Long = 0x00010000L): ByteArray {
+        val tags = tables.keys.sorted()
+        val out = ByteArray(12 + 16 * tags.size + tags.sumOf { (tables.getValue(it).size + 3) / 4 * 4 })
+        fun put32(at: Int, v: Long) {
+            for (k in 0 until 4) out[at + k] = (v shr (24 - 8 * k)).toByte()
+        }
+        put32(0, version)
+        out[5] = tags.size.toByte()
+        var offset = 12 + 16 * tags.size
+        var headAt = -1
+        tags.forEachIndexed { i, tag ->
+            val data = tables.getValue(tag)
+            for (k in 0 until 4) out[12 + i * 16 + k] = tag[k].code.toByte()
+            put32(12 + i * 16 + 4, TrueTypeSubset.checksum(data, 0, data.size))
+            put32(12 + i * 16 + 8, offset.toLong())
+            put32(12 + i * 16 + 12, data.size.toLong())
+            data.copyInto(out, offset)
+            if (tag == "head") headAt = offset
+            offset += (data.size + 3) / 4 * 4
+        }
+        if (headAt >= 0) put32(headAt + 8, (0xB1B0AFBAL - TrueTypeSubset.checksum(out, 0, out.size)) and 0xFFFFFFFFL)
+        return out
+    }
+
+    /** A font of [glyphs] and the tables a font has besides, [cmap] among them. */
+    private fun font(glyphs: List<ByteArray>, cmap: ByteArray, longLoca: Boolean = false): ByteArray {
+        val glyf = ByteArrayOutputStream()
+        val offsets = ArrayList<Int>()
+        for (g in glyphs) {
+            offsets += glyf.size()
+            glyf.write(g)
+            if (g.size % 2 == 1) glyf.write(0)
+        }
+        offsets += glyf.size()
+        val loca = Writer().apply { offsets.forEach { if (longLoca) w32(it.toLong()) else w16(it / 2) } }.bytes()
+        val head = ByteArray(54).also { it[51] = if (longLoca) 1 else 0 }
+        val maxp = ByteArray(6).also { it[1] = 0x50; it[4] = (glyphs.size shr 8).toByte(); it[5] = glyphs.size.toByte() }
+        val post = ByteArray(60).also { it[1] = 2; for (i in 32 until 60) it[i] = 'n'.code.toByte() }
+        return sfnt(mapOf("head" to head, "maxp" to maxp, "loca" to loca, "glyf" to glyf.toByteArray(), "post" to post, "cmap" to cmap, "hmtx" to ByteArray(24) { 3 }))
+    }
+
+    /** The font's tables by tag, checking each one's checksum and the whole file's on the way unless [made] elsewhere. */
+    private fun tables(font: ByteArray, made: Boolean = false): Map<String, ByteArray> {
+        if (!made) assertEquals("The whole file's checksum", 0xB1B0AFBAL, TrueTypeSubset.checksum(font, 0, font.size))
+        return (0 until u16(font, 4)).associate { i ->
+            val record = 12 + i * 16
+            val tag = String(font, record, 4, Charsets.ISO_8859_1)
+            val offset = u32(font, record + 8).toInt()
+            val data = font.copyOfRange(offset, offset + u32(font, record + 12).toInt())
+            if (!made) {
+                val sum = TrueTypeSubset.checksum(if (tag == "head") data.copyOf().also { for (k in 8 until 12) it[k] = 0 } else data, 0, data.size)
+                assertEquals("$tag checksum", u32(font, record + 4), sum)
+                assertEquals("$tag is four-byte aligned", 0, offset % 4)
+            }
+            tag to data
+        }
+    }
+
+    /** Each glyph's outline in [font], by its loca table. */
+    private fun outlines(font: ByteArray, made: Boolean = false): List<ByteArray> {
+        val t = tables(font, made)
+        val long = u16(t.getValue("head"), 50) == 1
+        val loca = t.getValue("loca")
+        val glyf = t.getValue("glyf")
+        val count = u16(t.getValue("maxp"), 4)
+        val offsets = (0..count).map { if (long) u32(loca, it * 4).toInt() else u16(loca, it * 2) * 2 }
+        return (0 until count).map { glyf.copyOfRange(offsets[it], offsets[it + 1]) }
+    }
+
+    /** Each subtable of a cmap table: its characters and their glyphs. */
+    private fun pairs(cmap: ByteArray): List<Map<Int, Int>> = (0 until u16(cmap, 2)).map { i ->
+        FontForgetting.cmapPairs(cmap, u32(cmap, 8 + 8 * i).toInt(), cmap.size)!!.associate { it[0] to it[1] }
+    }
+
+    // Glyph 3 (C) is made of glyph 2 (B).
+    private val parts = listOf(simple(16, 0x00), simple(24, 0x11), simple(20, 0x22), composite(2), simple(28, 0x44), simple(12, 0x55))
+    private val chars = mapOf('A'.code to 1, 'B'.code to 2, 'C'.code to 3, 'D'.code to 4, 'E'.code to 5)
+    private val unicode = format4(chars)
+    private val fourTables = cmap(
+        Triple(0, 3, unicode), Triple(1, 0, format0(chars)), Triple(3, 1, unicode), Triple(3, 10, format12(chars + (0x1F600 to 4))),
+    )
+
+    @Test fun blankedGlyphsLoseTheirOutlinesAndKeepTheirNumbers() {
+        for (longLoca in listOf(false, true)) {
+            val original = font(parts, fourTables, longLoca)
+            val blanked = FontForgetting.blankGlyphs(original, setOf(3), { true })!!
+            val kept = outlines(blanked)
+            assertEquals("Still six glyphs", parts.size, kept.size)
+            for (gid in listOf(0, 2, 3)) assertArrayEquals("Glyph $gid stays", parts[gid], kept[gid].copyOf(parts[gid].size))
+            for (gid in listOf(1, 4, 5)) assertEquals("Glyph $gid is blank", 0, kept[gid].size)
+            // Without names to drop, the other tables are as they were.
+            val before = tables(original)
+            val after = tables(blanked)
+            assertEquals(before.keys, after.keys)
+            for (tag in before.keys - setOf("glyf", "loca", "head")) assertArrayEquals(tag, before.getValue(tag), after.getValue(tag))
+            assertArrayEquals("head, but for its checksum", before.getValue("head").copyOf(8), after.getValue("head").copyOf(8))
+        }
+        val original = font(parts, fourTables)
+        assertSame("Nothing to blank: the program itself", original, FontForgetting.blankGlyphs(original, setOf(1, 2, 3, 4, 5), { true }))
+        assertSame(original, FontForgetting.blankGlyphs(original, emptySet(), { false }))
+    }
+
+    @Test fun aCompositeFontsProgramLosesTheBlankedGlyphsCharactersAndNames() {
+        val blanked = FontForgetting.blankGlyphs(font(parts, fourTables), setOf(3), { it != 5 }, names = true)!!
+        assertEquals("E's glyph wasn't to be blanked", parts[5].size, outlines(blanked)[5].size)
+        val t = tables(blanked)
+        val left = mapOf('B'.code to 2, 'C'.code to 3, 'E'.code to 5)
+        assertEquals("Each subtable keeps the characters of the glyphs left", listOf(left, left, left, left), pairs(t.getValue("cmap")))
+        // The two records that shared a subtable still do.
+        val cmap = t.getValue("cmap")
+        assertEquals(u32(cmap, 8), u32(cmap, 8 + 16))
+        assertEquals("The glyph names go", 32, t.getValue("post").size)
+        assertEquals(0x00030000L, u32(t.getValue("post"), 0))
+        // A format 6 subtable starting further on.
+        val mac = cmap(Triple(1, 0, format6('A'.code, chars)))
+        val cut = tables(FontForgetting.blankGlyphs(font(parts, mac), setOf(3), { true }, names = true)!!).getValue("cmap")
+        assertEquals(listOf(mapOf('B'.code to 2, 'C'.code to 3)), pairs(cut))
+        // A subtable in a form this doesn't read: the table stays, the glyphs are blanked all the same.
+        val odd = cmap(Triple(3, 1, unicode), Triple(0, 5, Writer().apply { w16(14); w32(10, 0) }.bytes()))
+        val withOdd = FontForgetting.blankGlyphs(font(parts, odd), setOf(3), { true }, names = true)!!
+        assertArrayEquals(odd, tables(withOdd).getValue("cmap"))
+        assertEquals(0, outlines(withOdd)[1].size)
+    }
+
+    @Test fun programsThatArentFullyUnderstoodAreLeftAlone() {
+        val font = font(parts, fourTables)
+        val cff = sfnt(mapOf("CFF " to ByteArray(100) { 1 }, "head" to ByteArray(54)), version = 0x4F54544FL)
+        assertNull("PostScript outlines", FontForgetting.blankGlyphs(cff, emptySet(), { true }))
+        assertNull("A collection", FontForgetting.blankGlyphs("ttcf".toByteArray() + ByteArray(40), emptySet(), { true }))
+        assertNull("Cut short", FontForgetting.blankGlyphs(font.copyOf(font.size / 3), emptySet(), { true }))
+        assertNull("A glyph to keep the font hasn't", FontForgetting.blankGlyphs(font, setOf(6), { true }))
+        assertNull("A composite glyph made of one it hasn't", FontForgetting.blankGlyphs(font(parts + listOf(composite(40)), fourTables), setOf(6), { true }))
+        val random = Random(7)
+        repeat(300) {
+            val noise = font.copyOf().also { b -> repeat(20) { b[random.nextInt(b.size)] = random.nextInt(256).toByte() } }
+            FontForgetting.blankGlyphs(noise, setOf(3), { true }, names = true)
+        }
+    }
+
+    @Test fun aOneByteFontsCodesAreItsLoneMacTables() {
+        val mac = FontForgetting.symbolicGlyphs(font(parts, cmap(Triple(1, 0, format0(chars)))))!!
+        assertEquals(3, mac['C'.code])
+        assertEquals(0, mac['Z'.code])
+        assertEquals(5, FontForgetting.symbolicGlyphs(font(parts, cmap(Triple(1, 0, format6('A'.code, chars)))))!!['E'.code])
+        // Another table beside it, or another table alone: viewers may look codes up there.
+        assertNull(FontForgetting.symbolicGlyphs(font(parts, cmap(Triple(1, 0, format0(chars)), Triple(3, 0, unicode)))))
+        assertNull(FontForgetting.symbolicGlyphs(font(parts, cmap(Triple(3, 1, unicode)))))
+    }
+
+    /** A TrueType font of the computer's, where there is one: Arial on Windows and macOS, DejaVu Sans on Linux. */
+    private fun systemFont(): ByteArray? = listOf(
+        "C:/Windows/Fonts/arial.ttf", "/System/Library/Fonts/Supplemental/Arial.ttf", "/Library/Fonts/Arial.ttf",
+        "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf", "/usr/share/fonts/TTF/DejaVuSans.ttf",
+    ).map(::File).firstOrNull { it.isFile }?.readBytes()
+
+    /** The glyphs [outline] (a composite glyph's) is made of. */
+    private fun components(outline: ByteArray): List<Int> {
+        if (outline.size < 10 || outline[0] >= 0) return emptyList()
+        val out = ArrayList<Int>()
+        var at = 10
+        do {
+            val flags = u16(outline, at)
+            out += u16(outline, at + 2)
+            at += 4 + (if (flags and 1 != 0) 4 else 2) + (if (flags and 8 != 0) 2 else if (flags and 0x40 != 0) 4 else if (flags and 0x80 != 0) 8 else 0)
+        } while (flags and 0x20 != 0)
+        return out
+    }
+
+    @Test fun aRealFontKeepsAllButTheGlyphsBlanked() {
+        val original = systemFont()
+        assumeTrue("No TrueType font at hand", original != null)
+        original!!
+        val before = tables(original, made = true)
+        val cmap = before.getValue("cmap")
+        val subtables = (0 until u16(cmap, 2)).map { FontForgetting.cmapPairs(cmap, u32(cmap, 8 + 8 * it).toInt(), cmap.size) }
+        val unicode = subtables.filterNotNull().maxBy { it.size }.associate { it[0] to it[1] }
+        val needed = "gnome".map { unicode.getValue(it.code) }.toSet()
+        val dropped = "Wolfgang Tifflinger".map { unicode.getValue(it.code) }.toSet() - needed
+        val blanked = FontForgetting.blankGlyphs(original, needed, { it in dropped }, names = true)
+        assertNotNull(blanked)
+        val after = tables(blanked!!)
+        assertEquals(before.keys, after.keys)
+        for (tag in before.keys - setOf("glyf", "loca", "head", "cmap", "post")) assertArrayEquals(tag, before.getValue(tag), after.getValue(tag))
+        val was = outlines(original, made = true)
+        val now = outlines(blanked)
+        assertEquals(was.size, now.size)
+        // What the glyphs kept are made of stays too.
+        val kept = HashSet<Int>()
+        val pending = ArrayDeque(needed + 0)
+        while (pending.isNotEmpty()) pending.removeLast().let { if (kept.add(it)) pending += components(was[it]) }
+        val gone = dropped.filter { was[it].isNotEmpty() && it !in kept }.toSet()
+        assertTrue("Something to blank", gone.isNotEmpty())
+        for (gid in was.indices) {
+            if (gid in gone) assertEquals("Glyph $gid is blank", 0, now[gid].size)
+            else assertArrayEquals("Glyph $gid stays", was[gid], now[gid].copyOf(was[gid].size))
+        }
+        // The characters of the glyphs blanked go, every other stays where it led; a table in a form
+        // this doesn't read stays whole.
+        if (subtables.any { it == null }) {
+            assertArrayEquals(cmap, after.getValue("cmap"))
+        } else {
+            assertEquals(subtables.map { sub -> sub!!.associate { it[0] to it[1] }.filterValues { it !in gone } }, pairs(after.getValue("cmap")))
+        }
+        assertEquals(0x00030000L, u32(after.getValue("post"), 0))
+    }
+}

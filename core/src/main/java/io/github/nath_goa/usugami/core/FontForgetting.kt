@@ -1,0 +1,564 @@
+package io.github.nath_goa.usugami.core
+
+import java.util.regex.Matcher
+import java.util.regex.Pattern
+
+/**
+ * The parts of making a PDF's fonts forget letters that need no PDF library, ported from the web
+ * app's redact/fonts.js: a /ToUnicode map without some codes ([withoutCodes]), and a TrueType
+ * program with some glyphs blanked ([blankGlyphs]). The app's FontCleanup finds which codes the
+ * pages that stay show and calls these.
+ *
+ * A page that stays must look, and copy out, exactly as before. So whatever isn't fully understood
+ * here gives null, and the map or program is then left as it was.
+ */
+object FontForgetting {
+    // ---- /ToUnicode ----
+
+    /** A /ToUnicode map's [text] once cut; [changed] is false when it held none of the codes dropped. */
+    class Cut(val text: String, val changed: Boolean)
+
+    private const val HEX = "<([0-9A-Fa-f\\s]*)>"
+    private val CHAR_ENTRY: Pattern = Pattern.compile("$HEX\\s*$HEX")
+
+    // A range's list of letters is taken as a whole and read below: a repeated group would make the
+    // regular expression recurse once for each of its entries.
+    private val RANGE_ENTRY: Pattern = Pattern.compile("$HEX\\s*$HEX\\s*(?:$HEX|\\[([0-9A-Fa-f\\s<>]*)\\])")
+    private val SECTION: Pattern = Pattern.compile("(\\d+)(\\s+)begin(bfchar|bfrange)([\\s\\S]*?)end\\3")
+    private val BEGIN = Regex("begin(?:bfchar|bfrange)")
+    private val USECMAP = Regex("\\busecmap\\b")
+    private val SPACES: Pattern = Pattern.compile("\\s*")
+
+    /**
+     * A /ToUnicode map's [text] without the codes [dropped] says to drop, or null when the map isn't
+     * fully understood. Only its bfchar and bfrange sections are written again, the entries that stay
+     * as they were written; a range that loses a code in its middle becomes two. A range that counts
+     * its letters up from one (rather than listing them) is only cut where that count stays within
+     * the last byte, where every viewer agrees what it gives.
+     */
+    fun withoutCodes(text: String, dropped: (Int) -> Boolean): Cut? {
+        if (USECMAP.containsMatchIn(text)) return null
+        val sections = SECTION.matcher(text)
+        // Nothing but the sections found may hold a mapping.
+        var count = 0
+        while (sections.find()) count++
+        if (BEGIN.findAll(text).count() != count) return null
+        sections.reset()
+        val out = StringBuilder(text.length)
+        var copied = 0
+        var changed = false
+        val drop = { code: Long -> code <= Int.MAX_VALUE && dropped(code.toInt()) }
+        while (sections.find()) {
+            out.append(text, copied, sections.start())
+            copied = sections.end()
+            val cut = cutSection(sections, drop) ?: return null
+            out.append(cut.text)
+            changed = changed || cut.changed
+        }
+        out.append(text, copied, text.length)
+        return Cut(out.toString(), changed)
+    }
+
+    /** The section [found] holds, without the codes [dropped]; null when it isn't understood. */
+    private fun cutSection(found: Matcher, dropped: (Long) -> Boolean): Cut? {
+        val gap = found.group(2)
+        val kind = found.group(3)
+        val body = found.group(4)
+        val ranges = kind == "bfrange"
+        val entry = (if (ranges) RANGE_ENTRY else CHAR_ENTRY).matcher(body)
+        val spaces = SPACES.matcher(body)
+        fun skip(from: Int): Int {
+            spaces.region(from, body.length)
+            spaces.lookingAt()
+            return spaces.end()
+        }
+        val entries = ArrayList<String>()
+        var cutHere = false
+        var at = skip(0)
+        while (at < body.length) {
+            entry.region(at, body.length)
+            if (!entry.lookingAt()) return null
+            at = skip(entry.end())
+            if (!ranges) {
+                val code = hexValue(entry.group(1)) ?: return null
+                if (dropped(code)) cutHere = true else entries += entry.group()
+                continue
+            }
+            val low = hexValue(entry.group(1)) ?: return null
+            val high = hexValue(entry.group(2)) ?: return null
+            if (high < low || high - low > 0xFFFF) return null
+            val digits = entry.group(1).count(::isHexDigit)
+            val listed = entry.group(4)?.let { listedLetters(it) ?: return null }
+            if (listed != null && listed.size < high - low + 1) return null
+            if ((low..high).none(dropped)) {
+                entries += entry.group()
+                continue
+            }
+            cutHere = true
+            val first = if (listed == null) entry.group(3).filter(::isHexDigit) else ""
+            // The runs of codes that stay.
+            var from = low
+            while (from <= high) {
+                if (dropped(from)) {
+                    from++
+                    continue
+                }
+                var to = from
+                while (to < high && !dropped(to + 1)) to++
+                if (listed != null) {
+                    entries += "${hexOf(from, digits)} ${hexOf(to, digits)} [${listed.subList((from - low).toInt(), (to - low + 1).toInt()).joinToString(" ")}]"
+                } else {
+                    // Counted up in its last byte: no further than that byte goes.
+                    if (first.length < 2) return null
+                    val last = first.takeLast(2).toInt(16)
+                    if (last + (high - low) > 0xFF) return null
+                    val start = first.dropLast(2) + (last + from - low).toString(16).uppercase().padStart(2, '0')
+                    entries += "${hexOf(from, digits)} ${hexOf(to, digits)} <$start>"
+                }
+                from = to + 1
+            }
+        }
+        // A section that loses nothing stays as it was written.
+        if (!cutHere) return Cut(found.group(), false)
+        // At most a hundred entries to a section.
+        val sections = StringBuilder()
+        for (i in entries.indices step 100) {
+            val part = entries.subList(i, minOf(i + 100, entries.size))
+            if (i > 0) sections.append('\n')
+            sections.append(part.size).append(gap).append("begin").append(kind).append('\n')
+            part.joinTo(sections, "\n")
+            sections.append("\nend").append(kind)
+        }
+        return Cut(sections.toString(), true)
+    }
+
+    /** A range's list of letters, `<...>` each as written; null when it is anything else. */
+    private fun listedLetters(list: String): List<String>? {
+        val out = ArrayList<String>()
+        var i = 0
+        while (true) {
+            while (i < list.length && isSpace(list[i])) i++
+            if (i == list.length) return out
+            if (list[i] != '<') return null
+            val start = i++
+            while (i < list.length && list[i] != '>') if (!isHexDigit(list[i++]) && !isSpace(list[i - 1])) return null
+            if (i == list.length) return null
+            out += list.substring(start, ++i)
+        }
+    }
+
+    /** A code written in hex, spaces left out: null without digits or with more than eight. */
+    private fun hexValue(hex: String): Long? {
+        val digits = hex.filter(::isHexDigit)
+        return if (digits.isNotEmpty() && digits.length <= 8) digits.toLong(16) else null
+    }
+
+    private fun hexOf(value: Long, digits: Int) = "<${value.toString(16).uppercase().padStart(digits, '0')}>"
+
+    private fun isHexDigit(c: Char) = c in '0'..'9' || c in 'a'..'f' || c in 'A'..'F'
+
+    /** The spaces of the regular expressions' \s. */
+    private fun isSpace(c: Char) = c == ' ' || c == '\t' || c == '\n' || c == '\u000B' || c == '\u000C' || c == '\r'
+
+    // ---- Glyphs ----
+
+    /**
+     * A TrueType [font] program with the glyphs [blank] says to blank made empty (no outline), or
+     * null when the program isn't fully understood. [needed] are the glyphs that must stay as they
+     * are: with them stay the glyphs they are put together from, and glyph 0. Glyph numbers stay,
+     * and everything else in the program is as it was: only the glyph data and where each glyph
+     * starts (glyf, loca) are written again, and the tables' places and checksums with them. With
+     * [names] (a composite font, whose codes don't go through either), the blanked glyphs'
+     * characters and names go too: the cmap table is written without them, and a post table that
+     * names the glyphs is cut to the form that names none (version 3). [font] itself when nothing
+     * is blanked.
+     */
+    fun blankGlyphs(font: ByteArray, needed: Collection<Int>, blank: (Int) -> Boolean, names: Boolean = false): ByteArray? = try {
+        blanked(font, needed, blank, names)
+    } catch (_: RuntimeException) {
+        // Damaged beyond what the checks catch.
+        null
+    }
+
+    private class Table(val tag: String, val offset: Int, val length: Int)
+
+    private fun blanked(bytes: ByteArray, needed: Collection<Int>, blank: (Int) -> Boolean, names: Boolean): ByteArray? {
+        if (bytes.size < 12) return null
+        val version = u32(bytes, 0)
+        // TrueType outlines only: not a collection, not an OpenType font with CFF outlines.
+        if (version != 0x00010000L && version != 0x74727565L) return null
+        val count = u16(bytes, 4)
+        if (12 + 16 * count > bytes.size) return null
+        val tables = ArrayList<Table>()
+        for (i in 0 until count) {
+            val at = 12 + 16 * i
+            val tag = String(bytes, at, 4, Charsets.ISO_8859_1)
+            val offset = u32(bytes, at + 8)
+            val length = u32(bytes, at + 12)
+            if (offset + length > bytes.size || tables.any { it.tag == tag }) return null
+            tables += Table(tag, offset.toInt(), length.toInt())
+        }
+        fun table(tag: String) = tables.firstOrNull { it.tag == tag }
+        val head = table("head")
+        val maxp = table("maxp")
+        val loca = table("loca")
+        val glyf = table("glyf")
+        if (head == null || maxp == null || loca == null || glyf == null || head.length < 54 || maxp.length < 6) return null
+        val glyphs = u16(bytes, maxp.offset + 4)
+        val long = s16(bytes, head.offset + 50)
+        if (long != 0 && long != 1) return null
+        if (loca.length < (glyphs + 1) * (if (long == 1) 4 else 2)) return null
+        val starts = LongArray(glyphs + 1) { i -> if (long == 1) u32(bytes, loca.offset + 4 * i) else 2L * u16(bytes, loca.offset + 2 * i) }
+        for (i in 0 until glyphs) if (starts[i + 1] < starts[i] || starts[i + 1] > glyf.length) return null
+
+        // The glyphs a kept glyph is put together from are kept too; so is glyph 0, shown for a code without one.
+        val kept = BooleanArray(glyphs)
+        val pending = ArrayDeque<Int>()
+        pending += 0
+        pending += needed
+        while (pending.isNotEmpty()) {
+            val gid = pending.removeLast()
+            if (gid < 0 || gid >= glyphs) return null
+            if (kept[gid]) continue
+            kept[gid] = true
+            val from = glyf.offset + starts[gid].toInt()
+            val end = glyf.offset + starts[gid + 1].toInt()
+            if (end - from < 10 || s16(bytes, from) >= 0) continue
+            var at = from + 10
+            do {
+                if (at + 4 > end) return null
+                val flags = u16(bytes, at)
+                pending += u16(bytes, at + 2)
+                at += 4 + (if (flags and ARGS_ARE_WORDS != 0) 4 else 2) + when {
+                    flags and HAS_SCALE != 0 -> 2
+                    flags and HAS_XY_SCALE != 0 -> 4
+                    flags and HAS_2X2 != 0 -> 8
+                    else -> 0
+                }
+            } while (flags and MORE_COMPONENTS != 0)
+            if (at > end) return null
+        }
+
+        val lengths = IntArray(glyphs)
+        var any = false
+        var size = 0L
+        for (gid in 0 until glyphs) {
+            val length = (starts[gid + 1] - starts[gid]).toInt()
+            val gone = length > 0 && !kept[gid] && blank(gid)
+            any = any || gone
+            lengths[gid] = if (gone) 0 else length
+            // Each glyph starts at a multiple of four (the short form of loca counts in twos).
+            if (!gone) size += (length + 3) and 3.inv()
+        }
+        if (!any) return bytes
+        if (long == 0 && size > 2 * 0xFFFF) return null
+        val newGlyf = ByteArray(size.toInt())
+        val newLoca = ByteArray((glyphs + 1) * (if (long == 1) 4 else 2))
+        var at = 0
+        for (gid in 0..glyphs) {
+            if (long == 1) put32(newLoca, 4 * gid, at.toLong()) else put16(newLoca, 2 * gid, at / 2)
+            if (gid == glyphs) break
+            val from = glyf.offset + starts[gid].toInt()
+            bytes.copyInto(newGlyf, at, from, from + lengths[gid])
+            at += (lengths[gid] + 3) and 3.inv()
+        }
+
+        val fresh = HashMap<Table, ByteArray>()
+        fresh[glyf] = newGlyf
+        fresh[loca] = newLoca
+        if (names) {
+            val gone = { gid: Int -> gid in 0 until glyphs && lengths[gid] == 0 && starts[gid + 1] > starts[gid] }
+            table("cmap")?.let { cmap ->
+                // A table in a form this doesn't read stays as it is: the glyphs are blanked all the same.
+                cmapWithout(bytes.copyOfRange(cmap.offset, cmap.offset + cmap.length), gone)?.let { fresh[cmap] = it }
+            }
+            val post = table("post")
+            if (post != null && post.length >= 32 && u32(bytes, post.offset) != 0x00030000L) {
+                fresh[post] = bytes.copyOfRange(post.offset, post.offset + 32).also { put32(it, 0, 0x00030000L) }
+            }
+        }
+
+        // The file again: its tables in the order they were in, each at a multiple of four, then the checksums.
+        fun data(t: Table) = fresh[t] ?: bytes.copyOfRange(t.offset, t.offset + t.length)
+        val contents = tables.associateWith(::data)
+        val placed = HashMap<Table, Int>()
+        var total = 12 + 16 * count
+        for (t in tables.sortedBy { it.offset }) {
+            placed[t] = total
+            total += (contents.getValue(t).size + 3) and 3.inv()
+        }
+        val out = ByteArray(total)
+        bytes.copyInto(out, 0, 0, 12)
+        for (t in tables) contents.getValue(t).copyInto(out, placed.getValue(t))
+        val headAt = placed.getValue(head)
+        put32(out, headAt + 8, 0)
+        tables.forEachIndexed { i, t ->
+            val entry = 12 + 16 * i
+            bytes.copyInto(out, entry, entry, entry + 4)
+            put32(out, entry + 4, TrueTypeSubset.checksum(out, placed.getValue(t), contents.getValue(t).size))
+            put32(out, entry + 8, placed.getValue(t).toLong())
+            put32(out, entry + 12, contents.getValue(t).size.toLong())
+        }
+        put32(out, headAt + 8, (0xB1B0AFBAL - TrueTypeSubset.checksum(out, 0, out.size)) and 0xFFFFFFFFL)
+        return out
+    }
+
+    /** The characters a cmap subtable (format 0, 4, 6 or 12) at [at] leads to glyphs, without glyph 0, in its order; or null. */
+    internal fun cmapPairs(table: ByteArray, at: Int, end: Int): List<IntArray>? {
+        if (at < 0 || at + 4 > end) return null
+        val pairs = ArrayList<IntArray>()
+        when (u16(table, at)) {
+            0 -> {
+                if (at + 262 > end) return null
+                for (code in 0 until 256) pairs += intArrayOf(code, table[at + 6 + code].toInt() and 0xFF)
+            }
+            6 -> {
+                if (at + 10 > end) return null
+                val first = u16(table, at + 6)
+                val entries = u16(table, at + 8)
+                if (at + 10 + 2 * entries > end) return null
+                for (i in 0 until entries) pairs += intArrayOf(first + i, u16(table, at + 10 + 2 * i))
+            }
+            4 -> {
+                if (at + 14 > end) return null
+                val length = u16(table, at + 2)
+                val doubled = u16(table, at + 6)
+                val segments = doubled / 2
+                val ends = at + 14
+                val starts = ends + 2 * segments + 2
+                val deltas = starts + 2 * segments
+                val offsets = deltas + 2 * segments
+                if (doubled % 2 != 0 || offsets + 2 * segments > at + length || at + length > end) return null
+                for (i in 0 until segments) {
+                    val last = u16(table, ends + 2 * i)
+                    val first = u16(table, starts + 2 * i)
+                    val delta = u16(table, deltas + 2 * i)
+                    val offset = u16(table, offsets + 2 * i)
+                    if (last < first) return null
+                    var code = first
+                    while (code <= last && code < 0xFFFF) {
+                        val glyph = if (offset == 0) {
+                            (code + delta) and 0xFFFF
+                        } else {
+                            val where = offsets + 2 * i + offset + 2 * (code - first)
+                            if (where + 2 > at + length) return null
+                            u16(table, where).let { if (it == 0) 0 else (it + delta) and 0xFFFF }
+                        }
+                        pairs += intArrayOf(code, glyph)
+                        code++
+                    }
+                }
+            }
+            12 -> {
+                if (at + 16 > end) return null
+                val groups = u32(table, at + 12)
+                if (at + 16 + 12 * groups > end) return null
+                for (i in 0 until groups.toInt()) {
+                    val first = u32(table, at + 16 + 12 * i)
+                    val last = u32(table, at + 20 + 12 * i)
+                    val glyph = u32(table, at + 24 + 12 * i)
+                    if (last < first || pairs.size + (last - first) > 200_000) return null
+                    // Neither a character nor a glyph number past what 32 bits hold.
+                    if (last > Int.MAX_VALUE || glyph + (last - first) > Int.MAX_VALUE) return null
+                    for (code in first..last) pairs += intArrayOf(code.toInt(), (glyph + (code - first)).toInt())
+                }
+            }
+            else -> return null
+        }
+        return pairs.filter { it[1] != 0 }
+    }
+
+    /** A cmap subtable of [format] for [pairs] (sorted by code, no glyph 0), with the [language] it had; or null. */
+    internal fun cmapSubtable(format: Int, language: Long, pairs: List<IntArray>): ByteArray? {
+        // Runs of codes whose glyphs count up with them: first code, last code, first glyph.
+        val runs = ArrayList<IntArray>()
+        for ((code, glyph) in pairs) {
+            val run = runs.lastOrNull()
+            if (run != null && code == run[1] + 1 && glyph - code == run[2] - run[0]) run[1] = code else runs += intArrayOf(code, code, glyph)
+        }
+        when (format) {
+            0, 6 -> {
+                val first = if (format == 0) 0 else pairs.firstOrNull()?.get(0) ?: 0
+                val entries = if (format == 0) 256 else pairs.lastOrNull()?.let { it[0] - first + 1 } ?: 0
+                val size = if (format == 0) 262 else 10 + 2 * entries
+                if (size > 0xFFFF || language > 0xFFFF) return null
+                val out = ByteArray(size)
+                put16(out, 0, format)
+                put16(out, 2, size)
+                put16(out, 4, language.toInt())
+                if (format == 6) {
+                    put16(out, 6, first)
+                    put16(out, 8, entries)
+                }
+                for ((code, glyph) in pairs) {
+                    if (code - first >= entries || (format == 0 && glyph > 255) || glyph > 0xFFFF) return null
+                    if (format == 0) out[6 + code] = glyph.toByte() else put16(out, 10 + 2 * (code - first), glyph)
+                }
+                return out
+            }
+            4 -> {
+                if (language > 0xFFFF || pairs.any { (code, glyph) -> code >= 0xFFFF || glyph > 0xFFFF }) return null
+                val segments = runs + listOf(intArrayOf(0xFFFF, 0xFFFF, 0))
+                val count = segments.size
+                val length = 16 + 8 * count
+                if (length > 0xFFFF) return null
+                val out = ByteArray(length)
+                var power = 1
+                var log = 0
+                while (power * 2 <= count) {
+                    power *= 2
+                    log++
+                }
+                put16(out, 0, 4)
+                put16(out, 2, length)
+                put16(out, 4, language.toInt())
+                put16(out, 6, 2 * count)
+                put16(out, 8, 2 * power)
+                put16(out, 10, log)
+                put16(out, 12, 2 * count - 2 * power)
+                segments.forEachIndexed { i, (first, last, glyph) ->
+                    put16(out, 14 + 2 * i, last)
+                    put16(out, 16 + 2 * count + 2 * i, first)
+                    // The last segment maps its one code to glyph 0, as the format asks.
+                    put16(out, 16 + 4 * count + 2 * i, (glyph - first) and 0xFFFF)
+                }
+                return out
+            }
+            else -> {
+                val out = ByteArray(16 + 12 * runs.size)
+                put16(out, 0, 12)
+                put32(out, 4, out.size.toLong())
+                put32(out, 8, language)
+                put32(out, 12, runs.size.toLong())
+                runs.forEachIndexed { i, (first, last, glyph) ->
+                    put32(out, 16 + 12 * i, first.toLong())
+                    put32(out, 20 + 12 * i, last.toLong())
+                    put32(out, 24 + 12 * i, glyph.toLong())
+                }
+                return out
+            }
+        }
+    }
+
+    /**
+     * A TrueType program's cmap [table] without the characters that lead to the glyphs [blank] says
+     * are blanked, or null when the table isn't fully understood. That table lists the characters
+     * of the font's glyphs, the blanked ones too; a composite font's codes don't go through it, so
+     * nothing a page shows depends on it. Each subtable is written again in its own format, and read
+     * back to see that the characters left lead where they did.
+     */
+    internal fun cmapWithout(table: ByteArray, blank: (Int) -> Boolean): ByteArray? {
+        if (table.size < 4 || u16(table, 0) != 0) return null
+        val count = u16(table, 2)
+        if (4 + 8 * count > table.size) return null
+        val written = LinkedHashMap<Long, ByteArray>()
+        val records = ArrayList<LongArray>()
+        var any = false
+        for (i in 0 until count) {
+            val offset = u32(table, 8 + 8 * i)
+            if (offset !in written) {
+                if (offset > table.size) return null
+                val at = offset.toInt()
+                val pairs = cmapPairs(table, at, table.size) ?: return null
+                val format = u16(table, at)
+                val language = if (format == 12) u32(table, at + 8) else u16(table, at + 4).toLong()
+                val left = pairs.filter { !blank(it[1]) }.sortedBy { it[0] }
+                any = any || left.size != pairs.size
+                val bytes = cmapSubtable(format, language, left) ?: return null
+                // Read back: the characters left, each to the glyph it led to.
+                val again = cmapPairs(bytes, 0, bytes.size) ?: return null
+                if (again.size != left.size || again.indices.any { again[it][0] != left[it][0] || again[it][1] != left[it][1] }) return null
+                written[offset] = bytes
+            }
+            records += longArrayOf(u16(table, 4 + 8 * i).toLong(), u16(table, 6 + 8 * i).toLong(), offset)
+        }
+        if (!any) return table
+        val places = HashMap<Long, Int>()
+        var size = 4 + 8 * count
+        for ((offset, bytes) in written) {
+            places[offset] = size
+            size += (bytes.size + 1) and 1.inv()
+        }
+        val out = ByteArray(size)
+        put16(out, 2, count)
+        records.forEachIndexed { i, (platform, encoding, offset) ->
+            put16(out, 4 + 8 * i, platform.toInt())
+            put16(out, 6 + 8 * i, encoding.toInt())
+            put32(out, 8 + 8 * i, places.getValue(offset).toLong())
+        }
+        for ((offset, bytes) in written) bytes.copyInto(out, places.getValue(offset))
+        return out
+    }
+
+    /**
+     * The glyph each code 0 to 255 leads to in a TrueType [program] whose only cmap subtable is the
+     * (1, 0) one, in format 0 or 6; null for any other program. A one-byte TrueType font that says
+     * it has its own, symbolic encoding and names none has its codes looked up in that table, and
+     * with no other table there is no other way (LibreOffice and ReportLab make them so).
+     */
+    fun symbolicGlyphs(program: ByteArray): IntArray? = try {
+        symbolic(program)
+    } catch (_: RuntimeException) {
+        null
+    }
+
+    private fun symbolic(program: ByteArray): IntArray? {
+        if (program.size < 12) return null
+        val count = u16(program, 4)
+        var offset = -1L
+        var length = 0L
+        var i = 0
+        while (i < count && 12 + 16 * i + 16 <= program.size) {
+            val at = 12 + 16 * i
+            if (String(program, at, 4, Charsets.ISO_8859_1) == "cmap") {
+                offset = u32(program, at + 8)
+                length = u32(program, at + 12)
+            }
+            i++
+        }
+        if (offset < 0 || length < 12 || offset + length > program.size) return null
+        val cmap = offset.toInt()
+        val end = cmap + length.toInt()
+        if (u16(program, cmap + 2) != 1) return null
+        if (u16(program, cmap + 4) != 1 || u16(program, cmap + 6) != 0) return null
+        val sub = u32(program, cmap + 8)
+        if (cmap + sub + 6 > end) return null
+        val at = cmap + sub.toInt()
+        val gids = IntArray(256)
+        when (u16(program, at)) {
+            0 -> {
+                if (at + 6 + 256 > end) return null
+                for (code in 0 until 256) gids[code] = program[at + 6 + code].toInt() and 0xFF
+            }
+            6 -> {
+                if (at + 10 > end) return null
+                val first = u16(program, at + 6)
+                val entries = u16(program, at + 8)
+                if (at + 10 + 2 * entries > end) return null
+                for (k in 0 until entries) if (first + k < 256) gids[first + k] = u16(program, at + 10 + 2 * k)
+            }
+            else -> return null
+        }
+        return gids
+    }
+
+    private fun u16(b: ByteArray, at: Int) = ((b[at].toInt() and 0xFF) shl 8) or (b[at + 1].toInt() and 0xFF)
+    private fun s16(b: ByteArray, at: Int) = u16(b, at).toShort().toInt()
+    private fun u32(b: ByteArray, at: Int): Long = (u16(b, at).toLong() shl 16) or u16(b, at + 2).toLong()
+
+    private fun put16(b: ByteArray, at: Int, value: Int) {
+        b[at] = (value shr 8).toByte()
+        b[at + 1] = value.toByte()
+    }
+
+    private fun put32(b: ByteArray, at: Int, value: Long) {
+        put16(b, at, (value shr 16).toInt() and 0xFFFF)
+        put16(b, at + 2, value.toInt() and 0xFFFF)
+    }
+
+    private const val ARGS_ARE_WORDS = 0x0001
+    private const val HAS_SCALE = 0x0008
+    private const val MORE_COMPONENTS = 0x0020
+    private const val HAS_XY_SCALE = 0x0040
+    private const val HAS_2X2 = 0x0080
+}
