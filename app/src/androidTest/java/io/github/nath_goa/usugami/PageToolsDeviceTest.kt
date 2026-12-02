@@ -1135,4 +1135,26 @@ class PageToolsDeviceTest {
         assertFalse("The part of page 1 has page 2's field", everythingIn(parts[0].file).contains("SECRET ACCOUNT"))
         assertEquals("A part of both pages keeps the field, and the button its list", listOf<String?>("account"), listed(parts[1].file))
     }
+
+    /**
+     * Merge, page mode: a PDF none of whose pages is in the list isn't joined. Removing its pages
+     * from the list leaves it among the PDFs to merge, and its title and script came along with no
+     * page of it.
+     */
+    @Test fun mergeLeavesOutAPdfWithNoPageInTheList() {
+        val file = made("second.pdf")
+        PDDocument().use { doc ->
+            page(doc, "SECOND ONE")
+            doc.documentInformation.title = "SECOND TITLE"
+            val script = dict("S" to COSName.JAVA_SCRIPT, "JS" to COSString("app.alert('SECOND SCRIPT');"))
+            doc.documentCatalog.cosObject.setItem(COSName.NAMES, dict("JavaScript" to dict("Names" to array(COSString("init"), script))))
+            doc.save(file)
+        }
+        val second = import(file)
+        val alpha = import(asset("alpha.pdf"))
+        val merged = engine.merge(listOf(second, alpha), listOf(PdfPageRef(alpha.id, 2), PdfPageRef(alpha.id, 0)), "without_second").file
+        assertEquals(2, pageTexts(merged).size)
+        val everything = everythingIn(merged)
+        for (gone in listOf("SECOND ONE", "SECOND TITLE", "SECOND SCRIPT")) assertFalse("\"$gone\" is in the result", everything.contains(gone))
+    }
 }

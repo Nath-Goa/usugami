@@ -318,7 +318,12 @@ class PdfToolsEngine(private val context: Context) {
         }
     }
 
-    /** [pages] null means concatenate complete documents in [inputs] order. */
+    /**
+     * [pages] null means concatenate complete documents in [inputs] order. With [pages], a PDF none
+     * of whose pages is among them isn't joined at all: its title and author, attached files,
+     * scripts and bookmarks to web pages would come along though nothing of it was asked for. The
+     * screen leaves such a PDF among [inputs] when its pages are removed from the list one by one.
+     */
     fun merge(inputs: List<PdfInput>, pages: List<PdfPageRef>?, fileName: String, check: () -> Unit = {}): PdfFile {
         require(inputs.size >= 2)
         clearOutput()
@@ -332,7 +337,9 @@ class PdfToolsEngine(private val context: Context) {
                 // are in place: joining leaves them wrong, numbering the pages of one without labels
                 // on from the PDF before it, or leaving those before the first labels without any.
                 val labels = IdentityHashMap<COSDictionary, PageLabeling.Label>()
+                val wanted = pages?.mapTo(HashSet()) { it.inputId }
                 for (input in inputs) {
+                    if (wanted != null && input.id !in wanted) continue
                     check()
                     val start = dest.numberOfPages
                     offsets[input.id] = start
