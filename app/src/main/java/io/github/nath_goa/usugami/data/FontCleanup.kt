@@ -1,0 +1,678 @@
+package io.github.nath_goa.usugami.data
+
+import com.tom_roush.pdfbox.cos.COSArray
+import com.tom_roush.pdfbox.cos.COSBase
+import com.tom_roush.pdfbox.cos.COSDictionary
+import com.tom_roush.pdfbox.cos.COSInteger
+import com.tom_roush.pdfbox.cos.COSName
+import com.tom_roush.pdfbox.cos.COSNumber
+import com.tom_roush.pdfbox.cos.COSObject
+import com.tom_roush.pdfbox.cos.COSStream
+import com.tom_roush.pdfbox.pdmodel.PDDocument
+import com.tom_roush.pdfbox.pdmodel.PDPage
+import io.github.nath_goa.usugami.core.ContentTokens
+import io.github.nath_goa.usugami.core.FontForgetting
+import java.io.ByteArrayOutputStream
+import java.nio.ByteBuffer
+import java.nio.charset.CharacterCodingException
+import java.nio.charset.CodingErrorAction
+import java.util.BitSet
+import java.util.Collections
+import java.util.IdentityHashMap
+import java.util.TreeMap
+import kotlin.math.floor
+
+/**
+ * Fonts must not go on spelling what was removed. A page Redact turns into a picture, or that Split
+ * or Reorganize leaves out, shared its fonts with pages that stay, and those fonts are still in the
+ * file, whole: their /ToUnicode map, their widths and their glyphs, also for the letters only the
+ * page that went used. Many PDF makers number a font's glyphs as the text first uses them
+ * (LibreOffice, ReportLab), so that map reads like the removed text with its repeats left out.
+ *
+ * So, while those pages still have their content: the fonts they show text with are found, and what
+ * the pages that stay show with them. A font no page that stays shows text with is emptied where it
+ * is. One they do use loses the codes they never show: their entries in /ToUnicode, in /Widths and
+ * in /Encoding /Differences, and their glyphs where a code leads to its glyph beyond doubt (see
+ * [pruneProgram]). Ported from the web app's redact/fonts.js.
+ *
+ * A page that stays must look, and copy out, exactly as before. Whatever isn't fully understood here
+ * is therefore left whole: an operator or an operand that isn't as the PDF format has it, a resource
+ * a name doesn't lead to, text shown where it isn't clear with which font, a font kind, an encoding
+ * or a map this doesn't know. If a page that stays can't be read at all, no font is touched: it
+ * might show any letter of any of them.
+ */
+internal object FontCleanup {
+    /**
+     * Makes the document's fonts forget what only the pages in [going] show. Called while those pages
+     * still have their content and resources. [staying] are the pages that stay; a page in both
+     * counts as one that stays. With [everyFont], every font the pages in [staying] can reach loses
+     * what none of them shows (a part of a split: its pages are all that is left, and the fonts came
+     * whole with their lists).
+     *
+     * Fonts are changed where they are, as XObjectCleanup empties pictures: only for fonts that
+     * belong to [doc] alone, since a document still open that shares them would lose letters too.
+     */
+    fun forget(doc: PDDocument, staying: Collection<PDPage>, going: Collection<PDPage>, everyFont: Boolean = false, check: () -> Unit = {}) {
+        try {
+            forgetIn(doc, staying, going, everyFont) {
+                try {
+                    check()
+                } catch (e: Exception) {
+                    throw Stopped(e)
+                }
+            }
+        } catch (e: Stopped) {
+            throw e.cause
+        } catch (_: Exception) {
+            // Something of the document that can't be read: the fonts not yet done stay as they are.
+        }
+    }
+
+    /** What [forget]'s check threw, to be thrown again as it was. */
+    private class Stopped(override val cause: Exception) : RuntimeException(cause)
+
+    private fun forgetIn(doc: PDDocument, staying: Collection<PDPage>, going: Collection<PDPage>, everyFont: Boolean, check: () -> Unit) {
+        val stays = identitySet<COSDictionary>().apply { staying.mapTo(this) { it.cosObject } }
+        val goes = identitySet<COSDictionary>().apply { going.forEach { if (it.cosObject !in stays) add(it.cosObject) } }
+
+        // What the pages that go show, and with which fonts.
+        val hidden = Reading()
+        for (page in goes) {
+            check()
+            try {
+                hidden.page(page)
+            } catch (_: NotUnderstood) {
+                // Not understood: any font it can reach, any letter of it.
+                everyFontOf(page, hidden)
+            }
+        }
+        if (everyFont) for (page in stays) everyFontOf(page, hidden)
+        if (hidden.shown.isEmpty()) return
+
+        // What the pages that stay show with those fonts. A page that can't reach any of them isn't read.
+        val wanted = identitySet<COSBase>().apply { addAll(hidden.shown.keys) }
+        val reaches = IdentityHashMap<COSDictionary, Boolean>()
+        val reach = { start: COSBase? -> walk(start) { it in wanted } }
+        val shownThere = Reading()
+        for (page in stays) {
+            check()
+            val resources = resourcesOf(page)
+            if (!(resources != null && reaches.getOrPut(resources) { reach(resources) }) && !reach(page.getDictionaryObject(COSName.ANNOTS))) continue
+            try {
+                shownThere.page(page)
+            } catch (_: NotUnderstood) {
+                // A page that stays can't be read: it might show any letter of any font.
+                return
+            }
+        }
+        // A form field's text is drawn by the viewer, with a font of the form's own list: those stay whole.
+        val whole = identitySet<COSBase>()
+        fontsUnder((doc.documentCatalog.cosObject.getDictionaryObject(COSName.ACRO_FORM) as? COSDictionary)?.getDictionaryObject(COSName.DR), whole)
+        for (page in stays) {
+            for (annotation in items(page.getDictionaryObject(COSName.ANNOTS))) {
+                var field = annotation
+                var depth = 0
+                while (field is COSDictionary && depth++ < MAX_DEPTH) {
+                    fontsUnder(field.getDictionaryObject(COSName.DR), whole)
+                    field = field.getDictionaryObject(COSName.PARENT)
+                }
+            }
+        }
+
+        var users: Map<COSBase, Int>? = null
+        val usersOnce = { users ?: usersOf(doc).also { users = it } }
+        for ((font, codes) in hidden.shown) {
+            check()
+            if (font in whole) continue
+            val kept = shownThere.shown[font]
+            if (kept != null && kept.all) continue
+            if (kept == null) {
+                emptyFont(font)
+                continue
+            }
+            // The codes to forget: those the pages that go show and none that stays does, or, when
+            // what the pages that go show isn't known, every code no page that stays shows.
+            val dropped: (Int) -> Boolean =
+                if (codes.all) { code -> code >= 0 && !kept.set[code] } else { code -> code >= 0 && codes.set[code] && !kept.set[code] }
+            if (!codes.all && codes.set.codes().none(dropped)) continue
+            if (codeBytes(font) == 0) continue
+            if (font.getCOSName(COSName.SUBTYPE) == COSName.TYPE3) pruneCharProcs(doc, font, kept.set, dropped) else pruneProgram(doc, font, kept.set, dropped, usersOnce)
+            pruneToUnicode(doc, font, dropped)
+            if (font.getCOSName(COSName.SUBTYPE) != COSName.TYPE0) {
+                pruneWidths(font, dropped)
+                pruneDifferences(font, dropped)
+            }
+        }
+    }
+
+    /** Marks every font [page] can reach as showing every code. */
+    private fun everyFontOf(page: COSDictionary, reading: Reading) {
+        val reached = identitySet<COSDictionary>()
+        fontsUnder(resourcesOf(page), reached)
+        fontsUnder(page.getDictionaryObject(COSName.ANNOTS), reached)
+        for (font in reached) reading.shown.getOrPut(font) { Codes() }.all = true
+    }
+
+    // ---- Reading what pages show ----
+
+    private const val MAX_DEPTH = 32
+
+    /** At most this many operators are read for one page, forms drawn again and again included. */
+    private const val MAX_OPERATIONS = 3_000_000
+
+    /** A content stream that isn't as the PDF format has it, or more than this reads. */
+    private class NotUnderstood : RuntimeException(null, null, false, false)
+
+    /** The codes shown with a font, or [all] of them: how its text is written isn't understood. */
+    private class Codes {
+        var all = false
+        val set = BitSet()
+    }
+
+    /** The font set while text is shown inside a soft mask's or a pattern's own drawing: not known. */
+    private val UNKNOWN = Any()
+
+    /**
+     * What each operator takes: n a number, N a name, s a string, a an array. Anything else in a
+     * content stream means it wasn't read as a viewer reads it (damage, or bytes of an inline image
+     * taken for operators), and then nothing can be said of the text it shows.
+     */
+    private val OPERANDS = mapOf(
+        "b" to "", "B" to "", "b*" to "", "B*" to "", "BMC" to "N", "BT" to "", "c" to "nnnnnn", "cm" to "nnnnnn", "CS" to "N", "cs" to "N",
+        "d" to "an", "d0" to "nn", "d1" to "nnnnnn", "Do" to "N", "EMC" to "", "ET" to "", "f" to "", "F" to "", "f*" to "", "G" to "n",
+        "g" to "n", "gs" to "N", "h" to "", "i" to "n", "j" to "n", "J" to "n", "K" to "nnnn", "k" to "nnnn", "l" to "nn", "m" to "nn",
+        "M" to "n", "MP" to "N", "n" to "", "q" to "", "Q" to "", "re" to "nnnn", "RG" to "nnn", "rg" to "nnn", "ri" to "N", "s" to "",
+        "S" to "", "sh" to "N", "T*" to "", "Tc" to "n", "Td" to "nn", "TD" to "nn", "Tf" to "Nn", "Tj" to "s", "TJ" to "a", "TL" to "n",
+        "Tm" to "nnnnnn", "Tr" to "n", "Ts" to "n", "Tw" to "n", "Tz" to "n", "v" to "nnnn", "w" to "n", "W" to "", "W*" to "", "y" to "nnnn",
+        "'" to "s", "\"" to "nns",
+    )
+
+    private fun isKind(value: Any?, kind: Char) = when (kind) {
+        'n' -> value is Double
+        'N' -> value is ContentTokens.Name
+        's' -> value is ContentTokens.Str
+        else -> value is List<*>
+    }
+
+    /** Whether an operator has the operands the PDF format gives it. */
+    private fun wellFormed(op: String, args: List<Any?>): Boolean {
+        OPERANDS[op]?.let { kinds -> return args.size == kinds.length && args.indices.all { isKind(args[it], kinds[it]) } }
+        return when (op) {
+            "BI" -> args.size == 1 && args[0] is Map<*, *>
+            "BDC", "DP" -> args.size == 2 && args[0] is ContentTokens.Name && (args[1] is ContentTokens.Name || args[1] is Map<*, *>)
+            "SC", "sc" -> args.size in 1..32 && args.all { it is Double }
+            "SCN", "scn" -> {
+                // Colour values, and a pattern's name last.
+                val values = if (args.lastOrNull() is ContentTokens.Name) args.dropLast(1) else args
+                args.isNotEmpty() && values.size <= 32 && values.all { it is Double }
+            }
+            else -> false
+        }
+    }
+
+    /** How many bytes of a string make one code of [font]: 1, 2, or 0 when that isn't understood. */
+    private fun codeBytes(font: COSDictionary): Int = when (font.getCOSName(COSName.SUBTYPE)) {
+        COSName.TYPE1, COSName.MM_TYPE1, COSName.TRUE_TYPE, COSName.TYPE3 -> 1
+        // Two bytes a code, each code its CID. Another CMap may take one to four bytes for a code.
+        COSName.TYPE0 -> font.getDictionaryObject(COSName.ENCODING).let { if (it == COSName.IDENTITY_H || it == COSName.IDENTITY_V) 2 else 0 }
+        else -> 0
+    }
+
+    /** What the font and resources a form or glyph was read under were: it is read once for each. */
+    private class Under(val font: Any?, val resources: COSDictionary) {
+        override fun equals(other: Any?) = other is Under && other.font === font && other.resources === resources
+        override fun hashCode() = System.identityHashCode(font) * 31 + System.identityHashCode(resources)
+    }
+
+    /** Reads content streams as a viewer runs them, and keeps which codes are shown with which font. */
+    private class Reading {
+        /** Font → the codes shown with it. A font set but never shown has none. */
+        val shown = IdentityHashMap<COSDictionary, Codes>()
+        private var budget = MAX_OPERATIONS
+
+        /** Forms, patterns, soft masks and Type 3 fonts' glyphs already read, with what they were read under. */
+        private val read = IdentityHashMap<COSDictionary, MutableSet<Under>>()
+        private val sizes = IdentityHashMap<COSDictionary, Int>()
+
+        /** The resources of a look without its own, which then names nothing. */
+        private val none = COSDictionary()
+
+        /** Whether [item] is yet to be read under [under], noting that it now is. */
+        private fun firstTime(item: COSDictionary, under: Under) = read.getOrPut(item) { HashSet() }.add(under)
+
+        /** Notes that [font] is set: with a Type 3 font come its glyphs' own drawings, which may show text too. */
+        private fun select(font: COSDictionary, resources: COSDictionary, depth: Int) {
+            shown.getOrPut(font) { Codes() }
+            if (font.getCOSName(COSName.SUBTYPE) != COSName.TYPE3) return
+            val own = font.getDictionaryObject(COSName.RESOURCES) as? COSDictionary ?: resources
+            if (!firstTime(font, Under(font, own))) return
+            if (depth >= MAX_DEPTH) throw NotUnderstood()
+            val procs = font.getDictionaryObject(COSName.CHAR_PROCS) as? COSDictionary ?: return
+            for (key in procs.keySet()) {
+                val proc = procs.getDictionaryObject(key) as? COSStream ?: throw NotUnderstood()
+                // A glyph is drawn with the graphics state of the text it is part of: its font is this one.
+                run(operations(proc), own, font, depth + 1)
+            }
+        }
+
+        private fun show(font: Any?, bytes: ByteArray) {
+            // No font set: nothing is drawn with one of the document's.
+            if (font == null) return
+            if (font !is COSDictionary) throw NotUnderstood()
+            val codes = shown.getOrPut(font) { Codes() }
+            if (codes.all) return
+            val size = sizes.getOrPut(font) { codeBytes(font) }
+            if (size == 0 || bytes.size % size != 0) {
+                codes.all = true
+                return
+            }
+            var i = 0
+            while (i < bytes.size) {
+                codes.set.set(if (size == 1) bytes[i].toInt() and 0xFF else ((bytes[i].toInt() and 0xFF) shl 8) or (bytes[i + 1].toInt() and 0xFF))
+                i += size
+            }
+        }
+
+        /** Reads [stream] (a form, a pattern's cell, a soft mask's group) once for each font and resources it is read under. */
+        private fun inner(stream: COSStream, resources: COSDictionary, font: Any?, depth: Int) {
+            if (depth >= MAX_DEPTH) throw NotUnderstood()
+            val own = stream.getDictionaryObject(COSName.RESOURCES) as? COSDictionary ?: resources
+            // Read already, or being read (a form that draws itself).
+            if (!firstTime(stream, Under(font, own))) return
+            run(operations(stream), own, font, depth + 1)
+        }
+
+        /** Runs [ops], drawn with [resources], with [start] the font set at their start. */
+        private fun run(ops: List<ContentTokens.Operation>, resources: COSDictionary, start: Any?, depth: Int) {
+            budget -= ops.size
+            if (budget < 0) throw NotUnderstood()
+            var font = start
+            val saved = ArrayList<Any?>()
+            for (operation in ops) {
+                val args = operation.args
+                if (!wellFormed(operation.op, args)) throw NotUnderstood()
+                when (operation.op) {
+                    "q" -> saved += font
+                    "Q" -> if (saved.isNotEmpty()) font = saved.removeAt(saved.lastIndex)
+                    "Tf" -> {
+                        val set = named(resources, COSName.FONT, args[0])
+                        if (set !is COSDictionary || set is COSStream) throw NotUnderstood()
+                        font = set
+                        select(set, resources, depth)
+                    }
+                    "gs" -> {
+                        val state = named(resources, COSName.EXT_G_STATE, args[0])
+                        if (state !is COSDictionary || state is COSStream) throw NotUnderstood()
+                        val pair = state.getDictionaryObject(COSName.FONT)
+                        if (pair != null) {
+                            val set = (pair as? COSArray)?.takeIf { it.size() > 0 }?.getObject(0)
+                            if (set !is COSDictionary || set is COSStream) throw NotUnderstood()
+                            font = set
+                            select(set, resources, depth)
+                        }
+                        // A soft mask given as a stream is read too: some viewers take its dictionary.
+                        val mask = state.getDictionaryObject(COSName.SMASK)
+                        if (mask is COSDictionary) {
+                            val group = mask.getDictionaryObject(COSName.G) as? COSStream ?: throw NotUnderstood()
+                            inner(group, resources, UNKNOWN, depth)
+                        }
+                    }
+                    "Tj", "'" -> show(font, (args[0] as ContentTokens.Str).bytes)
+                    "\"" -> show(font, (args[2] as ContentTokens.Str).bytes)
+                    "TJ" -> for (item in args[0] as List<*>) {
+                        if (item is ContentTokens.Str) show(font, item.bytes) else if (item !is Double) throw NotUnderstood()
+                    }
+                    "Do" -> {
+                        val xobject = named(resources, COSName.XOBJECT, args[0]) as? COSStream ?: throw NotUnderstood()
+                        // A form is drawn with the graphics state as it is, the font too. A kind
+                        // other than a form or an image isn't known to show no text.
+                        when (xobject.getCOSName(COSName.SUBTYPE)) {
+                            COSName.IMAGE -> {}
+                            COSName.FORM -> inner(xobject, resources, font, depth)
+                            else -> throw NotUnderstood()
+                        }
+                    }
+                    "scn", "SCN" -> {
+                        val last = args.last()
+                        if (last is ContentTokens.Name) {
+                            when (val pattern = named(resources, COSName.PATTERN, last)) {
+                                is COSStream -> inner(pattern, resources, UNKNOWN, depth)
+                                is COSDictionary -> {}
+                                else -> throw NotUnderstood()
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        /** Reads [page]: its content, and every look of each of its annotations. Throws NotUnderstood. */
+        fun page(page: COSDictionary) {
+            budget = MAX_OPERATIONS
+            try {
+                run(pageOperations(page), resourcesOf(page) ?: none, null, 0)
+                for (annotation in items(page.getDictionaryObject(COSName.ANNOTS))) {
+                    if (annotation !is COSDictionary) continue
+                    for (look in looksOf(annotation)) inner(look, none, null, 0)
+                }
+            } catch (e: NotUnderstood) {
+                throw e
+            } catch (_: Exception) {
+                // A stream that can't be decoded, an object that can't be read.
+                throw NotUnderstood()
+            } catch (_: StackOverflowError) {
+                throw NotUnderstood()
+            }
+        }
+    }
+
+    /** The resource of the kind [kind] that the name [operand] names among [resources]; throws when there is none. */
+    private fun named(resources: COSDictionary, kind: COSName, operand: Any?): COSBase {
+        val name = operand as? ContentTokens.Name ?: throw NotUnderstood()
+        // A name that leads nowhere: a viewer may look further than this does.
+        return (resources.getDictionaryObject(kind) as? COSDictionary)?.getDictionaryObject(COSName.getPDFName(nameText(name.bytes))) ?: throw NotUnderstood()
+    }
+
+    /** A name's bytes as PDFBox reads them into the names of a dictionary: UTF-8 where they are that, else Windows-1252. */
+    private fun nameText(bytes: ByteArray): String = try {
+        Charsets.UTF_8.newDecoder().onMalformedInput(CodingErrorAction.REPORT).onUnmappableCharacter(CodingErrorAction.REPORT)
+            .decode(ByteBuffer.wrap(bytes)).toString()
+    } catch (_: CharacterCodingException) {
+        String(bytes, charset("windows-1252"))
+    }
+
+    private fun operations(stream: COSStream): List<ContentTokens.Operation> = ContentTokens.read(bytesOf(stream))
+
+    /** A page's operators: those of all its content streams in a row. */
+    private fun pageOperations(page: COSDictionary): List<ContentTokens.Operation> {
+        val all = ByteArrayOutputStream()
+        val streams = when (val contents = page.getDictionaryObject(COSName.CONTENTS)) {
+            is COSStream -> listOf(contents)
+            is COSArray -> items(contents).filterIsInstance<COSStream>()
+            else -> emptyList()
+        }
+        for (stream in streams) {
+            all.write(bytesOf(stream))
+            all.write('\n'.code)
+        }
+        return ContentTokens.read(all.toByteArray())
+    }
+
+    /**
+     * Every stream an annotation may be drawn with: those of its /AP (its normal, rollover and down
+     * looks, in each state), and a button's icons (/MK /I, /RI, /IX), which a viewer draws the button
+     * with when it makes its look again. An icon is only read when it is a form.
+     */
+    private fun looksOf(annotation: COSDictionary): List<COSStream> {
+        val out = ArrayList<COSStream>()
+        (annotation.getDictionaryObject(COSName.AP) as? COSDictionary)?.let { ap ->
+            for (key in ap.keySet()) {
+                when (val look = ap.getDictionaryObject(key)) {
+                    is COSStream -> out += look
+                    is COSDictionary -> for (state in look.keySet()) (look.getDictionaryObject(state) as? COSStream)?.let(out::add)
+                }
+            }
+        }
+        (annotation.getDictionaryObject(COSName.MK) as? COSDictionary)?.let { more ->
+            for (key in listOf(COSName.I, COSName.RI, COSName.IX)) {
+                val icon = more.getDictionaryObject(key) as? COSStream ?: continue
+                if (icon.getCOSName(COSName.SUBTYPE) == COSName.FORM) out += icon
+            }
+        }
+        return out
+    }
+
+    /** A page's resources, also when inherited from the page tree. */
+    private fun resourcesOf(page: COSDictionary): COSDictionary? {
+        var node: COSBase? = page
+        var depth = 0
+        while (node is COSDictionary && depth++ < 64) {
+            val resources = node.getDictionaryObject(COSName.RESOURCES)
+            if (resources != null) return (resources as? COSDictionary)?.takeIf { it !is COSStream }
+            node = node.getDictionaryObject(COSName.PARENT)
+        }
+        return null
+    }
+
+    // ---- Following objects ----
+
+    /** Whether [item] is a font a page sets (not the font inside a composite font). */
+    private fun isFont(item: COSBase) = item is COSDictionary && item !is COSStream && item.getCOSName(COSName.TYPE) == COSName.FONT &&
+        item.getCOSName(COSName.SUBTYPE).let { it != COSName.CID_FONT_TYPE0 && it != COSName.CID_FONT_TYPE2 }
+
+    /**
+     * Walks everything reachable from [start], calling [visit] for each dictionary, array and stream
+     * once; stops as soon as [visit] says so, and says so. A page or a node of the page tree isn't
+     * walked into (a link leads to one, an annotation's /P, a page's /Parent), unless [pages].
+     *
+     * Every key is followed, /P and /Parent too. They lead up to a page or a field in an annotation,
+     * but in a list of resources they are names like any other: a page whose font is named /P shows
+     * its text with it, and to pass that name over was to take the font for one no page that stays
+     * can reach, and empty it under the page. Following them reaches more at most (a field's other
+     * widgets), which only means a page more is read, or a font more left whole.
+     */
+    private fun walk(start: COSBase?, pages: Boolean = false, visit: (COSBase) -> Boolean): Boolean {
+        val first = start?.resolve() ?: return false
+        val seen = identitySet<COSBase>()
+        val pending = ArrayDeque<COSBase>()
+        pending += first
+        while (pending.isNotEmpty()) {
+            val item = pending.removeLast()
+            if (!seen.add(item)) continue
+            if (!pages && item !== first && item is COSDictionary && item.getCOSName(COSName.TYPE).let { it == COSName.PAGE || it == COSName.PAGES }) continue
+            if (visit(item)) return true
+            val values: Iterable<COSBase?> = when (item) {
+                is COSDictionary -> item.values
+                is COSArray -> item
+                else -> emptyList()
+            }
+            for (value in values) {
+                val v = value?.resolve()
+                if (v is COSDictionary || v is COSArray) pending += v
+            }
+        }
+        return false
+    }
+
+    /** Adds to [into] the fonts reachable from [start]. */
+    private fun fontsUnder(start: COSBase?, into: MutableSet<in COSDictionary>) {
+        walk(start) { item ->
+            if (isFont(item)) into += item as COSDictionary
+            false
+        }
+    }
+
+    /**
+     * How many fonts use each font descriptor, descendant font and font program of the document: one
+     * that two fonts share can't be changed for what one of them shows.
+     */
+    private fun usersOf(doc: PDDocument): Map<COSBase, Int> {
+        val users = IdentityHashMap<COSBase, Int>()
+        fun use(item: COSBase?) {
+            if (item != null) users[item] = (users[item] ?: 0) + 1
+        }
+        walk(doc.documentCatalog.cosObject, pages = true) { item ->
+            if (item is COSDictionary && item !is COSStream) {
+                items(item.getDictionaryObject(COSName.DESCENDANT_FONTS)).forEach(::use)
+                (item.getDictionaryObject(COSName.FONT_DESC) as? COSDictionary)?.let(::use)
+                for (key in listOf(COSName.FONT_FILE, COSName.FONT_FILE2, COSName.FONT_FILE3)) use(item.getDictionaryObject(key))
+            }
+            false
+        }
+        return users
+    }
+
+    // ---- /ToUnicode, widths and encodings ----
+
+    /** Gives [font] a /ToUnicode map without the codes [dropped] says to drop (a new stream: the old one may be another font's too). */
+    private fun pruneToUnicode(doc: PDDocument, font: COSDictionary, dropped: (Int) -> Boolean) {
+        val map = font.getDictionaryObject(COSName.TO_UNICODE) as? COSStream ?: return
+        val cut = try {
+            FontForgetting.withoutCodes(String(bytesOf(map), Charsets.ISO_8859_1), dropped)
+        } catch (_: Exception) {
+            null
+        }
+        if (cut?.changed != true) return
+        font.setItem(COSName.TO_UNICODE, flateStream(doc, cut.text.toByteArray(Charsets.ISO_8859_1)))
+    }
+
+    /** Sets the widths of the dropped codes to 0 (a new array: the old one may be another font's too). */
+    private fun pruneWidths(font: COSDictionary, dropped: (Int) -> Boolean) {
+        val first = integer(font.getDictionaryObject(COSName.FIRST_CHAR)) ?: return
+        val widths = font.getDictionaryObject(COSName.WIDTHS) as? COSArray ?: return
+        val values = (0 until widths.size()).map { widths.getObject(it) as? COSNumber ?: return }
+        if (values.indices.none { dropped(first + it) && values[it].floatValue() != 0f }) return
+        font.setItem(COSName.WIDTHS, COSArray().apply { values.forEachIndexed { i, width -> add(if (dropped(first + i)) COSInteger.ZERO else width) } })
+    }
+
+    /** An /Encoding's /Differences as code → glyph name, or null when it isn't as the format has it. */
+    private fun differencesOf(encoding: COSDictionary?): TreeMap<Int, COSName>? {
+        val out = TreeMap<Int, COSName>()
+        val list = encoding?.getDictionaryObject(COSName.DIFFERENCES) as? COSArray ?: return out
+        var code: Double? = null
+        for (item in items(list)) {
+            when (item) {
+                is COSNumber -> code = if (item is COSInteger) item.longValue().toDouble() else item.floatValue().toDouble()
+                is COSName -> {
+                    val at = code
+                    if (at == null || at != floor(at) || at < 0 || at > 255) return null
+                    out[at.toInt()] = item
+                    code = at + 1
+                }
+                else -> return null
+            }
+        }
+        return out
+    }
+
+    /**
+     * Takes the dropped codes' glyph names out of /Encoding /Differences, which lists them code by
+     * code (in a new dictionary: the old one may be another font's too).
+     */
+    private fun pruneDifferences(font: COSDictionary, dropped: (Int) -> Boolean) {
+        val encoding = (font.getDictionaryObject(COSName.ENCODING) as? COSDictionary)?.takeIf { it !is COSStream } ?: return
+        val names = differencesOf(encoding) ?: return
+        if (names.keys.none(dropped)) return
+        val list = COSArray()
+        var next: Int? = null
+        for ((code, name) in names) {
+            if (dropped(code)) continue
+            if (code != next) list.add(COSInteger.get(code.toLong()))
+            list.add(name)
+            next = code + 1
+        }
+        font.setItem(COSName.ENCODING, COSDictionary(encoding).apply { setItem(COSName.DIFFERENCES, list) })
+    }
+
+    // ---- Glyphs ----
+
+    /** The glyph each code of a one-byte TrueType font leads to, where that is beyond doubt; else null. */
+    private fun simpleGlyphs(font: COSDictionary, descriptor: COSDictionary, program: ByteArray): ((Int) -> Int)? {
+        // Only a font that says it has its own, symbolic encoding, and names none: its codes are then
+        // looked up in the program's own (1, 0) table, and with no other table there is no other way.
+        if (font.containsKey(COSName.ENCODING)) return null
+        val flags = integer(descriptor.getDictionaryObject(COSName.FLAGS)) ?: return null
+        if (flags and 4 == 0 || flags and 32 != 0) return null
+        val glyphs = FontForgetting.symbolicGlyphs(program) ?: return null
+        return { code -> glyphs.getOrElse(code) { 0 } }
+    }
+
+    /** The glyph each code of a composite TrueType font leads to, where that is beyond doubt; else null. */
+    private fun compositeGlyphs(descendant: COSDictionary): ((Int) -> Int)? {
+        // Each code its CID (see codeBytes), and each CID its glyph: by itself, or by the font's own table.
+        if (descendant.getCOSName(COSName.SUBTYPE) != COSName.CID_FONT_TYPE2) return null
+        val map = descendant.getDictionaryObject(COSName.CID_TO_GID_MAP)
+        if (map == null || map == COSName.IDENTITY) return { code -> code }
+        if (map !is COSStream) return null
+        val table = try {
+            bytesOf(map)
+        } catch (_: Exception) {
+            return null
+        }
+        return { code -> if (2 * code + 1 < table.size) ((table[2 * code].toInt() and 0xFF) shl 8) or (table[2 * code + 1].toInt() and 0xFF) else 0 }
+    }
+
+    /**
+     * Blanks, in [font]'s TrueType program, the glyphs of the codes that are dropped and that no code
+     * that stays needs (in a new stream). Only where each code leads to its glyph beyond doubt: a
+     * composite font whose codes are its CIDs (Identity-H or -V) with TrueType outlines, or a one-byte
+     * TrueType font with its own encoding and a single (1, 0) table, as LibreOffice and ReportLab make
+     * them. Every other kind of font program is left as it is, as is one two fonts share.
+     */
+    private fun pruneProgram(doc: PDDocument, font: COSDictionary, kept: BitSet, dropped: (Int) -> Boolean, users: () -> Map<COSBase, Int>) {
+        val composite = font.getCOSName(COSName.SUBTYPE) == COSName.TYPE0
+        var holder = font
+        if (composite) {
+            val descendants = items(font.getDictionaryObject(COSName.DESCENDANT_FONTS))
+            val descendant = descendants.singleOrNull() as? COSDictionary ?: return
+            if (descendant is COSStream || users()[descendant] != 1) return
+            holder = descendant
+        } else if (font.getCOSName(COSName.SUBTYPE) != COSName.TRUE_TYPE) {
+            return
+        }
+        val descriptor = holder.getDictionaryObject(COSName.FONT_DESC) as? COSDictionary ?: return
+        val file = descriptor.getDictionaryObject(COSName.FONT_FILE2) as? COSStream ?: return
+        if (users()[descriptor] != 1 || users()[file] != 1) return
+        val program = try {
+            bytesOf(file)
+        } catch (_: Exception) {
+            return
+        }
+        val glyphOf = (if (composite) compositeGlyphs(holder) else simpleGlyphs(font, descriptor, program)) ?: return
+        val needed = kept.codes().mapTo(HashSet(), glyphOf)
+        val blanked = HashSet<Int>()
+        for (code in 0..(if (composite) 0xFFFF else 0xFF)) if (dropped(code)) blanked += glyphOf(code)
+        val result = FontForgetting.blankGlyphs(program, needed, { it in blanked }, names = composite) ?: return
+        if (result === program) return
+        descriptor.setItem(COSName.FONT_FILE2, flateStream(doc, result).apply { setInt(COSName.LENGTH1, result.size) })
+    }
+
+    /** Empties the drawings of a Type 3 font's glyphs that only dropped codes lead to (in a new /CharProcs). */
+    private fun pruneCharProcs(doc: PDDocument, font: COSDictionary, kept: BitSet, dropped: (Int) -> Boolean) {
+        val procs = (font.getDictionaryObject(COSName.CHAR_PROCS) as? COSDictionary)?.takeIf { it !is COSStream } ?: return
+        val names = differencesOf((font.getDictionaryObject(COSName.ENCODING) as? COSDictionary)?.takeIf { it !is COSStream }) ?: return
+        // A code that stays must name its glyph here: else a viewer finds it another way.
+        val needed = kept.codes().mapTo(HashSet()) { names[it] ?: return }
+        val gone = names.filter { (code, name) -> dropped(code) && name !in needed && procs.containsKey(name) }.values.toSet()
+        if (gone.isEmpty()) return
+        val empty = doc.document.createCOSStream().apply { createOutputStream().use { it.write("0 0 d0".toByteArray(Charsets.ISO_8859_1)) } }
+        val fresh = COSDictionary()
+        for ((key, value) in procs.entrySet()) fresh.setItem(key, if (key in gone) empty else value)
+        font.setItem(COSName.CHAR_PROCS, fresh)
+    }
+
+    /** A font no page that stays shows text with, made a plain one that holds nothing. */
+    private fun emptyFont(font: COSDictionary) {
+        font.clear()
+        font.setItem(COSName.TYPE, COSName.FONT)
+        font.setItem(COSName.SUBTYPE, COSName.TYPE1)
+        font.setItem(COSName.BASE_FONT, COSName.getPDFName("Helvetica"))
+    }
+
+    // ---- Helpers ----
+
+    /** The codes in this set, in order. */
+    private fun BitSet.codes(): Sequence<Int> = generateSequence(nextSetBit(0).takeIf { it >= 0 }) { nextSetBit(it + 1).takeIf { next -> next >= 0 } }
+
+    private fun bytesOf(stream: COSStream): ByteArray = stream.createInputStream().use { it.readBytes() }
+
+    private fun flateStream(doc: PDDocument, bytes: ByteArray): COSStream =
+        doc.document.createCOSStream().apply { createOutputStream(COSName.FLATE_DECODE).use { it.write(bytes) } }
+
+    /** A whole number, as PDF writes one (also as 32.0); null otherwise. */
+    private fun integer(value: COSBase?): Int? {
+        if (value is COSInteger) return value.longValue().takeIf { it in Int.MIN_VALUE..Int.MAX_VALUE }?.toInt()
+        val number = (value as? COSNumber)?.floatValue() ?: return null
+        return if (number == floor(number) && number in -1e9f..1e9f) number.toInt() else null
+    }
+
+    /** The items of [array], resolved; none when it is no array. */
+    private fun items(array: COSBase?): List<COSBase?> {
+        val list = array?.resolve() as? COSArray ?: return emptyList()
+        return (0 until list.size()).map { list.getObject(it) }
+    }
+
+    private fun COSBase.resolve(): COSBase? = if (this is COSObject) `object` else this
+
+    private fun <T> identitySet(): MutableSet<T> = Collections.newSetFromMap(IdentityHashMap())
+}
