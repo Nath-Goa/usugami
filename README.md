@@ -653,7 +653,7 @@ old "PDFer".
   Tap a box to move, resize or delete it, also with buttons, or add one with **Add box**.
 - **True removal, not a black box on top:** each page with a box is saved as a picture of itself
   with the boxes painted in, so what was under them is no longer in the file at all. Pages without
-  boxes stay exactly as they were, unless they keep part of what a box hides out of sight.
+  boxes look and copy out exactly as before, unless they keep part of what a box hides out of sight.
 - Also removes what could give the hidden text away elsewhere in the file: the title, author and
   other document details, bookmarks, accessibility tags, attached files, scripts, and the comments
   and form fields of the redacted pages.

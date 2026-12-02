@@ -8,6 +8,20 @@ All notable changes to Usugami are listed here. The format is based on
 
 ### Fixed
 
+- **Redact PDF, Reorganize PDF, Merge PDF (pages) and Split PDF:** the fonts left in the file no
+  longer spell out what was removed. A page made a picture, or left out, shared its fonts with the
+  pages that stay, and those fonts stayed whole: their list of letters for copying text (/ToUnicode),
+  their widths and their glyphs, also for the letters only the removed page showed. Many PDF makers
+  number a font's letters in the order the text first uses them (LibreOffice, ReportLab), so that
+  list read like the removed text with its repeats left out, for anyone who opened the file as
+  text. Now each font forgets the letters no page that stays shows: they leave its list and its
+  widths (but for a font without a space of its own, such as TeX's bitmap fonts, whose widths set how
+  wide a copied-out space is), and, in the TrueType fonts where a letter leads to its glyph beyond
+  doubt (as LibreOffice, ReportLab and most PDF libraries embed them) and in Type 3 fonts, their
+  glyphs are emptied; the space stays. A font no page that stays shows text with is emptied. Every
+  page that stays looks and copies out exactly as before; a font that isn't fully understood is
+  left as it was, and so is every font when a page that stays can't be read with certainty. The
+  fonts a form lists for its fields are kept whole.
 - **Redact PDF:**
   - **Form fields and comments of a redacted page** leave nothing of themselves in the file. A
     button on a page that stays that resets, sends or hides fields it lists, or a link that hides a
@@ -27,7 +41,8 @@ All notable changes to Usugami are listed here. The format is based on
     reader is highlighted to the tops of its letters too.
   - **A word with a soft hyphen or a zero-width space inside it** is found in a PDF printed from
     Chrome, which writes such a character as a space that takes no room, with the next letter
-    starting where the space does. That space split the word, which was then not found.
+    starting where the space does. That space split the word, which was then not found. Text
+    selected in the reader no longer breaks such a word in two either.
   - **Words on a line that is neither level nor upright**, such as a watermark written across the
     page, are found, and Redact PDF blacks out all of such a match. Text extraction read such a
     line a few letters at a time, each as a line of its own.
