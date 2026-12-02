@@ -108,15 +108,17 @@ internal object FontCleanup {
                 return
             }
         }
-        // A form field's text is drawn by the viewer, with a font of the form's own list: those stay whole.
+        // A form field's text is drawn by the viewer, with a font of the form's own list: those stay
+        // whole. All that list holds counts, a font without /Type too (PDFBox and pdf.js need none).
         val whole = identitySet<COSBase>()
-        fontsUnder((doc.documentCatalog.cosObject.getDictionaryObject(COSName.ACRO_FORM) as? COSDictionary)?.getDictionaryObject(COSName.DR), whole)
+        val listed = { list: COSBase? -> walk(list) { whole += it; false } }
+        listed((doc.documentCatalog.cosObject.getDictionaryObject(COSName.ACRO_FORM) as? COSDictionary)?.getDictionaryObject(COSName.DR))
         for (page in stays) {
             for (annotation in items(page.getDictionaryObject(COSName.ANNOTS))) {
                 var field = annotation
                 var depth = 0
                 while (field is COSDictionary && depth++ < MAX_DEPTH) {
-                    fontsUnder(field.getDictionaryObject(COSName.DR), whole)
+                    listed(field.getDictionaryObject(COSName.DR))
                     field = field.getDictionaryObject(COSName.PARENT)
                 }
             }

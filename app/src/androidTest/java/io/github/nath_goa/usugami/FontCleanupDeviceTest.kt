@@ -295,6 +295,22 @@ class FontCleanupDeviceTest {
             assertTrue("No font program and no map left: plain fonts only", fonts.all { program(it) == null && map(it) == null && it.getCOSName(COSName.BASE_FONT)?.name == "Helvetica" })
         }
         assertSamePage(source, result, 1)
+
+        // The same font in the form's own list, there without /Type (PDFBox and pdf.js don't need it):
+        // a viewer may draw a field of a page that stays with it, so it stays whole.
+        val inForm = File(dir, "form-font.pdf")
+        val ownOf = { doc: PDDocument -> ((doc.getPage(0).cosObject.getDictionaryObject(COSName.RESOURCES) as COSDictionary).getDictionaryObject(COSName.FONT) as COSDictionary).getDictionaryObject(name("F2")) as COSDictionary }
+        PDDocument.load(source).use { doc ->
+            val own = ownOf(doc)
+            own.removeItem(COSName.TYPE)
+            doc.documentCatalog.cosObject.setItem(COSName.ACRO_FORM, dict("Fields" to COSArray(), "DR" to dict("Font" to dict("F2" to own))))
+            doc.save(inForm)
+        }
+        val (map, program) = PDDocument.load(inForm).use { doc -> ownOf(doc).let { map(it)!! to program(it)!! } }
+        PDDocument.load(forget(inForm, "form-font-forgotten.pdf", going = setOf(0))).use { doc ->
+            assertArrayEquals("The form's font keeps its map", map, map(ownOf(doc)))
+            assertArrayEquals("And its program", program, program(ownOf(doc)))
+        }
     }
 
     @Test fun aFontAPageThatStaysNamesPOrParentIsStillThatPagesFont() {
