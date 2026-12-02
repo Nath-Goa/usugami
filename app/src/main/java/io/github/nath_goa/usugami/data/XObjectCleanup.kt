@@ -665,11 +665,12 @@ internal object XObjectCleanup {
      * a pattern, a soft mask, a font or a look of the part may name one of [lists] (the lists of
      * resources the source's pages are drawn with) as its own, and would bring all of it into the
      * part. Each such reference leads instead to a copy of the list that keeps what the part's pages
-     * name of it (see [namedOnly]), and no other picture, pattern or graphics state. So does each
-     * reference to the pictures, the patterns or the graphics states one of [lists] holds: pages'
-     * lists of their own can share those, and a form can name them in its own resources. Those
-     * objects are shared with the source: each change is noted in [changes], to be put back once
-     * [doc] is saved.
+     * name of it (see [namedOnly]), and no other picture, pattern or graphics state. So does the
+     * list of pictures, of patterns or of graphics states one of [lists] holds, wherever a list of
+     * resources holds it as that kind: pages' lists of their own can share it, and a form can name
+     * it in its own resources. Nowhere else: the same dictionary can be a list's fonts or colour
+     * spaces too, or another page's, and those stay whole. Those objects are shared with the
+     * source: each change is noted in [changes], to be put back once [doc] is saved.
      */
     fun narrowLists(doc: PDDocument, lists: Set<COSDictionary>, readings: List<Map<COSDictionary, Map<COSName, Set<COSName>>>>, changes: PageCleanup.Changes, check: () -> Unit) {
         val copies = IdentityHashMap<COSDictionary, COSDictionary>()
@@ -688,12 +689,25 @@ internal object XObjectCleanup {
                 kinds[kind]?.let { names -> asked[entries]?.addAll(names) }
             }
         }
+        // A list of resources whose pictures, patterns or graphics states are cut: its copy, by the list.
+        val holders = IdentityHashMap<COSDictionary, COSDictionary>()
         /** What a reference to [value] leads to instead; null for a value left as it is. */
         fun narrowed(value: COSBase?): COSDictionary? {
             if (value !is COSDictionary) return null
             if (value in lists) return copyOf(value)
-            val names = asked[value] ?: return null
-            return copies.getOrPut(value) { keeping(value, names) }
+            // A stream holds its resources in a list of their own, met next.
+            if (value is COSStream) return null
+            holders[value]?.let { return it }
+            var copy: COSDictionary? = null
+            for (kind in NAMED_KINDS) {
+                val entries = value.getDictionaryObject(kind) as? COSDictionary ?: continue
+                val names = asked[entries] ?: continue
+                val kept = copies.getOrPut(entries) { keeping(entries, names) }
+                if (kept === entries) continue
+                if (copy == null) copy = COSDictionary(value)
+                copy.setItem(kind, kept)
+            }
+            return copy?.also { holders[value] = it }
         }
         val seen = identitySet<COSBase>()
         val pending = ArrayDeque<COSBase>()

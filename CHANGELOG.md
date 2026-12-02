@@ -118,7 +118,9 @@ All notable changes to Usugami are listed here. The format is based on
     through a form that names it as its own; where each page has a list of its own that shares
     one list of pictures with the others, a form that names that list of pictures brought every
     page's pictures. A page whose content can't be read to its end keeps the whole list, so
-    nothing it draws can go missing.
+    nothing it draws can go missing. A list of pictures that is also a page's list of fonts or of
+    colour spaces (one list can be both) is cut only as the pictures: the fonts and colour spaces
+    stay whole, so the page keeps its text and its colours.
   - **A picture a page draws after an inline image** whose end PDFBox read past is no longer left
     out of the page's part.
   - **A part no longer takes along the tags of the whole PDF**, with every page's alternate text,

@@ -23,10 +23,12 @@ import com.tom_roush.pdfbox.cos.COSStream
 import com.tom_roush.pdfbox.cos.COSString
 import com.tom_roush.pdfbox.pdmodel.PDDocument
 import com.tom_roush.pdfbox.pdmodel.PDPage
+import com.tom_roush.pdfbox.pdmodel.PDPageContentStream
 import com.tom_roush.pdfbox.pdmodel.PDResources
 import com.tom_roush.pdfbox.pdmodel.common.PDRectangle
 import com.tom_roush.pdfbox.pdmodel.common.PDStream
 import com.tom_roush.pdfbox.pdmodel.documentinterchange.logicalstructure.PDStructureElement
+import com.tom_roush.pdfbox.pdmodel.font.PDType0Font
 import com.tom_roush.pdfbox.pdmodel.font.PDType1Font
 import com.tom_roush.pdfbox.pdmodel.interactive.action.PDActionURI
 import com.tom_roush.pdfbox.pdmodel.interactive.annotation.PDAnnotationLink
@@ -59,6 +61,7 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
+import org.junit.Assume.assumeTrue
 import org.junit.Test
 import java.io.File
 
@@ -1716,6 +1719,48 @@ class PageToolsDeviceTest {
         assertTrue("The part of page 1 has its logo", first.contains("PAGE1 LOGO IMAGE"))
         assertTrue("Page 1 looks in its part as it did", render(parts[0].file, 0).sameAs(render(source.file, 0)))
         assertTrue("The part of page 2 has its photo", everythingIn(parts[1].file).contains("PAGE2 PHOTO"))
+    }
+
+    /**
+     * Split: one dictionary can be a list's fonts, colour spaces and pictures at once, or one page's
+     * fonts and another page's pictures. Cut down to a part's pictures wherever it was met, it took
+     * from a page of the part its font and its colour space, with the other page's picture.
+     */
+    @Test fun aListOfPicturesThatIsAlsoTheFontsKeepsTheFonts() {
+        val ttf = listOf("NotoSerif-Regular.ttf", "CutiveMono.ttf", "ComingSoon.ttf").map { File("/system/fonts", it) }.firstOrNull { it.isFile }
+        assumeTrue("No plain TrueType font on this phone", ttf != null)
+        val file = made("fonts_and_pictures.pdf")
+        PDDocument().use { doc ->
+            // Embedded, cut down to the letters used: no viewer has a stand-in for it.
+            val font = PDType0Font.load(doc, ttf!!).also { font -> PDPageContentStream(doc, PDPage()).use { it.setFont(font, 10f) } }
+            fun says(text: String): String {
+                text.codePoints().forEach(font::addToSubset)
+                return "BT /T 24 Tf 150 200 Td <${font.encode(text).joinToString("") { "%02X".format(it) }}> Tj ET"
+            }
+            val redOrBlue = array(COSName.INDEXED, COSName.DEVICERGB, COSInteger.ONE, COSString(byteArrayOf(-1, 0, 0, 0, 0, -1)))
+            // Each page has a list of its own, whose fonts, colour spaces and pictures are one dictionary.
+            val all = COSObject(dict("F1" to PDType1Font.HELVETICA.cosObject, "T" to font.cosObject, "CS0" to redOrBlue, "Logo" to picture(doc, "PAGE1 LOGO IMAGE"), "Photo" to picture(doc, "PAGE2 PHOTO")))
+            page(doc, "PAGE ONE", "${says("Page one")} /CS0 cs 1 sc 200 400 150 150 re f q 100 0 0 50 100 600 cm /Logo Do Q", dict("Font" to all, "ColorSpace" to all, "XObject" to all))
+            page(doc, "PAGE TWO", "${says("Page two")} q 200 0 0 100 100 300 cm /Photo Do Q", dict("Font" to all, "ColorSpace" to all, "XObject" to all))
+            // One dictionary that is page 3's fonts and page 4's pictures.
+            val both = COSObject(dict("F1" to PDType1Font.HELVETICA.cosObject, "T" to font.cosObject, "Photo" to picture(doc, "PAGE4 PHOTO")))
+            page(doc, "PAGE THREE", says("Page three"), dict("Font" to both))
+            page(doc, "PAGE FOUR", "q 200 0 0 100 100 300 cm /Photo Do Q", dict("Font" to dict("F1" to PDType1Font.HELVETICA.cosObject), "XObject" to both))
+            doc.save(file)
+        }
+        val source = import(file)
+        val parts = engine.split(source, listOf(listOf(0), listOf(1), listOf(2), listOf(3)), "fonts_and_pictures")
+        /** The names in the list of [kind] that page 1 of [part] is drawn with. */
+        fun names(part: File, kind: COSName) = PDDocument.load(part).use { doc -> (doc.getPage(0).resources.cosObject.getDictionaryObject(kind) as? COSDictionary)?.keySet()?.map { it.name }.orEmpty() }
+        val texts = pageTexts(source.file)
+        for (index in listOf(0, 2)) {
+            assertTrue("Page ${index + 1} looks in its part as it did", render(parts[index].file, 0).sameAs(render(source.file, index)))
+            assertEquals("Page ${index + 1} copies out of its part as it did", texts[index], pageTexts(parts[index].file).single())
+        }
+        assertTrue("Page 1 keeps its fonts", names(parts[0].file, COSName.FONT).containsAll(listOf("F1", "T")))
+        assertTrue("and its colour space", names(parts[0].file, COSName.COLORSPACE).contains("CS0"))
+        assertEquals("and of the pictures its logo", listOf("Logo"), names(parts[0].file, COSName.XOBJECT))
+        assertTrue("Page 3 keeps its fonts", names(parts[2].file, COSName.FONT).containsAll(listOf("F1", "T")))
     }
 
     /**
