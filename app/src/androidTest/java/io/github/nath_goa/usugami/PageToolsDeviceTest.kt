@@ -1543,4 +1543,41 @@ class PageToolsDeviceTest {
         assertTrue("The picture page 1 paints with stays", everything.contains("KEPT IMAGE"))
         assertTrue("Page 1 looks as it did", render(result, 0).sameAs(render(source.file, 0)))
     }
+
+    /** A picture written into the content itself (an inline image), ended by an EI that no Q follows. */
+    private val inlineImage = "BI /W 1 /H 1 /BPC 8 /CS /G ID x EI"
+
+    /**
+     * PDFBox ends an inline image only at an EI that Q, EMC or S follows, and took what a page
+     * draws after any other for the image's data, up to the next one; other viewers draw it. A part
+     * of a split lost the graphics state and the pattern the page sets there, and Reorganize emptied
+     * the picture that pattern draws when a removed page drew it too.
+     */
+    @Test fun whatAPageDrawsAfterAnInlineImageStays() {
+        val file = made("inline_image.pdf")
+        PDDocument().use { doc ->
+            val shared = picture(doc, "SHARED PICTURE")
+            val cell = stream(
+                doc, "q 12 0 0 12 0 0 cm /Shared Do Q",
+                "Type" to COSName.PATTERN, "PatternType" to COSInteger.ONE, "PaintType" to COSInteger.ONE, "TilingType" to COSInteger.ONE,
+                "BBox" to numbers(0, 0, 12, 12), "XStep" to COSInteger.get(12), "YStep" to COSInteger.get(12), "Resources" to dict("XObject" to dict("Shared" to shared)),
+            )
+            val list = COSObject(dict(
+                "Font" to dict("F1" to PDType1Font.HELVETICA.cosObject),
+                "ExtGState" to dict("GS1" to dict("Type" to COSName.EXT_G_STATE, "ca" to COSFloat(0.25f))),
+                "Pattern" to dict("P1" to cell),
+                "XObject" to dict("Shared" to shared),
+            ))
+            page(doc, "PAGE ONE", "$inlineImage\n/GS1 gs 1 0 0 rg 100 300 200 200 re f /Pattern cs /P1 scn 100 550 200 100 re f\n$inlineImage", list)
+            page(doc, "PAGE TWO", "q 100 0 0 20 100 300 cm /Shared Do Q", list)
+            doc.save(file)
+        }
+        val source = import(file)
+        val original = render(source.file, 0)
+        val part = engine.split(source, listOf(listOf(0), listOf(1)), "inline_image").first().file
+        assertTrue("Page 1 looks in its part as it did", render(part, 0).sameAs(original))
+        val result = engine.reorganize(source, emptyList(), pagesOf(source, 0), "inline_image").file
+        assertTrue("Page 2 removed: the picture page 1's pattern draws is in the file", everythingIn(result).contains("SHARED PICTURE"))
+        assertTrue("Page 1 looks as it did", render(result, 0).sameAs(original))
+    }
 }

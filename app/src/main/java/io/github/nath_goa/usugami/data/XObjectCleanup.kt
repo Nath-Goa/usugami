@@ -489,6 +489,8 @@ internal object XObjectCleanup {
                     operands += token
                     continue
                 }
+                // What is drawn after an end of an inline image PDFBox read past wasn't seen.
+                if (token is Operator && token.name == "BI" && passedOver(token.imageData)) throw IOException("Content cut short")
                 // Every name before the operator counts, should there be more than the one it takes.
                 if (token is Operator && token.name in NAMING) for (name in operands) if (name is COSName) named(token.name, name, chain, depth)
                 operands.clear()
@@ -562,6 +564,24 @@ internal object XObjectCleanup {
     }
 
     /**
+     * Whether an inline image's [data], as PDFBox's parser read it, holds an EI that other viewers
+     * end the image at. PDFBox ends one only at an EI that Q, EMC or S follows, and reads on past
+     * any other to the next, taking what the content draws in between for the image's data. Binary
+     * data can hold those bytes by chance: the content then counts as unreadable, which only keeps more.
+     */
+    private fun passedOver(data: ByteArray?): Boolean {
+        if (data == null) return false
+        for (i in 0 until data.size - 1) {
+            if (data[i] != 'E'.code.toByte() || data[i + 1] != 'I'.code.toByte()) continue
+            if (i + 2 == data.size || (data[i + 2].toInt() and 0xFF) in AFTER_EI) return true
+        }
+        return false
+    }
+
+    /** What ends an EI for a viewer that reads it as a word: white space or a delimiter. */
+    private val AFTER_EI = " \t\r\n\u000C\u0000()<>[]{}/%".map { it.code }.toSet()
+
+    /**
      * What [page] asks of the lists of resources its content is drawn with: for each list (the
      * page's own or inherited one; those of the forms, pattern cells, soft masks and Type 3 glyphs
      * it draws and of its annotations' looks), the names used of its images and forms (/XObject),
@@ -569,7 +589,8 @@ internal object XObjectCleanup {
      * is asked is in it too, without names. The fonts it selects are noted as well, under /Font.
      *
      * Null when the content can't be read with certainty (it can't be decoded, an inline image or a
-     * list in it has no end, forms nest too deeply): nothing may then be left out of what it lists.
+     * list in it has no end, PDFBox read past an inline image's end (see [passedOver]), forms nest
+     * too deeply): nothing may then be left out of what it lists.
      */
     fun namedBy(page: PDPage): Map<COSDictionary, Map<COSName, Set<COSName>>>? = readNames(page)?.named
 
