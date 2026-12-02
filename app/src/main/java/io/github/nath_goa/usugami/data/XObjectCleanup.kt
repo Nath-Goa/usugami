@@ -13,6 +13,8 @@ import com.tom_roush.pdfbox.cos.COSName
 import com.tom_roush.pdfbox.cos.COSNumber
 import com.tom_roush.pdfbox.cos.COSObject
 import com.tom_roush.pdfbox.cos.COSStream
+import com.tom_roush.pdfbox.cos.COSString
+import com.tom_roush.pdfbox.pdfparser.PDFStreamParser
 import com.tom_roush.pdfbox.pdmodel.PDDocument
 import com.tom_roush.pdfbox.pdmodel.PDPage
 import com.tom_roush.pdfbox.pdmodel.common.PDRectangle
@@ -21,6 +23,7 @@ import com.tom_roush.pdfbox.pdmodel.graphics.form.PDTransparencyGroup
 import com.tom_roush.pdfbox.pdmodel.interactive.annotation.PDAnnotation
 import com.tom_roush.pdfbox.util.Matrix
 import io.github.nath_goa.usugami.core.Areas
+import java.io.IOException
 import java.util.Collections
 import java.util.IdentityHashMap
 import kotlin.math.max
@@ -30,7 +33,7 @@ import kotlin.math.min
  * Images and forms (XObjects), patterns and soft masks that only pages which have gone drew. Pages
  * often share one list of resources (many PDF makers put every image in it), so such an image would
  * otherwise stay in the file through the pages that are left. Used when pages are redacted, deleted
- * or left out.
+ * or left out, and for what a part of a split keeps of the lists its pages share (see [namedBy]).
  */
 internal object XObjectCleanup {
     /**
@@ -432,6 +435,229 @@ internal object XObjectCleanup {
         }
         if (kept.size() == xobjects.size()) return resources
         return COSDictionary(resources).apply { setItem(COSName.XOBJECT, kept) }
+    }
+
+    // What a page names of its resources, for the parts of a split. [drawnOnly] keeps of a page's
+    // list the images and forms it draws; a part still got every page's patterns and soft masks
+    // with the list, and the whole list again through a form that names it as its own.
+
+    /**
+     * The kinds of resources of which a part of a split keeps only what its pages name. Not the
+     * fonts, of which it still gets every one a list holds.
+     */
+    private val NAMED_KINDS = listOf(COSName.XOBJECT, COSName.PATTERN, COSName.EXT_G_STATE)
+
+    /** Forms in forms deeper than this, or more content behind one page than this many streams, are taken for unreadable. */
+    private const val MAX_FORM_DEPTH = 50
+    private const val MAX_NAMED_STREAMS = 20000
+
+    /**
+     * Reads a page's content, and all the content that draws (forms, the cells of tiling patterns,
+     * soft masks, the glyphs of Type 3 fonts), noting which names each list of resources is asked
+     * for. A name is looked up in the list of the content that uses it, then in those of the
+     * content it is drawn in, out to the page's: a form without the name in its own list takes the
+     * page's in some viewers, and it must not go missing for them. Throws when content can't be
+     * read to its end.
+     */
+    private class NamedResources {
+        /** By list of resources: by kind, the names asked of it. Every list read with is in it. */
+        val named = IdentityHashMap<COSDictionary, MutableMap<COSName, MutableSet<COSName>>>()
+
+        /** Each stream is read once with each chain of lists it is drawn with. */
+        private val done = IdentityHashMap<COSStream, MutableSet<List<Int>>>()
+        private val ids = IdentityHashMap<COSDictionary, Int>()
+        private var streams = 0
+
+        private fun kindsOf(resources: COSDictionary) = named.getOrPut(resources) { HashMap() }
+
+        /** Notes that [name] is asked of the first list of [chain] that has it under [kind], and returns what it names there. */
+        private fun use(chain: List<COSDictionary>, kind: COSName, name: COSName): COSBase? {
+            for (resources in chain) {
+                val list = resources.getDictionaryObject(kind) as? COSDictionary ?: continue
+                if (list.getItem(name) == null) continue
+                kindsOf(resources).getOrPut(kind) { HashSet() } += name
+                return list.getDictionaryObject(name)
+            }
+            return null
+        }
+
+        fun read(bytes: ByteArray, chain: List<COSDictionary>, depth: Int) {
+            for (resources in chain) kindsOf(resources)
+            val parser = PDFStreamParser(bytes)
+            val operands = ArrayList<COSBase>()
+            var last: Any? = null
+            while (true) {
+                val token = parser.parseNextToken() ?: break
+                last = token
+                if (token is COSBase) {
+                    operands += token
+                    continue
+                }
+                // Every name before the operator counts, should there be more than the one it takes.
+                if (token is Operator && token.name in NAMING) for (name in operands) if (name is COSName) named(token.name, name, chain, depth)
+                operands.clear()
+            }
+            // An inline image or a list without its end took the rest for its data: what is drawn after its start wasn't seen.
+            if (cutShort(last, bytes)) throw IOException("Content cut short")
+        }
+
+        private fun named(operator: String, name: COSName, chain: List<COSDictionary>, depth: Int) {
+            when (operator) {
+                "Do" -> (use(chain, COSName.XOBJECT, name) as? COSStream)?.let { if (it.getCOSName(COSName.SUBTYPE) == COSName.FORM) show(it, chain, depth + 1) }
+                "gs" -> state(use(chain, COSName.EXT_G_STATE, name) as? COSDictionary, chain, depth)
+                // Noted too, though a part keeps every font.
+                "Tf" -> font(use(chain, COSName.FONT, name) as? COSDictionary, chain, depth)
+                // A tiling pattern's cell is content; a shading pattern may set a graphics state.
+                else -> when (val pattern = use(chain, COSName.PATTERN, name)) {
+                    is COSStream -> show(pattern, chain, depth + 1)
+                    is COSDictionary -> state(pattern.getDictionaryObject(COSName.EXT_G_STATE) as? COSDictionary, chain, depth)
+                }
+            }
+        }
+
+        /** Reads [stream]'s content, drawn with [own] resources (its own, if not given) before those of [chain]. */
+        fun show(stream: COSStream, chain: List<COSDictionary>, depth: Int, own: COSDictionary? = stream.getDictionaryObject(COSName.RESOURCES) as? COSDictionary) {
+            if (depth > MAX_FORM_DEPTH) throw IOException("Forms nested too deeply")
+            val inner = if (own != null && chain.firstOrNull() !== own) listOf(own) + chain.filter { it !== own } else chain
+            val key = inner.map { ids.getOrPut(it) { ids.size } }
+            if (!done.getOrPut(stream) { HashSet() }.add(key)) return
+            if (++streams > MAX_NAMED_STREAMS) throw IOException("Too much content")
+            read(stream.createInputStream().use { it.readBytes() }, inner, depth)
+        }
+
+        /** A graphics state's soft mask is content too, and so are the glyphs of a Type 3 font it sets. */
+        private fun state(state: COSDictionary?, chain: List<COSDictionary>, depth: Int) {
+            if (state == null) return
+            ((state.getDictionaryObject(COSName.SMASK) as? COSDictionary)?.getDictionaryObject(COSName.G) as? COSStream)?.let { show(it, chain, depth + 1) }
+            font((state.getDictionaryObject(COSName.FONT) as? COSArray)?.getObject(0) as? COSDictionary, chain, depth)
+        }
+
+        /** The glyphs of a Type 3 font: drawn with the font's resources, or without any with the page's. */
+        private fun font(font: COSDictionary?, chain: List<COSDictionary>, depth: Int) {
+            if (font == null || font.getCOSName(COSName.SUBTYPE) != COSName.TYPE3) return
+            val glyphs = font.getDictionaryObject(COSName.CHAR_PROCS) as? COSDictionary ?: return
+            val own = font.getDictionaryObject(COSName.RESOURCES) as? COSDictionary
+            for (glyph in glyphs.keySet()) (glyphs.getDictionaryObject(glyph) as? COSStream)?.let { show(it, chain, depth + 1, own) }
+        }
+
+        /**
+         * Whether the content [bytes] ends inside what its [last] token began: an inline image
+         * without its EI, an array, a dictionary or a string without its end. PDFBox's parser then
+         * takes the rest of the content for it, and any operators in it are lost.
+         */
+        private fun cutShort(last: Any?, bytes: ByteArray): Boolean {
+            var end = bytes.size
+            while (end > 0 && bytes[end - 1].toInt() in WHITE) end--
+            fun endsWith(text: String) = end >= text.length && text.indices.all { bytes[end - text.length + it] == text[it].code.toByte() }
+            return when (last) {
+                is Operator -> last.name == "BI" && !endsWith("EI")
+                is COSArray -> !endsWith("]")
+                is COSDictionary -> !endsWith(">>")
+                is COSString -> !endsWith(")") && !endsWith(">")
+                else -> false
+            }
+        }
+
+        private companion object {
+            val NAMING = setOf("Do", "scn", "SCN", "gs", "Tf")
+            val WHITE = setOf(0, 9, 10, 12, 13, 32)
+        }
+    }
+
+    /**
+     * What [page] asks of the lists of resources its content is drawn with: for each list (the
+     * page's own or inherited one; those of the forms, pattern cells, soft masks and Type 3 glyphs
+     * it draws and of its annotations' looks), the names used of its images and forms (/XObject),
+     * its patterns and its graphics states (/ExtGState), by kind. A list read with of which nothing
+     * is asked is in it too, without names. The fonts it selects are noted as well, under /Font.
+     *
+     * Null when the content can't be read with certainty (it can't be decoded, an inline image or a
+     * list in it has no end, forms nest too deeply): nothing may then be left out of what it lists.
+     */
+    fun namedBy(page: PDPage): Map<COSDictionary, Map<COSName, Set<COSName>>>? {
+        val reader = NamedResources()
+        val chain = listOfNotNull(page.resources?.cosObject)
+        return try {
+            reader.read(page.contents.use { it.readBytes() }, chain, 0)
+            // PDFBox draws an annotation's look that has no resources of its own with the page's.
+            page.cosObject.getCOSArray(COSName.ANNOTS)?.forEach { item ->
+                (item.resolve() as? COSDictionary)?.let { for (look in looksOf(it)) reader.show(look, chain, 1) }
+            }
+            reader.named
+        } catch (_: Exception) {
+            null
+        }
+    }
+
+    /**
+     * A copy of [resources] (a list of resources) that keeps, of its images and forms, its patterns
+     * and its graphics states, only the entries [named] has (by kind: what [namedBy] gives for the
+     * list; none of them without it). The others would bring other pages' pictures, pattern cells
+     * and soft masks into a part of a split. Everything else in the list is shared with it;
+     * [resources] itself when nothing has to go.
+     */
+    fun namedOnly(resources: COSDictionary, named: Map<COSName, Set<COSName>>?): COSDictionary {
+        var copy = resources
+        for (kind in NAMED_KINDS) {
+            val list = resources.getDictionaryObject(kind) as? COSDictionary ?: continue
+            val wanted = named?.get(kind).orEmpty()
+            val kept = COSDictionary()
+            // As they are, a reference staying a reference.
+            for (name in list.keySet()) if (name in wanted) kept.setItem(name, list.getItem(name))
+            if (kept.size() == list.size()) continue
+            if (copy === resources) copy = COSDictionary(resources)
+            copy.setItem(kind, kept)
+        }
+        return copy
+    }
+
+    /**
+     * For a part of a split, [doc], whose pages' [readings] (by [namedBy]) were all certain: a form,
+     * a pattern, a soft mask, a font or a look of the part may name one of [lists] (the lists of
+     * resources the source's pages are drawn with) as its own, and would bring all of it into the
+     * part. Each such reference leads instead to a copy of the list that keeps what the part's pages
+     * name of it (see [namedOnly]), and no other picture, pattern or graphics state. Those objects
+     * are shared with the source: each change is noted in [changes], to be put back once [doc] is
+     * saved.
+     */
+    fun narrowLists(doc: PDDocument, lists: Set<COSDictionary>, readings: List<Map<COSDictionary, Map<COSName, Set<COSName>>>>, changes: PageCleanup.Changes, check: () -> Unit) {
+        val copies = IdentityHashMap<COSDictionary, COSDictionary>()
+        fun copyOf(list: COSDictionary) = copies.getOrPut(list) {
+            val named = HashMap<COSName, MutableSet<COSName>>()
+            for (reading in readings) reading[list]?.forEach { (kind, names) -> named.getOrPut(kind) { HashSet() } += names }
+            namedOnly(list, named)
+        }
+        val seen = identitySet<COSBase>()
+        val pending = ArrayDeque<COSBase>()
+        pending.add(doc.document.trailer)
+        var visited = 0
+        while (pending.isNotEmpty()) {
+            val current = pending.removeLast()
+            if (!seen.add(current)) continue
+            if (++visited % 2000 == 0) check()
+            when (current) {
+                is COSDictionary -> for (key in current.keySet().toList()) {
+                    val value = current.getDictionaryObject(key)
+                    if (value is COSDictionary && value in lists) {
+                        val copy = copyOf(value)
+                        if (copy !== value) changes.set(current, key, copy)
+                        pending.add(copy)
+                    } else if (value is COSDictionary || value is COSArray) {
+                        pending.add(value)
+                    }
+                }
+                is COSArray -> for (i in 0 until current.size()) {
+                    val value = current.getObject(i)
+                    if (value is COSDictionary && value in lists) {
+                        val copy = copyOf(value)
+                        if (copy !== value) changes.set(current, i, copy)
+                        pending.add(copy)
+                    } else if (value is COSDictionary || value is COSArray) {
+                        pending.add(value)
+                    }
+                }
+            }
+        }
     }
 
     private fun COSBase.resolve(): COSBase? = if (this is COSObject) `object` else this

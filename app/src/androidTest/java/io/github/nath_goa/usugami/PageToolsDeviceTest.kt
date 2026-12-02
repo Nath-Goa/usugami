@@ -1195,4 +1195,105 @@ class PageToolsDeviceTest {
             assertTrue("and so does the picture of its check box's state /$named", everything.contains("TICK OF BOTH"))
         }
     }
+
+    /**
+     * Four pages drawn with one list of resources (with [inherited], from the page tree), as
+     * LibreOffice writes every PDF:
+     * 1. draws a form (a logo) whose own resources are that same list, and which draws a picture from it;
+     * 2. draws a photo, paints with a tiling pattern and sets a soft mask, each with text and a picture of its own;
+     * 3. draws through content without resources of its own, which takes the page's: a form (a
+     *    picture, a pattern, a soft mask), a glyph of a Type 3 font, the look of a stamp;
+     * 4. has an inline image without its end: what it draws can't be told.
+     */
+    private fun sharedLists(file: File, inherited: Boolean): File = file.also {
+        PDDocument().use { doc ->
+            val font = dict("F1" to PDType1Font.HELVETICA.cosObject)
+            fun says(text: String) = "BT /F1 8 Tf 2 2 Td ($text) Tj ET"
+            val whole = numbers(0, 0, 600, 850)
+            fun cell(text: String, resources: COSDictionary = dict("Font" to font)) = stream(
+                doc, "${says(text)} 0 0 6 6 re f",
+                "Type" to COSName.PATTERN, "PatternType" to COSInteger.ONE, "PaintType" to COSInteger.ONE, "TilingType" to COSInteger.ONE,
+                "BBox" to numbers(0, 0, 12, 12), "XStep" to COSInteger.get(12), "YStep" to COSInteger.get(12), "Resources" to resources,
+            )
+            fun mask(text: String, resources: COSDictionary = dict("Font" to font)) = dict(
+                "Type" to COSName.EXT_G_STATE,
+                "SMask" to dict(
+                    "Type" to COSName.MASK, "S" to COSName.LUMINOSITY,
+                    "G" to form(doc, "1 g 0 0 600 850 re f 0 g ${says(text)}", whole, "Group" to dict("S" to COSName.TRANSPARENCY, "CS" to COSName.DEVICEGRAY), "Resources" to resources),
+                ),
+            )
+            val shared = COSDictionary()
+            // Referred to, not written again inside each form that names it.
+            val list = COSObject(shared)
+            val glyph = stream(doc, "100 0 d0 q 100 0 0 100 0 0 cm /GlyphImg Do Q")
+            val type3 = dict(
+                "Type" to COSName.FONT, "Subtype" to COSName.TYPE3, "FontBBox" to numbers(0, 0, 100, 100), "FontMatrix" to numbers(0.01f, 0, 0, 0.01f, 0, 0),
+                "CharProcs" to dict("a" to glyph), "Encoding" to dict("Type" to COSName.ENCODING, "Differences" to array(COSInteger.get(97), name("a"))),
+                "FirstChar" to COSInteger.get(97), "LastChar" to COSInteger.get(97), "Widths" to numbers(100),
+            )
+            shared.setItem(COSName.FONT, dict("F1" to PDType1Font.HELVETICA.cosObject, "T3" to type3))
+            shared.setItem(COSName.XOBJECT, dict(
+                "Logo" to form(doc, "q 100 0 0 50 400 700 cm /LogoImg Do Q", whole, "Resources" to list),
+                "LogoImg" to picture(doc, "PAGE1 LOGO IMAGE"),
+                "Photo" to picture(doc, "PAGE2 PHOTO"),
+                "Bare" to form(doc, "q 100 0 0 50 300 600 cm /DeepImg Do Q /Pattern cs /P3 scn 300 500 100 50 re f q /GS3 gs 0 g 450 500 50 50 re f Q", whole),
+                "DeepImg" to picture(doc, "PAGE3 DEEP IMAGE"),
+                "GlyphImg" to picture(doc, "PAGE3 GLYPH IMAGE"),
+                "NoteImg" to picture(doc, "PAGE3 NOTE IMAGE"),
+            ))
+            shared.setItem(COSName.PATTERN, dict(
+                "P2" to cell("PAGE2 PATTERN TEXT", dict("Font" to font, "XObject" to dict("In" to picture(doc, "PAGE2 PATTERN IMAGE")))),
+                "P3" to cell("PAGE3 PATTERN TEXT"),
+            ))
+            shared.setItem(COSName.EXT_G_STATE, dict(
+                "GS2" to mask("PAGE2 MASK TEXT", dict("Font" to font, "XObject" to dict("In" to picture(doc, "PAGE2 MASK IMAGE")))),
+                "GS3" to mask("PAGE3 MASK TEXT"),
+            ))
+            val resources = if (inherited) null else list
+            page(doc, "PAGE ONE", "/Logo Do", resources)
+            page(doc, "PAGE TWO", "q 200 0 0 100 100 300 cm /Photo Do Q /Pattern cs /P2 scn 100 450 200 100 re f q /GS2 gs 0 g 350 300 100 100 re f Q", resources)
+            val third = page(doc, "PAGE THREE", "/Bare Do BT /T3 40 Tf 100 300 Td (a) Tj ET", resources)
+            val look = form(doc, "q 50 0 0 50 0 0 cm /NoteImg Do Q", numbers(0, 0, 50, 50))
+            third.cosObject.setItem(COSName.ANNOTS, array(dict("Type" to COSName.ANNOT, "Subtype" to name("Stamp"), "Rect" to numbers(100, 100, 150, 150), "F" to COSInteger.get(4), "P" to third.cosObject, "AP" to dict("N" to look))))
+            page(doc, "PAGE FOUR", "BT /F1 14 Tf 72 600 Td (BEFORE THE IMAGE) Tj ET BI /W 1 /H 1 /BPC 8 /CS /G ID x", resources)
+            if (inherited) doc.pages.cosObject.setItem(COSName.RESOURCES, list)
+            doc.save(file)
+        }
+    }
+
+    /**
+     * Split: a part took, with the list of resources its pages share with the others, every page's
+     * patterns and soft masks (only the pictures and forms were sorted out), and the whole list
+     * again through a form that names it as its own. And nothing a page draws may go missing for
+     * that: what it draws through content without resources of its own (which went missing), and
+     * all of the list when its content can't be read to the end.
+     */
+    @Test fun splitPartsKeepOnlyWhatTheirPagesName() {
+        val of = listOf(
+            listOf("PAGE1 LOGO IMAGE"),
+            listOf("PAGE2 PHOTO", "PAGE2 PATTERN TEXT", "PAGE2 PATTERN IMAGE", "PAGE2 MASK TEXT", "PAGE2 MASK IMAGE"),
+            listOf("PAGE3 DEEP IMAGE", "PAGE3 PATTERN TEXT", "PAGE3 MASK TEXT", "PAGE3 GLYPH IMAGE", "PAGE3 NOTE IMAGE"),
+        )
+        for (inherited in listOf(false, true)) {
+            val how = if (inherited) "inherited" else "shared"
+            val source = import(sharedLists(made("lists_$how.pdf"), inherited))
+            val all = everythingIn(source.file)
+            assertTrue("$how: the fixture holds what is looked for below", of.flatten().all { all.contains(it) })
+            val originals = (0..2).map { render(source.file, it) }
+            val parts = engine.split(source, listOf(listOf(0), listOf(1), listOf(2), listOf(3), listOf(1, 2)), "lists_$how")
+            val everything = parts.map { everythingIn(it.file) }
+            // Each part of one page holds what its page draws, and nothing another page draws, and looks as it did.
+            for (index in 0..2) {
+                for ((owner, texts) in of.withIndex()) {
+                    for (text in texts) assertEquals("$how: the part of page ${index + 1} has \"$text\"", index == owner, everything[index].contains(text))
+                }
+                assertTrue("$how: page ${index + 1} looks in its part as it did", render(parts[index].file, 0).sameAs(originals[index]))
+            }
+            // A page that can't be read to its end may draw anything: its part keeps the whole list.
+            assertTrue("$how: the part of a page that can't be read keeps everything it lists", of.flatten().all { everything[3].contains(it) })
+            // Two pages in a part: what either draws, and not what page 1 does.
+            assertTrue("$how: a part of pages 2 and 3 has what both draw", (of[1] + of[2]).all { everything[4].contains(it) } && !everything[4].contains(of[0][0]))
+            for (index in 0..1) assertTrue("$how: page ${index + 2} looks in that part as it did", render(parts[4].file, index).sameAs(originals[index + 1]))
+        }
+    }
 }

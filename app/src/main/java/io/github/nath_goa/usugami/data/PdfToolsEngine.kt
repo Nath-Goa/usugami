@@ -281,6 +281,11 @@ class PdfToolsEngine(private val context: Context) {
                 // must be cut off from.
                 val sourcePages = source.pages.toList()
                 val cutFrom = PageCleanup.Source(source, sourcePages)
+                // What each page names of the lists of resources it is drawn with (null: it can't be
+                // read with certainty), read once; and every list a page of the PDF is drawn with.
+                val readings = sourcePages.map { page -> lazy { XObjectCleanup.namedBy(page) } }
+                val pageLists = Collections.newSetFromMap(IdentityHashMap<COSDictionary, Boolean>())
+                sourcePages.mapNotNullTo(pageLists) { it.resources?.cosObject }
                 return groups.mapIndexed { index, pages ->
                     check()
                     require(pages.all { it in sourcePages.indices })
@@ -293,15 +298,25 @@ class PdfToolsEngine(private val context: Context) {
                             val page = sourcePages[pageIndex]
                             val imported = dest.importPage(page)
                             copies[page.cosObject] = imported.cosObject
-                            // Its resources, also when inherited, listing only the pictures and forms
-                            // it draws: pages often share one list that holds every page's.
-                            page.resources?.let { imported.resources = PDResources(XObjectCleanup.drawnOnly(page, it.cosObject)) }
+                            // Its resources, also when inherited, listing only the pictures and forms,
+                            // the patterns and the graphics states its content names: pages often
+                            // share one list that holds every page's. A page that can't be read keeps
+                            // the list whole.
+                            page.resources?.cosObject?.let { resources ->
+                                val named = readings[pageIndex].value
+                                imported.resources = PDResources(if (named == null) resources else XObjectCleanup.namedOnly(resources, named[resources]))
+                            }
                         }
                         // The copies' links, comments and form fields still lead to the source's pages,
                         // which would bring the whole source into the part. Links to the part's own
                         // pages lead to their copies instead; the others are cut.
                         PageCleanup.keepLinksWithin(dest, cutFrom, copies)
                         val cuts = PageCleanup.dropSourcePages(dest, cutFrom, check)
+                        // A form, a pattern or a soft mask of the part's pages that names a page's list
+                        // as its own resources gets a copy of what the part's pages name of it. Not
+                        // when one of the pages can't be read: what it names of the list isn't known.
+                        val read = pages.map { readings[it].value }
+                        if (read.all { it != null }) XObjectCleanup.narrowLists(dest, pageLists, read.map { it!! }, cuts, check)
                         // What was cut from what the part shares with the source, a later part may need.
                         try {
                             dest.save(target)
