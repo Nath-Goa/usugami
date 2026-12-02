@@ -466,6 +466,59 @@ class RedactionDeviceTest {
         assertEquals(1, engine.findText(source, "X Y").size)
     }
 
+    /**
+     * Page 1: the text layer of a scan lying 3 degrees askew, as text recognition writes it, each
+     * word from its own point of its line's tilted baseline, invisible; the name is further along on
+     * each of its eight lines. Page 2: level text, and a watermark written across the page in red.
+     * The name is found on every line of both, and the watermark's box covers all of it.
+     */
+    @Test fun textOnALineThatIsNotLevelIsFound() {
+        val file = File(context.cacheDir, "askew.pdf")
+        val font = PDType1Font.HELVETICA
+        val lines = 8
+        PDDocument().use { doc ->
+            val askew = PDPage(PDRectangle.A4).also(doc::addPage)
+            askew.resources = PDResources().apply { put(COSName.getPDFName("F1"), font) }
+            val filler = listOf("lorem", "ipsum", "dolor", "sit", "amet", "elit", "sed", "do", "magna", "aliqua", "ut", "enim", "minim")
+            val angle = Math.toRadians(3.0)
+            val cos = kotlin.math.cos(angle).toFloat()
+            val sin = kotlin.math.sin(angle).toFloat()
+            val layer = StringBuilder("BT 3 Tr /F1 11 Tf\n")
+            for (k in 0 until lines) {
+                val words = ArrayList<String>()
+                for (i in 0 until k) words += filler[(i + k) % filler.size]
+                words += listOf("Wolfgang", "Tifflinger")
+                while (font.getStringWidth(words.joinToString(" ")) / 1000f * 11f < 440f) words += filler[(words.size + k) % filler.size]
+                var along = 0f
+                for (word in words) {
+                    layer.append("%.5f %.5f %.5f %.5f %.2f %.2f Tm (%s) Tj\n".format(java.util.Locale.ROOT, cos, sin, -sin, cos, 60f + along * cos, 760f - k * 40f + along * sin, word))
+                    along += font.getStringWidth("$word ") / 1000f * 11f
+                }
+            }
+            askew.setContents(PDStream(doc, layer.append("ET").toString().byteInputStream()))
+            val marked = PDPage(PDRectangle.A4).also(doc::addPage)
+            PDPageContentStream(doc, marked).use { content ->
+                write(content, "Agreement with Wolfgang Tifflinger of Vienna.", 72f, 780f, 12f)
+                content.beginText()
+                content.setFont(font, 28f)
+                content.setNonStrokingColor(1f, 0f, 0f)
+                content.setTextMatrix(com.tom_roush.pdfbox.util.Matrix.getRotateInstance(Math.PI / 4, 120f, 250f))
+                content.showText("Licensed to Wolfgang Tifflinger")
+                content.endText()
+            }
+            doc.save(file)
+        }
+        val source = import(file)
+        val found = engine.findText(source, "wolfgang tifflinger")
+        assertEquals("The name on every line of the scan askew", lines, found.count { it.first().page == 0 })
+        assertEquals("The name in the level text and in the watermark", 2, found.count { it.first().page == 1 })
+        val watermark = engine.findText(source, "Licensed to Wolfgang Tifflinger")
+        assertEquals("The watermark, as one match", 1, watermark.size)
+        assertTrue("The watermark is red to begin with", pixels(render(file, 1, 2f)).count(::red) > 1000)
+        val redacted = save(engine.redact(source, watermark.flatten(), "askew_redacted").file, "askew_redacted.pdf")
+        assertEquals("Red pixels left of the watermark", 0, pixels(render(redacted, 1, 2f)).count(::red))
+    }
+
     // ---- Redacting ----
 
     /** Every string and every decoded stream reachable in [doc], as text, for searching. */

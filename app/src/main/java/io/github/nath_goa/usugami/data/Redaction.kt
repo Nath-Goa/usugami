@@ -52,8 +52,13 @@ import java.text.Bidi
 import java.util.Collections
 import java.util.IdentityHashMap
 import java.util.TreeSet
+import kotlin.math.PI
 import kotlin.math.abs
+import kotlin.math.atan2
+import kotlin.math.cos
 import kotlin.math.max
+import kotlin.math.roundToLong
+import kotlin.math.sin
 
 /**
  * Redact PDF: true removal, not a black box on top.
@@ -83,6 +88,9 @@ internal object Redactor {
 
     /** A glyph whose line rises or falls more than this for each point it runs (about 10 degrees) isn't level (see [GlyphBox.level]). */
     private const val LEVEL_SLOPE = 0.18f
+
+    /** A line within this of level, or of a quarter turn from it, is read as text extraction reads it (see Finder.levelled): a quarter of a degree, in radians. */
+    private const val LEVEL_TOLERANCE = PI / 720
 
     /** Annotation flags (/F): hidden, and not shown on the screen (though perhaps printed). */
     private const val HIDDEN = 1 shl 1
@@ -401,7 +409,8 @@ internal object Redactor {
      * Text extraction takes each letter of a line of vertical writing (a font written down the page)
      * for a line of its own: a letter that carries on such a line follows the one before it with no
      * break between them (see [carriesOn]), so a word down a column is one word, and each glyph of
-     * it has its own cell (see [glyphBox]).
+     * it has its own cell (see [glyphBox]). A line that is neither level nor a quarter turn from it,
+     * as a watermark written across the page, is read turned level (see [levelled]).
      */
     private class Finder(private val query: String, private val check: () -> Unit) : PDFTextStripper() {
         val matches = ArrayList<List<RedactBox>>()
@@ -423,6 +432,9 @@ internal object Redactor {
         /** Whether a break between lines comes before the next glyph (see [space]). */
         private var pendingBreak = false
 
+        /** The glyph each levelled copy text extraction was given stands for (see [levelled]). */
+        private val drawn = IdentityHashMap<TextPosition, TextPosition>()
+
         /** A page PDFBox can't read (a font on it naming an encoding it doesn't have, damaged content) is counted as not read, and the next is read. */
         override fun processPage(page: PDPage) {
             // Outside the try: what it throws to stop the search is no unreadable page.
@@ -442,6 +454,7 @@ internal object Redactor {
             text = PageText.Builder()
             glyphs.clear()
             line.clear()
+            drawn.clear()
             pendingBreak = false
             frame = page.shownFrame()
         }
@@ -468,7 +481,40 @@ internal object Redactor {
         override fun processTextPosition(text: TextPosition) {
             val unicode = text.unicode ?: ""
             read = readable(unicode) && !(unicode.length == 1 && Character.isISOControl(unicode[0]) && unnamed(text))
-            super.processTextPosition(text)
+            super.processTextPosition(levelled(text))
+        }
+
+        /**
+         * [glyph], or, on a line that is neither level nor a quarter turn from level as the page is
+         * shown (to a quarter of a degree; a watermark written across the page, the text layer of a
+         * scan lying askew), a copy of it, turned about the page's corner to run level and moved well
+         * off the page, which text extraction is given in its place. Text extraction takes a line
+         * to run level or a quarter turn round: along a line written at 45 degrees each glyph is a
+         * little higher than the one before, and was taken for a line of its own, as on a long line
+         * a few degrees off, after a few words, in the middle of a word. Turned, its glyphs are all
+         * at one height, and off the page they never share a line with the page's other text.
+         * [drawn] leads back to the glyph, for where it is drawn. Vertical writing stays as it is.
+         */
+        private fun levelled(glyph: TextPosition): TextPosition {
+            if (glyph.font?.isVertical == true) return glyph
+            val m = glyph.textMatrix
+            // The baseline's direction, from the way a page turned by /Rotate shows as level.
+            val off = atan2(m.shearY.toDouble(), m.scaleX.toDouble()) - Math.toRadians(glyph.rotation.toDouble())
+            val quarter = PI / 2
+            val fromQuarter = off - (off / quarter).roundToLong() * quarter
+            if (!fromQuarter.isFinite() || abs(fromQuarter) <= LEVEL_TOLERANCE) return glyph
+            val cosine = cos(-off).toFloat()
+            val sine = sin(-off).toFloat()
+            val away = -3f * (glyph.pageWidth + glyph.pageHeight)
+            val turned = m.multiply(Matrix(cosine, sine, -sine, cosine, away, away))
+            val endX = glyph.endX * cosine - glyph.endY * sine + away
+            val endY = glyph.endX * sine + glyph.endY * cosine + away
+            val copy = TextPosition(
+                glyph.rotation, glyph.pageWidth, glyph.pageHeight, turned, endX, endY, glyph.height, endX - turned.translateX,
+                glyph.widthOfSpace, glyph.unicode, glyph.characterCodes, glyph.font, glyph.fontSize, glyph.fontSizeInPt.toInt(),
+            )
+            drawn[copy] = glyph
+            return copy
         }
 
         /** Whether [glyph] is a simple font's glyph with no ToUnicode entry and no Adobe glyph name. */
@@ -519,13 +565,15 @@ internal object Redactor {
                     if (!pendingBreak) text.gap()
                     continue
                 }
+                // Where it is drawn: a levelled copy's glyph.
+                val shape = drawn[glyph] ?: glyph
                 if (pendingBreak) {
                     pendingBreak = false
-                    if (!carriesOn(glyphs.lastOrNull(), glyph)) text.lineBreak()
+                    if (!carriesOn(glyphs.lastOrNull(), shape)) text.lineBreak()
                 }
                 val unicode = glyph.unicode ?: ""
                 text.glyph(glyphs.size, if (mirrored) mirror(unicode) else unicode)
-                glyphs += glyph
+                glyphs += shape
             }
             line.clear()
         }
