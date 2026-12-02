@@ -1049,6 +1049,28 @@ class RedactionDeviceTest {
     }
 
     /**
+     * LibreOffice's letter: page 1 says 山田太郎 様, page 2 太郎, in one font whose /ToUnicode map
+     * lists each letter once. Page 1 redacted, the font no longer spells 山, 田 or 様 anywhere in the
+     * file, and page 2 looks and copies out as before.
+     */
+    @Test fun aFontNoLongerSpellsWhatOnlyARedactedPageShowed() {
+        val file = File(context.cacheDir, "libreoffice-letter.pdf").also { target ->
+            InstrumentationRegistry.getInstrumentation().context.assets.open("libreoffice-letter.pdf").use { input -> target.outputStream().use(input::copyTo) }
+        }
+        // 山, 田 and 様 in the map, as UTF-16 in hex.
+        val gone = listOf("<5C71>", "<7530>", "<69D8>")
+        assertTrue("The map spells the name to begin with", gone.all { letter -> rawTexts(file).any { it.contains(letter, ignoreCase = true) } })
+        val box = Redaction.between(0, 0.1f, 0.1f, 0.2f, 0.15f)
+        val redacted = save(engine.redact(import(file), listOf(box), "letter_redacted").file, "letter_redacted.pdf")
+        val left = gone.filter { letter -> rawTexts(redacted).any { it.contains(letter, ignoreCase = true) } }
+        assertTrue("Still in the font's map: $left", left.isEmpty())
+        assertTrue("太 is still in it", rawTexts(redacted).any { it.contains("<592A>", ignoreCase = true) })
+        assertArrayEquals("Page 2 looks as before", pixels(render(file, 1, 2f)), pixels(render(redacted, 1, 2f)))
+        val text = { pdf: File -> PDDocument.load(pdf).use { doc -> PDFTextStripper().apply { startPage = 2; endPage = 2 }.getText(doc) } }
+        assertEquals("Page 2 copies out as before", text(file), text(redacted))
+    }
+
+    /**
      * What the file holds but no page shows: where a link leads (a name in it too, though only as
      * escapes), the value of a hidden form field, the choices of a hidden list, and a field on no
      * page at all. Find text finds them, without blacking out what is under them, and they are gone

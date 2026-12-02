@@ -67,8 +67,9 @@ import kotlin.math.sin
  *
  * Each page with a box is drawn as a picture, the boxes are painted solid black into the picture,
  * and the page's content is replaced by that picture at the same size: the text, images and
- * drawings under the boxes are no longer in the file at all. Pages without boxes stay as they are.
- * Then whatever else could still hold the hidden content goes (see [removeLeaks]).
+ * drawings under the boxes are no longer in the file at all. Pages without boxes stay as they are,
+ * but for the fonts they share with those pages, which forget the letters only those pages showed
+ * (see FontCleanup). Then whatever else could still hold the hidden content goes (see [removeLeaks]).
  *
  * Android's renderer leaves annotations out, so Usugami draws and searches a copy of the PDF in
  * which each visible annotation (comments, stamps, filled-in form fields) is part of its page
@@ -863,10 +864,11 @@ internal object Redactor {
 
     /**
      * Replaces each page with [boxes] by a picture of it, drawn from [view] (the copy the preview
-     * showed), with the boxes black, then removes what could leak the hidden content. Pages that
-     * would keep some of it out of sight become pictures too (see [keepingHidden]). [searched] is
-     * what Find text looked for: the form fields that hold it go too, once no page that stays shows
-     * them (see [dropFieldsHolding]).
+     * showed), with the boxes black, then removes what could leak the hidden content, the letters
+     * only those pages showed in the fonts they share with pages that stay too (see FontCleanup).
+     * Pages that would keep some of it out of sight become pictures too (see [keepingHidden]).
+     * [searched] is what Find text looked for: the form fields that hold it go too, once no page
+     * that stays shows them (see [dropFieldsHolding]).
      *
      * A page tree may list one page object twice: two pages on the screen, one in the file, which
      * becomes one picture. Its boxes are those drawn on it wherever it is listed; otherwise the
@@ -894,6 +896,13 @@ internal object Redactor {
             page.cosObject.getCOSArray(COSName.ANNOTS)?.forEach { (it.resolve() as? COSDictionary)?.let(removedAnnotations::add) }
             XObjectCleanup.drawnBy(page, drawnThere)
         }
+
+        // Fonts the pages that become pictures share with pages that stay forget the letters only
+        // they showed, while those pages still have their text (the pictures come from [view]). A
+        // page listed twice becomes a picture wherever it is listed.
+        val going = identitySet<COSBase>().apply { pictured.forEach { add(doc.getPage(it).cosObject) } }
+        val pages = doc.pages.toList()
+        FontCleanup.forget(doc, pages.filter { it.cosObject !in going }, pages.filter { it.cosObject in going }, check = check)
 
         ParcelFileDescriptor.open(view, ParcelFileDescriptor.MODE_READ_ONLY).use { descriptor ->
             PdfRenderer(descriptor).use { renderer ->
