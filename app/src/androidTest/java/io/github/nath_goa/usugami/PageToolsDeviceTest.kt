@@ -1280,7 +1280,7 @@ class PageToolsDeviceTest {
             val all = everythingIn(source.file)
             assertTrue("$how: the fixture holds what is looked for below", of.flatten().all { all.contains(it) })
             val originals = (0..2).map { render(source.file, it) }
-            val parts = engine.split(source, listOf(listOf(0), listOf(1), listOf(2), listOf(3), listOf(1, 2)), "lists_$how")
+            val parts = engine.split(source, listOf(listOf(0), listOf(1), listOf(2), listOf(3), listOf(1, 2), listOf(0, 3)), "lists_$how")
             val everything = parts.map { everythingIn(it.file) }
             // Each part of one page holds what its page draws, and nothing another page draws, and looks as it did.
             for (index in 0..2) {
@@ -1294,6 +1294,9 @@ class PageToolsDeviceTest {
             // Two pages in a part: what either draws, and not what page 1 does.
             assertTrue("$how: a part of pages 2 and 3 has what both draw", (of[1] + of[2]).all { everything[4].contains(it) } && !everything[4].contains(of[0][0]))
             for (index in 0..1) assertTrue("$how: page ${index + 2} looks in that part as it did", render(parts[4].file, index).sameAs(originals[index + 1]))
+            // A page that can be read with one that can't: what page 1 names doesn't narrow the list page 4 keeps whole.
+            assertTrue("$how: a part of pages 1 and 4 keeps everything page 4 lists", of.flatten().all { everything[5].contains(it) })
+            assertTrue("$how: page 1 looks in that part as it did", render(parts[5].file, 0).sameAs(originals[0]))
         }
     }
 
@@ -1625,5 +1628,32 @@ class PageToolsDeviceTest {
         }
         val part = engine.split(import(file), listOf(listOf(0)), "tagged_annotation").single().file
         PDDocument.load(part).use { doc -> assertEquals("The link stays on page 1", 1, doc.getPage(0).annotations.size) }
+    }
+
+    /**
+     * Pages with lists of resources of their own that share one list of pictures, and a form whose
+     * own resources name that list of pictures: a part of a split took every page's pictures
+     * through the form.
+     */
+    @Test fun aPartTakesNoOtherPagesPictureThroughASharedListOfPictures() {
+        val file = made("shared_pictures.pdf")
+        PDDocument().use { doc ->
+            val pictures = COSDictionary()
+            // Referred to, not written again in each list that names it.
+            val list = COSObject(pictures)
+            pictures.setItem(name("Logo"), form(doc, "q 100 0 0 50 0 0 cm /LogoImg Do Q", numbers(0, 0, 100, 50), "Resources" to dict("XObject" to list)))
+            pictures.setItem(name("LogoImg"), picture(doc, "PAGE1 LOGO IMAGE"))
+            pictures.setItem(name("Photo"), picture(doc, "PAGE2 PHOTO"))
+            page(doc, "PAGE ONE", "q 1 0 0 1 100 600 cm /Logo Do Q", dict("Font" to dict("F1" to PDType1Font.HELVETICA.cosObject), "XObject" to list))
+            page(doc, "PAGE TWO", "q 200 0 0 100 100 300 cm /Photo Do Q", dict("Font" to dict("F1" to PDType1Font.HELVETICA.cosObject), "XObject" to list))
+            doc.save(file)
+        }
+        val source = import(file)
+        val parts = engine.split(source, listOf(listOf(0), listOf(1)), "shared_pictures")
+        val first = everythingIn(parts[0].file)
+        assertFalse("The part of page 1 has page 2's photo", first.contains("PAGE2 PHOTO"))
+        assertTrue("The part of page 1 has its logo", first.contains("PAGE1 LOGO IMAGE"))
+        assertTrue("Page 1 looks in its part as it did", render(parts[0].file, 0).sameAs(render(source.file, 0)))
+        assertTrue("The part of page 2 has its photo", everythingIn(parts[1].file).contains("PAGE2 PHOTO"))
     }
 }

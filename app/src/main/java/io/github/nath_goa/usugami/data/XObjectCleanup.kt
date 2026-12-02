@@ -623,15 +623,20 @@ internal object XObjectCleanup {
         var copy = resources
         for (kind in NAMED_KINDS) {
             val list = resources.getDictionaryObject(kind) as? COSDictionary ?: continue
-            val wanted = named?.get(kind).orEmpty()
-            val kept = COSDictionary()
-            // As they are, a reference staying a reference.
-            for (name in list.keySet()) if (name in wanted) kept.setItem(name, list.getItem(name))
-            if (kept.size() == list.size()) continue
+            val kept = keeping(list, named?.get(kind).orEmpty())
+            if (kept === list) continue
             if (copy === resources) copy = COSDictionary(resources)
             copy.setItem(kind, kept)
         }
         return copy
+    }
+
+    /** A copy of [entries] (resources of one kind, by name) keeping those [wanted] names; [entries] itself when nothing has to go. */
+    private fun keeping(entries: COSDictionary, wanted: Set<COSName>): COSDictionary {
+        val kept = COSDictionary()
+        // As they are, a reference staying a reference.
+        for (name in entries.keySet()) if (name in wanted) kept.setItem(name, entries.getItem(name))
+        return if (kept.size() == entries.size()) entries else kept
     }
 
     /**
@@ -639,9 +644,11 @@ internal object XObjectCleanup {
      * a pattern, a soft mask, a font or a look of the part may name one of [lists] (the lists of
      * resources the source's pages are drawn with) as its own, and would bring all of it into the
      * part. Each such reference leads instead to a copy of the list that keeps what the part's pages
-     * name of it (see [namedOnly]), and no other picture, pattern or graphics state. Those objects
-     * are shared with the source: each change is noted in [changes], to be put back once [doc] is
-     * saved.
+     * name of it (see [namedOnly]), and no other picture, pattern or graphics state. So does each
+     * reference to the pictures, the patterns or the graphics states one of [lists] holds: pages'
+     * lists of their own can share those, and a form can name them in its own resources. Those
+     * objects are shared with the source: each change is noted in [changes], to be put back once
+     * [doc] is saved.
      */
     fun narrowLists(doc: PDDocument, lists: Set<COSDictionary>, readings: List<Map<COSDictionary, Map<COSName, Set<COSName>>>>, changes: PageCleanup.Changes, check: () -> Unit) {
         val copies = IdentityHashMap<COSDictionary, COSDictionary>()
@@ -649,6 +656,23 @@ internal object XObjectCleanup {
             val named = HashMap<COSName, MutableSet<COSName>>()
             for (reading in readings) reading[list]?.forEach { (kind, names) -> named.getOrPut(kind) { HashSet() } += names }
             namedOnly(list, named)
+        }
+        // The names asked of each such list of one kind, through whatever list of resources holds
+        // it: read before anything is changed.
+        val asked = IdentityHashMap<COSDictionary, MutableSet<COSName>>()
+        for (list in lists) for (kind in NAMED_KINDS) (list.getDictionaryObject(kind) as? COSDictionary)?.let { if (it !in lists) asked.getOrPut(it) { HashSet() } }
+        for (reading in readings) {
+            for ((resources, kinds) in reading) for (kind in NAMED_KINDS) {
+                val entries = resources.getDictionaryObject(kind) as? COSDictionary ?: continue
+                kinds[kind]?.let { names -> asked[entries]?.addAll(names) }
+            }
+        }
+        /** What a reference to [value] leads to instead; null for a value left as it is. */
+        fun narrowed(value: COSBase?): COSDictionary? {
+            if (value !is COSDictionary) return null
+            if (value in lists) return copyOf(value)
+            val names = asked[value] ?: return null
+            return copies.getOrPut(value) { keeping(value, names) }
         }
         val seen = identitySet<COSBase>()
         val pending = ArrayDeque<COSBase>()
@@ -661,8 +685,8 @@ internal object XObjectCleanup {
             when (current) {
                 is COSDictionary -> for (key in current.keySet().toList()) {
                     val value = current.getDictionaryObject(key)
-                    if (value is COSDictionary && value in lists) {
-                        val copy = copyOf(value)
+                    val copy = narrowed(value)
+                    if (copy != null) {
                         if (copy !== value) changes.set(current, key, copy)
                         pending.add(copy)
                     } else if (value is COSDictionary || value is COSArray) {
@@ -671,8 +695,8 @@ internal object XObjectCleanup {
                 }
                 is COSArray -> for (i in 0 until current.size()) {
                     val value = current.getObject(i)
-                    if (value is COSDictionary && value in lists) {
-                        val copy = copyOf(value)
+                    val copy = narrowed(value)
+                    if (copy != null) {
                         if (copy !== value) changes.set(current, i, copy)
                         pending.add(copy)
                     } else if (value is COSDictionary || value is COSArray) {
