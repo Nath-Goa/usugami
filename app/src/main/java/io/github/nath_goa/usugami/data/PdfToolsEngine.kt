@@ -264,7 +264,8 @@ class PdfToolsEngine(private val context: Context) {
      * A PDF of [input]'s pages for each of [groups], named [baseName] and the pages it holds, such
      * as "Report_p3-5" (see [FileNames.pageParts]); one PDF not named [byPages] is named [baseName].
      * Each holds nothing of the other pages' links, fields or pictures, and the fonts they share
-     * forget the letters only the other pages show, where that is certain (see FontCleanup).
+     * forget the letters only the other pages show, where that is certain (see FontCleanup). Each
+     * has the source's layers, so what they hide stays hidden.
      */
     fun split(
         input: PdfInput,
@@ -325,6 +326,9 @@ class PdfToolsEngine(private val context: Context) {
                                 imported.resources = PDResources(if (named == null) resources else XObjectCleanup.namedOnly(resources, named[resources]))
                             }
                         }
+                        // The layers, as the source has them (all of them, as Merge takes them): what
+                        // a layer the source hides at first stays hidden on the part's pages.
+                        source.documentCatalog.cosObject.getItem(COSName.OCPROPERTIES)?.let { dest.documentCatalog.cosObject.setItem(COSName.OCPROPERTIES, it) }
                         // The copies' links, comments and form fields still lead to the source's pages,
                         // which would bring the whole source into the part. Links to the part's own
                         // pages lead to their copies instead; the others are cut.

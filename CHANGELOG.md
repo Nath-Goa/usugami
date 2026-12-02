@@ -120,12 +120,15 @@ All notable changes to Usugami are listed here. The format is based on
     one list of pictures with the others, a form that names that list of pictures brought every
     page's pictures, and so did a list of pictures that the forms, patterns or soft masks of
     several pages share in their own resources. A list only the part's own pages use stays whole.
-    A page whose content can't be read to its end keeps the whole list, so
-    nothing it draws can go missing. A list of pictures that is also a page's list of fonts or of
-    colour spaces (one list can be both) is cut only as the pictures: the fonts and colour spaces
-    stay whole, so the page keeps its text and its colours.
+    A page whose content can't be read to its end keeps the whole list, so nothing it draws can go
+    missing. A list of pictures that is also a page's list of fonts or of colour spaces (one list
+    can be both) is cut only as the pictures: the fonts and colour spaces stay whole, so the page
+    keeps its text and its colours.
   - **A picture a page draws after an inline image** whose end PDFBox read past is no longer left
     out of the page's part.
+  - **What a hidden layer holds stays hidden.** A part had none of the PDF's layers, so what a
+    layer that is off when the PDF opens holds (drafts, notes, a second language) was drawn on the
+    part's pages. Each part now has the PDF's layers as they are, as Merge PDF keeps them.
   - **A part no longer takes along the tags of the whole PDF**, with every page's alternate text,
     through a link that leads to a tag, nor another page's form field, value and all, through a
     button that lists it.

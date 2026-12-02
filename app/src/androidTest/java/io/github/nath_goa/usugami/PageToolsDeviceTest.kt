@@ -1528,6 +1528,26 @@ class PageToolsDeviceTest {
         assertEquals("The usual way second", each, shown(engine.merge(listOf(other, usual), null, "usual_second").file))
     }
 
+    /** Split: a part had none of the source's layers, and drew what a layer the source hides holds. */
+    @Test fun aPartHidesWhatTheLayersHide() {
+        val file = made("layers.pdf")
+        PDDocument().use { doc ->
+            val shown = dict("Type" to COSName.OCG, "Name" to COSString("Drawing"))
+            val hidden = dict("Type" to COSName.OCG, "Name" to COSString("Drawing drafts"))
+            val resources = dict("Font" to dict("F1" to PDType1Font.HELVETICA.cosObject), "Properties" to dict("L" to shown, "H" to hidden))
+            page(doc, "PAGE ONE", "/OC /L BDC 0 g 100 300 200 200 re f EMC /OC /H BDC 0 g 100 600 200 100 re f EMC", resources)
+            page(doc, "PAGE TWO")
+            doc.documentCatalog.cosObject.setItem(COSName.OCPROPERTIES, dict("OCGs" to array(shown, hidden), "D" to dict("OFF" to array(hidden), "Order" to array(shown, hidden))))
+            doc.save(file)
+        }
+        val source = import(file)
+        fun dark(pixel: Int) = Color.red(pixel) < 80 && Color.green(pixel) < 80 && Color.blue(pixel) < 80
+        /** Whether page 1 of [pdf] draws its layer's square, and its drafts' square. */
+        fun squares(pdf: File) = render(pdf, 0).let { listOf(count(it, 100, 300, 300, 500, ::dark) > 0, count(it, 100, 600, 300, 700, ::dark) > 0) }
+        assertEquals("The source draws its layer and not its drafts", listOf(true, false), squares(source.file))
+        assertEquals("So does its part", listOf(true, false), squares(engine.split(source, listOf(listOf(0)), "layers").single().file))
+    }
+
     /**
      * Content without resources of its own takes the page's: the glyph of a Type 3 font, the look
      * of an annotation, and (for some viewers) a form that asks for a name its own list lacks. A
