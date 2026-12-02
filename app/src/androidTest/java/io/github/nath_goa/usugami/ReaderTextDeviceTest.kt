@@ -7,10 +7,14 @@ import android.graphics.Rect
 import androidx.core.graphics.createBitmap
 import androidx.test.platform.app.InstrumentationRegistry
 import com.tom_roush.pdfbox.android.PDFBoxResourceLoader
+import com.tom_roush.pdfbox.cos.COSName
 import com.tom_roush.pdfbox.pdmodel.PDDocument
 import com.tom_roush.pdfbox.pdmodel.PDPage
 import com.tom_roush.pdfbox.pdmodel.PDPageContentStream
+import com.tom_roush.pdfbox.pdmodel.PDResources
 import com.tom_roush.pdfbox.pdmodel.common.PDRectangle
+import com.tom_roush.pdfbox.pdmodel.common.PDStream
+import com.tom_roush.pdfbox.pdmodel.font.PDType1Font
 import com.tom_roush.pdfbox.pdmodel.graphics.image.LosslessFactory
 import io.github.nath_goa.usugami.core.TextSelection
 import io.github.nath_goa.usugami.data.ReaderDocument
@@ -28,7 +32,7 @@ import kotlin.math.floor
  * The reader's text for selecting (ReaderDocument.glyphs, read with PDFBox as Find text reads it, and
  * TextSelection): on a page turned a quarter and cropped, the text reads as it is written, and a word
  * long-pressed and its box are where the page's picture shows it; a page that is only a picture has
- * no text to select.
+ * no text to select; a space that takes no room splits no word.
  */
 class ReaderTextDeviceTest {
     private val instrumentation = InstrumentationRegistry.getInstrumentation()
@@ -114,6 +118,36 @@ class ReaderTextDeviceTest {
 
             // A page that is only a picture has no text to select.
             assertTrue(runBlocking { document.glyphs(1) }.isEmpty)
+        } finally {
+            document.close()
+        }
+    }
+
+    /**
+     * As Chromium prints a soft hyphen inside a word: its font's space, with the character in an
+     * /ActualText span, and the next letters start where that space did. Such a space splits no word
+     * in the reader either, as in Find text.
+     */
+    @Test fun aSpaceThatTakesNoRoomSplitsNoWord() {
+        PDFBoxResourceLoader.init(app)
+        val file = File(dir, "unseen-spaces.pdf").apply { parentFile!!.mkdirs() }
+        val font = PDType1Font.HELVETICA
+        fun width(text: String) = font.getStringWidth(text) / 1000f * 14f
+        PDDocument().use { doc ->
+            val page = PDPage(PDRectangle.A4).also(doc::addPage)
+            page.resources = PDResources().apply { put(COSName.getPDFName("F1"), font) }
+            val unseen = "/Span <</ActualText <FEFF00AD>>> BDC ( ) Tj EMC"
+            val content = listOf(
+                "BT /F1 14 Tf 1 0 0 1 72 700 Tm (Hello Wolf) Tj", unseen, "${width("Hello Wolf")} 0 Td (gang Tiff) Tj", unseen,
+                "${width("gang Tiff")} 0 Td (linger here) Tj ET",
+            ).joinToString("\n")
+            page.setContents(PDStream(doc, content.byteInputStream()))
+            doc.save(file)
+        }
+        val document = ReaderDocument.open(file, listOf(595f to 842f)) { PDDocument.load(file) }
+        try {
+            val glyphs = runBlocking { document.glyphs(0) }
+            assertEquals("Hello Wolfgang Tifflinger here", TextSelection.text(glyphs, glyphs.glyphs.indices))
         } finally {
             document.close()
         }

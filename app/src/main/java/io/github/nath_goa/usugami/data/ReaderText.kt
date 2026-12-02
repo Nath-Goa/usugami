@@ -21,6 +21,11 @@ import kotlin.math.max
  * (Redactor.readingOrder), and each glyph boxed where it is drawn (Redactor.glyphBox), on a turned or
  * cropped page too. A glyph that reads as nothing or only white space is left out, and a word starts
  * after it, as after a gap PDFBox finds between two words; so is one boxed wholly outside the page.
+ * But a space that takes no room, as Chromium writes a soft hyphen inside a word, is no gap: it is
+ * left out without starting a word (Redactor.withoutUnseenSpaces). Where it reads otherwise than
+ * Find text: a line that is neither level nor a quarter turn from it (the text layer of a skewed
+ * scan, a watermark written across the page) is read in the lines PDFBox finds, where Find text
+ * reads it turned level, as one line (Finder.levelled).
  *
  * As PDF to images or text reads a page (PageTextReader), each glyph is handed to PDFBox placed in
  * its own direction, so that text running up or down the page as shown (written across a page turned
@@ -118,7 +123,7 @@ internal class PageGlyphReader(private val index: Int) : PDFTextStripper() {
             line.clear()
             return
         }
-        for ((glyph, mirrored) in Redactor.readingOrder(line)) {
+        for ((glyph, mirrored) in Redactor.readingOrder(Redactor.withoutUnseenSpaces(line))) {
             if (glyph == null) {
                 startsWord = true
                 continue
