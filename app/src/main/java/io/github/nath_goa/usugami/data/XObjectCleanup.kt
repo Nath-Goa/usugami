@@ -56,6 +56,10 @@ internal object XObjectCleanup {
                 // A pattern is named last, after any colour it is painted in.
                 "scn", "SCN" -> follow(resource(COSName.PATTERN, operands.lastOrNull()))
                 "gs" -> follow(resource(COSName.EXT_G_STATE, operands.firstOrNull()))
+                // What is drawn after an end PDFBox read past (see [passedOver]) isn't seen: the
+                // content counts as unreadable. Not an IOException, which PDFStreamEngine passes
+                // over in a form a page draws, going on with the page.
+                "BI" -> if (passedOver(operator.imageData)) throw IllegalStateException("Content cut short")
             }
             super.processOperator(operator, operands)
         }

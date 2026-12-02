@@ -1582,6 +1582,32 @@ class PageToolsDeviceTest {
     }
 
     /**
+     * A photo a removed page draws after an inline image whose EI no Q follows (see
+     * [whatAPageDrawsAfterAnInlineImageStays]), on the page itself or inside a form, stayed in the
+     * file: PDFBox never saw it drawn.
+     */
+    @Test fun aRemovedPagesPhotoDrawnAfterAnInlineImageGoes() {
+        val file = made("inline_photo.pdf")
+        PDDocument().use { doc ->
+            val shared = COSDictionary()
+            val list = COSObject(shared)
+            shared.setItem(COSName.FONT, dict("F1" to PDType1Font.HELVETICA.cosObject))
+            shared.setItem(COSName.XOBJECT, dict(
+                "Photo2" to picture(doc, "PAGE2 PHOTO"),
+                "Photo3" to picture(doc, "PAGE3 PHOTO"),
+                "Wrap" to form(doc, "$inlineImage\nq 200 0 0 100 0 0 cm /Photo3 Do Q\n$inlineImage", numbers(0, 0, 600, 850), "Resources" to list),
+            ))
+            page(doc, "PAGE ONE", "", list)
+            page(doc, "PAGE TWO", "$inlineImage\nq 200 0 0 100 100 300 cm /Photo2 Do Q\n$inlineImage", list)
+            page(doc, "PAGE THREE", "q 1 0 0 1 100 300 cm /Wrap Do Q", list)
+            doc.save(file)
+        }
+        val source = import(file)
+        val everything = everythingIn(engine.reorganize(source, emptyList(), pagesOf(source, 0), "inline_photo").file)
+        for (gone in listOf("PAGE2 PHOTO", "PAGE3 PHOTO")) assertFalse("Pages 2 and 3 removed: \"$gone\" is still in the file", everything.contains(gone))
+    }
+
+    /**
      * A structure tree that lists a link itself among its tags, rather than through an object
      * reference, made Split cut the link from its own page in the part, as it cuts the tags.
      */
