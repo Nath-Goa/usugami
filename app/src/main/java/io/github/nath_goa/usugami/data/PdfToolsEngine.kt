@@ -301,8 +301,13 @@ class PdfToolsEngine(private val context: Context) {
                         // which would bring the whole source into the part. Links to the part's own
                         // pages lead to their copies instead; the others are cut.
                         PageCleanup.keepLinksWithin(dest, cutFrom, copies)
-                        PageCleanup.dropSourcePages(dest, cutFrom, check)
-                        dest.save(target)
+                        val cuts = PageCleanup.dropSourcePages(dest, cutFrom, check)
+                        // What was cut from what the part shares with the source, a later part may need.
+                        try {
+                            dest.save(target)
+                        } finally {
+                            cuts.putBack()
+                        }
                     }
                     PdfFile(target, pages.size, 0)
                 }

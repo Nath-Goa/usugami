@@ -33,11 +33,12 @@ internal object PageCleanup {
      * go, bookmarks to them go (unless they hold bookmarks to pages that stay), so do their tags and
      * the pictures and forms only they drew, and any other reference to them or their annotations,
      * such as a link's destination, is emptied. A static XFA form goes too: it would keep the
-     * fields' values. [check] is called now and then.
+     * fields' values. So does what else names a field that went (a button that clears or sends it).
+     * [check] is called now and then.
      */
     fun dropRemovedPages(doc: PDDocument, removed: Collection<PDPage>, check: () -> Unit = {}) {
-        val (gone, goneAnnotations) = goneObjects(doc, removed) ?: return
-        pruneForm(doc, goneAnnotations)
+        val (gone, goneAnnotations, keptAnnotations) = goneObjects(doc, removed) ?: return
+        val goneFields = pruneForm(doc, goneAnnotations, keptAnnotations)
         pruneOutline(doc, gone, check)
         // Pictures they alone drew go too, though pages that stay may still list them.
         val drawn = identitySet<COSBase>()
@@ -48,7 +49,7 @@ internal object PageCleanup {
         }
         XObjectCleanup.emptyUnused(doc, drawn, doc.pages, check)
         val goneTags = pruneTags(doc, gone, goneAnnotations)
-        val cut = identitySet<COSDictionary>().apply { addAll(gone); addAll(goneAnnotations); addAll(goneTags) }
+        val cut = identitySet<COSDictionary>().apply { addAll(gone); addAll(goneAnnotations); addAll(goneTags); addAll(goneFields) }
         cutReferences(doc.document.trailer, { it in cut }, check)
     }
 
@@ -59,6 +60,12 @@ internal object PageCleanup {
     class Source(doc: PDDocument, pages: Iterable<PDPage>) {
         internal val pages = identitySet<COSDictionary>()
         internal val annotations = identitySet<COSDictionary>()
+
+        /**
+         * The fields of [doc]'s form: a part of a split mustn't take along one of another page's,
+         * however it is reached (a button lists the fields it clears, sends or hides).
+         */
+        internal val fields = identitySet<COSDictionary>()
 
         /** Where [keepLinksWithin] finds the page a link to a named place leads to. */
         internal val catalog: PDDocumentCatalog = doc.documentCatalog
@@ -79,6 +86,8 @@ internal object PageCleanup {
                 val place = (destinationOf(annotation) as? PDPageDestination)?.cosObject ?: continue
                 places[annotation] = COSArray().apply { addAll(place) }
             }
+            val form = doc.documentCatalog.cosObject.getDictionaryObject(COSName.ACRO_FORM) as? COSDictionary
+            (form?.getDictionaryObject(COSName.FIELDS) as? COSArray)?.let { collectFields(it, fields, 0) }
         }
     }
 
@@ -154,23 +163,56 @@ internal object PageCleanup {
     /**
      * For pages copied into [doc] from [source]'s pages: cuts every link from them to those pages
      * and their other annotations, such as a link's destination or a form field's other widgets,
-     * and to the form fields of other pages that hang under the same fields as theirs (in forms
-     * whose fields nest, as in topmostSubform[0].Page1[0]). Those would bring the source's other
-     * pages, or their form values, into [doc]'s file. Nothing else is changed: the copies share
-     * their annotations and fields with the source, which loses only links to its own pages and to
-     * other pages' fields, which no copy can use anyway.
+     * and to the form fields of other pages: those that hang under the same fields as theirs (in
+     * forms whose fields nest, as in topmostSubform[0].Page1[0]), and any other field of the form
+     * none of their widgets belongs to (which a button lists to clear it). Those would bring the
+     * source's other pages, or their form values, into [doc]'s file. Nothing else is changed. The
+     * copies share their annotations and fields with the source: what is cut from those is put back
+     * by the [Changes] returned, once [doc] is saved, as another document may have the pages and
+     * fields they lead to.
      */
-    fun dropSourcePages(doc: PDDocument, source: Source, check: () -> Unit = {}) {
+    fun dropSourcePages(doc: PDDocument, source: Source, check: () -> Unit = {}): Changes {
         val kept = identitySet<COSDictionary>().apply { doc.pages.forEach { annotationsOf(it.cosObject, this) } }
-        val otherFields = fieldsElsewhere(kept)
-        cutReferences(doc.document.trailer, { it in source.pages || (it in source.annotations && it !in kept) || it in otherFields }, check)
+        val (owners, otherFields) = fieldsElsewhere(kept)
+        val changes = Changes()
+        cutReferences(doc.document.trailer, { it in source.pages || (it in source.annotations && it !in kept) || it in otherFields || (it in source.fields && it !in owners && it !in kept) }, check, changes)
+        return changes
     }
 
     /**
-     * The form fields and widgets that hang under the same fields as the widgets in [kept] but hold
-     * none of them, with all they hold: in a form whose fields nest, the fields of other pages.
+     * Changes made to objects that documents share (a part of a split and its source), to be put
+     * back once the document they were made for is saved.
      */
-    private fun fieldsElsewhere(kept: Set<COSDictionary>): Set<COSDictionary> {
+    class Changes {
+        private val undo = ArrayList<() -> Unit>()
+
+        /** Sets [key] of [dictionary] to [value], or removes it for null. */
+        fun set(dictionary: COSDictionary, key: COSName, value: COSBase?) {
+            val old = dictionary.getItem(key)
+            undo += { if (old == null) dictionary.removeItem(key) else dictionary.setItem(key, old) }
+            if (value == null) dictionary.removeItem(key) else dictionary.setItem(key, value)
+        }
+
+        /** Sets entry [index] of [array] to [value]. */
+        fun set(array: COSArray, index: Int, value: COSBase) {
+            val old = array.get(index)
+            undo += { array.set(index, old) }
+            array.set(index, value)
+        }
+
+        /** Puts back everything changed, the last change first. */
+        fun putBack() {
+            for (step in undo.asReversed()) step()
+            undo.clear()
+        }
+    }
+
+    /**
+     * The fields the widgets in [kept] belong to, up to the top; and the form fields and widgets
+     * that hang under those but hold none of [kept], with all they hold: in a form whose fields
+     * nest, the fields of other pages.
+     */
+    private fun fieldsElsewhere(kept: Set<COSDictionary>): Pair<Set<COSDictionary>, Set<COSDictionary>> {
         // The fields the widgets kept belong to, up to the top.
         val owners = identitySet<COSDictionary>()
         for (annotation in kept) {
@@ -191,14 +233,14 @@ internal object PageCleanup {
                 if (kid !in owners && kid !in kept && others.add(kid)) pending += kid to depth + 1
             }
         }
-        return others
+        return owners to others
     }
 
     /**
-     * The [removed] pages no longer in [doc]'s page tree, and their annotations that no page left
-     * shows; null when no page has gone.
+     * The [removed] pages no longer in [doc]'s page tree, their annotations that no page left
+     * shows, and the annotations of the pages left; null when no page has gone.
      */
-    private fun goneObjects(doc: PDDocument, removed: Collection<PDPage>): Pair<Set<COSDictionary>, Set<COSDictionary>>? {
+    private fun goneObjects(doc: PDDocument, removed: Collection<PDPage>): Triple<Set<COSDictionary>, Set<COSDictionary>, Set<COSDictionary>>? {
         val kept = identitySet<COSDictionary>().apply { doc.pages.forEach { add(it.cosObject) } }
         val gone = identitySet<COSDictionary>().apply { removed.forEach { if (it.cosObject !in kept) add(it.cosObject) } }
         if (gone.isEmpty()) return null
@@ -207,7 +249,7 @@ internal object PageCleanup {
         val keptAnnotations = identitySet<COSDictionary>().apply { kept.forEach { annotationsOf(it, this) } }
         val goneAnnotations = identitySet<COSDictionary>().apply { gone.forEach { annotationsOf(it, this) } }
         goneAnnotations.removeAll(keptAnnotations)
-        return gone to goneAnnotations
+        return Triple(gone, goneAnnotations, keptAnnotations)
     }
 
     private fun annotationsOf(page: COSDictionary, into: MutableSet<COSDictionary>) {
@@ -220,27 +262,46 @@ internal object PageCleanup {
      * static XFA form goes too, as it holds every field's value again, those of the pages gone too:
      * also (and above all) when every field went with them. A form drawn by XFA alone had no fields
      * to begin with, and stays.
+     *
+     * Returns the fields that went and were not widgets themselves (a group of radio buttons, a
+     * field shown in two places): out of the form's list, they could still be reached through what
+     * names them elsewhere, such as the list of fields a button clears, sends or hides, and so stay
+     * in the file with their values. The caller cuts those references. A field that a widget in
+     * [keptWidgets] still names as its parent, though it doesn't list it, isn't one of them.
      */
-    private fun pruneForm(doc: PDDocument, widgets: Set<COSDictionary>) {
+    private fun pruneForm(doc: PDDocument, widgets: Set<COSDictionary>, keptWidgets: Set<COSDictionary>): Set<COSDictionary> {
+        val dropped = identitySet<COSDictionary>()
         val catalog = doc.documentCatalog.cosObject
-        val form = catalog.getDictionaryObject(COSName.ACRO_FORM) as? COSDictionary ?: return
-        val fields = form.getDictionaryObject(COSName.FIELDS) as? COSArray ?: return
+        val form = catalog.getDictionaryObject(COSName.ACRO_FORM) as? COSDictionary ?: return dropped
+        val fields = form.getDictionaryObject(COSName.FIELDS) as? COSArray ?: return dropped
         // Asked before any field goes: a form whose fields all went with their pages had fields.
         val hadFields = fields.size() > 0
-        if (widgets.isNotEmpty()) pruneFields(fields, widgets, 0)
+        if (widgets.isNotEmpty()) pruneFields(fields, widgets, 0, dropped)
+        if (dropped.isNotEmpty()) {
+            for (widget in keptWidgets) {
+                var field: COSDictionary? = widget
+                var depth = 0
+                while (field != null && depth++ <= MAX_DEPTH) {
+                    dropped.remove(field)
+                    field = field.getDictionaryObject(COSName.PARENT) as? COSDictionary
+                }
+            }
+        }
         if (hadFields && form.containsKey(COSName.XFA)) {
             form.removeItem(COSName.XFA)
             catalog.removeItem(NEEDS_RENDERING)
         }
         // The calculation order lists fields too; one that has gone mustn't stay in it.
-        val order = form.getDictionaryObject(COSName.CO) as? COSArray ?: return
+        val order = form.getDictionaryObject(COSName.CO) as? COSArray ?: return dropped
         val remaining = identitySet<COSDictionary>().also { collectFields(fields, it, 0) }
         for (i in order.size() - 1 downTo 0) {
             if (order.getObject(i) !in remaining) order.remove(i)
         }
+        return dropped
     }
 
-    private fun pruneFields(kids: COSArray, widgets: Set<COSDictionary>, depth: Int) {
+    /** Takes [widgets] out of the fields [kids], and the fields left with nothing under them, which go into [dropped]. */
+    private fun pruneFields(kids: COSArray, widgets: Set<COSDictionary>, depth: Int, dropped: MutableSet<COSDictionary>) {
         if (depth > MAX_DEPTH) return
         for (i in kids.size() - 1 downTo 0) {
             val kid = kids.getObject(i) as? COSDictionary ?: continue
@@ -251,9 +312,12 @@ internal object PageCleanup {
             }
             val grandKids = kid.getDictionaryObject(COSName.KIDS) as? COSArray ?: continue
             if (grandKids.size() == 0) continue
-            pruneFields(grandKids, widgets, depth + 1)
+            pruneFields(grandKids, widgets, depth + 1, dropped)
             // A field left with no widgets and no fields under it has gone with its pages.
-            if (grandKids.size() == 0) kids.remove(i)
+            if (grandKids.size() == 0) {
+                kids.remove(i)
+                dropped += kid
+            }
         }
     }
 
@@ -425,9 +489,10 @@ internal object PageCleanup {
     /**
      * Walks everything that can be reached from [start] and empties each reference to what has
      * [gone] (pages, annotations, form fields, tags): a dictionary entry is removed, an array entry
-     * becomes null. They aren't entered, so nothing reached only through them is written.
+     * becomes null. They aren't entered, so nothing reached only through them is written. With
+     * [changes], each cut is noted there, to be put back.
      */
-    private fun cutReferences(start: COSBase, gone: (COSDictionary) -> Boolean, check: () -> Unit) {
+    private fun cutReferences(start: COSBase, gone: (COSDictionary) -> Boolean, check: () -> Unit, changes: Changes? = null) {
         val seen = identitySet<COSBase>()
         val pending = ArrayDeque<COSBase>()
         pending.add(start)
@@ -439,14 +504,14 @@ internal object PageCleanup {
             when (current) {
                 is COSDictionary -> for (key in current.keySet().toList()) {
                     when (val value = current.getDictionaryObject(key)) {
-                        is COSDictionary -> if (gone(value)) current.removeItem(key) else pending.add(value)
+                        is COSDictionary -> if (!gone(value)) pending.add(value) else if (changes != null) changes.set(current, key, null) else current.removeItem(key)
                         is COSArray -> pending.add(value)
                         else -> Unit
                     }
                 }
                 is COSArray -> for (i in 0 until current.size()) {
                     when (val value = current.getObject(i)) {
-                        is COSDictionary -> if (gone(value)) current.set(i, COSNull.NULL) else pending.add(value)
+                        is COSDictionary -> if (!gone(value)) pending.add(value) else if (changes != null) changes.set(current, i, COSNull.NULL) else current.set(i, COSNull.NULL)
                         is COSArray -> pending.add(value)
                         else -> Unit
                     }

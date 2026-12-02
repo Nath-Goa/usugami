@@ -1103,4 +1103,36 @@ class PageToolsDeviceTest {
         val alpha = import(asset("alpha.pdf"))
         assertGone(engine.merge(listOf(source, alpha), listOf(PdfPageRef(source.id, 0), PdfPageRef(alpha.id, 0)), "xfa_merged").file, "Merged without them")
     }
+
+    /**
+     * A field shown in two places went from the form with its page, but stayed in the file, value
+     * and all, through a button on a kept page that lists the fields it clears; a part of a split
+     * took it along too. Nothing more is cut: a part with both pages keeps it, and the button its list.
+     */
+    @Test fun fieldsThatWentAreNotKeptByAButton() {
+        val file = made("button.pdf")
+        PDDocument().use { doc ->
+            val pages = listOf("PAGE ONE", "PAGE TWO").map { page(doc, it) }
+            val account = dict("FT" to COSName.TX, "T" to COSString("account"), "V" to COSString("SECRET ACCOUNT"))
+            val places = listOf(300, 260).map { widget(pages[1], it, "Parent" to account) }
+            account.setItem(COSName.KIDS, array(*places.toTypedArray()))
+            pages[1].cosObject.setItem(COSName.ANNOTS, array(*places.toTypedArray()))
+            val button = widget(pages[0], 200, "FT" to COSName.BTN, "Ff" to COSInteger.get(65536), "T" to COSString("button"), "A" to dict("S" to name("ResetForm"), "Fields" to array(account)))
+            pages[0].cosObject.setItem(COSName.ANNOTS, array(button))
+            PDAcroForm(doc).also { doc.documentCatalog.acroForm = it }.cosObject.setItem(COSName.FIELDS, array(account, button))
+            doc.save(file)
+        }
+        val source = import(file)
+        /** The names of the fields the button on page 1 of [result] clears: null for one cut from it. */
+        fun listed(result: File) = PDDocument.load(result).use { doc ->
+            val fields = (doc.getPage(0).cosObject.getCOSArray(COSName.ANNOTS).getObject(0) as COSDictionary).getCOSDictionary(COSName.A).getCOSArray(COSName.FIELDS)
+            (0 until fields.size()).map { (fields.getObject(it) as? COSDictionary)?.getString(COSName.T) }
+        }
+        val removed = engine.reorganize(source, emptyList(), pagesOf(source, 0), "button_removed").file
+        assertFalse("Page 2 removed: its field's value is still in the file", everythingIn(removed).contains("SECRET ACCOUNT"))
+        assertEquals("The button no longer leads to the field that went", listOf<String?>(null), listed(removed))
+        val parts = engine.split(source, listOf(listOf(0), listOf(0, 1)), "button")
+        assertFalse("The part of page 1 has page 2's field", everythingIn(parts[0].file).contains("SECRET ACCOUNT"))
+        assertEquals("A part of both pages keeps the field, and the button its list", listOf<String?>("account"), listed(parts[1].file))
+    }
 }
