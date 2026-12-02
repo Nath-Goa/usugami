@@ -23,7 +23,9 @@ import com.tom_roush.pdfbox.pdmodel.graphics.form.PDTransparencyGroup
 import com.tom_roush.pdfbox.pdmodel.interactive.annotation.PDAnnotation
 import com.tom_roush.pdfbox.util.Matrix
 import io.github.nath_goa.usugami.core.Areas
+import java.io.ByteArrayOutputStream
 import java.io.IOException
+import java.io.InputStream
 import java.util.Collections
 import java.util.IdentityHashMap
 import kotlin.math.max
@@ -444,9 +446,13 @@ internal object XObjectCleanup {
      */
     private val NAMED_KINDS = listOf(COSName.XOBJECT, COSName.PATTERN, COSName.EXT_G_STATE)
 
-    /** Forms in forms deeper than this, or more content behind one page than this many streams, are taken for unreadable. */
+    /**
+     * Forms in forms deeper than this, or more content behind one page than this many streams or
+     * than this many bytes (decoded, each held whole while it is read), are taken for unreadable.
+     */
     private const val MAX_FORM_DEPTH = 50
     private const val MAX_NAMED_STREAMS = 20000
+    private const val MAX_NAMED_BYTES = 16L * 1024 * 1024
 
     /**
      * Reads a page's content, and all the content that draws (forms, the cells of tiling patterns,
@@ -467,8 +473,23 @@ internal object XObjectCleanup {
         private val done = IdentityHashMap<COSStream, MutableSet<List<Int>>>()
         private val ids = IdentityHashMap<COSDictionary, Int>()
         private var streams = 0
+        private var decoded = 0L
 
         private fun kindsOf(resources: COSDictionary) = named.getOrPut(resources) { HashMap() }
+
+        /** All of [input], decoded content; throws rather than fill memory once more than [MAX_NAMED_BYTES] has been read in all. */
+        fun bytesOf(input: InputStream): ByteArray = input.use {
+            val out = ByteArrayOutputStream()
+            val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
+            while (true) {
+                val count = it.read(buffer)
+                if (count < 0) break
+                decoded += count
+                if (decoded > MAX_NAMED_BYTES) throw IOException("Too much content")
+                out.write(buffer, 0, count)
+            }
+            out.toByteArray()
+        }
 
         /** Notes that [name] is asked of the first list of [chain] that has it under [kind], and returns what it names there. */
         private fun use(chain: List<COSDictionary>, kind: COSName, name: COSName): COSBase? {
@@ -525,7 +546,7 @@ internal object XObjectCleanup {
             val key = inner.map { ids.getOrPut(it) { ids.size } }
             if (!done.getOrPut(stream) { HashSet() }.add(key)) return
             if (++streams > MAX_NAMED_STREAMS) throw IOException("Too much content")
-            read(stream.createInputStream().use { it.readBytes() }, inner, depth)
+            read(bytesOf(stream.createInputStream()), inner, depth)
         }
 
         /** A graphics state's soft mask is content too, and so are the glyphs of a Type 3 font it sets. */
@@ -594,7 +615,7 @@ internal object XObjectCleanup {
      *
      * Null when the content can't be read with certainty (it can't be decoded, an inline image or a
      * list in it has no end, PDFBox read past an inline image's end (see [passedOver]), forms nest
-     * too deeply): nothing may then be left out of what it lists.
+     * too deeply, there is too much of it): nothing may then be left out of what it lists.
      */
     fun namedBy(page: PDPage): Map<COSDictionary, Map<COSName, Set<COSName>>>? = readNames(page)?.named
 
@@ -603,7 +624,7 @@ internal object XObjectCleanup {
         val reader = NamedResources()
         val chain = listOfNotNull(page.resources?.cosObject)
         return try {
-            reader.read(page.contents.use { it.readBytes() }, chain, 0)
+            reader.read(reader.bytesOf(page.contents), chain, 0)
             // PDFBox draws an annotation's look that has no resources of its own with the page's.
             for (look in pageLooks(page)) reader.show(look, chain, 1)
             reader
