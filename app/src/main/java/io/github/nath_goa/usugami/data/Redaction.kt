@@ -25,6 +25,7 @@ import com.tom_roush.pdfbox.pdmodel.PDPageContentStream
 import com.tom_roush.pdfbox.pdmodel.PDResources
 import com.tom_roush.pdfbox.pdmodel.font.PDFont
 import com.tom_roush.pdfbox.pdmodel.font.PDSimpleFont
+import com.tom_roush.pdfbox.pdmodel.font.PDType3Font
 import com.tom_roush.pdfbox.pdmodel.graphics.color.PDDeviceGray
 import com.tom_roush.pdfbox.pdmodel.graphics.color.PDDeviceRGB
 import com.tom_roush.pdfbox.pdmodel.graphics.image.PDImageXObject
@@ -701,14 +702,24 @@ internal object Redactor {
      * How far the glyph's font reaches above and below the baseline, in text space (ems): the higher
      * of its ascent and its bounding box's top, so accents on capitals are covered, and the lower of
      * its descent and its bounding box's bottom. Values out of reason give way to typical ones.
+     *
+     * The font descriptor's measures and box are in thousandths of an em whatever the font
+     * program's own matrix says: LibreOffice embeds an OpenType font as Type 1 with a matrix of
+     * 1/2048, and scaled by that, the box of a match ended below the tops of its capitals. A box
+     * PDFBox takes from the program itself is in the program's units, and a Type 3 font's are all in
+     * its own glyph space: those go by the font's matrix.
      */
     private fun fontExtent(glyph: TextPosition): Pair<Float, Float> {
         val font = glyph.font ?: return 1f to -0.3f
-        val scale = try { font.fontMatrix.scaleY } catch (_: Exception) { 0.001f }
+        val own = try { font.fontMatrix.scaleY } catch (_: Exception) { 0.001f }
+        val described = if (font is PDType3Font) own else 0.001f
         val descriptor = font.fontDescriptor
-        val box = try { font.boundingBox } catch (_: Exception) { null }
-        val ascent = listOfNotNull(descriptor?.ascent, box?.upperRightY).map { it * scale }.filter { it in 0.5f..1.3f }.maxOrNull() ?: 1f
-        val descent = listOfNotNull(descriptor?.descent, box?.lowerLeftY).map { it * scale }.filter { it in -0.5f..-0.05f }.minOrNull() ?: -0.3f
+        // As PDFBox takes it: the descriptor's box, unless it is all zeros.
+        val box = descriptor?.fontBoundingBox?.takeIf { it.lowerLeftX != 0f || it.lowerLeftY != 0f || it.upperRightX != 0f || it.upperRightY != 0f }
+            ?.let { it.lowerLeftY * described to it.upperRightY * described }
+            ?: try { font.boundingBox?.let { it.lowerLeftY * own to it.upperRightY * own } } catch (_: Exception) { null }
+        val ascent = listOfNotNull(descriptor?.ascent?.times(described), box?.second).filter { it in 0.5f..1.3f }.maxOrNull() ?: 1f
+        val descent = listOfNotNull(descriptor?.descent?.times(described), box?.first).filter { it in -0.5f..-0.05f }.minOrNull() ?: -0.3f
         return ascent to descent
     }
 

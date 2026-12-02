@@ -887,6 +887,27 @@ class RedactionDeviceTest {
     }
 
     /**
+     * LibreOffice embeds an OpenType font as Type 1 with the font's own matrix (Inter has 2048
+     * units to the em), while its descriptor's /FontBBox, /Ascent and /Descent are in thousandths of
+     * an em as ever. The asset is LibreOffice Writer's PDF of one line in Inter, 18 pt, the name in
+     * red: "Signed by Élodie Kjeldgaard today." The box Find text gives covers the name, accent,
+     * capitals and descenders included, and is still a line's box.
+     */
+    @Test fun theBoxOfAMatchCoversTheLettersOfAFontWithAMatrixOfItsOwn() {
+        val file = File(context.cacheDir, "inter-type1.pdf").also { target ->
+            InstrumentationRegistry.getInstrumentation().context.assets.open("inter-type1.pdf").use { input -> target.outputStream().use(input::copyTo) }
+        }
+        val source = import(file)
+        val found = engine.findText(source, "Élodie Kjeldgaard")
+        val box = found.single().single()
+        val height = box.height * 841.89f
+        assertTrue("The name is red to begin with", pixels(render(file, 0, 3f)).count(::red) > 1000)
+        val redacted = save(engine.redact(source, found.flatten(), "inter_redacted").file, "inter_redacted.pdf")
+        assertEquals("Red pixels of the name still show", 0, pixels(render(redacted, 0, 3f)).count(::red))
+        assertTrue("The box is a line tall: $height", height > 18f && height < 36f)
+    }
+
+    /**
      * What the file holds but no page shows: where a link leads (a name in it too, though only as
      * escapes), the value of a hidden form field, the choices of a hidden list, and a field on no
      * page at all. Find text finds them, without blacking out what is under them, and they are gone
