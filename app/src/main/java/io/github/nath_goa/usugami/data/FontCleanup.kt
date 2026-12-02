@@ -12,6 +12,7 @@ import com.tom_roush.pdfbox.cos.COSStream
 import com.tom_roush.pdfbox.pdmodel.PDDocument
 import com.tom_roush.pdfbox.pdmodel.PDPage
 import com.tom_roush.pdfbox.pdmodel.font.PDFontFactory
+import com.tom_roush.pdfbox.pdmodel.font.PDSimpleFont
 import io.github.nath_goa.usugami.core.ContentTokens
 import io.github.nath_goa.usugami.core.FontForgetting
 import java.io.ByteArrayOutputStream
@@ -44,9 +45,10 @@ import kotlin.math.floor
  * a name doesn't lead to, text shown where it isn't clear with which font, a font kind, an encoding
  * or a map this doesn't know. If a page that stays can't be read at all, no font is touched: it
  * might show any letter of any of them. So is what a viewer would read otherwise once cut: a map the
- * cut would leave without any entry ([pruneToUnicode]), and widths that would all be one where they
- * weren't ([fixedPitch]); and the fonts a viewer draws a field's text with again (the form's, and
- * those of the looks of a field or of a comment with /DA).
+ * cut would leave without any entry ([pruneToUnicode]), widths that would all be one where they
+ * weren't ([fixedPitch]), and glyph names whose cut would make PDFBox take a font for another kind
+ * ([kindOf]); and the fonts a viewer draws a field's text with again (the form's, and those of the
+ * looks of a field or of a comment with /DA).
  */
 internal object FontCleanup {
     /**
@@ -190,7 +192,18 @@ internal object FontCleanup {
             if (font.getCOSName(COSName.SUBTYPE) == COSName.TYPE3) pruneCharProcs(doc, font, kept, spaces, dropped) else pruneProgram(doc, font, kept, spaces, dropped, users)
             pruneToUnicode(doc, font, dropped)
             if (font.getCOSName(COSName.SUBTYPE) != COSName.TYPE0) {
+                val names = font.getItem(COSName.ENCODING)
                 pruneDifferences(font, dropped)
+                // PDFBox takes a font that isn't embedded for one of the standard 14 only while each
+                // name /Differences gives is the one of the encoding beneath, and otherwise draws each
+                // glyph as wide as /Widths says; and a name of no Latin letter makes a font without
+                // flags symbolic to it. Where /.notdef would change either, the names stay as they were.
+                val cut = font.getItem(COSName.ENCODING)
+                if (cut !== names) {
+                    val now = kindOf(font)
+                    font.setItem(COSName.ENCODING, names)
+                    if (now != null && now == kindOf(font)) font.setItem(COSName.ENCODING, cut)
+                }
                 val widths = font.getItem(COSName.WIDTHS)
                 pruneWidths(font, dropped)
                 if (font.getItem(COSName.WIDTHS) !== widths && spaceWidth(font) != space) font.setItem(COSName.WIDTHS, widths)
@@ -222,6 +235,16 @@ internal object FontCleanup {
     private fun spaceWidth(font: COSDictionary): Pair<Float, Float>? = try {
         val read = PDFontFactory.createFont(font)
         read.spaceWidth.let { it to if (it == 0f) read.averageFontWidth else 0f }
+    } catch (_: Exception) {
+        null
+    }
+
+    /**
+     * Whether PDFBox takes a one-byte [font] for one of the standard 14 and for a symbolic one, which
+     * the names in its /Differences decide where nothing else does; null when it can't read it.
+     */
+    private fun kindOf(font: COSDictionary): Pair<Boolean, Boolean>? = try {
+        (PDFontFactory.createFont(font) as? PDSimpleFont)?.let { it.isStandard14 to it.isSymbolic }
     } catch (_: Exception) {
         null
     }

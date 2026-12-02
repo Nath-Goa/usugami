@@ -22,6 +22,8 @@ import com.tom_roush.pdfbox.pdmodel.PDPage
 import com.tom_roush.pdfbox.pdmodel.PDPageContentStream
 import com.tom_roush.pdfbox.pdmodel.common.PDRectangle
 import com.tom_roush.pdfbox.pdmodel.font.PDType0Font
+import com.tom_roush.pdfbox.pdmodel.font.PDType1Font
+import com.tom_roush.pdfbox.rendering.PDFRenderer
 import com.tom_roush.pdfbox.text.PDFTextStripper
 import io.github.nath_goa.usugami.data.FontCleanup
 import org.junit.Assert.assertArrayEquals
@@ -470,6 +472,42 @@ class FontCleanupDeviceTest {
             val list = descendantOf(fontsOf(doc).single()).getDictionaryObject(COSName.W) as COSArray
             assertEquals("The composite font's /W stays whole", w, (0 until list.size()).map { (list.getObject(it) as? COSArray)?.let { one -> (one.getObject(0) as COSNumber).intValue() } ?: (list.getObject(it) as COSNumber).intValue() })
         }
+    }
+
+    /**
+     * Helvetica, not embedded, its /Differences giving each letter the name WinAnsi gives it, with
+     * widths of its own: PDFBox takes it for the standard Helvetica only while each name is the
+     * encoding's, and otherwise draws each glyph as wide as /Widths says. Its names stay.
+     */
+    @Test fun aStandardFontThatIsNotEmbeddedKeepsItsGlyphNames() {
+        val source = File(dir, "standard-names.pdf")
+        PDDocument().use { doc ->
+            val font = dict(
+                "Type" to COSName.FONT, "Subtype" to COSName.TYPE1, "BaseFont" to name("Helvetica"),
+                "Encoding" to dict("Type" to COSName.ENCODING, "BaseEncoding" to COSName.WIN_ANSI_ENCODING, "Differences" to array(65, *('A'..'Z').map(Char::toString).toTypedArray())),
+                "FirstChar" to COSInteger.get(65), "LastChar" to COSInteger.get(90), "Widths" to array(*Array(26) { 600 + 10 * it }),
+            )
+            val resources = dict("Font" to dict("F1" to font))
+            page(doc, resources, "BT /F1 40 Tf 72 700 Td (XYZ) Tj ET")
+            page(doc, resources, "BT /F1 40 Tf 72 700 Td (KEEP) Tj ET")
+            doc.save(source)
+        }
+        fun names(font: COSDictionary) = ((font.getDictionaryObject(COSName.ENCODING) as COSDictionary).getDictionaryObject(COSName.DIFFERENCES) as COSArray).map { it.resolved().toString() }
+        fun drawn(file: File) = PDDocument.load(file).use { doc ->
+            PDFRenderer(doc).renderImage(1, 2f).let { IntArray(it.width * it.height).also { pixels -> it.getPixels(pixels, 0, it.width, 0, 0, it.width, it.height) } }
+        }
+        val before = PDDocument.load(source).use { doc -> names(fontsOf(doc).single()) }
+
+        val result = forget(source, "standard-names-forgotten.pdf", going = setOf(0))
+        PDDocument.load(result).use { doc ->
+            val font = fontsOf(doc).single()
+            assertEquals("The names stay as they were", before, names(font))
+            assertTrue("PDFBox still takes the font for Helvetica", PDType1Font(font).isStandard14)
+            val widths = (font.getDictionaryObject(COSName.WIDTHS) as COSArray).map { (it.resolved() as COSNumber).intValue() }
+            assertEquals("The widths of X, Y and Z go all the same", listOf(0, 0, 0), widths.takeLast(3))
+        }
+        assertTrue("PDFBox draws page 2 as before", drawn(source).contentEquals(drawn(result)))
+        assertSamePage(source, result, 1)
     }
 
     /**
