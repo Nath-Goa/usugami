@@ -1089,7 +1089,11 @@ internal object Redactor {
         for (annotation in placed) {
             if (annotation is COSDictionary && annotation.getCOSName(COSName.SUBTYPE) == COSName.WIDGET) fieldOf(annotation).drop(1).forEach(owners::add)
         }
-        val gone = withBareFields(removedAnnotations.filterIsInstance<COSDictionary>().filter { it !in placed && it !in owners }, placed, owners)
+        // The page tree, which a broken widget may name as its field (/Parent): none of it is one.
+        val tree = identitySet<COSBase>()
+        catalog.getDictionaryObject(COSName.PAGES)?.let(tree::add)
+        for (page in doc.pages) generateSequence(page.cosObject) { it.getDictionaryObject(COSName.PARENT) as? COSDictionary }.take(64).forEach(tree::add)
+        val gone = withBareFields(removedAnnotations.filterIsInstance<COSDictionary>().filter { it !in placed && it !in owners }, placed, owners, tree)
 
         catalog.getCOSDictionary(COSName.ACRO_FORM)?.let { form ->
             form.removeItem(COSName.XFA)
@@ -1153,16 +1157,31 @@ internal object Redactor {
         // a button on a page that stays that resets, sends or hides the fields it lists (/Fields, /T)
         // kept a field with its value and its look in the file, as did anything else that names one.
         // Such a list keeps its entry, now an empty dictionary: taken out, "reset these" could become
-        // "reset all". What a page that stays still shows or has as a field, a page, and a stream
-        // (none is an annotation or a field, however it is listed) are left as they are.
-        val shown = identitySet<COSBase>().apply { addAll(owners) }
-        for (page in doc.pages) {
-            shown += page.cosObject
-            page.cosObject.getCOSArray(COSName.ANNOTS)?.forEach { it.resolve()?.let(shown::add) }
+        // "reset all". What a page that stays still shows or has as a field, the page tree, and what
+        // is no annotation or field however it is listed (see [annotationOrField]) are left as they are.
+        val shown = identitySet<COSBase>().apply {
+            addAll(owners)
+            addAll(tree)
         }
+        for (page in doc.pages) page.cosObject.getCOSArray(COSName.ANNOTS)?.forEach { it.resolve()?.let(shown::add) }
         for (item in gone.toList() + popups) {
-            if (item is COSDictionary && item !is COSStream && item !in shown) item.clear()
+            if (item is COSDictionary && item !in shown && annotationOrField(item)) item.clear()
         }
+    }
+
+    /**
+     * Whether [item], which a redacted page lists among its annotations or a field above one of them
+     * leads to, is an annotation (a /Subtype the PDF standard names) or a form field (no /Subtype,
+     * a name, type, value or parent, and no /S, which an action or a tag has). A broken PDF may list
+     * there what is none, such as a font, a layer or the form itself, which pages that stay use.
+     */
+    private fun annotationOrField(item: COSDictionary): Boolean {
+        if (item is COSStream) return false
+        val type = item.getCOSName(COSName.TYPE)
+        if (type != null && type != COSName.ANNOT) return false
+        val subtype = item.getCOSName(COSName.SUBTYPE)
+        if (subtype != null) return subtype.name in ANNOTATION_SUBTYPES
+        return item.getItem(COSName.SUBTYPE) == null && !item.containsKey(COSName.S) && FIELD_KEYS.any(item::containsKey)
     }
 
     /**
@@ -1174,15 +1193,16 @@ internal object Redactor {
      * the kids that went and those that lead nowhere. A field left with nothing, or with only
      * widgets that are on no page (their page was deleted before, and they show nothing), goes too,
      * with those widgets: its value was shown on the redacted pages only. [placed] are the
-     * annotations of the pages that stay, and [owners] the fields their widgets belong to.
+     * annotations of the pages that stay, and [owners] the fields their widgets belong to. The walk
+     * stops at the page [tree], which a broken widget may name as its parent.
      */
-    private fun withBareFields(removed: List<COSDictionary>, placed: Set<COSBase>, owners: Set<COSBase>): MutableSet<COSBase> {
+    private fun withBareFields(removed: List<COSDictionary>, placed: Set<COSBase>, owners: Set<COSBase>, tree: Set<COSBase>): MutableSet<COSBase> {
         val gone = identitySet<COSBase>().apply { addAll(removed) }
         for (widget in removed) {
             if (widget.getCOSName(COSName.SUBTYPE) != COSName.WIDGET) continue
             var field = widget.getDictionaryObject(COSName.PARENT) as? COSDictionary
             var depth = 0
-            while (field != null && field !in gone && field !in placed && depth++ < 32) {
+            while (field != null && field !in gone && field !in placed && field !in tree && depth++ < 32) {
                 val kids = field.getCOSArray(COSName.KIDS) ?: break
                 for (i in kids.size() - 1 downTo 0) {
                     val kid = kids.getObject(i) as? COSDictionary
@@ -1319,6 +1339,16 @@ internal object Redactor {
 
     /** A signature field's signature and what it locks. */
     private val SIGNATURE_KEYS = listOf(COSName.V, COSName.getPDFName("Lock"), COSName.SV)
+
+    /** The kinds of annotation (/Subtype) the PDF standard names. */
+    private val ANNOTATION_SUBTYPES = setOf(
+        "Text", "Link", "FreeText", "Line", "Square", "Circle", "Polygon", "PolyLine", "Highlight", "Underline", "Squiggly",
+        "StrikeOut", "Caret", "Stamp", "Ink", "Popup", "FileAttachment", "Sound", "Movie", "Screen", "Widget", "PrinterMark",
+        "TrapNet", "Watermark", "3D", "Redact", "Projection", "RichMedia",
+    )
+
+    /** A form field has at least one of these: its name, type, value, or the field it belongs to. */
+    private val FIELD_KEYS = listOf(COSName.T, COSName.FT, COSName.V, COSName.PARENT)
 
     private val REMOVED_PAGE_KEYS = listOf(
         COSName.METADATA, COSName.PIECE_INFO, COSName.AA, COSName.STRUCT_PARENTS, COSName.getPDFName("B"),

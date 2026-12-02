@@ -1175,6 +1175,60 @@ class RedactionDeviceTest {
     }
 
     /**
+     * A broken PDF whose redacted page lists among its annotations what is none: the font of the
+     * page that stays, the form itself, and a widget whose parent is the page tree (as when a
+     * program copies the page's /Parent into it). The PDF keeps both its pages, the form its field,
+     * and page 2 looks as it did.
+     */
+    @Test fun whatARedactedPageListsAsAnAnnotationButIsNoneStaysWhole() {
+        val file = File(context.cacheDir, "not-annotations.pdf")
+        PDDocument().use { doc ->
+            val first = PDPage(PDRectangle.A4).also(doc::addPage)
+            val second = PDPage(PDRectangle.A4).also(doc::addPage)
+            val bold = PDType1Font.HELVETICA_BOLD
+            PDPageContentStream(doc, first).use { content -> write(content, "SECRET", 72f, 700f) }
+            PDPageContentStream(doc, second).use { content ->
+                content.beginText()
+                content.setFont(bold, 18f)
+                content.newLineAtOffset(72f, 600f)
+                content.showText("Bold text that stays")
+                content.endText()
+            }
+            val field = COSDictionary().apply {
+                setItem(COSName.TYPE, COSName.ANNOT)
+                setItem(COSName.SUBTYPE, COSName.WIDGET)
+                setItem(COSName.RECT, PDRectangle(72f, 700f, 200f, 24f).cosArray)
+                setItem(COSName.P, second.cosObject)
+                setItem(COSName.FT, COSName.getPDFName("Tx"))
+                setString(COSName.T, "kept")
+                setString(COSName.V, "kept value")
+            }
+            second.cosObject.setItem(COSName.ANNOTS, COSArray().apply { add(field) })
+            val form = COSDictionary().apply { setItem(COSName.FIELDS, COSArray().apply { add(field) }) }
+            doc.documentCatalog.cosObject.setItem(COSName.ACRO_FORM, form)
+            val stray = COSDictionary().apply {
+                setItem(COSName.TYPE, COSName.ANNOT)
+                setItem(COSName.SUBTYPE, COSName.WIDGET)
+                setItem(COSName.RECT, PDRectangle(72f, 500f, 200f, 24f).cosArray)
+                setItem(COSName.PARENT, doc.pages.cosObject)
+            }
+            first.cosObject.setItem(COSName.ANNOTS, COSArray().apply {
+                add(bold.cosObject)
+                add(form)
+                add(stray)
+            })
+            doc.save(file)
+        }
+        val redacted = save(engine.redact(import(file), listOf(RedactBox(0, 0f, 0f, 1f, 1f)), "not_annotations_redacted").file, "not_annotations_redacted.pdf")
+        PDDocument.load(redacted).use { doc ->
+            assertEquals(2, doc.numberOfPages)
+            val fields = doc.documentCatalog.cosObject.getCOSDictionary(COSName.ACRO_FORM)?.getCOSArray(COSName.FIELDS)
+            assertEquals("kept value", (fields?.getObject(0) as? COSDictionary)?.getString(COSName.V))
+        }
+        assertArrayEquals("Page 2 looks the same", pixels(render(file, 1)), pixels(render(redacted, 1)))
+    }
+
+    /**
      * Form fields filled without a look of their own, whose values PDFBox can't draw (a letter its
      * font lacks, a font the form doesn't have): Find text finds them, and a redacted page keeps
      * them in its picture, as the preview shows them.
