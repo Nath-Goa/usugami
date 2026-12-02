@@ -39,9 +39,10 @@ internal object XObjectCleanup {
     /**
      * Finds the images and forms a page's content draws, those inside forms included, and the
      * patterns it paints with and the soft masks of the graphics states it sets, with all they hold:
-     * those draw content of their own, text too.
+     * those draw content of their own, text too. For what pages that go drew: all a pattern or soft
+     * mask holds counts, the more to empty if no page that stays names it (see [usedBy]).
      */
-    private class DrawnXObjects(private val drawn: MutableSet<COSBase>, private val contexts: MutableSet<COSBase>) : PDFStreamEngine() {
+    private class DrawnXObjects(private val drawn: MutableSet<COSBase>) : PDFStreamEngine() {
         /** The patterns and graphics states already followed: a page may set the same one thousands of times. */
         private val followed = identitySet<COSBase>()
 
@@ -51,10 +52,7 @@ internal object XObjectCleanup {
 
         override fun processOperator(operator: Operator, operands: List<COSBase>) {
             when (operator.name) {
-                "Do" -> drawnXObject(operands)?.let { xobject ->
-                    drawn += xobject
-                    if (xobject.getCOSName(COSName.SUBTYPE) == COSName.FORM) (xobject.getDictionaryObject(COSName.RESOURCES) as? COSDictionary)?.let(contexts::add)
-                }
+                "Do" -> drawnXObject(operands)?.let { drawn += it }
                 // A pattern is named last, after any colour it is painted in.
                 "scn", "SCN" -> follow(resource(COSName.PATTERN, operands.lastOrNull()))
                 "gs" -> follow(resource(COSName.EXT_G_STATE, operands.firstOrNull()))
@@ -271,7 +269,7 @@ internal object XObjectCleanup {
     fun drawnBy(page: PDPage, into: MutableSet<COSBase>) {
         val found = identitySet<COSBase>()
         try {
-            DrawnXObjects(found, identitySet()).processPage(page)
+            DrawnXObjects(found).processPage(page)
             into += found
         } catch (_: Exception) {
             collect(page.resources?.cosObject, into)
@@ -286,11 +284,12 @@ internal object XObjectCleanup {
     fun emptyUnused(doc: PDDocument, drawn: Set<COSBase>, users: Iterable<PDPage>, check: () -> Unit) {
         if (drawn.isEmpty()) return
         val used = identitySet<COSBase>()
-        // Most pages' resources don't reach any of [drawn], and their content needn't be read.
+        // Most pages' resources don't reach any of [drawn], and their content needn't be read; a
+        // look of an annotation can reach them through a list of its own, though.
         val reaches = IdentityHashMap<COSBase, Boolean>()
         for (page in users) {
             check()
-            usedBy(page, used, readContent = mayDraw(page, drawn, reaches))
+            if (mayDraw(page, drawn, reaches) || pageLooks(page).any { look -> identitySet<COSBase>().also { collect(look, it) }.any { it in drawn } }) usedBy(page, used)
         }
         collect(doc.documentCatalog.cosObject.getCOSDictionary(COSName.ACRO_FORM)?.getDictionaryObject(COSName.DR), used)
         // What an image drawn there needs to look as it does: its soft mask, its mask, its
@@ -302,51 +301,27 @@ internal object XObjectCleanup {
     }
 
     /**
-     * Adds to [into] every image, form and pattern [page] might draw: what its content draws and
-     * paints with, and, to be safe, all those reachable from its fonts, shadings and annotation
-     * appearances, which aren't followed in detail; and every name its content, or content drawn
-     * without resources of its own, asks of a list (see [namedBy]). If its content can't be read
-     * with certainty, everything its resources list counts. Without [readContent], only its
-     * annotations' appearances are looked at.
+     * Adds to [into] every image, form and pattern [page] might draw: every one its content and its
+     * annotations' looks name, in each list of resources they are drawn with, and the forms,
+     * pattern cells, soft masks and Type 3 glyphs those draw, all of it read (see [namedBy]). Only
+     * what is named of a list counts: a pattern, a soft mask, a font or a look whose resources are
+     * the list the page shares with others names what it draws, as the page does, and the list's
+     * other pictures (those of pages that went) aren't counted for it. If the content can't be read
+     * with certainty, everything its resources list counts, and all its looks hold.
      */
-    private fun usedBy(page: PDPage, into: MutableSet<COSBase>, readContent: Boolean) {
-        if (readContent) {
-            val contexts = identitySet<COSBase>()
-            // Its own resources, or those it inherits from the page tree.
-            page.resources?.cosObject?.let(contexts::add)
-            try {
-                DrawnXObjects(into, contexts).processPage(page)
-                for (context in contexts) {
-                    val resources = context as? COSDictionary ?: continue
-                    for (key in listOf(COSName.FONT, COSName.SHADING, COSName.PROPERTIES)) {
-                        collect(resources.getDictionaryObject(key), into)
-                    }
-                }
-                // And what content without resources of its own takes from the page's list by
-                // name: the glyph of a Type 3 font, an annotation's look, a form asking for a name
-                // its own list lacks. None of that is a Do of the page's content, and a picture a
-                // removed page drew too was emptied under the page that still shows it so.
-                val named = namedBy(page) ?: throw IOException("Content not read with certainty")
-                for ((list, kinds) in named) {
-                    for (kind in NAMED_KINDS) {
-                        val entries = list.getDictionaryObject(kind) as? COSDictionary ?: continue
-                        for (name in kinds[kind].orEmpty()) {
-                            // An image, a form or a pattern cell itself; of a graphics state, its soft mask.
-                            val value = entries.getDictionaryObject(name)
-                            val stream = value as? COSStream ?: ((value as? COSDictionary)?.getDictionaryObject(COSName.SMASK) as? COSDictionary)?.getDictionaryObject(COSName.G)
-                            if (stream is COSStream) into += stream
-                        }
-                    }
-                }
-            } catch (_: Exception) {
-                collect(page.resources?.cosObject, into)
-            }
+    private fun usedBy(page: PDPage, into: MutableSet<COSBase>) {
+        readNames(page)?.let { reader ->
+            into += reader.drawn
+            return
         }
+        collect(page.resources?.cosObject, into)
         // Each look by itself: a state of a check box can be named /P, which isn't a link up there.
-        page.cosObject.getCOSArray(COSName.ANNOTS)?.forEach { annotation ->
-            (annotation.resolve() as? COSDictionary)?.let { for (look in looksOf(it)) collect(look, into) }
-        }
+        for (look in pageLooks(page)) collect(look, into)
     }
+
+    /** The looks of [page]'s annotations (see [looksOf]). */
+    private fun pageLooks(page: PDPage): List<COSStream> =
+        page.cosObject.getCOSArray(COSName.ANNOTS)?.flatMap { annotation -> (annotation.resolve() as? COSDictionary)?.let(::looksOf).orEmpty() }.orEmpty()
 
     /** The streams [annotation] is drawn with: its appearances, in every state (see [appearancesOf]), and a button's icons. */
     private fun looksOf(annotation: COSDictionary): List<COSStream> {
@@ -443,7 +418,7 @@ internal object XObjectCleanup {
         val xobjects = resources.getDictionaryObject(COSName.XOBJECT) as? COSDictionary ?: return resources
         val drawn = identitySet<COSBase>()
         try {
-            DrawnXObjects(drawn, identitySet()).processPage(page)
+            DrawnXObjects(drawn).processPage(page)
         } catch (_: Exception) {
             return resources
         }
@@ -481,6 +456,9 @@ internal object XObjectCleanup {
         /** By list of resources: by kind, the names asked of it. Every list read with is in it. */
         val named = IdentityHashMap<COSDictionary, MutableMap<COSName, MutableSet<COSName>>>()
 
+        /** Every stream named (an image, a form, a pattern) and every one read (those, soft masks, glyphs, looks). */
+        val drawn = identitySet<COSBase>()
+
         /** Each stream is read once with each chain of lists it is drawn with. */
         private val done = IdentityHashMap<COSStream, MutableSet<List<Int>>>()
         private val ids = IdentityHashMap<COSDictionary, Int>()
@@ -494,7 +472,7 @@ internal object XObjectCleanup {
                 val list = resources.getDictionaryObject(kind) as? COSDictionary ?: continue
                 if (list.getItem(name) == null) continue
                 kindsOf(resources).getOrPut(kind) { HashSet() } += name
-                return list.getDictionaryObject(name)
+                return list.getDictionaryObject(name)?.also { if (it is COSStream) drawn += it }
             }
             return null
         }
@@ -536,6 +514,7 @@ internal object XObjectCleanup {
         /** Reads [stream]'s content, drawn with [own] resources (its own, if not given) before those of [chain]. */
         fun show(stream: COSStream, chain: List<COSDictionary>, depth: Int, own: COSDictionary? = stream.getDictionaryObject(COSName.RESOURCES) as? COSDictionary) {
             if (depth > MAX_FORM_DEPTH) throw IOException("Forms nested too deeply")
+            drawn += stream
             val inner = if (own != null && chain.firstOrNull() !== own) listOf(own) + chain.filter { it !== own } else chain
             val key = inner.map { ids.getOrPut(it) { ids.size } }
             if (!done.getOrPut(stream) { HashSet() }.add(key)) return
@@ -592,16 +571,17 @@ internal object XObjectCleanup {
      * Null when the content can't be read with certainty (it can't be decoded, an inline image or a
      * list in it has no end, forms nest too deeply): nothing may then be left out of what it lists.
      */
-    fun namedBy(page: PDPage): Map<COSDictionary, Map<COSName, Set<COSName>>>? {
+    fun namedBy(page: PDPage): Map<COSDictionary, Map<COSName, Set<COSName>>>? = readNames(page)?.named
+
+    /** [page]'s content and its annotations' looks, read (see [NamedResources]); null if not with certainty (see [namedBy]). */
+    private fun readNames(page: PDPage): NamedResources? {
         val reader = NamedResources()
         val chain = listOfNotNull(page.resources?.cosObject)
         return try {
             reader.read(page.contents.use { it.readBytes() }, chain, 0)
             // PDFBox draws an annotation's look that has no resources of its own with the page's.
-            page.cosObject.getCOSArray(COSName.ANNOTS)?.forEach { item ->
-                (item.resolve() as? COSDictionary)?.let { for (look in looksOf(it)) reader.show(look, chain, 1) }
-            }
-            reader.named
+            for (look in pageLooks(page)) reader.show(look, chain, 1)
+            reader
         } catch (_: Exception) {
             null
         }

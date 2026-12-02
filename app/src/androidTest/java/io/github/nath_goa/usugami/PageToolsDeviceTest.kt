@@ -1495,4 +1495,52 @@ class PageToolsDeviceTest {
         for (kept in pictures) assertTrue("Page 2 removed: \"$kept\", which page 1 still shows, is in the file", everything.contains(kept))
         assertTrue("Page 1 looks as it did", render(result, 0).sameAs(render(source.file, 0)))
     }
+
+    /**
+     * A pattern, a soft mask, a Type 3 font and a comment's look whose resources are the list the
+     * pages share (as LibreOffice writes them) made a kept page that uses them count every picture
+     * of that list as its own: a removed page's photo stayed in the file.
+     */
+    @Test fun aRemovedPagesPhotoGoesThoughWhatAKeptPageUsesNamesTheSharedList() {
+        val file = made("named_list.pdf")
+        PDDocument().use { doc ->
+            val shared = COSDictionary()
+            // Referred to, not written again inside each that names it.
+            val list = COSObject(shared)
+            val whole = numbers(0, 0, 600, 850)
+            val cell = stream(
+                doc, "q 12 0 0 12 0 0 cm /Kept Do Q",
+                "Type" to COSName.PATTERN, "PatternType" to COSInteger.ONE, "PaintType" to COSInteger.ONE, "TilingType" to COSInteger.ONE,
+                "BBox" to numbers(0, 0, 12, 12), "XStep" to COSInteger.get(12), "YStep" to COSInteger.get(12), "Resources" to list,
+            )
+            val mask = dict(
+                "Type" to COSName.EXT_G_STATE,
+                "SMask" to dict(
+                    "Type" to COSName.MASK, "S" to COSName.LUMINOSITY,
+                    "G" to form(doc, "1 g 0 0 600 850 re f q 200 0 0 100 350 300 cm /Kept Do Q", whole, "Group" to dict("S" to COSName.TRANSPARENCY, "CS" to COSName.DEVICEGRAY), "Resources" to list),
+                ),
+            )
+            val type3 = dict(
+                "Type" to COSName.FONT, "Subtype" to COSName.TYPE3, "FontBBox" to numbers(0, 0, 100, 100), "FontMatrix" to numbers(0.01f, 0, 0, 0.01f, 0, 0),
+                "CharProcs" to dict("a" to stream(doc, "100 0 d0 q 100 0 0 100 0 0 cm /Kept Do Q")), "Encoding" to dict("Type" to COSName.ENCODING, "Differences" to array(COSInteger.get(97), name("a"))),
+                "FirstChar" to COSInteger.get(97), "LastChar" to COSInteger.get(97), "Widths" to numbers(100), "Resources" to list,
+            )
+            shared.setItem(COSName.FONT, dict("F1" to PDType1Font.HELVETICA.cosObject, "T3" to type3))
+            shared.setItem(COSName.XOBJECT, dict("Kept" to picture(doc, "KEPT IMAGE"), "Gone" to picture(doc, "GONE PHOTO")))
+            shared.setItem(COSName.PATTERN, dict("P1" to cell))
+            shared.setItem(COSName.EXT_G_STATE, dict("GS1" to mask))
+            val first = page(doc, "PAGE ONE", "/Pattern cs /P1 scn 100 450 200 100 re f q /GS1 gs 0 g 350 300 100 100 re f Q BT /T3 40 Tf 100 200 Td (a) Tj ET", list)
+            val look = form(doc, "q 50 0 0 50 0 0 cm /Kept Do Q", numbers(0, 0, 50, 50), "Resources" to list)
+            first.cosObject.setItem(COSName.ANNOTS, array(dict("Type" to COSName.ANNOT, "Subtype" to name("Stamp"), "Rect" to numbers(100, 100, 150, 150), "F" to COSInteger.get(4), "P" to first.cosObject, "AP" to dict("N" to look))))
+            page(doc, "PAGE TWO", "q 200 0 0 100 100 300 cm /Gone Do Q", list)
+            doc.save(file)
+        }
+        val source = import(file)
+        assertTrue("The fixture holds the photo", everythingIn(source.file).contains("GONE PHOTO"))
+        val result = engine.reorganize(source, emptyList(), pagesOf(source, 0), "named_list").file
+        val everything = everythingIn(result)
+        assertFalse("Page 2 removed: its photo is still in the file", everything.contains("GONE PHOTO"))
+        assertTrue("The picture page 1 paints with stays", everything.contains("KEPT IMAGE"))
+        assertTrue("Page 1 looks as it did", render(result, 0).sameAs(render(source.file, 0)))
+    }
 }
