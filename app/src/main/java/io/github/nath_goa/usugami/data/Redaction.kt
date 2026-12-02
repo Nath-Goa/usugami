@@ -945,14 +945,17 @@ internal object Redactor {
      * - the document's information (title, author, …) and XMP metadata, which often repeat its text;
      * - bookmarks, whose titles can name what was hidden, and the tags (structure tree) for screen
      *   readers, which keep copies of the text, alternate text and ActualText;
-     * - form fields whose only places were on redacted pages, with their values, and XFA form data;
-     *   and those that hold what was [searched] for and that no page that stays shows;
+     * - form fields whose only places were on redacted pages, with their values, also where the
+     *   form's own list doesn't lead to them (see [withBareFields]), and XFA form data; and those
+     *   that hold what was [searched] for and that no page that stays shows;
      * - what digital signatures, which no longer match, say of their signers;
      * - named destinations that lead to redacted pages, whose names can repeat their headings;
      * - attached files, JavaScript, applications' private data (PieceInfo, where some apps keep a
      *   whole editable copy), article threads, XMP metadata of pages, and page actions;
      * - the pop-ups of annotations that were removed, and what else on other pages points at them.
-     * The pages without boxes otherwise stay as they were, links and form fields included.
+     * The annotations and fields that go are emptied where they are, so that nothing that still
+     * refers to one keeps what it held. The pages without boxes otherwise stay as they were, links
+     * and form fields included.
      */
     private fun removeLeaks(doc: PDDocument, redactedPages: Set<COSBase>, removedAnnotations: Set<COSBase>, searched: List<String>) {
         doc.document.trailer.removeItem(COSName.INFO)
@@ -986,12 +989,23 @@ internal object Redactor {
             for (key in old.keySet().toList()) if (leadsToRedactedPage(old.getItem(key))) old.removeItem(key)
         }
 
+        // What goes: the annotations of the pages now pictures (but one a page that stays lists too),
+        // and the fields left with no place on a page. A field that a widget of a page that stays
+        // belongs to (/Parent) has one, also where the field doesn't list that widget among its kids.
+        val placed = identitySet<COSBase>()
+        for (page in doc.pages) page.cosObject.getCOSArray(COSName.ANNOTS)?.forEach { (it.resolve() as? COSDictionary)?.let(placed::add) }
+        val owners = identitySet<COSBase>()
+        for (annotation in placed) {
+            if (annotation is COSDictionary && annotation.getCOSName(COSName.SUBTYPE) == COSName.WIDGET) fieldOf(annotation).drop(1).forEach(owners::add)
+        }
+        val gone = withBareFields(removedAnnotations.filterIsInstance<COSDictionary>().filter { it !in placed && it !in owners }, placed, owners)
+
         catalog.getCOSDictionary(COSName.ACRO_FORM)?.let { form ->
             form.removeItem(COSName.XFA)
             val fields = form.getCOSArray(COSName.FIELDS)
             if (fields != null) {
-                pruneFields(fields, removedAnnotations, identitySet())
-                dropFieldsHolding(doc, fields, searched)
+                pruneFields(fields, gone, identitySet())
+                dropFieldsHolding(doc, fields, searched).filterTo(gone) { it !in placed && it !in owners }
             }
             if (fields == null || fields.size() == 0) {
                 catalog.removeItem(COSName.ACRO_FORM)
@@ -1015,7 +1029,6 @@ internal object Redactor {
         // annotation that went: a pop-up, the window of one, goes with it, and a reply or a field
         // forgets it. Otherwise the annotation, and an attached file with it, would stay in the file.
         val kept = doc.pages.filter { it.cosObject !in redactedPages }
-        val gone = identitySet<COSBase>().apply { addAll(removedAnnotations) }
         for (page in kept) {
             val cos = page.cosObject
             for (key in REMOVED_PAGE_KEYS) cos.removeItem(key)
@@ -1028,12 +1041,14 @@ internal object Redactor {
                 }
             }
         }
+        val popups = ArrayList<COSDictionary>()
         for (page in kept) {
             val annotations = page.cosObject.getCOSArray(COSName.ANNOTS) ?: continue
             for (i in annotations.size() - 1 downTo 0) {
                 val annotation = annotations.getObject(i) as? COSDictionary ?: continue
                 if (annotation.getCOSName(COSName.SUBTYPE) == COSName.getPDFName("Popup") && annotation.getDictionaryObject(COSName.PARENT) in gone) {
                     annotations.remove(i)
+                    popups += annotation
                     continue
                 }
                 annotation.removeItem(COSName.getPDFName("AF"))
@@ -1042,6 +1057,55 @@ internal object Redactor {
                 }
             }
         }
+
+        // What went is emptied where it is, so that it holds nothing whatever else still leads to it:
+        // a button on a page that stays that resets, sends or hides the fields it lists (/Fields, /T)
+        // kept a field with its value and its look in the file, as did anything else that names one.
+        // Such a list keeps its entry, now an empty dictionary: taken out, "reset these" could become
+        // "reset all". What a page that stays still shows or has as a field, a page, and a stream
+        // (none is an annotation or a field, however it is listed) are left as they are.
+        val shown = identitySet<COSBase>().apply { addAll(owners) }
+        for (page in doc.pages) {
+            shown += page.cosObject
+            page.cosObject.getCOSArray(COSName.ANNOTS)?.forEach { it.resolve()?.let(shown::add) }
+        }
+        for (item in gone.toList() + popups) {
+            if (item is COSDictionary && item !is COSStream && item !in shown) item.clear()
+        }
+    }
+
+    /**
+     * The annotations in [removed] (those of the pages now pictures) and the form fields that go
+     * with them: each field above a removed widget that is left with no place on a page. The form's
+     * own list (/AcroForm /Fields) needn't lead to such a field: a PDF whose pages were copied from
+     * another often has no list at all, and the field is then reached through a widget of a page
+     * that stays (/Parent, then /Kids). So the fields are walked up from the widgets, and each loses
+     * the kids that went and those that lead nowhere. A field left with nothing, or with only
+     * widgets that are on no page (their page was deleted before, and they show nothing), goes too,
+     * with those widgets: its value was shown on the redacted pages only. [placed] are the
+     * annotations of the pages that stay, and [owners] the fields their widgets belong to.
+     */
+    private fun withBareFields(removed: List<COSDictionary>, placed: Set<COSBase>, owners: Set<COSBase>): MutableSet<COSBase> {
+        val gone = identitySet<COSBase>().apply { addAll(removed) }
+        for (widget in removed) {
+            if (widget.getCOSName(COSName.SUBTYPE) != COSName.WIDGET) continue
+            var field = widget.getDictionaryObject(COSName.PARENT) as? COSDictionary
+            var depth = 0
+            while (field != null && field !in gone && field !in placed && depth++ < 32) {
+                val kids = field.getCOSArray(COSName.KIDS) ?: break
+                for (i in kids.size() - 1 downTo 0) {
+                    val kid = kids.getObject(i) as? COSDictionary
+                    if (kid == null || kid in gone) kids.remove(i)
+                }
+                val left = (0 until kids.size()).mapNotNull { kids.getObject(it) as? COSDictionary }
+                // A kid with a name or kids of its own is a field, which may have a place elsewhere.
+                if (field in owners || left.any { it in placed || it.containsKey(COSName.T) || it.containsKey(COSName.KIDS) }) break
+                gone += field
+                gone += left
+                field = field.getDictionaryObject(COSName.PARENT) as? COSDictionary
+            }
+        }
+        return gone
     }
 
     /** A form field's type (/FT), which it may inherit from the fields above it. */
@@ -1101,17 +1165,23 @@ internal object Redactor {
      * [searched], and that no page that stays has a widget of: those whose widgets were all on pages
      * now pictures, and those with widgets on no page at all, which [pruneFields] leaves, as nothing
      * removed them. Their values go with them. Fields left with none under them go too. Those a
-     * page that stays shows, the user left there.
+     * page that stays shows, the user left there. Returns the fields taken out, and all under them.
      */
-    private fun dropFieldsHolding(doc: PDDocument, kids: COSArray, searched: List<String>) {
+    private fun dropFieldsHolding(doc: PDDocument, kids: COSArray, searched: List<String>): Set<COSBase> {
+        val dropped = identitySet<COSBase>()
         val wanted = searched.map(PageText::normalize).filter { it.isNotEmpty() }
-        if (wanted.isEmpty()) return
+        if (wanted.isEmpty()) return dropped
         fun has(text: String) = PageText.normalize(text).let { t -> wanted.any { t.contains(it, ignoreCase = true) } }
         val onPages = identitySet<COSDictionary>()
         for (page in doc.pages) page.cosObject.getCOSArray(COSName.ANNOTS)?.forEach { (it.resolve() as? COSDictionary)?.let(onPages::add) }
         val doomed = identitySet<COSBase>()
         walkFields(kids, onPages) { field, _ -> if (fieldTexts(field).any(::has)) doomed += field }
         if (doomed.isNotEmpty()) pruneFields(kids, doomed, identitySet())
+        for (field in doomed) {
+            dropped += field
+            (field as? COSDictionary)?.getCOSArray(COSName.KIDS)?.let { collectFields(it, dropped, identitySet<COSBase>().apply { add(field) }) }
+        }
+        return dropped
     }
 
     /** Removes widgets in [removed] from the form's field tree, and fields left with none. */

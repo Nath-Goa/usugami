@@ -916,6 +916,117 @@ class RedactionDeviceTest {
     }
 
     /**
+     * Page 1 is redacted; page 2 stays, and still leads to what was on page 1 in every way a PDF
+     * can: a button that resets a field it lists, a link that hides a comment, a field whose parent
+     * the form's own list doesn't have, and a field with a second widget on no page. None of them
+     * keeps any of it in the file, and page 2 is as it was.
+     */
+    @Test fun aFieldOrCommentOfARedactedPageStaysForNothingThatStillNamesIt() {
+        val file = File(context.cacheDir, "kept-alive.pdf")
+        PDDocument().use { doc ->
+            val first = PDPage(PDRectangle.A4).also(doc::addPage)
+            val second = PDPage(PDRectangle.A4).also(doc::addPage)
+            PDPageContentStream(doc, second).use { content -> write(content, "A page that stays", 72f, 760f) }
+            val fonts = COSDictionary().apply { setItem(COSName.getPDFName("Helv"), PDType1Font.HELVETICA) }
+            val text = COSName.getPDFName("Tx")
+            fun widget(page: PDPage?, y: Float, shows: String, vararg more: Pair<String, COSBase>) = COSDictionary().apply {
+                setItem(COSName.TYPE, COSName.ANNOT)
+                setItem(COSName.SUBTYPE, COSName.WIDGET)
+                setItem(COSName.RECT, PDRectangle(72f, y, 300f, 24f).cosArray)
+                if (page != null) setItem(COSName.P, page.cosObject)
+                setInt(COSName.F, 4)
+                val look = PDAppearanceStream(doc).apply {
+                    bBox = PDRectangle(300f, 24f)
+                    resources = PDResources(COSDictionary().apply { setItem(COSName.FONT, fonts) })
+                    cosObject.createOutputStream().use { it.write("BT /Helv 12 Tf 2 6 Td ($shows) Tj ET".toByteArray()) }
+                }
+                setItem(COSName.AP, COSDictionary().apply { setItem(COSName.N, look) })
+                for ((key, value) in more) setItem(COSName.getPDFName(key), value)
+            }
+            fun array(vararg items: COSBase) = COSArray().apply { items.forEach(::add) }
+            // A field apart from its widget, which a Reset button on page 2 lists.
+            val nameWidget = widget(first, 700f, "SECRET one")
+            val name = COSDictionary().apply {
+                setItem(COSName.FT, text)
+                setString(COSName.T, "name")
+                setString(COSName.V, "SECRET one")
+                setItem(COSName.KIDS, array(nameWidget))
+            }
+            nameWidget.setItem(COSName.PARENT, name)
+            val resetAction = COSDictionary().apply {
+                setItem(COSName.S, COSName.getPDFName("ResetForm"))
+                setItem(COSName.FIELDS, array(name))
+            }
+            val reset = widget(second, 700f, "Reset", "FT" to COSName.getPDFName("Btn"), "Ff" to COSInteger.get(65536), "T" to COSString("reset"), "A" to resetAction)
+            // A comment a link on page 2 hides.
+            val note = COSDictionary().apply {
+                setItem(COSName.TYPE, COSName.ANNOT)
+                setItem(COSName.SUBTYPE, COSName.getPDFName("FreeText"))
+                setItem(COSName.RECT, PDRectangle(72f, 600f, 300f, 40f).cosArray)
+                setString(COSName.CONTENTS, "SECRET two")
+                setString(COSName.DA, "/Helv 12 Tf 0 g")
+            }
+            val hide = COSDictionary().apply {
+                setItem(COSName.TYPE, COSName.ANNOT)
+                setItem(COSName.SUBTYPE, COSName.getPDFName("Link"))
+                setItem(COSName.RECT, PDRectangle(72f, 600f, 80f, 20f).cosArray)
+                setItem(COSName.A, COSDictionary().apply {
+                    setItem(COSName.S, COSName.getPDFName("Hide"))
+                    setItem(COSName.T, note)
+                    setBoolean(COSName.getPDFName("H"), true)
+                })
+            }
+            // Two fields under one parent that the form's list doesn't have (it lists the two themselves).
+            val street = widget(first, 500f, "SECRET three", "FT" to text, "T" to COSString("street"), "V" to COSString("SECRET three"))
+            val city = widget(second, 500f, "public city", "FT" to text, "T" to COSString("city"), "V" to COSString("public city"))
+            val address = COSDictionary().apply {
+                setString(COSName.T, "address")
+                setItem(COSName.KIDS, array(street, city))
+            }
+            for (kid in listOf(street, city)) kid.setItem(COSName.PARENT, address)
+            // A field with a widget on page 1 and one on no page (its page was deleted).
+            val shown = widget(first, 400f, "SECRET four")
+            val orphan = widget(null, 400f, "SECRET four")
+            val twice = COSDictionary().apply {
+                setItem(COSName.FT, text)
+                setString(COSName.T, "twice")
+                setString(COSName.V, "SECRET four")
+                setItem(COSName.KIDS, array(shown, orphan))
+            }
+            for (kid in listOf(shown, orphan)) kid.setItem(COSName.PARENT, twice)
+            first.cosObject.setItem(COSName.ANNOTS, array(nameWidget, note, street, shown))
+            second.cosObject.setItem(COSName.ANNOTS, array(reset, hide, city))
+            doc.documentCatalog.cosObject.setItem(COSName.ACRO_FORM, COSDictionary().apply {
+                setItem(COSName.FIELDS, array(name, reset, street, city, twice))
+                setItem(COSName.DR, COSDictionary().apply { setItem(COSName.FONT, fonts) })
+            })
+            doc.save(file)
+        }
+        PDDocument.load(file).use { doc -> assertTrue(everything(doc).count { it.contains("SECRET") } >= 8) }
+        val redacted = save(engine.redact(import(file), listOf(RedactBox(0, 0f, 0f, 1f, 1f)), "kept_alive_redacted").file, "kept_alive_redacted.pdf")
+        PDDocument.load(redacted).use { doc ->
+            val leaks = everything(doc).filter { it.contains("secret", ignoreCase = true) }
+            assertTrue("Still in the file: $leaks", leaks.isEmpty())
+            // Page 2 is as it was: its button still resets, its link still hides, its field has its value.
+            val list = doc.getPage(1).cosObject.getCOSArray(COSName.ANNOTS)
+            val annotations = (0 until list.size()).map { list.getObject(it) as COSDictionary }
+            assertEquals(listOf("Widget", "Link", "Widget"), annotations.map { it.getCOSName(COSName.SUBTYPE)?.name })
+            val resets = annotations[0].getDictionaryObject(COSName.A) as COSDictionary
+            assertEquals("ResetForm", resets.getCOSName(COSName.S)?.name)
+            // It lists one field still, now empty: without it, "reset these" would become "reset all".
+            assertEquals(0, (resets.getCOSArray(COSName.FIELDS).getObject(0) as COSDictionary).size())
+            assertEquals("Hide", (annotations[1].getDictionaryObject(COSName.A) as COSDictionary).getCOSName(COSName.S)?.name)
+            assertEquals("public city", annotations[2].getString(COSName.V))
+            assertEquals("Its parent has it alone", 1, (annotations[2].getDictionaryObject(COSName.PARENT) as COSDictionary).getCOSArray(COSName.KIDS).size())
+            val fields = doc.documentCatalog.cosObject.getCOSDictionary(COSName.ACRO_FORM).getCOSArray(COSName.FIELDS)
+            assertEquals(listOf("reset", "city"), (0 until fields.size()).map { (fields.getObject(it) as COSDictionary).getString(COSName.T) })
+        }
+        val rawLeaks = rawTexts(redacted).filter { it.contains("SECRET", ignoreCase = true) }
+        assertTrue("Still in the file's bytes: ${rawLeaks.map { it.take(200) }}", rawLeaks.isEmpty())
+        assertArrayEquals("Page 2 looks the same", pixels(render(file, 1)), pixels(render(redacted, 1)))
+    }
+
+    /**
      * Form fields filled without a look of their own, whose values PDFBox can't draw (a letter its
      * font lacks, a font the form doesn't have): Find text finds them, and a redacted page keeps
      * them in its picture, as the preview shows them.
