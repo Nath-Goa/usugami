@@ -366,8 +366,8 @@ class FontCleanupDeviceTest {
 
     @Test fun aPageThatStaysCopiesOutWithItsSpacesWhereTheyWere() {
         // PDFBox copies out a space where a gap is wider than a part of the font's space. That width
-        // comes from the code that gives a space, else from code 32. Only the page that goes shows a
-        // space: the space must stay all the same.
+        // comes from the code that gives a space, else from code 32, else from the average of the
+        // widths. Only the page that goes shows a space: the space and the widths must stay all the same.
         val composite = gaps("space-composite.pdf", "A B C") { doc ->
             val font = subsetFont(doc)
             Triple(font.cosObject, { text: String -> shown(font, text) }, font.getStringWidth("WW") / 1000 * 20)
@@ -384,7 +384,19 @@ class FontCleanupDeviceTest {
             )
             Triple(font, { text: String -> "($text)" }, 2 * 556 * 20 / 1000f)
         }
-        for (source in listOf(composite, plain)) {
+        val type3 = gaps("space-type3.pdf", "ijkl") { doc ->
+            // A Type 3 font without a space, as TeX's bitmap fonts: the average of its widths is taken for one.
+            fun proc(width: Int) = stream(doc, "$width 0 0 0 $width 700 d1 0 0 ${width / 2} 700 re f")
+            val font = dict(
+                "Type" to COSName.FONT, "Subtype" to COSName.TYPE3, "FontBBox" to array(0, 0, 1000, 700), "FontMatrix" to array(0.001f, 0, 0, 0.001f, 0, 0),
+                "CharProcs" to dict("W" to proc(1000), "i" to proc(100), "j" to proc(100), "k" to proc(100), "l" to proc(100)),
+                "Encoding" to dict("Type" to COSName.ENCODING, "Differences" to array(87, "W", 105, "i", "j", "k", "l")),
+                "FirstChar" to COSInteger.get(87), "LastChar" to COSInteger.get(108),
+                "Widths" to array(*Array(22) { if (it == 0) 1000 else if (it >= 18) 100 else 0 }), "Resources" to COSDictionary(),
+            )
+            Triple(font, { text: String -> "($text)" }, 40f)
+        }
+        for (source in listOf(composite, plain, type3)) {
             val lines = text(source, 1).lines()
             assertTrue("${source.name}: some gaps copy out as a space, some not", "WW WW" in lines && "WWWW" in lines)
             val result = forget(source, source.name.replace(".pdf", "-forgotten.pdf"), going = setOf(0))
@@ -392,10 +404,13 @@ class FontCleanupDeviceTest {
             // And the letters only page 1 showed are gone all the same.
             PDDocument.load(result).use { doc ->
                 val font = fontsOf(doc).single()
-                if (source == composite) {
-                    assertEquals("W", letters(font))
-                } else {
-                    assertEquals(listOf(352, 0, 0, 0), " ABC".map { ((font.getDictionaryObject(COSName.WIDTHS) as COSArray).getObject(it.code - 32) as COSNumber).intValue() })
+                when (source) {
+                    composite -> assertEquals("W", letters(font))
+                    plain -> assertEquals(listOf(352, 0, 0, 0), " ABC".map { ((font.getDictionaryObject(COSName.WIDTHS) as COSArray).getObject(it.code - 32) as COSNumber).intValue() })
+                    else -> {
+                        val procs = font.getDictionaryObject(COSName.CHAR_PROCS) as COSDictionary
+                        assertEquals("ijkl".map { "0 0 d0" }, "ijkl".map { String(bytes(procs.getDictionaryObject(name(it.toString())) as COSStream), Charsets.ISO_8859_1) })
+                    }
                 }
             }
         }

@@ -11,6 +11,7 @@ import com.tom_roush.pdfbox.cos.COSObject
 import com.tom_roush.pdfbox.cos.COSStream
 import com.tom_roush.pdfbox.pdmodel.PDDocument
 import com.tom_roush.pdfbox.pdmodel.PDPage
+import com.tom_roush.pdfbox.pdmodel.font.PDFontFactory
 import io.github.nath_goa.usugami.core.ContentTokens
 import io.github.nath_goa.usugami.core.FontForgetting
 import java.io.ByteArrayOutputStream
@@ -141,13 +142,47 @@ internal object FontCleanup {
             val dropped: (Int) -> Boolean =
                 if (codes.all) { code -> code >= 0 && !kept.set[code] && !spaces[code] } else { code -> code >= 0 && codes.set[code] && !kept.set[code] && !spaces[code] }
             if (!codes.all && codes.set.codes().none(dropped)) continue
-            if (font.getCOSName(COSName.SUBTYPE) == COSName.TYPE3) pruneCharProcs(doc, font, kept.set, spaces, dropped) else pruneProgram(doc, font, kept.set, spaces, dropped, usersOnce)
-            pruneToUnicode(doc, font, dropped)
-            if (font.getCOSName(COSName.SUBTYPE) != COSName.TYPE0) {
-                pruneWidths(font, dropped)
-                pruneDifferences(font, dropped)
+            forgetCodes(doc, font, kept.set, spaces, dropped, usersOnce)
+        }
+    }
+
+    /**
+     * Makes [font] forget the codes [dropped] says to. PDFBox copies text out with a space where a
+     * gap is wider than a part of the font's space, and a font without a space of its own has the
+     * average of its widths taken for one: if the space isn't as wide as before once the widths are
+     * cut, they are put back, and if it still isn't, the whole font is.
+     */
+    private fun forgetCodes(doc: PDDocument, font: COSDictionary, kept: BitSet, spaces: BitSet, dropped: (Int) -> Boolean, users: () -> Map<COSBase, Int>) {
+        // A font PDFBox can't read stays whole: whether its space would stay as wide isn't known.
+        val space = spaceWidth(font) ?: return
+        val descendant = items(font.getDictionaryObject(COSName.DESCENDANT_FONTS)).singleOrNull() as? COSDictionary
+        val descriptor = (descendant ?: font).getDictionaryObject(COSName.FONT_DESC) as? COSDictionary
+        val asItWas = listOfNotNull(font, descendant, descriptor).filter { it !is COSStream }.map { it to COSDictionary(it) }
+        if (font.getCOSName(COSName.SUBTYPE) == COSName.TYPE3) pruneCharProcs(doc, font, kept, spaces, dropped) else pruneProgram(doc, font, kept, spaces, dropped, users)
+        pruneToUnicode(doc, font, dropped)
+        if (font.getCOSName(COSName.SUBTYPE) != COSName.TYPE0) {
+            pruneDifferences(font, dropped)
+            val widths = font.getItem(COSName.WIDTHS)
+            pruneWidths(font, dropped)
+            if (font.getItem(COSName.WIDTHS) !== widths && spaceWidth(font) != space) font.setItem(COSName.WIDTHS, widths)
+        }
+        if (spaceWidth(font) != space) {
+            for ((part, was) in asItWas) {
+                part.clear()
+                part.addAll(was)
             }
         }
+    }
+
+    /**
+     * How wide PDFBox takes [font]'s space to be as it copies text out, and the average of its widths
+     * when that is 0 (it then goes by that); null when PDFBox can't read the font.
+     */
+    private fun spaceWidth(font: COSDictionary): Pair<Float, Float>? = try {
+        val read = PDFontFactory.createFont(font)
+        read.spaceWidth.let { it to if (it == 0f) read.averageFontWidth else 0f }
+    } catch (_: Exception) {
+        null
     }
 
     /** Marks every font [page] can reach as showing every code. */
