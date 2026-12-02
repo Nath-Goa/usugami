@@ -349,6 +349,58 @@ class FontCleanupDeviceTest {
         assertSamePage(source, result, 1)
     }
 
+    /**
+     * A PDF whose page 1 shows [going] and page 2 "WW" twice on each of 40 lines, the gap between
+     * them growing a quarter point a line, in the font [make] gives: its dictionary, how it writes
+     * text, and how wide "WW" is at 20 points.
+     */
+    private fun gaps(name: String, going: String, make: (PDDocument) -> Triple<COSDictionary, (String) -> String, Float>): File = File(dir, name).also { file ->
+        PDDocument().use { doc ->
+            val (font, write, wide) = make(doc)
+            val resources = dict("Font" to dict("F1" to font))
+            page(doc, resources, "BT /F1 20 Tf 72 700 Td ${write(going)} Tj ET")
+            page(doc, resources, (0 until 40).joinToString("\n") { "BT /F1 20 Tf 50 ${800 - 19 * it} Td ${write("WW")} Tj ${wide + 0.25f * (it + 1)} 0 Td ${write("WW")} Tj ET" })
+            doc.save(file)
+        }
+    }
+
+    @Test fun aPageThatStaysCopiesOutWithItsSpacesWhereTheyWere() {
+        // PDFBox copies out a space where a gap is wider than a part of the font's space. That width
+        // comes from the code that gives a space, else from code 32. Only the page that goes shows a
+        // space: the space must stay all the same.
+        val composite = gaps("space-composite.pdf", "A B C") { doc ->
+            val font = subsetFont(doc)
+            Triple(font.cosObject, { text: String -> shown(font, text) }, font.getStringWidth("WW") / 1000 * 20)
+        }
+        val plain = gaps("space-plain.pdf", "A B C") { _ ->
+            // A TrueType font that isn't embedded, without a map: its space is as wide as /Widths says.
+            val descriptor = dict(
+                "Type" to COSName.FONT_DESC, "FontName" to name("Verdana"), "Flags" to COSInteger.get(32), "FontBBox" to array(-166, -225, 1000, 931),
+                "ItalicAngle" to COSInteger.ZERO, "Ascent" to COSInteger.get(718), "Descent" to COSInteger.get(-207), "CapHeight" to COSInteger.get(718), "StemV" to COSInteger.get(88),
+            )
+            val font = dict(
+                "Type" to COSName.FONT, "Subtype" to COSName.TRUE_TYPE, "BaseFont" to name("Verdana"), "Encoding" to COSName.WIN_ANSI_ENCODING,
+                "FirstChar" to COSInteger.get(32), "LastChar" to COSInteger.get(126), "Widths" to array(352, *Array(94) { 556 }), "FontDescriptor" to descriptor,
+            )
+            Triple(font, { text: String -> "($text)" }, 2 * 556 * 20 / 1000f)
+        }
+        for (source in listOf(composite, plain)) {
+            val lines = text(source, 1).lines()
+            assertTrue("${source.name}: some gaps copy out as a space, some not", "WW WW" in lines && "WWWW" in lines)
+            val result = forget(source, source.name.replace(".pdf", "-forgotten.pdf"), going = setOf(0))
+            assertSamePage(source, result, 1)
+            // And the letters only page 1 showed are gone all the same.
+            PDDocument.load(result).use { doc ->
+                val font = fontsOf(doc).single()
+                if (source == composite) {
+                    assertEquals("W", letters(font))
+                } else {
+                    assertEquals(listOf(352, 0, 0, 0), " ABC".map { ((font.getDictionaryObject(COSName.WIDTHS) as COSArray).getObject(it.code - 32) as COSNumber).intValue() })
+                }
+            }
+        }
+    }
+
     @Test fun fontsThatAreNotFullyUnderstoodAreLeftWhole() {
         // A one-byte TrueType font with a named encoding (WinAnsi): which glyph a code leads to then
         // goes by the letters' names and the program's Unicode table, as each viewer reads them. Its
@@ -374,7 +426,7 @@ class FontCleanupDeviceTest {
             assertArrayEquals("A TrueType program with a named encoding is the same, byte for byte", ttf, program(font))
             val widths = (font.getDictionaryObject(COSName.WIDTHS) as COSArray).map { (it.resolved() as COSNumber).intValue() }
             fun widthOf(c: Char) = widths[c.code - 32]
-            assertEquals("The widths of W, l, f... are gone, those of g, n, o, e stay", "Wolfgang Tifflinger".map { if (it in "gnome") 556 else 0 }, "Wolfgang Tifflinger".map(::widthOf))
+            assertEquals("The widths of W, l, f... are gone, those of g, n, o, e and the space stay", "Wolfgang Tifflinger".map { if (it in "gnome ") 556 else 0 }, "Wolfgang Tifflinger".map(::widthOf))
             assertEquals("So does m's, and those of letters no page shows", listOf(556, 556), listOf(widthOf('m'), widthOf('Z')))
         }
         assertSamePage(winAnsi, cut, 1)

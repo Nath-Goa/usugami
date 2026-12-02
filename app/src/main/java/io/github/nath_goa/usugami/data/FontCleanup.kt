@@ -1,5 +1,6 @@
 package io.github.nath_goa.usugami.data
 
+import com.tom_roush.fontbox.cmap.CMapParser
 import com.tom_roush.pdfbox.cos.COSArray
 import com.tom_roush.pdfbox.cos.COSBase
 import com.tom_roush.pdfbox.cos.COSDictionary
@@ -33,7 +34,8 @@ import kotlin.math.floor
  * the pages that stay show with them. A font no page that stays shows text with is emptied where it
  * is. One they do use loses the codes they never show: their entries in /ToUnicode, in /Widths and
  * in /Encoding /Differences, and their glyphs where a code leads to its glyph beyond doubt (see
- * [pruneProgram]). Ported from the web app's redact/fonts.js.
+ * [pruneProgram]); but a code that gives a space stays ([spaceCodes]). Ported from the web app's
+ * redact/fonts.js.
  *
  * A page that stays must look, and copy out, exactly as before. Whatever isn't fully understood here
  * is therefore left whole: an operator or an operand that isn't as the PDF format has it, a resource
@@ -130,13 +132,16 @@ internal object FontCleanup {
                 emptyFont(font)
                 continue
             }
+            val size = codeBytes(font)
+            if (size == 0) continue
             // The codes to forget: those the pages that go show and none that stays does, or, when
-            // what the pages that go show isn't known, every code no page that stays shows.
+            // what the pages that go show isn't known, every code no page that stays shows. Never
+            // those that give a space: a page that stays copies out with spaces as wide as they say.
+            val spaces = spaceCodes(font, size)
             val dropped: (Int) -> Boolean =
-                if (codes.all) { code -> code >= 0 && !kept.set[code] } else { code -> code >= 0 && codes.set[code] && !kept.set[code] }
+                if (codes.all) { code -> code >= 0 && !kept.set[code] && !spaces[code] } else { code -> code >= 0 && codes.set[code] && !kept.set[code] && !spaces[code] }
             if (!codes.all && codes.set.codes().none(dropped)) continue
-            if (codeBytes(font) == 0) continue
-            if (font.getCOSName(COSName.SUBTYPE) == COSName.TYPE3) pruneCharProcs(doc, font, kept.set, dropped) else pruneProgram(doc, font, kept.set, dropped, usersOnce)
+            if (font.getCOSName(COSName.SUBTYPE) == COSName.TYPE3) pruneCharProcs(doc, font, kept.set, spaces, dropped) else pruneProgram(doc, font, kept.set, spaces, dropped, usersOnce)
             pruneToUnicode(doc, font, dropped)
             if (font.getCOSName(COSName.SUBTYPE) != COSName.TYPE0) {
                 pruneWidths(font, dropped)
@@ -504,6 +509,32 @@ internal object FontCleanup {
 
     // ---- /ToUnicode, widths and encodings ----
 
+    /**
+     * The codes of [font] that give a space. PDFBox copies out a space where a gap between letters is
+     * wider than a part of the font's space, whose width it takes from the code the /ToUnicode map
+     * gives a space, and without one from code 32; another viewer may go by the /Differences.
+     */
+    private fun spaceCodes(font: COSDictionary, size: Int): BitSet {
+        val out = BitSet()
+        val last = if (size == 1) 0xFF else 0xFFFF
+        (font.getDictionaryObject(COSName.TO_UNICODE) as? COSStream)?.let { map ->
+            try {
+                // Read as PDFBox reads it.
+                val cmap = map.createInputStream().use { CMapParser(true).parse(it) }
+                if (cmap.spaceMapping in 0..last) out.set(cmap.spaceMapping)
+                for (code in 0..last) if (cmap.toUnicode(code) == " ") out.set(code)
+            } catch (_: Exception) {
+                // A map PDFBox can't read: it goes by code 32.
+            }
+        }
+        if (size == 1) {
+            differencesOf((font.getDictionaryObject(COSName.ENCODING) as? COSDictionary)?.takeIf { it !is COSStream })
+                ?.forEach { (code, name) -> if (name.name == "space") out.set(code) }
+        }
+        if (out.isEmpty) out.set(32)
+        return out
+    }
+
     /** Gives [font] a /ToUnicode map without the codes [dropped] says to drop (a new stream: the old one may be another font's too). */
     private fun pruneToUnicode(doc: PDDocument, font: COSDictionary, dropped: (Int) -> Boolean) {
         val map = font.getDictionaryObject(COSName.TO_UNICODE) as? COSStream ?: return
@@ -599,7 +630,7 @@ internal object FontCleanup {
      * TrueType font with its own encoding and a single (1, 0) table, as LibreOffice and ReportLab make
      * them. Every other kind of font program is left as it is, as is one two fonts share.
      */
-    private fun pruneProgram(doc: PDDocument, font: COSDictionary, kept: BitSet, dropped: (Int) -> Boolean, users: () -> Map<COSBase, Int>) {
+    private fun pruneProgram(doc: PDDocument, font: COSDictionary, kept: BitSet, spaces: BitSet, dropped: (Int) -> Boolean, users: () -> Map<COSBase, Int>) {
         val composite = font.getCOSName(COSName.SUBTYPE) == COSName.TYPE0
         var holder = font
         if (composite) {
@@ -620,6 +651,7 @@ internal object FontCleanup {
         }
         val glyphOf = (if (composite) compositeGlyphs(holder) else simpleGlyphs(font, descriptor, program)) ?: return
         val needed = kept.codes().mapTo(HashSet(), glyphOf)
+        spaces.codes().mapTo(needed, glyphOf)
         val blanked = HashSet<Int>()
         for (code in 0..(if (composite) 0xFFFF else 0xFF)) if (dropped(code)) blanked += glyphOf(code)
         val result = FontForgetting.blankGlyphs(program, needed, { it in blanked }, names = composite) ?: return
@@ -628,11 +660,13 @@ internal object FontCleanup {
     }
 
     /** Empties the drawings of a Type 3 font's glyphs that only dropped codes lead to (in a new /CharProcs). */
-    private fun pruneCharProcs(doc: PDDocument, font: COSDictionary, kept: BitSet, dropped: (Int) -> Boolean) {
+    private fun pruneCharProcs(doc: PDDocument, font: COSDictionary, kept: BitSet, spaces: BitSet, dropped: (Int) -> Boolean) {
         val procs = (font.getDictionaryObject(COSName.CHAR_PROCS) as? COSDictionary)?.takeIf { it !is COSStream } ?: return
         val names = differencesOf((font.getDictionaryObject(COSName.ENCODING) as? COSDictionary)?.takeIf { it !is COSStream }) ?: return
         // A code that stays must name its glyph here: else a viewer finds it another way.
         val needed = kept.codes().mapTo(HashSet()) { names[it] ?: return }
+        // A space without a glyph has none to keep.
+        spaces.codes().forEach { code -> names[code]?.let(needed::add) }
         val gone = names.filter { (code, name) -> dropped(code) && name !in needed && procs.containsKey(name) }.values.toSet()
         if (gone.isEmpty()) return
         val empty = doc.document.createCOSStream().apply { createOutputStream().use { it.write("0 0 d0".toByteArray(Charsets.ISO_8859_1)) } }
