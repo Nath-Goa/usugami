@@ -350,6 +350,19 @@ class RedactionTest {
         assertBox(RedactBox(0, (300f - pad) / 600f, (200f - pad) / 800f, (312f + pad) / 600f, (240f + pad) / 800f), boxes[0])
     }
 
+    @Test fun aLineAtASlantGetsABoxForEachFewOfItsGlyphs() {
+        // 20 glyphs up a line at 45 degrees, each box 12 points square, 6 along and 6 up from the one before.
+        val glyphs = (0 until 20).map { GlyphBox(100f + 6f * it, 400f - 6f * it, 112f + 6f * it, 412f - 6f * it, across = true, level = false) }
+        val boxes = Redaction.boxesFor(0, glyphs, 600f, 800f)
+        for (glyph in glyphs) {
+            assertTrue(boxes.any { it.left * 600f <= glyph.left && it.top * 800f <= glyph.top && it.right * 600f >= glyph.right && it.bottom * 800f >= glyph.bottom })
+        }
+        // Each about a line's height thick, all of them a fraction of one box over the whole slant (126 points square).
+        val pad = 2 * Redaction.TEXT_MARGIN * 18f
+        for (box in boxes) assertTrue("$box", box.width * 600f <= 18f + pad + 0.01f && box.height * 800f <= 18f + pad + 0.01f)
+        assertTrue(boxes.sumOf { (it.width * 600f * it.height * 800f).toDouble() } < 0.5 * 126 * 126)
+    }
+
     @Test fun farApartPiecesOfALineGetTheirOwnBoxes() {
         val glyphs = listOf(GlyphBox(50f, 100f, 60f, 110f, true), GlyphBox(400f, 100f, 410f, 110f, true))
         assertEquals(2, Redaction.boxesFor(0, glyphs, 600f, 800f).size)

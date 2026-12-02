@@ -214,14 +214,16 @@ object Redaction {
     /**
      * Boxes over the glyphs of one match of Find text, given in reading order on a page [shownWidth]
      * × [shownHeight] points big: one box for each line the match is on, reaching [TEXT_MARGIN] of
-     * the line's height beyond the letters.
+     * the line's height beyond the letters. A line that runs at a slant, as a watermark across the
+     * page, gets a box for each few of its glyphs, none much thicker than the line (see [thin]),
+     * not one upright box over its whole slant and the page's other text there.
      */
     fun boxesFor(page: Int, glyphs: List<GlyphBox>, shownWidth: Float, shownHeight: Float): List<RedactBox> {
         require(shownWidth > 0 && shownHeight > 0)
         val lines = ArrayList<MutableList<GlyphBox>>()
         for (glyph in glyphs) {
             val line = lines.lastOrNull()
-            if (line != null && sameLine(line.last(), glyph)) line += glyph else lines += mutableListOf(glyph)
+            if (line != null && sameLine(line.last(), glyph) && thin(line, glyph)) line += glyph else lines += mutableListOf(glyph)
         }
         return lines.map { line ->
             val left = line.minOf { it.left }
@@ -232,6 +234,17 @@ object Redaction {
             val pad = max(0.5f, TEXT_MARGIN * thickness)
             clamp(between(page, (left - pad) / shownWidth, (top - pad) / shownHeight, (right + pad) / shownWidth, (bottom + pad) / shownHeight))
         }
+    }
+
+    /**
+     * Whether [line] with [glyph] stays no thicker than half as much again as its tallest glyph's
+     * box: along a line at a slant the box over its glyphs grows thicker with each one.
+     */
+    private fun thin(line: List<GlyphBox>, glyph: GlyphBox): Boolean {
+        val width = max(glyph.right, line.maxOf { it.right }) - min(glyph.left, line.minOf { it.left })
+        val height = max(glyph.bottom, line.maxOf { it.bottom }) - min(glyph.top, line.minOf { it.top })
+        val tallest = (line + glyph).maxOf { max(it.right - it.left, it.bottom - it.top) }
+        return min(width, height) <= 1.5f * tallest
     }
 
     /** Whether [b] carries on the line [a] is on: the same direction, side by side, not far apart. */
