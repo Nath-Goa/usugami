@@ -409,7 +409,9 @@ class PageToolsDeviceTest {
 
     /**
      * Each part of a split of LibreOffice's letter (see above) keeps in its font only the letters its
-     * own pages show; the part made after it, of both pages, and the PDF split are whole.
+     * own pages show. The parts made after the first, of page 1 and of both pages, keep every letter:
+     * that is what shows the first part's cut left the source's fonts as they were (the input file,
+     * which Split never writes, is checked as well).
      */
     @Test fun eachPartOfASplitSpellsOnlyItsOwnPages() {
         val file = asset("libreoffice-letter.pdf")
@@ -422,7 +424,7 @@ class PageToolsDeviceTest {
         assertSamePage(file, 0, parts[1], 0)
         assertEquals("So does the part of both pages", LETTER_CODES, lettersIn(parts[2]))
         for (index in 0..1) assertSamePage(file, index, parts[2], index)
-        assertArrayEquals("The PDF split is as it was", bytes, source.file.readBytes())
+        assertArrayEquals("The input file is as it was", bytes, source.file.readBytes())
     }
 
     /**
