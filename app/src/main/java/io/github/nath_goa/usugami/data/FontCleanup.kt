@@ -82,27 +82,27 @@ internal object FontCleanup {
 
         // What the pages that go show, and with which fonts.
         val hidden = Reading()
+        val unread = ArrayList<COSDictionary>()
         for (page in goes) {
             check()
             try {
                 hidden.page(page)
             } catch (_: NotUnderstood) {
                 // Not understood: any font it can reach, any letter of it.
-                everyFontOf(page, hidden)
+                unread += page
             }
         }
-        if (everyFont) for (page in stays) everyFontOf(page, hidden)
+        if (everyFont) unread += stays
+        everyFontOf(unread, hidden)
         if (hidden.shown.isEmpty()) return
 
         // What the pages that stay show with those fonts. A page that can't reach any of them isn't read.
-        val wanted = identitySet<COSBase>().apply { addAll(hidden.shown.keys) }
-        val reaches = IdentityHashMap<COSDictionary, Boolean>()
-        val reach = { start: COSBase? -> walk(start) { it in wanted } }
+        val reach = Reach(identitySet<COSBase>().apply { addAll(hidden.shown.keys) })
         val shownThere = Reading()
         for (page in stays) {
             check()
             val resources = resourcesOf(page)
-            if (!(resources != null && reaches.getOrPut(resources) { reach(resources) }) && !reach(page.getDictionaryObject(COSName.ANNOTS))) continue
+            if (!(resources != null && reach.from(resources)) && !reach.from(page.getDictionaryObject(COSName.ANNOTS))) continue
             try {
                 shownThere.page(page)
             } catch (_: NotUnderstood) {
@@ -113,7 +113,8 @@ internal object FontCleanup {
         // A form field's text is drawn by the viewer, with a font of the form's own list: those stay
         // whole. All that list holds counts, a font without /Type too (PDFBox and pdf.js need none).
         val whole = identitySet<COSBase>()
-        val listed = { list: COSBase? -> walk(list) { whole += it; false } }
+        val listedSeen = identitySet<COSBase>()
+        val listed = { list: COSBase? -> walk(list, seen = listedSeen) { whole += it; false } }
         listed((doc.documentCatalog.cosObject.getDictionaryObject(COSName.ACRO_FORM) as? COSDictionary)?.getDictionaryObject(COSName.DR))
         for (page in stays) {
             for (annotation in items(page.getDictionaryObject(COSName.ANNOTS))) {
@@ -206,12 +207,64 @@ internal object FontCleanup {
         null
     }
 
-    /** Marks every font [page] can reach as showing every code. */
-    private fun everyFontOf(page: COSDictionary, reading: Reading) {
+    /**
+     * Marks every font [pages] can reach as showing every code. What one page's walk came to isn't
+     * walked again for the next: the widgets of a field tree all lead to the whole tree.
+     */
+    private fun everyFontOf(pages: Collection<COSDictionary>, reading: Reading) {
         val reached = identitySet<COSDictionary>()
-        fontsUnder(resourcesOf(page), reached)
-        fontsUnder(page.getDictionaryObject(COSName.ANNOTS), reached)
+        val seen = identitySet<COSBase>()
+        for (page in pages) {
+            fontsUnder(resourcesOf(page), reached, seen)
+            fontsUnder(page.getDictionaryObject(COSName.ANNOTS), reached, seen)
+        }
         for (font in reached) reading.shown.getOrPut(font) { Codes() }.all = true
+    }
+
+    /**
+     * Whether what a page's resources or annotations lead to reaches one of the fonts [wanted], as
+     * [walk] goes. What one walk finds out is kept for the next: the widgets of a field tree all lead
+     * to the whole tree, which was walked whole again for each page that stays (a form with every
+     * field under one, as LiveCycle makes them, took seconds).
+     */
+    private class Reach(private val wanted: Set<COSBase>) {
+        /** Whether a wanted font can be reached from an object, for those a walk came to. */
+        private val known = IdentityHashMap<COSBase, Boolean>()
+
+        fun from(start: COSBase?): Boolean {
+            val first = start?.resolve() ?: return false
+            known[first]?.let { return it }
+            val seen = identitySet<COSBase>()
+            // What each object was come to from: the way back from a font found.
+            val cameFrom = IdentityHashMap<COSBase, COSBase>()
+            val pending = ArrayDeque<COSBase>()
+            pending += first
+            while (pending.isNotEmpty()) {
+                val item = pending.removeLast()
+                if (!seen.add(item)) continue
+                if (item !== first && isPageNode(item)) continue
+                val already = known[item]
+                if (already == false) continue
+                if (already == true || item in wanted) {
+                    var on: COSBase? = item
+                    while (on != null) {
+                        known[on] = true
+                        on = cameFrom[on]
+                    }
+                    return true
+                }
+                for (value in valuesOf(item)) {
+                    val v = value?.resolve()
+                    if ((v is COSDictionary || v is COSArray) && v !in seen) {
+                        cameFrom[v] = item
+                        pending += v
+                    }
+                }
+            }
+            // Walked to the end: nothing it came to leads to a wanted font.
+            for (item in seen) if (item === first || !isPageNode(item)) known[item] = false
+            return false
+        }
     }
 
     // ---- Reading what pages show ----
@@ -523,23 +576,19 @@ internal object FontCleanup {
      * its text with it, and to pass that name over was to take the font for one no page that stays
      * can reach, and empty it under the page. Following them reaches more at most (a field's other
      * widgets), which only means a page more is read, or a font more left whole.
+     *
+     * What is in [seen] isn't walked again: walks that share it go on where the others stopped.
      */
-    private fun walk(start: COSBase?, pages: Boolean = false, visit: (COSBase) -> Boolean): Boolean {
+    private fun walk(start: COSBase?, pages: Boolean = false, seen: MutableSet<COSBase> = identitySet(), visit: (COSBase) -> Boolean): Boolean {
         val first = start?.resolve() ?: return false
-        val seen = identitySet<COSBase>()
         val pending = ArrayDeque<COSBase>()
         pending += first
         while (pending.isNotEmpty()) {
             val item = pending.removeLast()
             if (!seen.add(item)) continue
-            if (!pages && item !== first && item is COSDictionary && item.getCOSName(COSName.TYPE).let { it == COSName.PAGE || it == COSName.PAGES }) continue
+            if (!pages && item !== first && isPageNode(item)) continue
             if (visit(item)) return true
-            val values: Iterable<COSBase?> = when (item) {
-                is COSDictionary -> item.values
-                is COSArray -> item
-                else -> emptyList()
-            }
-            for (value in values) {
+            for (value in valuesOf(item)) {
                 val v = value?.resolve()
                 if (v is COSDictionary || v is COSArray) pending += v
             }
@@ -547,9 +596,19 @@ internal object FontCleanup {
         return false
     }
 
+    /** Whether [item] is a page or a node of the page tree. */
+    private fun isPageNode(item: COSBase) = item is COSDictionary && item.getCOSName(COSName.TYPE).let { it == COSName.PAGE || it == COSName.PAGES }
+
+    /** What a dictionary (a stream's too) or an array holds. */
+    private fun valuesOf(item: COSBase): Iterable<COSBase?> = when (item) {
+        is COSDictionary -> item.values
+        is COSArray -> item
+        else -> emptyList()
+    }
+
     /** Adds to [into] the fonts reachable from [start]. */
-    private fun fontsUnder(start: COSBase?, into: MutableSet<in COSDictionary>) {
-        walk(start) { item ->
+    private fun fontsUnder(start: COSBase?, into: MutableSet<in COSDictionary>, seen: MutableSet<COSBase> = identitySet()) {
+        walk(start, seen = seen) { item ->
             if (isFont(item)) into += item as COSDictionary
             false
         }
