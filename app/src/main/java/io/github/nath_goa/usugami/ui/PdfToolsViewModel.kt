@@ -1156,7 +1156,10 @@ class PdfToolsViewModel(private val app: Application, private val handle: SavedS
         val source = inputs.value
         if (source.size < 2 || (pageMode && pages.value.isEmpty())) return
         val selected = if (pageMode) pages.value else null
-        process(fileName, source) { check -> listOf(engine.merge(source, selected, fileName, check)) }
+        // A PDF none of whose pages is in the list isn't joined (see PdfToolsEngine.merge): its copy
+        // needn't be there, and a password it had isn't the result's to have lost.
+        val joined = selected?.let { list -> source.filter { input -> list.any { it.inputId == input.id } } } ?: source
+        process(fileName, joined) { check -> listOf(engine.merge(source, selected, fileName, check)) }
     }
 
     /**

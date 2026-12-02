@@ -1656,4 +1656,23 @@ class PageToolsDeviceTest {
         assertTrue("Page 1 looks in its part as it did", render(parts[0].file, 0).sameAs(render(source.file, 0)))
         assertTrue("The part of page 2 has its photo", everythingIn(parts[1].file).contains("PAGE2 PHOTO"))
     }
+
+    /**
+     * Merge's page mode leaves out a PDF none of whose pages is in the list (see
+     * [mergeLeavesOutAPdfWithNoPageInTheList]); the note under the result still said the new PDF
+     * had no password when only that PDF had one.
+     */
+    @Test fun aPdfLeftOutOfAMergeSaysNothingOfItsPassword() {
+        val vm = onMain { PdfToolsViewModel(app, SavedStateHandle()) }.also { vm = it }
+        onMain { vm.reset() }
+        onMain { vm.addPdfs(listOf(picked(asset("alpha.pdf")), picked(asset("protected.pdf"))), replace = false) }
+        waitUntil("the password to be asked") { vm.locked.value.size == 1 && !vm.importing.value }
+        onMain { vm.unlock(vm.locked.value.single(), "test123") }
+        waitUntil("both PDFs to be added") { vm.inputs.value.size == 2 }
+        val locked = onMain { vm.inputs.value.single { it.password.isNotEmpty() } }
+        onMain { for (page in vm.pages.value.filter { it.inputId == locked.id }) vm.removePage(page) }
+        onMain { vm.runMerge(pageMode = true, fileName = "without_protected") }
+        waitUntil("the merge") { vm.result.value != null && !vm.processing.value }
+        assertFalse("Only the PDF left out had a password", onMain { vm.passwordRemoved.value })
+    }
 }
