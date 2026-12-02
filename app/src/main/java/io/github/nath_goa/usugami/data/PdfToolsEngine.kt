@@ -473,8 +473,10 @@ class PdfToolsEngine(private val context: Context) {
     /**
      * Saves [main] with the pages in [pages]' order: its own pages, pages of [extras] (other PDFs
      * the user added) and blank pages, each turned as it says. Pages left out are really gone: their
-     * bookmarks, form fields and links to them go too. [main]'s bookmarks, form, tags and document
-     * details are kept; an extra PDF's come along with its pages, as in Merge. Each page keeps its label.
+     * bookmarks, form fields and links to them go too, and the fonts the pages kept share with them
+     * forget the letters only they showed (see [PageCleanup.dropRemovedPages]). [main]'s bookmarks,
+     * form, tags and document details are kept; an extra PDF's come along with its pages, as in
+     * Merge. Each page keeps its label.
      *
      * While [pages] are [main]'s own pages in the order they have there (some turned, some left out,
      * none moved or added) and its page tree lists each page once, the page tree is left as it is:
@@ -503,7 +505,8 @@ class PdfToolsEngine(private val context: Context) {
      * The in-place path, what 1.6.5's two page tools did: the pages of [doc] ([all]) that [pages] leaves
      * out are taken out of its page tree, their bookmarks, form fields and links to them with them,
      * and the pages it turns get their /Rotate changed. Nothing else of a page or of the page tree
-     * changes. The pages left keep their labels (see [PageLabeling]).
+     * changes, but for the letters the fonts forget (see [PageCleanup.dropRemovedPages]). The pages
+     * left keep their labels (see [PageLabeling]).
      */
     private fun turnAndRemove(doc: PDDocument, all: List<PDPage>, pages: List<PdfPageRef>, check: () -> Unit) {
         require(pages.all { it.page in all.indices && it.rotation % 90 == 0 })

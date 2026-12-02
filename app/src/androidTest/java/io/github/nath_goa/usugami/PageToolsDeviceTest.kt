@@ -372,6 +372,40 @@ class PageToolsDeviceTest {
         }
     }
 
+    /** Page [index] of [result] (of [source], at [was]) looks pixel for pixel and copies out as before. */
+    private fun assertSamePage(source: File, was: Int, result: File, index: Int) {
+        fun pixels(bitmap: Bitmap) = IntArray(bitmap.width * bitmap.height).also { bitmap.getPixels(it, 0, bitmap.width, 0, 0, bitmap.width, bitmap.height) }
+        val before = pixels(render(source, was))
+        assertTrue("Page ${was + 1} shows something to begin with", before.any { it != Color.WHITE })
+        assertTrue("Page ${index + 1} of ${result.name} looks as before", before.contentEquals(pixels(render(result, index))))
+        assertEquals("Page ${index + 1} of ${result.name} copies out as before", pageTexts(source)[was], pageTexts(result)[index])
+    }
+
+    /** Which of LibreOffice's letter's letters [file]'s font maps hold, as UTF-16 in hex, in every stream decoded. */
+    private fun lettersIn(file: File): List<String> = everythingIn(file).let { all -> LETTER_CODES.filter { all.contains(it, ignoreCase = true) } }
+
+    /**
+     * LibreOffice's letter: page 1 says 山田太郎 様, page 2 太郎, in one font whose /ToUnicode map
+     * lists each letter once. With page 1 left out of Reorganize (in place, and laid out again) and
+     * of Merge, the font no longer spells 山, 田 or 様 anywhere in the file; page 2 looks and copies
+     * out as before.
+     */
+    @Test fun fontsForgetTheLettersOnlyPagesLeftOutShowed() {
+        val file = asset("libreoffice-letter.pdf")
+        assertEquals("The map spells the name to begin with", LETTER_CODES, lettersIn(file))
+        val letter = import(file)
+        val alpha = import(asset("alpha.pdf"))
+        // Page 2 is at [index] of [result], which the next tool run deletes.
+        fun assertForgotten(result: File, index: Int) {
+            val kept = save(result, result.name)
+            assertEquals("${kept.name}'s font maps 太 and 郎 only", LETTER_CODES.filter { it in TARO }, lettersIn(kept))
+            assertSamePage(file, 1, kept, index)
+        }
+        assertForgotten(engine.reorganize(letter, emptyList(), pagesOf(letter, 1), "letter_removed").file, 0)
+        assertForgotten(engine.reorganize(letter, emptyList(), listOf(PdfPageRef.blank(0, 595f, 842f), PdfPageRef(letter.id, 1)), "letter_laid_out").file, 1)
+        assertForgotten(engine.merge(listOf(letter, alpha), listOf(PdfPageRef(letter.id, 1), PdfPageRef(alpha.id, 0)), "letter_merged").file, 0)
+    }
+
     /**
      * A JPEG 2000 image, which Usugami can't decode, still counts as drawn by its page: the page's
      * part of a split keeps it, though the pages share their resources, and the other part doesn't.
@@ -850,6 +884,12 @@ class PageToolsDeviceTest {
     private companion object {
         /** A PDF long enough that its pages as objects would crowd the saved state. */
         const val LONG_PAGES = 5000
+
+        /** The letters of libreoffice-letter.pdf's font map, as UTF-16 in hex: 山, 田, 太, 郎 and 様. */
+        val LETTER_CODES = listOf("<5C71>", "<7530>", "<592A>", "<90CE>", "<69D8>")
+
+        /** 太 and 郎, which page 2 shows. */
+        val TARO = setOf("<592A>", "<90CE>")
     }
 
     private fun red(pixel: Int) = Color.red(pixel) > 200 && Color.green(pixel) < 80 && Color.blue(pixel) < 80

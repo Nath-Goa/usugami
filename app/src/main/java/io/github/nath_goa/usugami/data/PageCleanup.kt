@@ -25,7 +25,8 @@ import java.util.IdentityHashMap
  * everything that can be reached. A deleted page, with its text and pictures, would then still be
  * inside the saved file. This cuts those links, so a deleted page is really gone. Pictures only
  * deleted pages drew are emptied, as pages that stay may still list them (pages often share one
- * list of resources), and the tags of what was on deleted pages go.
+ * list of resources), fonts forget the letters only deleted pages showed, and the tags of what was
+ * on deleted pages go.
  */
 internal object PageCleanup {
     /**
@@ -34,10 +35,14 @@ internal object PageCleanup {
      * the pictures and forms only they drew, and any other reference to them or their annotations,
      * such as a link's destination, is emptied. A static XFA form goes too: it would keep the
      * fields' values. So do the article threads that ran only over them, and what else names a
-     * field that went (a button that clears or sends it). [check] is called now and then.
+     * field that went (a button that clears or sends it). And the fonts they share with pages that
+     * stay forget the letters only they showed (see FontCleanup). [check] is called now and then.
      */
     fun dropRemovedPages(doc: PDDocument, removed: Collection<PDPage>, check: () -> Unit = {}) {
         val (gone, goneAnnotations, keptAnnotations) = goneObjects(doc, removed) ?: return
+        // First, while the pages gone still have their content, annotations and resources (taken out
+        // of the page tree, a page still names the part of it it inherits them from).
+        FontCleanup.forget(doc, doc.pages.toList(), removed.filter { it.cosObject in gone }, check = check)
         val goneFields = pruneForm(doc, goneAnnotations, keptAnnotations)
         pruneOutline(doc, gone, check)
         // Pictures they alone drew go too, though pages that stay may still list them.
