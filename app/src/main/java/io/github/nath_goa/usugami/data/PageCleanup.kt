@@ -21,11 +21,11 @@ import java.util.IdentityHashMap
 
 /**
  * Pages taken out of a document's page tree can still be reached through bookmarks, links, named
- * destinations, form fields and the tags of an accessible PDF, and PDFBox writes everything that
- * can be reached. A deleted page, with its text and pictures, would then still be inside the saved
- * file. This cuts those links, so a deleted page is really gone. Pictures only deleted pages drew
- * are emptied, as pages that stay may still list them (pages often share one list of resources),
- * and the tags of what was on deleted pages go.
+ * destinations, form fields, article threads and the tags of an accessible PDF, and PDFBox writes
+ * everything that can be reached. A deleted page, with its text and pictures, would then still be
+ * inside the saved file. This cuts those links, so a deleted page is really gone. Pictures only
+ * deleted pages drew are emptied, as pages that stay may still list them (pages often share one
+ * list of resources), and the tags of what was on deleted pages go.
  */
 internal object PageCleanup {
     /**
@@ -33,8 +33,8 @@ internal object PageCleanup {
      * go, bookmarks to them go (unless they hold bookmarks to pages that stay), so do their tags and
      * the pictures and forms only they drew, and any other reference to them or their annotations,
      * such as a link's destination, is emptied. A static XFA form goes too: it would keep the
-     * fields' values. So does what else names a field that went (a button that clears or sends it).
-     * [check] is called now and then.
+     * fields' values. So do the article threads that ran only over them, and what else names a
+     * field that went (a button that clears or sends it). [check] is called now and then.
      */
     fun dropRemovedPages(doc: PDDocument, removed: Collection<PDPage>, check: () -> Unit = {}) {
         val (gone, goneAnnotations, keptAnnotations) = goneObjects(doc, removed) ?: return
@@ -49,7 +49,8 @@ internal object PageCleanup {
         }
         XObjectCleanup.emptyUnused(doc, drawn, doc.pages, check)
         val goneTags = pruneTags(doc, gone, goneAnnotations)
-        val cut = identitySet<COSDictionary>().apply { addAll(gone); addAll(goneAnnotations); addAll(goneTags); addAll(goneFields) }
+        val goneThreads = pruneThreads(doc, gone)
+        val cut = identitySet<COSDictionary>().apply { addAll(gone); addAll(goneAnnotations); addAll(goneTags); addAll(goneFields); addAll(goneThreads) }
         cutReferences(doc.document.trailer, { it in cut }, check)
     }
 
@@ -66,6 +67,12 @@ internal object PageCleanup {
          * however it is reached (a button lists the fields it clears, sends or hides).
          */
         internal val fields = identitySet<COSDictionary>()
+
+        /**
+         * The tags of [doc] (its structure tree, as dictionaries): a part of a split has none, and a
+         * link's structure destination (/SD) would bring them all, with every page's alternate text.
+         */
+        internal val tags = identitySet<COSDictionary>()
 
         /** Where [keepLinksWithin] finds the page a link to a named place leads to. */
         internal val catalog: PDDocumentCatalog = doc.documentCatalog
@@ -88,6 +95,17 @@ internal object PageCleanup {
             }
             val form = doc.documentCatalog.cosObject.getDictionaryObject(COSName.ACRO_FORM) as? COSDictionary
             (form?.getDictionaryObject(COSName.FIELDS) as? COSArray)?.let { collectFields(it, fields, 0) }
+            val pending = ArrayDeque<COSDictionary>()
+            (doc.documentCatalog.cosObject.getDictionaryObject(COSName.STRUCT_TREE_ROOT) as? COSDictionary)?.let(pending::add)
+            while (pending.isNotEmpty()) {
+                val element = pending.removeLast()
+                if (!tags.add(element)) continue
+                when (val kids = element.getDictionaryObject(COSName.K)) {
+                    is COSArray -> for (i in 0 until kids.size()) (kids.getObject(i) as? COSDictionary)?.let(pending::add)
+                    is COSDictionary -> pending.add(kids)
+                    else -> Unit
+                }
+            }
         }
     }
 
@@ -165,8 +183,9 @@ internal object PageCleanup {
      * and their other annotations, such as a link's destination or a form field's other widgets,
      * and to the form fields of other pages: those that hang under the same fields as theirs (in
      * forms whose fields nest, as in topmostSubform[0].Page1[0]), and any other field of the form
-     * none of their widgets belongs to (which a button lists to clear it). Those would bring the
-     * source's other pages, or their form values, into [doc]'s file. Nothing else is changed. The
+     * none of their widgets belongs to (which a button lists to clear it); and to the source's
+     * tags, which a link's structure destination leads into. Those would bring the source's other
+     * pages, or their form values and alternate text, into [doc]'s file. Nothing else is changed. The
      * copies share their annotations and fields with the source: what is cut from those is put back
      * by the [Changes] returned, once [doc] is saved, as another document may have the pages and
      * fields they lead to.
@@ -175,7 +194,12 @@ internal object PageCleanup {
         val kept = identitySet<COSDictionary>().apply { doc.pages.forEach { annotationsOf(it.cosObject, this) } }
         val (owners, otherFields) = fieldsElsewhere(kept)
         val changes = Changes()
-        cutReferences(doc.document.trailer, { it in source.pages || (it in source.annotations && it !in kept) || it in otherFields || (it in source.fields && it !in owners && it !in kept) }, check, changes)
+        cutReferences(
+            doc.document.trailer,
+            { it in source.pages || (it in source.annotations && it !in kept) || it in otherFields || (it in source.fields && it !in owners && it !in kept) || it in source.tags },
+            check,
+            changes,
+        )
         return changes
     }
 
@@ -319,6 +343,37 @@ internal object PageCleanup {
                 dropped += kid
             }
         }
+    }
+
+    /**
+     * Article threads (/Threads) whose beads were all on [gone] pages go, with the title and author
+     * they give the article. Returns them, so that a link that opens one is cut from it too. A
+     * thread with a bead on a page that stays is left as it is.
+     */
+    private fun pruneThreads(doc: PDDocument, gone: Set<COSDictionary>): Set<COSDictionary> {
+        val dropped = identitySet<COSDictionary>()
+        val catalog = doc.documentCatalog.cosObject
+        val threads = catalog.getDictionaryObject(COSName.THREADS) as? COSArray ?: return dropped
+        for (i in threads.size() - 1 downTo 0) {
+            val thread = threads.getObject(i) as? COSDictionary ?: continue
+            // Its beads are a ring, each naming the next: read once round.
+            val seen = identitySet<COSDictionary>()
+            var bead = thread.getDictionaryObject(COSName.F) as? COSDictionary
+            var allGone = bead != null
+            while (bead != null && seen.add(bead)) {
+                // A bead that doesn't say which page it is on can't be said to have gone.
+                if (bead.getDictionaryObject(COSName.P) !in gone) {
+                    allGone = false
+                    break
+                }
+                bead = bead.getDictionaryObject(COSName.N) as? COSDictionary
+            }
+            if (!allGone) continue
+            threads.remove(i)
+            dropped += thread
+        }
+        if (dropped.isNotEmpty() && threads.size() == 0) catalog.removeItem(COSName.THREADS)
+        return dropped
     }
 
     private fun collectFields(kids: COSArray, into: MutableSet<COSDictionary>, depth: Int) {

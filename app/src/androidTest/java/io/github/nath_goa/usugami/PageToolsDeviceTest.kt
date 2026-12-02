@@ -1296,4 +1296,64 @@ class PageToolsDeviceTest {
             for (index in 0..1) assertTrue("$how: page ${index + 2} looks in that part as it did", render(parts[4].file, index).sameAs(originals[index + 1]))
         }
     }
+
+    /**
+     * Split: a link whose action also gives a structure destination (/SD, PDF 2.0) leads into the
+     * tags, and brought the whole tree into the part, with the alternate text of every page.
+     */
+    @Test fun aPartHasNothingOfTheTags() {
+        val file = made("tagged_link.pdf")
+        PDDocument().use { doc ->
+            val pages = listOf("PAGE ONE", "PAGE TWO").map { page(doc, it) }
+            val root = dict("Type" to name("StructTreeRoot"))
+            val document = dict("Type" to COSName.STRUCT_ELEM, "S" to name("Document"), "P" to root)
+            val figures = pages.mapIndexed { index, page ->
+                page.cosObject.setInt(COSName.STRUCT_PARENTS, index)
+                dict("Type" to COSName.STRUCT_ELEM, "S" to name("Figure"), "P" to document, "Pg" to page.cosObject, "Alt" to COSString("ALT OF PAGE ${index + 1}"), "K" to COSInteger.ZERO)
+            }
+            document.setItem(COSName.K, array(*figures.toTypedArray()))
+            root.setItem(COSName.K, document)
+            root.setItem(COSName.PARENT_TREE, dict("Nums" to array(COSInteger.ZERO, array(figures[0]), COSInteger.ONE, array(figures[1]))))
+            doc.documentCatalog.cosObject.setItem(COSName.STRUCT_TREE_ROOT, root)
+            // A link to page 2, and to its figure.
+            val action = dict("S" to name("GoTo"), "D" to array(pages[1].cosObject, name("Fit")), "SD" to array(figures[1], name("Fit")))
+            pages[0].cosObject.setItem(COSName.ANNOTS, array(dict("Type" to COSName.ANNOT, "Subtype" to name("Link"), "Rect" to numbers(72, 600, 272, 620), "A" to action)))
+            doc.save(file)
+        }
+        val part = engine.split(import(file), listOf(listOf(0)), "tagged_link").single().file
+        val everything = everythingIn(part)
+        for (gone in listOf("ALT OF PAGE 2", "ALT OF PAGE 1", "StructElem")) assertFalse("The part of page 1 has no tags: \"$gone\" is in it", everything.contains(gone))
+    }
+
+    /** An article thread whose beads were all on removed pages stayed, with the article's title and author. */
+    @Test fun anArticleGoesWithItsLastBead() {
+        val file = made("articles.pdf")
+        PDDocument().use { doc ->
+            val pages = listOf("PAGE ONE", "PAGE TWO", "PAGE THREE").map { page(doc, it) }
+            // An article over the pages [on]: its beads in a ring, each on its page.
+            fun article(title: String, vararg on: Int): COSDictionary {
+                val thread = dict("Type" to name("Thread"), "I" to dict("Title" to COSString(title), "Author" to COSString("$title AUTHOR")))
+                val beads = on.map { dict("Type" to name("Bead"), "T" to thread, "P" to pages[it].cosObject, "R" to numbers(72, 600, 300, 700)) }
+                for ((i, bead) in beads.withIndex()) {
+                    bead.setItem(COSName.N, beads[(i + 1) % beads.size])
+                    bead.setItem(COSName.V, beads[(i + beads.size - 1) % beads.size])
+                    val page = pages[on[i]].cosObject
+                    page.setItem(COSName.B, (page.getCOSArray(COSName.B) ?: COSArray()).apply { add(bead) })
+                }
+                thread.setItem(COSName.F, beads[0])
+                return thread
+            }
+            val gone = article("ARTICLE ON TWO AND THREE", 1, 2)
+            doc.documentCatalog.cosObject.setItem(COSName.THREADS, array(gone, article("ARTICLE ON ONE AND TWO", 0, 1)))
+            // A link on page 1 that opens the article that goes.
+            pages[0].cosObject.setItem(COSName.ANNOTS, array(dict("Type" to COSName.ANNOT, "Subtype" to name("Link"), "Rect" to numbers(72, 500, 272, 520), "A" to dict("S" to name("Thread"), "D" to gone))))
+            doc.save(file)
+        }
+        val source = import(file)
+        val result = engine.reorganize(source, emptyList(), pagesOf(source, 0), "articles").file
+        val everything = everythingIn(result)
+        assertFalse("The article that was all on pages 2 and 3 is still in the file", everything.contains("ARTICLE ON TWO AND THREE"))
+        assertTrue("The article with a bead on page 1 stays", everything.contains("ARTICLE ON ONE AND TWO AUTHOR"))
+        PDDocument.load(result).use { doc -> assertEquals(1, doc.documentCatalog.cosObject.getCOSArray(COSName.THREADS).size()) }
+    }
 }
