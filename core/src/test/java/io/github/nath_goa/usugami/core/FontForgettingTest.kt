@@ -44,6 +44,10 @@ class FontForgettingTest {
         assertNull("A name where a letter belongs", cut("${head}1 beginbfchar\n<01> /A\nendbfchar", 0x01))
         assertNull("A section without its count", cut("${head}beginbfchar\n<01> <0041>\nendbfchar", 0x01))
         assertNull("A range listing fewer letters than codes", cut("${head}1 beginbfrange\n<10> <12> [<0031> <0032>]\nendbfrange", 0x11))
+        // pdf.js drops a lone last digit where the format adds a 0: each reads such an entry its own way.
+        assertNull("A range counted up from an odd number of digits", cut("${head}1 beginbfrange\n<41> <45> <00410>\nendbfrange", 0x42))
+        assertNull("A code of an odd number of digits", cut("${head}2 beginbfchar\n<41> <0041>\n<042> <0042>\nendbfchar", 0x41))
+        assertNull("A letter listed with an odd number of digits", cut("${head}1 beginbfrange\n<41> <42> [<0041> <042>]\nendbfrange", 0x41))
     }
 
     // ---- Glyphs ----

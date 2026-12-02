@@ -27,6 +27,7 @@ object FontForgetting {
     private val SECTION: Pattern = Pattern.compile("(\\d+)(\\s+)begin(bfchar|bfrange)([\\s\\S]*?)end\\3")
     private val BEGIN = Regex("begin(?:bfchar|bfrange)")
     private val USECMAP = Regex("\\busecmap\\b")
+    private val STRING = Regex("<[^>]*>")
     private val SPACES: Pattern = Pattern.compile("\\s*")
 
     /**
@@ -34,7 +35,8 @@ object FontForgetting {
      * fully understood. Only its bfchar and bfrange sections are written again, the entries that stay
      * as they were written; a range that loses a code in its middle becomes two. A range that counts
      * its letters up from one (rather than listing them) is only cut where that count stays within
-     * the last byte, where every viewer agrees what it gives.
+     * the last byte, where every viewer agrees what it gives. A string of an odd number of digits,
+     * which viewers read each their own way, leaves the map whole.
      */
     fun withoutCodes(text: String, dropped: (Int) -> Boolean): Cut? {
         if (USECMAP.containsMatchIn(text)) return null
@@ -79,6 +81,9 @@ object FontForgetting {
             entry.region(at, body.length)
             if (!entry.lookingAt()) return null
             at = skip(entry.end())
+            // A string of an odd number of digits: pdf.js drops the last one, the format says to add
+            // a 0, so viewers read the entry, and any range cut from it, each their own way.
+            if (STRING.findAll(entry.group()).any { it.value.count(::isHexDigit) % 2 != 0 }) return null
             if (!ranges) {
                 val code = hexValue(entry.group(1)) ?: return null
                 if (dropped(code)) cutHere = true else entries += entry.group()
