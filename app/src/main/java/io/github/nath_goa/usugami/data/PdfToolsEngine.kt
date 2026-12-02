@@ -338,6 +338,7 @@ class PdfToolsEngine(private val context: Context) {
      * of whose pages is among them isn't joined at all: its title and author, attached files,
      * scripts and bookmarks to web pages would come along though nothing of it was asked for. The
      * screen leaves such a PDF among [inputs] when its pages are removed from the list one by one.
+     * The result opens as the first PDF joined says, and layers show as they did (see [append]).
      */
     fun merge(inputs: List<PdfInput>, pages: List<PdfPageRef>?, fileName: String, check: () -> Unit = {}): PdfFile {
         require(inputs.size >= 2)
@@ -360,7 +361,7 @@ class PdfToolsEngine(private val context: Context) {
                     offsets[input.id] = start
                     loadUnmarked(input.file, input.password).use { source ->
                         val own = PageLabeling.of(source)
-                        CjkFormFonts.append(merger, dest, source)
+                        append(merger, dest, source)
                         if (own != null) labels += PageLabeling.byPage((start until dest.numberOfPages).map(dest::getPage), own)
                     }
                 }
@@ -386,6 +387,62 @@ class PdfToolsEngine(private val context: Context) {
         } catch (t: Throwable) {
             clearOutput()
             throw t
+        }
+    }
+
+    /**
+     * Joins [source], a PDF read for this alone, onto [dest], as Merge and Reorganize do (see
+     * [CjkFormFonts.append]). How [dest] opens (/OpenAction) is the first PDF's to say: PDFMergerUtility
+     * takes it from the first PDF that says anything, so a PDF that opens at its own first page
+     * (LibreOffice writes that into every PDF), joined after one that says nothing or added to a
+     * PDF in Reorganize, made the whole open there, in the middle. And layers show as they did (see
+     * [alignLayers]).
+     */
+    private fun append(merger: PDFMergerUtility, dest: PDDocument, source: PDDocument) {
+        val catalog = dest.documentCatalog.cosObject
+        // Merge's first PDF; never one added to a PDF in Reorganize.
+        val starts = dest.numberOfPages == 0
+        val opened = catalog.getDictionaryObject(COSName.OPEN_ACTION) != null
+        alignLayers(dest, source)
+        CjkFormFonts.append(merger, dest, source)
+        if (!starts && !opened) catalog.removeItem(COSName.OPEN_ACTION)
+    }
+
+    /**
+     * There are two ways to say which layers show when a PDF opens: every layer but those listed
+     * off, or (/BaseState /OFF) none but those listed on. PDFMergerUtility joins two PDFs' layers
+     * entry by entry, and one PDF's way then hid or showed the other's layers: of [dest] and
+     * [source], the one that says it the second way is put the first way before (see [listedOff]).
+     */
+    private fun alignLayers(dest: PDDocument, source: PDDocument) {
+        val destLayers = dest.documentCatalog.cosObject.getDictionaryObject(COSName.OCPROPERTIES) as? COSDictionary ?: return
+        val sourceLayers = source.documentCatalog.cosObject.getDictionaryObject(COSName.OCPROPERTIES) as? COSDictionary ?: return
+        if (startsOff(destLayers) == startsOff(sourceLayers)) return
+        // [source] is read for this join alone: it can be changed.
+        val off = if (startsOff(destLayers)) destLayers else sourceLayers
+        off.setItem(COSName.D, listedOff(off))
+    }
+
+    /** Whether [layers] (/OCProperties) start with every layer off but those listed on (/BaseState /OFF). */
+    private fun startsOff(layers: COSDictionary): Boolean =
+        (layers.getDictionaryObject(COSName.D) as? COSDictionary)?.getCOSName(COSName.BASE_STATE) == COSName.OFF
+
+    /**
+     * The starting state of [layers] that are off but for those listed on, said the other way
+     * round: a copy of their /D without /BaseState (every layer on), its /OFF listing every layer
+     * that /ON doesn't. It shows the same layers, and still does once another PDF's are joined to it.
+     */
+    private fun listedOff(layers: COSDictionary): COSDictionary {
+        val config = layers.getDictionaryObject(COSName.D) as COSDictionary
+        val on = Collections.newSetFromMap(IdentityHashMap<COSBase, Boolean>())
+        (config.getDictionaryObject(COSName.ON) as? COSArray)?.let { listed -> for (i in 0 until listed.size()) listed.getObject(i)?.let(on::add) }
+        val off = COSArray()
+        (layers.getDictionaryObject(COSName.OCGS) as? COSArray)?.let { groups ->
+            for (i in 0 until groups.size()) if (groups.getObject(i) !in on) off.add(groups.get(i))
+        }
+        return COSDictionary(config).apply {
+            removeItem(COSName.BASE_STATE)
+            setItem(COSName.OFF, off)
         }
     }
 
@@ -480,7 +537,7 @@ class PdfToolsEngine(private val context: Context) {
             val start = doc.numberOfPages
             loadUnmarked(extra.file, extra.password).use { source ->
                 val own = PageLabeling.of(source)
-                CjkFormFonts.append(merger, doc, source)
+                append(merger, doc, source)
                 sources[extra.id] = (start until doc.numberOfPages).map(doc::getPage)
                 if (own != null) labels?.putAll(PageLabeling.byPage(sources.getValue(extra.id), own))
             }

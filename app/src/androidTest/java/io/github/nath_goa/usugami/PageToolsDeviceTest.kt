@@ -1399,4 +1399,65 @@ class PageToolsDeviceTest {
         val everything = everythingIn(result)
         for (gone in listOf("SALARIES", "BOARD", "CHAIR", "TO PAGE TWO")) assertFalse("\"$gone\" is still in the file", everything.contains(gone))
     }
+
+    /**
+     * How a merged PDF opens is its first PDF's to say: a PDF that opens at its own first page
+     * (LibreOffice writes that into every PDF), merged after one that says nothing, made the whole
+     * open there, in the middle; so did a PDF whose page was added in Reorganize.
+     */
+    @Test fun aMergedPdfOpensAsItsFirstPdfSays() {
+        fun pdf(words: String, opens: Boolean) = import(made("${words.lowercase()}.pdf").also { file ->
+            PDDocument().use { doc ->
+                val first = page(doc, "$words ONE")
+                page(doc, "$words TWO")
+                if (opens) doc.documentCatalog.cosObject.setItem(COSName.OPEN_ACTION, array(first.cosObject, name("XYZ"), COSNull.NULL, COSNull.NULL, COSInteger.ZERO))
+                doc.save(file)
+            }
+        })
+        val opens = pdf("OPENS", opens = true)
+        val plain = pdf("PLAIN", opens = false)
+        fun openAction(file: File) = PDDocument.load(file).use { doc -> doc.documentCatalog.cosObject.getDictionaryObject(COSName.OPEN_ACTION) }
+        assertNull("Merged after a PDF that says nothing", openAction(engine.merge(listOf(plain, opens), null, "plain_first").file))
+        assertNull("Added in Reorganize", openAction(engine.reorganize(plain, listOf(opens), listOf(PdfPageRef(plain.id, 0), PdfPageRef(opens.id, 0)), "added").file))
+        val first = engine.merge(listOf(opens, plain), null, "opens_first").file
+        PDDocument.load(first).use { doc ->
+            assertSame("The first PDF says how the whole opens", doc.getPage(0).cosObject, (doc.documentCatalog.cosObject.getDictionaryObject(COSName.OPEN_ACTION) as COSArray).getObject(0))
+        }
+    }
+
+    /**
+     * One PDF's layers are all on but those it lists as off, another's all off but those it lists
+     * as on (/BaseState /OFF). Merged entry by entry, one rule hid the other PDF's layers.
+     */
+    @Test fun layersShowAsTheyDidOnceMerged() {
+        /** One page whose square is in a layer; with [startsOff], every layer is off but those listed on, and a second layer is left off. */
+        fun layered(title: String, startsOff: Boolean) = import(made("$title.pdf").also { file ->
+            PDDocument().use { doc ->
+                val shown = dict("Type" to COSName.OCG, "Name" to COSString(title))
+                val hidden = dict("Type" to COSName.OCG, "Name" to COSString("$title drafts"))
+                page(doc, title, "/OC /L BDC 0 g 100 300 200 200 re f EMC /OC /H BDC 0 g 100 600 200 100 re f EMC", dict("Properties" to dict("L" to shown, "H" to hidden)))
+                val config = if (startsOff) dict("BaseState" to COSName.OFF, "ON" to array(shown)) else dict("OFF" to array(hidden))
+                config.setItem(name("Order"), array(shown, hidden))
+                doc.documentCatalog.cosObject.setItem(COSName.OCPROPERTIES, dict("OCGs" to array(shown, hidden), "D" to config))
+                doc.save(file)
+            }
+        })
+        /** Which layers of [file] show when it opens, by name. */
+        fun shown(file: File) = PDDocument.load(file).use { doc ->
+            val layers = doc.documentCatalog.cosObject.getCOSDictionary(COSName.OCPROPERTIES)
+            val config = layers.getCOSDictionary(COSName.D)
+            fun listed(key: COSName) = config.getCOSArray(key)?.let { list -> (0 until list.size()).map { list.getObject(it) } }.orEmpty()
+            val off = config.getCOSName(COSName.BASE_STATE) == COSName.OFF
+            val groups = layers.getCOSArray(COSName.OCGS)
+            (0 until groups.size()).associate { index ->
+                val group = groups.getObject(index) as COSDictionary
+                group.getString(COSName.NAME) to if (off) group in listed(COSName.ON) else group !in listed(COSName.OFF)
+            }
+        }
+        val usual = layered("Drawing", startsOff = false)
+        val other = layered("Notes", startsOff = true)
+        val each = mapOf("Drawing" to true, "Drawing drafts" to false, "Notes" to true, "Notes drafts" to false)
+        assertEquals("The usual way first", each, shown(engine.merge(listOf(usual, other), null, "usual_first").file))
+        assertEquals("The usual way second", each, shown(engine.merge(listOf(other, usual), null, "usual_second").file))
+    }
 }
