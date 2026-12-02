@@ -339,6 +339,14 @@ class PdfToolsEngine(private val context: Context) {
                             FontCleanup.forget(own, own.pages.toList(), emptyList(), everyFont = true, cache = fonts, check = check)
                             own.save(target)
                         }
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (e: Throwable) {
+                        // A part that can't be read again or written (out of memory, say): the part
+                        // as made, its fonts whole, as the clean-up leaves a font it can't finish.
+                        if (e !is Exception && e !is OutOfMemoryError && e !is StackOverflowError) throw e
+                        target.delete()
+                        if (!first.renameTo(target)) throw e
                     } finally {
                         first.delete()
                     }
