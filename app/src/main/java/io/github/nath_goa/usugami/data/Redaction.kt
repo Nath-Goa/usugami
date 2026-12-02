@@ -726,10 +726,21 @@ internal object Redactor {
      * would keep some of it out of sight become pictures too (see [keepingHidden]). [searched] is
      * what Find text looked for: the form fields that hold it go too, once no page that stays shows
      * them (see [dropFieldsHolding]).
+     *
+     * A page tree may list one page object twice: two pages on the screen, one in the file, which
+     * becomes one picture. Its boxes are those drawn on it wherever it is listed; otherwise the
+     * picture made last would replace the other, and with it the other's boxes.
      */
     fun redact(doc: PDDocument, view: File, boxes: List<RedactBox>, searched: List<String>, check: () -> Unit) {
-        val byPage = boxes.groupBy { it.page }
+        val byPage = HashMap(boxes.groupBy { it.page })
         require(byPage.isNotEmpty() && byPage.keys.all { it in 0 until doc.numberOfPages })
+        val listed = IdentityHashMap<COSDictionary, MutableList<Int>>()
+        doc.pages.forEachIndexed { index, page -> listed.getOrPut(page.cosObject) { ArrayList() } += index }
+        for (indices in listed.values) {
+            val all = indices.flatMap { byPage[it].orEmpty() }
+            if (indices.size < 2 || all.isEmpty()) continue
+            for (index in indices) byPage[index] = all.map { it.copy(page = index) }
+        }
         // Pages that would keep out of sight what the boxes hide become pictures too, without boxes.
         val pictured = (byPage.keys + keepingHidden(doc, byPage, check)).toSortedSet()
         val redactedPages = identitySet<COSBase>()
@@ -746,9 +757,13 @@ internal object Redactor {
         ParcelFileDescriptor.open(view, ParcelFileDescriptor.MODE_READ_ONLY).use { descriptor ->
             PdfRenderer(descriptor).use { renderer ->
                 if (renderer.pageCount != doc.numberOfPages) throw IOException("The copy has ${renderer.pageCount} pages, not ${doc.numberOfPages}")
+                val replaced = identitySet<COSBase>()
                 for (index in pictured) {
                     check()
-                    replaceWithPicture(doc, doc.getPage(index), renderer, index, byPage[index].orEmpty(), check)
+                    val page = doc.getPage(index)
+                    // Listed twice, and a picture already.
+                    if (!replaced.add(page.cosObject)) continue
+                    replaceWithPicture(doc, page, renderer, index, byPage[index].orEmpty(), check)
                 }
             }
         }

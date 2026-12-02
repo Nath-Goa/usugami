@@ -788,6 +788,42 @@ class RedactionDeviceTest {
         }
     }
 
+    /**
+     * A page tree that lists one page object twice (/Kids [P P]): two pages on the screen, one in
+     * the file. One word is boxed on the first, the other on the second: neither is left on either.
+     * A box on one of the two alone hides its word on both, the other word on neither.
+     */
+    @Test fun aPageListedTwiceGetsTheBoxesDrawnOnEither() {
+        val file = File(context.cacheDir, "twice.pdf")
+        PDDocument().use { doc ->
+            val page = PDPage(PDRectangle.A4).also(doc::addPage)
+            PDPageContentStream(doc, page).use { content ->
+                write(content, "SECRET", 72f, 700f, 24f)
+                write(content, "SECRET", 72f, 300f, 24f)
+            }
+            doc.pages.cosObject.getCOSArray(COSName.KIDS).add(page.cosObject)
+            doc.pages.cosObject.setInt(COSName.COUNT, 2)
+            doc.save(file)
+        }
+        val source = import(file)
+        assertEquals(2, source.pageCount)
+        // Over each word, 24 points tall from its baseline (y up in the PDF, y down here).
+        fun over(page: Int, baseline: Float) = Redaction.between(page, 60f / 595f, 1 - (baseline + 30f) / 842f, 210f / 595f, 1 - (baseline - 10f) / 842f)
+        val redacted = save(engine.redact(source, listOf(over(0, 700f), over(1, 300f)), "twice_redacted").file, "twice_redacted.pdf")
+        PDDocument.load(redacted).use { doc -> assertEquals(2, doc.numberOfPages) }
+        for (index in 0 until 2) {
+            assertTrue("Page ${index + 1} shows the words to begin with", pixels(render(file, index, 2f)).any(::red))
+            assertEquals("Red pixels left on page ${index + 1}", 0, pixels(render(redacted, index, 2f)).count(::red))
+        }
+        val one = save(engine.redact(source, listOf(over(1, 300f)), "twice_one_redacted").file, "twice_one_redacted.pdf")
+        for (index in 0 until 2) {
+            val picture = render(one, index)
+            fun redNear(baseline: Int) = (72 until 200).any { x -> (842 - baseline - 20 until 842 - baseline).any { y -> red(picture.getPixel(x, y)) } }
+            assertTrue("Page ${index + 1}: the upper word shows", redNear(700))
+            assertFalse("Page ${index + 1}: the lower word is hidden", redNear(300))
+        }
+    }
+
     /** A name found only in a comment's text gets a box on that comment's page, so the comment goes. */
     @Test fun findTextFindsWhatCommentsSay() {
         val file = File(context.cacheDir, "commented.pdf")
