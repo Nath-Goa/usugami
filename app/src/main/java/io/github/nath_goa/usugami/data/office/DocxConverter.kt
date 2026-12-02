@@ -777,6 +777,7 @@ internal class DocxConverter(
             var path: String? = null
             var css: Map<String, String> = emptyMap()
             var veil = 0f
+            var crop: FloatArray? = null
             var wrap: String? = null
             fun scan(owner: Map<String, String>, outermost: Map<String, String>?) {
                 x.children {
@@ -793,6 +794,7 @@ internal class DocxConverter(
                             path = pkg.target(part, x.relId() ?: x.attr("relid"))
                             css = frame.orEmpty()
                             veil = washout(x)
+                            crop = vmlCrop(x)
                         }
                         "wrap" -> if (wrap == null) wrap = x.attr("type") ?: "none"
                         "txbxContent" -> blocks(x, null) { out.boxes += it }
@@ -805,7 +807,8 @@ internal class DocxConverter(
             val width = css["width"]?.let(OfficeUnits::cssLength) ?: 0f
             val height = css["height"]?.let(OfficeUnits::cssLength) ?: 0f
             if (width <= 0f || height <= 0f) return
-            val picture = ImagePicture(images, p, width, height, null).let { if (veil > 0f) VeiledPicture(it, veil) else it }
+            // Cropped as a DrawingML picture is: what the author cut off isn't shown, nor kept in the PDF.
+            val picture = ImagePicture(images, p, width, height, crop).let { if (veil > 0f) VeiledPicture(it, veil) else it }
             if (css["position"] == "absolute") {
                 // In front of or behind the text unless text wraps around it; behind when below the text's layer.
                 val behind = (css["z-index"]?.toIntOrNull() ?: 0) < 0
@@ -829,6 +832,21 @@ internal class DocxConverter(
             }
             val offset = (css[if (horizontal) "margin-left" else "margin-top"] ?: css[if (horizontal) "left" else "top"])?.let(OfficeUnits::cssLength) ?: 0f
             return Position(from, offset, css["mso-position-$axis"]?.takeIf { it != "absolute" })
+        }
+
+        /**
+         * How much of each side of a VML picture is cut off (v:imagedata's cropleft, croptop, cropright
+         * and cropbottom), as DrawingML's a:srcRect says it: the shares left, top, right and bottom, or
+         * null when nothing is. Each is a number, or one in 65,536ths with an "f" after it ("32768f" is
+         * a half). Word writes pictures so in documents kept in an older format.
+         */
+        private fun vmlCrop(x: OfficeXml): FloatArray? {
+            fun share(name: String): Float {
+                val text = x.attr(name)?.trim() ?: return 0f
+                val value = if (text.endsWith("f")) text.dropLast(1).toFloatOrNull()?.div(65_536f) else text.toFloatOrNull()
+                return value?.takeIf { it.isFinite() } ?: 0f
+            }
+            return floatArrayOf(share("cropleft"), share("croptop"), share("cropright"), share("cropbottom")).takeIf { c -> c.any { it != 0f } }
         }
 
         /**

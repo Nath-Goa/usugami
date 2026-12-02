@@ -29,6 +29,9 @@ All notable changes to Usugami are listed here. The format is based on
   - **Text such as `pos_x-100_y`** keeps all its characters. Excel writes a character XML can't
     hold as `_x000D_`, with four hexadecimal digits; Usugami also took a sign for a digit there,
     and such text lost characters or gained a stray one.
+- **Word to PDF:** a picture cropped in a document kept in an older format (where Word writes
+  pictures as VML) shows cropped. The whole picture was squeezed into the cropped frame, so what
+  the author had cut off showed in the PDF.
 - **EPUB to PDF:** a chapter or picture whose file name has a character beyond the common ones (an
   emoji, a rare Chinese character such as 𠮷) beside an escaped one (a space written `%20`) is
   found in the book. Its name was read with "??" in that character's place, so the chapter was

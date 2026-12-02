@@ -485,10 +485,13 @@ internal class CellNumbers(locale: Locale) {
     private val sheetLocale = sheetLocale(locale)
     private val shortDate = shortDate(locale)
 
-    /** The format code of built-in number format [id]: General for one that doesn't exist. */
+    /**
+     * The format code of built-in number format [id]: General for one that doesn't exist. Thai Excel's
+     * ids for the short date (71, 81) and for the date and time (77) are the language's own too.
+     */
     fun builtIn(id: Int): String = when (id) {
-        14 -> shortDate
-        22 -> "$shortDate h:mm"
+        14, 71, 81 -> shortDate
+        22, 77 -> "$shortDate h:mm"
         else -> SpreadsheetNumbers.builtInFormat(id) ?: "General"
     }
 
