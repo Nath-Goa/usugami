@@ -1309,6 +1309,54 @@ class RedactionDeviceTest {
     }
 
     /**
+     * The field above a widget of the redacted page has no name, type or value of its own: only a
+     * tooltip, a name for export, a default value, a rich text value and choices. A Reset button on
+     * page 2 lists it. It wasn't taken for a field, and kept all of those in the file.
+     */
+    @Test fun aRedactedPagesFieldWithoutANameKeepsNothing() {
+        val file = File(context.cacheDir, "nameless-field.pdf")
+        fun array(vararg items: COSBase) = COSArray().apply { items.forEach(::add) }
+        PDDocument().use { doc ->
+            val first = PDPage(PDRectangle.A4).also(doc::addPage)
+            val second = PDPage(PDRectangle.A4).also(doc::addPage)
+            PDPageContentStream(doc, second).use { content -> write(content, "A page that stays", 72f, 760f) }
+            fun widget(page: PDPage, vararg entries: Pair<String, COSBase>) = COSDictionary().apply {
+                setItem(COSName.TYPE, COSName.ANNOT)
+                setItem(COSName.SUBTYPE, COSName.WIDGET)
+                setItem(COSName.RECT, PDRectangle(72f, 700f, 300f, 24f).cosArray)
+                setItem(COSName.P, page.cosObject)
+                for ((key, value) in entries) setItem(COSName.getPDFName(key), value)
+            }
+            val gone = widget(first, "FT" to COSName.getPDFName("Ch"), "T" to COSString("choice"))
+            val field = COSDictionary().apply {
+                for ((key, text) in listOf("TU" to "tooltip", "TM" to "export name", "DV" to "default", "RV" to "rich value")) setString(COSName.getPDFName(key), "SECRET $text")
+                setItem(COSName.OPT, array(COSString("SECRET option")))
+                setItem(COSName.KIDS, array(gone))
+            }
+            gone.setItem(COSName.PARENT, field)
+            val resets = COSDictionary().apply {
+                setItem(COSName.S, COSName.getPDFName("ResetForm"))
+                setItem(COSName.FIELDS, array(field))
+            }
+            val reset = widget(second, "FT" to COSName.getPDFName("Btn"), "Ff" to COSInteger.get(65536), "T" to COSString("reset"), "A" to resets)
+            first.cosObject.setItem(COSName.ANNOTS, array(gone))
+            second.cosObject.setItem(COSName.ANNOTS, array(reset))
+            doc.documentCatalog.cosObject.setItem(COSName.ACRO_FORM, COSDictionary().apply { setItem(COSName.FIELDS, array(field, reset)) })
+            doc.save(file)
+        }
+        PDDocument.load(file).use { doc -> assertEquals("The source has the words", 5, everything(doc).count { it.startsWith("SECRET") }) }
+        val redacted = save(engine.redact(import(file), listOf(RedactBox(0, 0f, 0f, 1f, 1f)), "nameless_field_redacted").file, "nameless_field_redacted.pdf")
+        PDDocument.load(redacted).use { doc ->
+            val leaks = everything(doc).filter { it.contains("secret", ignoreCase = true) }
+            assertTrue("Still in the file: $leaks", leaks.isEmpty())
+            val button = doc.getPage(1).cosObject.getCOSArray(COSName.ANNOTS).getObject(0) as COSDictionary
+            assertEquals("The button still resets", "ResetForm", (button.getDictionaryObject(COSName.A) as COSDictionary).getCOSName(COSName.S)?.name)
+        }
+        val rawLeaks = rawTexts(redacted).filter { it.contains("SECRET", ignoreCase = true) }
+        assertTrue("Still in the file's bytes: ${rawLeaks.map { it.take(200) }}", rawLeaks.isEmpty())
+    }
+
+    /**
      * Form fields filled without a look of their own, whose values PDFBox can't draw (a letter its
      * font lacks, a font the form doesn't have): Find text finds them, and a redacted page keeps
      * them in its picture, as the preview shows them.

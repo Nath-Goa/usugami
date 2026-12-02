@@ -52,7 +52,8 @@ All notable changes to Usugami are listed here. The format is based on
   - **Form fields and comments of a redacted page** leave nothing of themselves in the file. A
     button on a page that stays that resets, sends or hides fields it lists, or a link that hides a
     comment, kept the field or comment it named in the PDF, value and all, where anyone who opens
-    the file as text could read it. Now what goes is emptied where it is. Such a list keeps its
+    the file as text could read it. Now what goes is emptied where it is, also a field with no
+    name of its own, only a tooltip, a default value or choices. Such a list keeps its
     entry, now empty, so a button that resets some fields doesn't come to reset all of them. A
     field of a redacted page that the form's own list doesn't lead to (as in a PDF whose pages were
     copied from another) goes too, and a comment that a page that stays lists as well stays as it

@@ -1246,7 +1246,7 @@ internal object Redactor {
     /**
      * Whether [item], which a redacted page lists among its annotations or a field above one of them
      * leads to, is an annotation (a /Subtype the PDF standard names) or a form field (no /Subtype,
-     * a name, type, value or parent, and no /S, which an action or a tag has). A broken PDF may list
+     * one of [FIELD_KEYS], and no /S, which an action or a tag has). A broken PDF may list
      * there what is none, such as a font, a layer or the form itself, which pages that stay use.
      */
     private fun annotationOrField(item: COSDictionary): Boolean {
@@ -1421,8 +1421,15 @@ internal object Redactor {
         "TrapNet", "Watermark", "3D", "Redact", "Projection", "RichMedia",
     )
 
-    /** A form field has at least one of these: its name, type, value, or the field it belongs to. */
-    private val FIELD_KEYS = listOf(COSName.T, COSName.FT, COSName.V, COSName.PARENT)
+    /**
+     * A form field has at least one of these: its names (one a viewer shows, one for export), type,
+     * value, default value, rich text value or choices, or the field it belongs to. A field above
+     * others may have no name of its own, and only its tooltip, default value or choices; no other
+     * object of a PDF has any of these.
+     */
+    private val FIELD_KEYS = listOf(
+        COSName.T, COSName.TU, COSName.getPDFName("TM"), COSName.FT, COSName.V, COSName.DV, COSName.getPDFName("RV"), COSName.OPT, COSName.PARENT,
+    )
 
     private val REMOVED_PAGE_KEYS = listOf(
         COSName.METADATA, COSName.PIECE_INFO, COSName.AA, COSName.STRUCT_PARENTS, COSName.getPDFName("B"),
