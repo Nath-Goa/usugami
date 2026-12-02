@@ -5,6 +5,7 @@ import android.graphics.pdf.PdfRenderer
 import android.os.ParcelFileDescriptor
 import androidx.core.graphics.createBitmap
 import androidx.test.platform.app.InstrumentationRegistry
+import com.tom_roush.fontbox.ttf.TTFParser
 import com.tom_roush.pdfbox.android.PDFBoxResourceLoader
 import com.tom_roush.pdfbox.cos.COSArray
 import com.tom_roush.pdfbox.cos.COSBase
@@ -162,15 +163,51 @@ class FontCleanupDeviceTest {
 
     private fun bytes(stream: COSStream): ByteArray = stream.createInputStream().use { it.readBytes() }
 
+    private fun descendantOf(font: COSDictionary) = (font.getDictionaryObject(COSName.DESCENDANT_FONTS) as COSArray).getObject(0) as COSDictionary
+
     /** The font program of [font] (its FontFile2), or null. */
     private fun program(font: COSDictionary): ByteArray? {
-        val holder = if (font.getCOSName(COSName.SUBTYPE) == COSName.TYPE0) {
-            (font.getDictionaryObject(COSName.DESCENDANT_FONTS) as COSArray).getObject(0) as COSDictionary
-        } else {
-            font
-        }
+        val holder = if (font.getCOSName(COSName.SUBTYPE) == COSName.TYPE0) descendantOf(font) else font
         val descriptor = holder.getDictionaryObject(COSName.FONT_DESC) as? COSDictionary ?: return null
         return (descriptor.getDictionaryObject(COSName.FONT_FILE2) as? COSStream)?.let(::bytes)
+    }
+
+    /** The CIDs a composite font's descendant gives widths to in /W. */
+    private fun widthCids(descendant: COSDictionary): Set<Int> {
+        val cids = HashSet<Int>()
+        val w = descendant.getDictionaryObject(COSName.W) as COSArray
+        var i = 0
+        while (i < w.size()) {
+            val first = (w.getObject(i) as COSNumber).intValue()
+            val next = w.getObject(i + 1)
+            if (next is COSArray) {
+                for (k in 0 until next.size()) cids += first + k
+                i += 2
+            } else {
+                for (cid in first..(next as COSNumber).intValue()) cids += cid
+                i += 3
+            }
+        }
+        return cids
+    }
+
+    /** The CIDs a composite font's descendant leads to a glyph in its /CIDToGIDMap. */
+    private fun mappedCids(descendant: COSDictionary): Set<Int> {
+        val table = bytes(descendant.getDictionaryObject(COSName.CID_TO_GID_MAP) as COSStream)
+        return (0 until table.size / 2).filter { (table[2 * it].toInt() or table[2 * it + 1].toInt()) != 0 }.toSet()
+    }
+
+    /**
+     * The letters the phone's font has as the glyphs [gids], each once, in order, spaces left out. A
+     * composite font PDFBox cuts down keeps the whole font's glyph numbers as its CIDs.
+     */
+    private fun lettersOfGlyphs(gids: Collection<Int>): String {
+        val letterOf = HashMap<Int, Char>()
+        TTFParser().parse(ttf()).use { font ->
+            val lookup = font.getUnicodeCmapLookup()
+            for (c in 0x20..0x7E) lookup.getGlyphId(c).takeIf { it != 0 }?.let { letterOf.putIfAbsent(it, c.toChar()) }
+        }
+        return sorted(gids.mapNotNull { letterOf[it] }.joinToString(""))
     }
 
     private fun map(font: COSDictionary): ByteArray? = (font.getDictionaryObject(COSName.TO_UNICODE) as? COSStream)?.let(::bytes)
@@ -245,6 +282,9 @@ class FontCleanupDeviceTest {
         val source = sharedFont("shared-font.pdf")
         val (whole, wholeLetters) = PDDocument.load(source).use { doc -> fontsOf(doc).single().let { Glyphs(program(it)!!) to letters(it)!! } }
         assertEquals("The map has every letter to begin with", sorted("Wolfgang Tifflinger gnome"), wholeLetters)
+        PDDocument.load(source).use { doc ->
+            assertEquals("So do the widths, by the glyphs' numbers", wholeLetters, lettersOfGlyphs(widthCids(descendantOf(fontsOf(doc).single()))))
+        }
 
         val result = forget(source, "shared-font-forgotten.pdf", going = setOf(0))
         PDDocument.load(result).use { doc ->
@@ -253,6 +293,8 @@ class FontCleanupDeviceTest {
             val glyphs = Glyphs(program(font)!!)
             assertTrue("Only the glyphs of g, n, o, m, e and the one for no letter keep an outline: ${glyphs.outlined} of ${whole.outlined}", glyphs.outlined <= 6 && glyphs.outlined < whole.outlined)
             assertTrue("The program keeps its glyph numbers and its checksum is right", glyphs.count == whole.count && glyphs.sound)
+            assertEquals("The widths are of those letters only", "egmno", lettersOfGlyphs(widthCids(descendantOf(font))))
+            assertEquals("And so is the glyph map", "egmno", lettersOfGlyphs(mappedCids(descendantOf(font))))
         }
         assertSamePage(source, result, 1)
         assertTrue(text(result, 1).contains("gnome"))

@@ -33,10 +33,10 @@ import kotlin.math.floor
  *
  * So, while those pages still have their content: the fonts they show text with are found, and what
  * the pages that stay show with them. A font no page that stays shows text with is emptied where it
- * is. One they do use loses the codes they never show: their entries in /ToUnicode, in /Widths and
- * in /Encoding /Differences, and their glyphs where a code leads to its glyph beyond doubt (see
- * [pruneProgram]); but a code that gives a space stays ([spaceCodes]). Ported from the web app's
- * redact/fonts.js.
+ * is. One they do use loses the codes they never show: their entries in /ToUnicode, in /Widths (a
+ * composite font's /W and /CIDToGIDMap) and in /Encoding /Differences, and their glyphs where a code
+ * leads to its glyph beyond doubt (see [pruneProgram]); but a code that gives a space stays
+ * ([spaceCodes]). Ported from the web app's redact/fonts.js.
  *
  * A page that stays must look, and copy out, exactly as before. Whatever isn't fully understood here
  * is therefore left whole: an operator or an operand that isn't as the PDF format has it, a resource
@@ -176,6 +176,16 @@ internal object FontCleanup {
                 val widths = font.getItem(COSName.WIDTHS)
                 pruneWidths(font, dropped)
                 if (font.getItem(COSName.WIDTHS) !== widths && spaceWidth(font) != space) font.setItem(COSName.WIDTHS, widths)
+            } else if (descendant != null && descendant !is COSStream && users()[descendant] == 1) {
+                // The descendant font lists its glyphs by CID too, which many PDF makers number as
+                // the whole font numbers its glyphs: its glyph map and its widths lose the CIDs dropped.
+                pruneGlyphMap(doc, descendant, dropped)
+                val widths = listOf(COSName.W, COSName.W2).associateWith { descendant.getItem(it) }
+                cidMetrics(descendant.getDictionaryObject(COSName.W), 1, dropped)?.let { descendant.setItem(COSName.W, it) }
+                cidMetrics(descendant.getDictionaryObject(COSName.W2), 3, dropped)?.let { descendant.setItem(COSName.W2, it) }
+                if (widths.any { (key, was) -> descendant.getItem(key) !== was } && spaceWidth(font) != space) {
+                    for ((key, was) in widths) if (was == null) descendant.removeItem(key) else descendant.setItem(key, was)
+                }
             }
             if (spaceWidth(font) != space) putBack()
         } catch (e: Throwable) {
@@ -614,6 +624,66 @@ internal object FontCleanup {
         font.setItem(COSName.WIDTHS, COSArray().apply { values.forEachIndexed { i, width -> add(if (dropped(first + i)) COSInteger.ZERO else width) } })
     }
 
+    /**
+     * A composite font's /W ([per] 1) or /W2 ([per] 3) without the CIDs [dropped] says to drop (a
+     * new array), or null when it has none of them or isn't as the format has it. The entries keep
+     * their order, which says which counts where two give one CID; one that loses a CID in its
+     * middle becomes two. No page that stays shows a CID dropped, so the width it then has is none's.
+     */
+    private fun cidMetrics(value: COSBase?, per: Int, dropped: (Int) -> Boolean): COSArray? {
+        val list = value as? COSArray ?: return null
+        val out = COSArray()
+        var changed = false
+        var i = 0
+        while (i < list.size()) {
+            val first = integer(list.getObject(i)) ?: return null
+            if (first < 0 || i + 1 >= list.size()) return null
+            val next = list.getObject(i + 1)
+            if (next is COSArray) {
+                // c [w1 w2 ...]: a width (or three numbers) for each CID from c on.
+                if (next.size() % per != 0) return null
+                val values = (0 until next.size()).map { next.getObject(it) as? COSNumber ?: return null }
+                val count = values.size / per
+                if (first.toLong() + count > 0x10000) return null
+                var k = 0
+                while (k < count) {
+                    if (dropped(first + k)) {
+                        changed = true
+                        k++
+                        continue
+                    }
+                    var end = k
+                    while (end + 1 < count && !dropped(first + end + 1)) end++
+                    out.add(COSInteger.get((first + k).toLong()))
+                    out.add(COSArray().apply { values.subList(k * per, (end + 1) * per).forEach(::add) })
+                    k = end + 1
+                }
+                i += 2
+            } else {
+                // c1 c2 w: one width (or three numbers) for each CID from c1 to c2.
+                val last = integer(next) ?: return null
+                if (last < first || last > 0xFFFF || i + 2 + per > list.size()) return null
+                val values = (0 until per).map { list.getObject(i + 2 + it) as? COSNumber ?: return null }
+                var from = first
+                while (from <= last) {
+                    if (dropped(from)) {
+                        changed = true
+                        from++
+                        continue
+                    }
+                    var to = from
+                    while (to < last && !dropped(to + 1)) to++
+                    out.add(COSInteger.get(from.toLong()))
+                    out.add(COSInteger.get(to.toLong()))
+                    values.forEach(out::add)
+                    from = to + 1
+                }
+                i += 2 + per
+            }
+        }
+        return out.takeIf { changed }
+    }
+
     /** An /Encoding's /Differences as code → glyph name, or null when it isn't as the format has it. */
     private fun differencesOf(encoding: COSDictionary?): TreeMap<Int, COSName>? {
         val out = TreeMap<Int, COSName>()
@@ -715,6 +785,28 @@ internal object FontCleanup {
         val result = FontForgetting.blankGlyphs(program, needed, { it in blanked }, names = composite) ?: return
         if (result === program) return
         descriptor.setItem(COSName.FONT_FILE2, flateStream(doc, result).apply { setInt(COSName.LENGTH1, result.size) })
+    }
+
+    /**
+     * Leads the CIDs [dropped] says to drop to no glyph in a composite font's /CIDToGIDMap (in a new
+     * stream: the old one may be another font's too). No page that stays shows them.
+     */
+    private fun pruneGlyphMap(doc: PDDocument, descendant: COSDictionary, dropped: (Int) -> Boolean) {
+        val map = descendant.getDictionaryObject(COSName.CID_TO_GID_MAP) as? COSStream ?: return
+        val table = try {
+            bytesOf(map)
+        } catch (_: Exception) {
+            return
+        }
+        var changed = false
+        for (cid in 0 until table.size / 2) {
+            if (dropped(cid) && (table[2 * cid].toInt() or table[2 * cid + 1].toInt()) != 0) {
+                table[2 * cid] = 0
+                table[2 * cid + 1] = 0
+                changed = true
+            }
+        }
+        if (changed) descendant.setItem(COSName.CID_TO_GID_MAP, flateStream(doc, table))
     }
 
     /** Empties the drawings of a Type 3 font's glyphs that only dropped codes lead to (in a new /CharProcs). */
