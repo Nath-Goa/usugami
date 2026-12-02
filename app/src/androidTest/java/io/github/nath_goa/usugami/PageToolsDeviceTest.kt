@@ -1580,4 +1580,24 @@ class PageToolsDeviceTest {
         assertTrue("Page 2 removed: the picture page 1's pattern draws is in the file", everythingIn(result).contains("SHARED PICTURE"))
         assertTrue("Page 1 looks as it did", render(result, 0).sameAs(original))
     }
+
+    /**
+     * A structure tree that lists a link itself among its tags, rather than through an object
+     * reference, made Split cut the link from its own page in the part, as it cuts the tags.
+     */
+    @Test fun aLinkListedAmongTheTagsStaysOnItsPage() {
+        val file = made("tagged_annotation.pdf")
+        PDDocument().use { doc ->
+            val first = page(doc, "PAGE ONE")
+            page(doc, "PAGE TWO")
+            val link = dict("Type" to COSName.ANNOT, "Subtype" to name("Link"), "Rect" to numbers(72, 600, 272, 620), "A" to dict("S" to COSName.URI, "URI" to COSString("https://example.org/")))
+            first.cosObject.setItem(COSName.ANNOTS, array(link))
+            val root = dict("Type" to name("StructTreeRoot"))
+            root.setItem(COSName.K, dict("Type" to COSName.STRUCT_ELEM, "S" to name("Link"), "P" to root, "Pg" to first.cosObject, "K" to array(link)))
+            doc.documentCatalog.cosObject.setItem(COSName.STRUCT_TREE_ROOT, root)
+            doc.save(file)
+        }
+        val part = engine.split(import(file), listOf(listOf(0)), "tagged_annotation").single().file
+        PDDocument.load(part).use { doc -> assertEquals("The link stays on page 1", 1, doc.getPage(0).annotations.size) }
+    }
 }

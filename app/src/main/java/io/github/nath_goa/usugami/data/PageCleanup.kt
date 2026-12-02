@@ -196,7 +196,8 @@ internal object PageCleanup {
         val changes = Changes()
         cutReferences(
             doc.document.trailer,
-            { it in source.pages || (it in source.annotations && it !in kept) || it in otherFields || (it in source.fields && it !in owners && it !in kept) || it in source.tags },
+            // Other than a page, never one of the part's own annotations, though a damaged tree lists it among the tags.
+            { it in source.pages || (it !in kept && (it in source.annotations || it in otherFields || (it in source.fields && it !in owners) || it in source.tags)) },
             check,
             changes,
         )
