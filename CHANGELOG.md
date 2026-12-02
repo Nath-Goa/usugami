@@ -21,7 +21,11 @@ All notable changes to Usugami are listed here. The format is based on
   glyphs are emptied; the space stays. A font no page that stays shows text with is emptied. Every
   page that stays looks and copies out exactly as before; a font that isn't fully understood is
   left as it was, and so is every font when a page that stays can't be read with certainty. The
-  fonts a form lists for its fields are kept whole.
+  fonts a form lists for its fields, and those a field's or a comment's look is drawn with, are kept
+  whole (a viewer draws the field again with them as a value is typed in); so are a font's list of
+  letters where none would be left in it, and its widths where those left would all be one (a
+  viewer would then take another way to the letters, or draw a font that isn't embedded with all
+  letters as wide).
 - **Redact PDF:**
   - **Form fields and comments of a redacted page** leave nothing of themselves in the file. A
     button on a page that stays that resets, sends or hides fields it lists, or a link that hides a

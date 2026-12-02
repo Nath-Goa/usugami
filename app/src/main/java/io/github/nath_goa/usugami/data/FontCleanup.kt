@@ -22,6 +22,7 @@ import java.util.BitSet
 import java.util.Collections
 import java.util.IdentityHashMap
 import java.util.TreeMap
+import kotlin.math.ceil
 import kotlin.math.floor
 
 /**
@@ -33,16 +34,19 @@ import kotlin.math.floor
  *
  * So, while those pages still have their content: the fonts they show text with are found, and what
  * the pages that stay show with them. A font no page that stays shows text with is emptied where it
- * is. One they do use loses the codes they never show: their entries in /ToUnicode, in /Widths (a
- * composite font's /W and /CIDToGIDMap) and in /Encoding /Differences, and their glyphs where a code
- * leads to its glyph beyond doubt (see [pruneProgram]); but a code that gives a space stays
- * ([spaceCodes]). Ported from the web app's redact/fonts.js.
+ * is. One they do use loses the codes they never show: their entries in /ToUnicode and in /Widths (a
+ * composite font's /W and /CIDToGIDMap), their glyph names in /Encoding /Differences become /.notdef,
+ * and their glyphs go where a code leads to its glyph beyond doubt (see [pruneProgram]); but a code
+ * that gives a space stays ([spaceCodes]). Ported from the web app's redact/fonts.js.
  *
  * A page that stays must look, and copy out, exactly as before. Whatever isn't fully understood here
  * is therefore left whole: an operator or an operand that isn't as the PDF format has it, a resource
  * a name doesn't lead to, text shown where it isn't clear with which font, a font kind, an encoding
  * or a map this doesn't know. If a page that stays can't be read at all, no font is touched: it
- * might show any letter of any of them.
+ * might show any letter of any of them. So is what a viewer would read otherwise once cut: a map the
+ * cut would leave without any entry ([pruneToUnicode]), and widths that would all be one where they
+ * weren't ([fixedPitch]); and the fonts a viewer draws a field's text with again (the form's, and
+ * those of the looks of a field or of a comment with /DA).
  */
 internal object FontCleanup {
     /**
@@ -118,12 +122,19 @@ internal object FontCleanup {
         }
         // A form field's text is drawn by the viewer, with a font of the form's own list: those stay
         // whole. All that list holds counts, a font without /Type too (PDFBox and pdf.js need none).
+        // So do the fonts of the looks of a field, or of a comment that says how its text is set
+        // (/DA, a free text comment's): a viewer draws such a look again when a value is typed in,
+        // or when the form asks it to (/NeedAppearances), and takes the font /DA names from the
+        // look's own list too (pdf.js does, and pdf-lib puts a field's font only there).
         val whole = identitySet<COSBase>()
         val listedSeen = identitySet<COSBase>()
         val listed = { list: COSBase? -> walk(list, seen = listedSeen) { whole += it; false } }
         listed((doc.documentCatalog.cosObject.getDictionaryObject(COSName.ACRO_FORM) as? COSDictionary)?.getDictionaryObject(COSName.DR))
         for (page in stays) {
             for (annotation in items(page.getDictionaryObject(COSName.ANNOTS))) {
+                if (annotation is COSDictionary && (annotation.getCOSName(COSName.SUBTYPE) == COSName.WIDGET || annotation.containsKey(COSName.DA))) {
+                    for (look in looksOf(annotation)) listed(look.getDictionaryObject(COSName.RESOURCES))
+                }
                 var field = annotation
                 var depth = 0
                 while (field is COSDictionary && depth++ < MAX_DEPTH) {
@@ -188,7 +199,9 @@ internal object FontCleanup {
                 // the whole font numbers its glyphs: its glyph map and its widths lose the CIDs dropped.
                 pruneGlyphMap(doc, descendant, dropped)
                 val widths = listOf(COSName.W, COSName.W2).associateWith { descendant.getItem(it) }
-                cidMetrics(descendant.getDictionaryObject(COSName.W), 1, dropped)?.let { descendant.setItem(COSName.W, it) }
+                if (!turnsFixedPitch(descendant, dropped)) {
+                    cidMetrics(descendant.getDictionaryObject(COSName.W), 1, dropped)?.let { descendant.setItem(COSName.W, it) }
+                }
                 cidMetrics(descendant.getDictionaryObject(COSName.W2), 3, dropped)?.let { descendant.setItem(COSName.W2, it) }
                 if (widths.any { (key, was) -> descendant.getItem(key) !== was } && spaceWidth(font) != space) {
                     for ((key, was) in widths) if (was == null) descendant.removeItem(key) else descendant.setItem(key, was)
@@ -668,7 +681,12 @@ internal object FontCleanup {
         return out
     }
 
-    /** Gives [font] a /ToUnicode map without the codes [dropped] says to drop (a new stream: the old one may be another font's too). */
+    /**
+     * Gives [font] a /ToUnicode map without the codes [dropped] says to drop (a new stream: the old
+     * one may be another font's too). Not where the cut would leave it without any entry: pdf.js
+     * takes an empty map for none, and makes one of its own from the font's encoding instead, also
+     * for the codes the pages that stay show (which the map didn't list).
+     */
     private fun pruneToUnicode(doc: PDDocument, font: COSDictionary, dropped: (Int) -> Boolean) {
         val map = font.getDictionaryObject(COSName.TO_UNICODE) as? COSStream ?: return
         val cut = try {
@@ -676,16 +694,73 @@ internal object FontCleanup {
         } catch (_: Exception) {
             null
         }
-        if (cut?.changed != true) return
+        if (cut?.changed != true || !AN_ENTRY.containsMatchIn(cut.text)) return
         font.setItem(COSName.TO_UNICODE, flateStream(doc, cut.text.toByteArray(Charsets.ISO_8859_1)))
     }
 
-    /** Sets the widths of the dropped codes to 0 (a new array: the old one may be another font's too). */
+    /**
+     * A bfchar or bfrange section with an entry, in a map FontForgetting.withoutCodes understood: it
+     * only takes sections that hold nothing but entries, each starting with a code (`<...>`).
+     */
+    private val AN_ENTRY = Regex("begin(?:bfchar|bfrange)\\s*<")
+
+    /**
+     * Whether pdf.js takes [widths] for those of a fixed-pitch font: every one that isn't 0 the same,
+     * and the same as [missing] (the width of a code without one) when that isn't 0. It then draws a
+     * font that isn't embedded with a fixed-pitch one (and says so of every font).
+     */
+    private fun fixedPitch(widths: Iterable<Float>, missing: Float): Boolean {
+        var first = missing
+        for (width in widths) {
+            if (width == 0f || width.isNaN()) continue
+            if (first == 0f) first = width else if (first != width) return false
+        }
+        return true
+    }
+
+    /**
+     * Whether taking the CIDs [dropped] says to drop out of [descendant]'s /W would make pdf.js take
+     * the font for a fixed-pitch one, as it wasn't (see [fixedPitch]; /DW counts as the width of a
+     * code without one, 1000 without it). A CID listed again takes the width given last, as viewers
+     * read it. False where /W isn't as the format has it ([cidMetrics] leaves that whole anyway).
+     */
+    private fun turnsFixedPitch(descendant: COSDictionary, dropped: (Int) -> Boolean): Boolean {
+        val list = descendant.getDictionaryObject(COSName.W) as? COSArray ?: return false
+        val widths = HashMap<Int, Float>()
+        var i = 0
+        while (i < list.size()) {
+            val first = integer(list.getObject(i)) ?: return false
+            if (first < 0 || i + 1 >= list.size()) return false
+            val next = list.getObject(i + 1)
+            if (next is COSArray) {
+                if (first.toLong() + next.size() > 0x10000) return false
+                for (k in 0 until next.size()) widths[first + k] = (next.getObject(k) as? COSNumber ?: return false).floatValue()
+                i += 2
+            } else {
+                val last = integer(next) ?: return false
+                if (last < first || last > 0xFFFF || i + 2 >= list.size()) return false
+                val width = list.getObject(i + 2) as? COSNumber ?: return false
+                for (cid in first..last) widths[cid] = width.floatValue()
+                i += 3
+            }
+        }
+        val missing = (descendant.getDictionaryObject(COSName.DW) as? COSNumber)?.let { ceil(it.floatValue()) } ?: 1000f
+        return fixedPitch(widths.filterKeys { !dropped(it) }.values, missing) && !fixedPitch(widths.values, missing)
+    }
+
+    /**
+     * Sets the widths of the dropped codes to 0 (a new array: the old one may be another font's too).
+     * Not where the widths left would make a font that wasn't one look fixed-pitch (see [fixedPitch]):
+     * a page that stays showing only digits, which have one width, in a font that isn't embedded.
+     */
     private fun pruneWidths(font: COSDictionary, dropped: (Int) -> Boolean) {
         val first = integer(font.getDictionaryObject(COSName.FIRST_CHAR)) ?: return
         val widths = font.getDictionaryObject(COSName.WIDTHS) as? COSArray ?: return
         val values = (0 until widths.size()).map { widths.getObject(it) as? COSNumber ?: return }
         if (values.indices.none { dropped(first + it) && values[it].floatValue() != 0f }) return
+        val before = values.map { it.floatValue() }
+        val missing = ((font.getDictionaryObject(COSName.FONT_DESC) as? COSDictionary)?.getDictionaryObject(COSName.MISSING_WIDTH) as? COSNumber)?.floatValue() ?: 0f
+        if (fixedPitch(before.filterIndexed { i, _ -> !dropped(first + i) }, missing) && !fixedPitch(before, missing)) return
         font.setItem(COSName.WIDTHS, COSArray().apply { values.forEachIndexed { i, width -> add(if (dropped(first + i)) COSInteger.ZERO else width) } })
     }
 
@@ -770,19 +845,22 @@ internal object FontCleanup {
     }
 
     /**
-     * Takes the dropped codes' glyph names out of /Encoding /Differences, which lists them code by
-     * code (in a new dictionary: the old one may be another font's too).
+     * Names the dropped codes' glyphs /.notdef in /Encoding /Differences, which lists them code by
+     * code (in a new dictionary: the old one may be another font's too). Each code stays listed:
+     * viewers read a font whose /Differences list is empty, or shorter, otherwise (pdf.js takes one
+     * without /BaseEncoding and with an empty list for a font with no encoding, and looks its codes
+     * up another way).
      */
     private fun pruneDifferences(font: COSDictionary, dropped: (Int) -> Boolean) {
         val encoding = (font.getDictionaryObject(COSName.ENCODING) as? COSDictionary)?.takeIf { it !is COSStream } ?: return
         val names = differencesOf(encoding) ?: return
-        if (names.keys.none(dropped)) return
+        val notdef = COSName.getPDFName(".notdef")
+        if (names.none { (code, name) -> dropped(code) && name != notdef }) return
         val list = COSArray()
         var next: Int? = null
         for ((code, name) in names) {
-            if (dropped(code)) continue
             if (code != next) list.add(COSInteger.get(code.toLong()))
-            list.add(name)
+            list.add(if (dropped(code)) notdef else name)
             next = code + 1
         }
         font.setItem(COSName.ENCODING, COSDictionary(encoding).apply { setItem(COSName.DIFFERENCES, list) })
