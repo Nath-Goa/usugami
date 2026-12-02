@@ -1675,4 +1675,21 @@ class PageToolsDeviceTest {
         waitUntil("the merge") { vm.result.value != null && !vm.processing.value }
         assertFalse("Only the PDF left out had a password", onMain { vm.passwordRemoved.value })
     }
+
+    /** PDFBox wouldn't join a page whose list of annotations holds a number, which viewers pass over: the merge failed. */
+    @Test fun aPageWhoseAnnotationsHoldANumberIsMerged() {
+        val file = made("odd_annotations.pdf")
+        PDDocument().use { doc ->
+            val first = page(doc, "ODD ONE")
+            val link = dict("Type" to COSName.ANNOT, "Subtype" to name("Link"), "Rect" to numbers(72, 600, 272, 620), "A" to dict("S" to COSName.URI, "URI" to COSString("https://example.org/")))
+            first.cosObject.setItem(COSName.ANNOTS, array(COSInteger.get(5), link))
+            doc.save(file)
+        }
+        val odd = import(file)
+        val alpha = import(asset("alpha.pdf"))
+        PDDocument.load(engine.merge(listOf(alpha, odd), null, "odd_annotations").file).use { doc ->
+            assertEquals(4, doc.numberOfPages)
+            assertEquals("The link stays", 1, doc.getPage(3).annotations.size)
+        }
+    }
 }
