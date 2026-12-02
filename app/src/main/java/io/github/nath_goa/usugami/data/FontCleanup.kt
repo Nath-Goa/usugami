@@ -377,7 +377,16 @@ internal object FontCleanup {
                         if (last is ContentTokens.Name) {
                             when (val pattern = named(resources, COSName.PATTERN, last)) {
                                 is COSStream -> inner(pattern, resources, UNKNOWN, depth)
-                                is COSDictionary -> {}
+                                is COSDictionary -> {
+                                    // A shading pattern may set a graphics state, and its soft mask is content that may show text too.
+                                    val state = pattern.getDictionaryObject(COSName.EXT_G_STATE)
+                                    if (state != null && (state !is COSDictionary || state is COSStream)) throw NotUnderstood()
+                                    val mask = (state as? COSDictionary)?.getDictionaryObject(COSName.SMASK)
+                                    if (mask is COSDictionary) {
+                                        val group = mask.getDictionaryObject(COSName.G) as? COSStream ?: throw NotUnderstood()
+                                        inner(group, resources, UNKNOWN, depth)
+                                    }
+                                }
                                 else -> throw NotUnderstood()
                             }
                         }

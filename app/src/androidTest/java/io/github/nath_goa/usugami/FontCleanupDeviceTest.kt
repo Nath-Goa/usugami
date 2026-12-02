@@ -464,12 +464,26 @@ class FontCleanupDeviceTest {
     @Test fun aPageThatStaysAndCannotBeReadLeavesEveryFontWhole() {
         // A page that stays with an operator the PDF format hasn't, too many numbers for one, or a
         // name that leads nowhere: it might show any letter, so every font is as it was. Text a form
-        // shows with the font its page set is read: the map keeps its letters, and loses the rest.
+        // shows with the font its page set is read, as is text a shading pattern's soft mask shows:
+        // the map keeps its letters, and loses the rest.
         fun make(name: String, staying: String): File = File(dir, name).also { file ->
             PDDocument().use { doc ->
                 val font = subsetFont(doc)
                 val form = stream(doc, "BT 72 600 Td ${shown(font, "gnome")} Tj ET", "Type" to COSName.XOBJECT, "Subtype" to COSName.FORM, "BBox" to array(0, 0, 595, 842))
-                val shared = dict("Font" to dict("F1" to font.cosObject), "XObject" to dict("Fm" to form))
+                // A shading pattern whose graphics state has a soft mask that shows text.
+                val mask = stream(
+                    doc, "BT /F1 20 Tf 72 600 Td ${shown(font, "gnome")} Tj ET", "Type" to COSName.XOBJECT, "Subtype" to COSName.FORM, "BBox" to array(0, 0, 595, 842),
+                    "Group" to dict("S" to name("Transparency"), "CS" to COSName.DEVICEGRAY),
+                )
+                val shading = dict(
+                    "ShadingType" to COSInteger.get(2), "ColorSpace" to COSName.DEVICEGRAY, "Coords" to array(0, 0, 595, 0),
+                    "Function" to dict("FunctionType" to COSInteger.get(2), "Domain" to array(0, 1), "C0" to array(0), "C1" to array(1), "N" to COSInteger.ONE),
+                )
+                val pattern = dict(
+                    "Type" to name("Pattern"), "PatternType" to COSInteger.get(2), "Shading" to shading,
+                    "ExtGState" to dict("SMask" to dict("Type" to name("Mask"), "S" to name("Luminosity"), "G" to mask)),
+                )
+                val shared = dict("Font" to dict("F1" to font.cosObject), "XObject" to dict("Fm" to form), "Pattern" to dict("Sh" to pattern))
                 page(doc, shared, "BT /F1 20 Tf 72 700 Td ${shown(font, "Wolfgang Tifflinger")} Tj ET")
                 page(doc, shared, staying.replace("GNOME", shown(font, "gnome")))
                 doc.save(file)
@@ -489,6 +503,10 @@ class FontCleanupDeviceTest {
         val result = forget(form, "form-forgotten.pdf", going = setOf(0))
         PDDocument.load(result).use { doc -> assertEquals("A form drawn with the font its page set", "egmno", letters(fontsOf(doc).single())) }
         assertSamePage(form, result, 1)
+        val shaded = make("shaded.pdf", "q /Pattern cs /Sh scn 0 0 595 842 re f Q")
+        PDDocument.load(forget(shaded, "shaded-forgotten.pdf", going = setOf(0))).use { doc ->
+            assertEquals("Text a shading pattern's soft mask shows", "egmno", letters(fontsOf(doc).single()))
+        }
 
         // Stopping: what the check throws comes through as it is.
         val stop = IllegalStateException("stopped")
