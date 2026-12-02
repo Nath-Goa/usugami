@@ -1722,6 +1722,29 @@ class PageToolsDeviceTest {
     }
 
     /**
+     * Split: each page has a list of pictures of its own, holding a form whose own resources name
+     * the list of pictures every page's form draws from. Only the lists the pages' lists hold were
+     * cut down to a part's pages: a part took every page's picture through its form.
+     */
+    @Test fun aPartTakesNoOtherPagesPictureThroughItsFormsOwnList() {
+        val file = made("forms_pictures.pdf")
+        PDDocument().use { doc ->
+            val pictures = COSObject(dict("Logo" to picture(doc, "PAGE1 LOGO IMAGE"), "Photo" to picture(doc, "PAGE2 PHOTO")))
+            fun drawing(name: String) = form(doc, "q 100 0 0 50 0 0 cm /$name Do Q", numbers(0, 0, 100, 50), "Resources" to dict("XObject" to pictures))
+            val font = dict("F1" to PDType1Font.HELVETICA.cosObject)
+            page(doc, "PAGE ONE", "q 1 0 0 1 100 600 cm /Fm Do Q", dict("Font" to font, "XObject" to dict("Fm" to drawing("Logo"))))
+            page(doc, "PAGE TWO", "q 1 0 0 1 100 300 cm /Fm Do Q", dict("Font" to font, "XObject" to dict("Fm" to drawing("Photo"))))
+            doc.save(file)
+        }
+        val source = import(file)
+        val parts = engine.split(source, listOf(listOf(0), listOf(1)), "forms_pictures")
+        val (first, second) = parts.map { everythingIn(it.file) }
+        assertTrue("The part of page 1 has its logo, and not page 2's photo", first.contains("PAGE1 LOGO IMAGE") && !first.contains("PAGE2 PHOTO"))
+        assertTrue("The part of page 2 has its photo, and not page 1's logo", second.contains("PAGE2 PHOTO") && !second.contains("PAGE1 LOGO IMAGE"))
+        for (index in 0..1) assertTrue("Page ${index + 1} looks in its part as it did", render(parts[index].file, 0).sameAs(render(source.file, index)))
+    }
+
+    /**
      * Split: one dictionary can be a list's fonts, colour spaces and pictures at once, or one page's
      * fonts and another page's pictures. Cut down to a part's pictures wherever it was met, it took
      * from a page of the part its font and its colour space, with the other page's picture.

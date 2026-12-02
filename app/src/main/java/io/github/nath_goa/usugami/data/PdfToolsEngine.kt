@@ -44,6 +44,7 @@ import com.tom_roush.pdfbox.pdmodel.graphics.state.PDExtendedGraphicsState
 import com.tom_roush.pdfbox.util.Matrix
 import java.io.File
 import java.io.IOException
+import java.util.BitSet
 import java.util.Collections
 import java.util.IdentityHashMap
 import kotlinx.coroutines.CancellationException
@@ -288,6 +289,17 @@ class PdfToolsEngine(private val context: Context) {
                 val readings = sourcePages.map { page -> lazy { XObjectCleanup.namedBy(page) } }
                 val pageLists = Collections.newSetFromMap(IdentityHashMap<COSDictionary, Boolean>())
                 sourcePages.mapNotNullTo(pageLists) { it.resources?.cosObject }
+                // Which pages meet each list of pictures, patterns or graphics states (see
+                // XObjectCleanup.meetings): every page read, once, for the first part that asks.
+                val meetings by lazy {
+                    XObjectCleanup.meetings(
+                        readings.map {
+                            check()
+                            it.value
+                        },
+                        pageLists,
+                    )
+                }
                 // Where a part is written first, to be read again (see below); and what its fonts'
                 // bytes are found to hold, for the next parts, which hold the same fonts.
                 val first = File(outputDir, "part.tmp")
@@ -319,10 +331,16 @@ class PdfToolsEngine(private val context: Context) {
                         PageCleanup.keepLinksWithin(dest, cutFrom, copies)
                         val cuts = PageCleanup.dropSourcePages(dest, cutFrom, check)
                         // A form, a pattern or a soft mask of the part's pages that names a page's list
-                        // as its own resources gets a copy of what the part's pages name of it. Not
-                        // when one of the pages can't be read: what it names of the list isn't known.
+                        // as its own resources gets a copy of what the part's pages name of it, and so
+                        // does a list of pictures they share with pages outside the part. Not when one
+                        // of the pages can't be read: what it names of the list isn't known.
                         val read = pages.map { readings[it].value }
-                        if (read.all { it != null }) XObjectCleanup.narrowLists(dest, pageLists, read.map { it!! }, cuts, check)
+                        val inPart = BitSet().apply { pages.forEach(::set) }
+                        val sharedOutside = { entries: COSDictionary ->
+                            val outside = (meetings[entries]?.clone() as? BitSet)?.apply { andNot(inPart) }
+                            outside != null && !outside.isEmpty
+                        }
+                        if (read.all { it != null }) XObjectCleanup.narrowLists(dest, pageLists, read.map { it!! }, sharedOutside, cuts, check)
                         // What was cut from what the part shares with the source, a later part may need.
                         try {
                             dest.save(first)

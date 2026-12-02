@@ -26,6 +26,7 @@ import io.github.nath_goa.usugami.core.Areas
 import java.io.ByteArrayOutputStream
 import java.io.IOException
 import java.io.InputStream
+import java.util.BitSet
 import java.util.Collections
 import java.util.IdentityHashMap
 import kotlin.math.max
@@ -661,34 +662,65 @@ internal object XObjectCleanup {
     }
 
     /**
+     * For each list of pictures, of patterns or of graphics states that the content of a page
+     * is drawn with (other than one of [lists], the pages' lists of resources), the pages that
+     * meet it, by their index in [readings] (what [namedBy] gives for each page; null for a page
+     * that can't be read with certainty, which meets none): those of the lists of the pages, and
+     * of the forms, pattern cells, soft masks, glyphs and looks they draw. The forms of several
+     * pages can share one in their own resources.
+     */
+    fun meetings(readings: List<Map<COSDictionary, Map<COSName, Set<COSName>>>?>, lists: Set<COSDictionary>): Map<COSDictionary, BitSet> {
+        val met = IdentityHashMap<COSDictionary, BitSet>()
+        for ((index, reading) in readings.withIndex()) {
+            for (resources in reading?.keys.orEmpty()) for (kind in NAMED_KINDS) {
+                val entries = resources.getDictionaryObject(kind) as? COSDictionary ?: continue
+                if (entries !in lists) met.getOrPut(entries) { BitSet() }.set(index)
+            }
+        }
+        return met
+    }
+
+    /**
      * For a part of a split, [doc], whose pages' [readings] (by [namedBy]) were all certain: a form,
      * a pattern, a soft mask, a font or a look of the part may name one of [lists] (the lists of
      * resources the source's pages are drawn with) as its own, and would bring all of it into the
      * part. Each such reference leads instead to a copy of the list that keeps what the part's pages
-     * name of it (see [namedOnly]), and no other picture, pattern or graphics state. So does the
-     * list of pictures, of patterns or of graphics states one of [lists] holds, wherever a list of
-     * resources holds it as that kind: pages' lists of their own can share it, and a form can name
-     * it in its own resources. Nowhere else: the same dictionary can be a list's fonts or colour
-     * spaces too, or another page's, and those stay whole. Those objects are shared with the
-     * source: each change is noted in [changes], to be put back once [doc] is saved.
+     * name of it (see [namedOnly]), and no other picture, pattern or graphics state. So does a list
+     * of pictures, of patterns or of graphics states that one of [lists] holds, or that pages
+     * outside the part meet too ([sharedOutside], see [meetings]), wherever a list of resources
+     * holds it as that kind: pages' lists of their own can share it, and the forms, pattern cells
+     * and soft masks of several pages can name it in their own resources. A list only the part's
+     * own pages meet is theirs, and stays whole. Nowhere else: the same dictionary can be a list's
+     * fonts or colour spaces too, or another page's, and those stay whole. Those objects are shared
+     * with the source: each change is noted in [changes], to be put back once [doc] is saved.
      */
-    fun narrowLists(doc: PDDocument, lists: Set<COSDictionary>, readings: List<Map<COSDictionary, Map<COSName, Set<COSName>>>>, changes: PageCleanup.Changes, check: () -> Unit) {
+    fun narrowLists(
+        doc: PDDocument,
+        lists: Set<COSDictionary>,
+        readings: List<Map<COSDictionary, Map<COSName, Set<COSName>>>>,
+        sharedOutside: (COSDictionary) -> Boolean,
+        changes: PageCleanup.Changes,
+        check: () -> Unit,
+    ) {
         val copies = IdentityHashMap<COSDictionary, COSDictionary>()
         fun copyOf(list: COSDictionary) = copies.getOrPut(list) {
             val named = HashMap<COSName, MutableSet<COSName>>()
             for (reading in readings) reading[list]?.forEach { (kind, names) -> named.getOrPut(kind) { HashSet() } += names }
             namedOnly(list, named)
         }
-        // The names asked of each such list of one kind, through whatever list of resources holds
-        // it: read before anything is changed.
+        // The lists of one kind [lists] hold, and the names the part's pages ask of each list of one
+        // kind, through whatever list of resources holds it: read before anything is changed.
+        val kindLists = identitySet<COSDictionary>()
+        for (list in lists) for (kind in NAMED_KINDS) (list.getDictionaryObject(kind) as? COSDictionary)?.let { if (it !in lists) kindLists += it }
         val asked = IdentityHashMap<COSDictionary, MutableSet<COSName>>()
-        for (list in lists) for (kind in NAMED_KINDS) (list.getDictionaryObject(kind) as? COSDictionary)?.let { if (it !in lists) asked.getOrPut(it) { HashSet() } }
         for (reading in readings) {
             for ((resources, kinds) in reading) for (kind in NAMED_KINDS) {
                 val entries = resources.getDictionaryObject(kind) as? COSDictionary ?: continue
-                kinds[kind]?.let { names -> asked[entries]?.addAll(names) }
+                asked.getOrPut(entries) { HashSet() } += kinds[kind].orEmpty()
             }
         }
+        val shared = IdentityHashMap<COSDictionary, Boolean>()
+        fun isShared(entries: COSDictionary) = shared.getOrPut(entries) { entries in kindLists || sharedOutside(entries) }
         // A list of resources whose pictures, patterns or graphics states are cut: its copy, by the list.
         val holders = IdentityHashMap<COSDictionary, COSDictionary>()
         /** What a reference to [value] leads to instead; null for a value left as it is. */
@@ -701,8 +733,8 @@ internal object XObjectCleanup {
             var copy: COSDictionary? = null
             for (kind in NAMED_KINDS) {
                 val entries = value.getDictionaryObject(kind) as? COSDictionary ?: continue
-                val names = asked[entries] ?: continue
-                val kept = copies.getOrPut(entries) { keeping(entries, names) }
+                if (entries in lists || !isShared(entries)) continue
+                val kept = copies.getOrPut(entries) { keeping(entries, asked[entries].orEmpty()) }
                 if (kept === entries) continue
                 if (copy == null) copy = COSDictionary(value)
                 copy.setItem(kind, kept)

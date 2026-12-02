@@ -118,7 +118,9 @@ All notable changes to Usugami are listed here. The format is based on
     patterns and soft masks with it, with the text and pictures in them, and the whole list again
     through a form that names it as its own; where each page has a list of its own that shares
     one list of pictures with the others, a form that names that list of pictures brought every
-    page's pictures. A page whose content can't be read to its end keeps the whole list, so
+    page's pictures, and so did a list of pictures that the forms, patterns or soft masks of
+    several pages share in their own resources. A list only the part's own pages use stays whole.
+    A page whose content can't be read to its end keeps the whole list, so
     nothing it draws can go missing. A list of pictures that is also a page's list of fonts or of
     colour spaces (one list can be both) is cut only as the pictures: the fonts and colour spaces
     stay whole, so the page keeps its text and its colours.
