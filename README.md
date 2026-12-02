@@ -549,8 +549,8 @@ old "PDFer".
 - **Add pages** after the last selected page (or at the end): the pages of another PDF, which you
   can then arrange like the rest, or a blank page the size of the page before it.
 - **Undo** takes back one change at a time.
-- Pages you only turn are otherwise left exactly as they were: only the way each is shown
-  changes, not its text, images or quality.
+- Pages you only turn look and copy out exactly as before: only the way each is shown changes,
+  not its text, images or quality.
 - Removed pages are really gone: their text, pictures, form fields and bookmarks aren't left
   hidden in the file. (This is also true of the pages you remove in Merge PDF.)
 - The bookmarks, links and form fields of the pages you keep stay as they were.
@@ -1201,9 +1201,9 @@ can copy it out. So Usugami saves each page that has a box as a picture of the p
 painted solid black into the picture. What was under a box is gone from the file, and so is the
 text of the rest of that page (it is still there to read, as a picture).
 
-- **Pages without boxes** stay as they were, with their text, links and form fields. Only a page
-  that keeps, out of sight, part of what a box hides becomes a picture too, of what it shows: say,
-  two pages cut from one scanned spread, each still holding the whole scan.
+- **Pages without boxes** look and copy out as before, with their text, links and form fields. Only
+  a page that keeps, out of sight, part of what a box hides becomes a picture too, of what it shows:
+  say, two pages cut from one scanned spread, each still holding the whole scan.
 - **Pages with boxes** become pictures at 200 dpi. Their text can't be selected, searched or read
   aloud any more, links on them stop working, and their comments and form fields become part of
   the picture. The PDF usually gets bigger: each redacted page takes a few hundred KB.
