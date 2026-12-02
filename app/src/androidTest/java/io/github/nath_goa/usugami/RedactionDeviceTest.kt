@@ -436,6 +436,36 @@ class RedactionDeviceTest {
         assertTrue(engine.findText(source, "   ").isEmpty())
     }
 
+    /**
+     * As Chromium prints a soft hyphen inside a word (also a zero-width space or joiner): its
+     * font's space, with the character in an /ActualText span, and the next letters start where
+     * that space did. Such a space splits no word; a space the next letter is drawn well away from,
+     * as on a line drawn from right to left, stays one.
+     */
+    @Test fun aSpaceThatTakesNoRoomSplitsNoWord() {
+        val file = File(context.cacheDir, "unseen-spaces.pdf")
+        val font = PDType1Font.HELVETICA
+        fun width(text: String) = font.getStringWidth(text) / 1000f * 14f
+        PDDocument().use { doc ->
+            val page = PDPage(PDRectangle.A4).also(doc::addPage)
+            page.resources = PDResources().apply { put(COSName.getPDFName("F1"), font) }
+            val unseen = "/Span <</ActualText <FEFF00AD>>> BDC ( ) Tj EMC"
+            val content = listOf(
+                "BT /F1 14 Tf 1 0 0 1 72 700 Tm (Hello Wolf) Tj", unseen, "${width("Hello Wolf")} 0 Td (gang Tiff) Tj", unseen,
+                "${width("gang Tiff")} 0 Td (linger here) Tj ET",
+                // A line drawn from right to left, letter by letter: its space is a space.
+                "BT /F1 14 Tf 1 0 0 1 300 600 Tm (X) Tj 1 0 0 1 286 600 Tm ( ) Tj 1 0 0 1 272 600 Tm (Y) Tj ET",
+            ).joinToString("\n")
+            page.setContents(PDStream(doc, content.byteInputStream()))
+            doc.save(file)
+        }
+        val source = import(file)
+        val box = engine.findText(source, "Wolfgang Tifflinger").single().single()
+        val start = 72f + width("Hello ")
+        assertTrue("Over the whole name: $box", box.left * 595f in start - 6f..start && box.right * 595f > start + width("Wolfgang Tifflinger"))
+        assertEquals(1, engine.findText(source, "X Y").size)
+    }
+
     // ---- Redacting ----
 
     /** Every string and every decoded stream reachable in [doc], as text, for searching. */

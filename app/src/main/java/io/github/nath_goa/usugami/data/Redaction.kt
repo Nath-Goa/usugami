@@ -512,7 +512,7 @@ internal object Redactor {
         }
 
         private fun endLine() {
-            for ((glyph, mirrored) in readingOrder(line)) {
+            for ((glyph, mirrored) in readingOrder(withoutUnseenSpaces(line))) {
                 // Text extraction found a gap there, with no space in the text: between two words,
                 // or between two letters of letter-spaced text. Right after a break it is that break.
                 if (glyph == null) {
@@ -560,6 +560,23 @@ internal object Redactor {
                 if (shapes.isNotEmpty()) this.matches += Redaction.boxesFor(index, shapes, frame.shownWidth, frame.shownHeight)
             }
         }
+    }
+
+    /**
+     * [line] (null between two words) without the spaces that take no room: a space whose place the
+     * next glyph starts at. Chromium writes a character that shows nothing (a soft hyphen inside a
+     * word, a zero-width space or joiner) as its font's space, with the character in an /ActualText
+     * span text extraction doesn't read, and moves back over it: read as a space, it split the word,
+     * which was then not found. A space the next glyph merely comes before or after, as where a line
+     * is drawn from right to left, stays.
+     */
+    internal fun withoutUnseenSpaces(line: List<TextPosition?>): List<TextPosition?> = line.filterIndexed { i, glyph ->
+        val next = line.getOrNull(i + 1)
+        val unicode = glyph?.unicode
+        if (glyph == null || next == null || unicode.isNullOrEmpty() || !unicode.all(Char::isWhitespace) || glyph.widthDirAdj <= 0f || next.dir != glyph.dir) {
+            return@filterIndexed true
+        }
+        abs(next.xDirAdj - glyph.xDirAdj) > 0.1f * glyph.widthDirAdj || abs(next.yDirAdj - glyph.yDirAdj) > 0.1f * glyph.widthDirAdj
     }
 
     /**
