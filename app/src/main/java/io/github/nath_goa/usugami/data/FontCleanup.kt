@@ -52,8 +52,14 @@ internal object FontCleanup {
      * what none of them shows (a part of a split: its pages are all that is left, and the fonts came
      * whole with their lists).
      *
-     * Fonts are changed where they are, as XObjectCleanup empties pictures: only for fonts that
-     * belong to [doc] alone, since a document still open that shares them would lose letters too.
+     * Fonts are changed where they are, as XObjectCleanup empties pictures, and the streams put in
+     * them belong to [doc]. Nothing here checks whether another open document holds them too: call
+     * it only on a document whose fonts no other one holds. A part of a split made with importPage
+     * holds the very fonts of the PDF it comes from, which would lose letters there and in the parts
+     * made after it, and can't be read at all once the part is closed: save the part and load it
+     * again first. Afterwards save [doc] whole (nothing is marked for an incremental save), and not
+     * while a font of it still waits for PDFBox to cut it down on saving (PDType0Font.load in the
+     * same session): that would write over what was done here.
      */
     fun forget(doc: PDDocument, staying: Collection<PDPage>, going: Collection<PDPage>, everyFont: Boolean = false, check: () -> Unit = {}) {
         try {
