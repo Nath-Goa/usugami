@@ -68,6 +68,8 @@ internal object FontCleanup {
             throw e.cause
         } catch (_: Exception) {
             // Something of the document that can't be read: the fonts not yet done stay as they are.
+        } catch (_: OutOfMemoryError) {
+            // A font program or a list too big to hold twice: the same.
         }
     }
 
@@ -160,19 +162,26 @@ internal object FontCleanup {
         val descendant = items(font.getDictionaryObject(COSName.DESCENDANT_FONTS)).singleOrNull() as? COSDictionary
         val descriptor = (descendant ?: font).getDictionaryObject(COSName.FONT_DESC) as? COSDictionary
         val asItWas = listOfNotNull(font, descendant, descriptor).filter { it !is COSStream }.map { it to COSDictionary(it) }
-        if (font.getCOSName(COSName.SUBTYPE) == COSName.TYPE3) pruneCharProcs(doc, font, kept, spaces, dropped) else pruneProgram(doc, font, kept, spaces, dropped, users)
-        pruneToUnicode(doc, font, dropped)
-        if (font.getCOSName(COSName.SUBTYPE) != COSName.TYPE0) {
-            pruneDifferences(font, dropped)
-            val widths = font.getItem(COSName.WIDTHS)
-            pruneWidths(font, dropped)
-            if (font.getItem(COSName.WIDTHS) !== widths && spaceWidth(font) != space) font.setItem(COSName.WIDTHS, widths)
-        }
-        if (spaceWidth(font) != space) {
+        val putBack = {
             for ((part, was) in asItWas) {
                 part.clear()
                 part.addAll(was)
             }
+        }
+        try {
+            if (font.getCOSName(COSName.SUBTYPE) == COSName.TYPE3) pruneCharProcs(doc, font, kept, spaces, dropped) else pruneProgram(doc, font, kept, spaces, dropped, users)
+            pruneToUnicode(doc, font, dropped)
+            if (font.getCOSName(COSName.SUBTYPE) != COSName.TYPE0) {
+                pruneDifferences(font, dropped)
+                val widths = font.getItem(COSName.WIDTHS)
+                pruneWidths(font, dropped)
+                if (font.getItem(COSName.WIDTHS) !== widths && spaceWidth(font) != space) font.setItem(COSName.WIDTHS, widths)
+            }
+            if (spaceWidth(font) != space) putBack()
+        } catch (e: Throwable) {
+            // Cut off halfway (out of memory, a stream that can't be read): the font as it was.
+            putBack()
+            throw e
         }
     }
 
@@ -412,6 +421,9 @@ internal object FontCleanup {
                 // A stream that can't be decoded, an object that can't be read.
                 throw NotUnderstood()
             } catch (_: StackOverflowError) {
+                throw NotUnderstood()
+            } catch (_: OutOfMemoryError) {
+                // A page too big to read whole here (a map, a drawing): not understood either.
                 throw NotUnderstood()
             }
         }
