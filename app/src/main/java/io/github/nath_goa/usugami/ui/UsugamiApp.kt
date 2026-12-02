@@ -1841,7 +1841,7 @@ private val ReaderTypes: Array<String> =
 private fun noAppToOpen(mime: String): Int = if (mime == ZipArchive.MIME) R.string.msg_no_zip_app else when (OutputType.ofMime(mime)) {
     OutputType.PDF -> R.string.msg_no_pdf_app
     OutputType.JPEG, OutputType.PNG -> R.string.msg_no_image_app
-    OutputType.TEXT -> R.string.msg_no_text_app
+    OutputType.TEXT, OutputType.EPUB, OutputType.DOCX -> R.string.msg_no_text_app
 }
 
 /** What is said when no app on the phone takes [shared], a tool's files, to share: PDFs, or other files. */

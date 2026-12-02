@@ -436,6 +436,9 @@ private fun PdfToolsViewModel.tell(res: Resources, progress: ExportProgress) {
         ExportProgress.Stage.IMAGES -> reportProgress(done, total, res.getString(R.string.export_progress_image, done + 1, total))
         ExportProgress.Stage.TEXT -> reportProgress(done, total, res.getString(R.string.export_progress_text, done + 1, total))
         ExportProgress.Stage.READ_SCANS -> reportProgress(done, total, res.getString(R.string.export_progress_scans, done + 1, total))
+        // PDF to images or text tells neither: PDF to EPUB and PDF to Word do.
+        ExportProgress.Stage.READ_PAGES -> reportProgress(done, total, res.getString(R.string.export_progress_text, done + 1, total))
+        ExportProgress.Stage.WRITE_FILE -> reportProgress(done, total, "")
         ExportProgress.Stage.DOWNLOAD_OCR -> reportProgress(
             if (total > 0) done else 0,
             100,

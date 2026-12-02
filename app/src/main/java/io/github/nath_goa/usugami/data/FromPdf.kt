@@ -34,9 +34,11 @@ import kotlinx.coroutines.ensureActive
 /**
  * How far a run is: [done] pages are finished and the next is being worked on, of [total].
  * [Stage.DOWNLOAD_OCR]: [done] per cent of [total] 100, or [total] 0 while the size isn't known.
+ * [Stage.READ_PAGES] (PDF to EPUB and PDF to Word): the pages read for their text and pictures.
+ * [Stage.WRITE_FILE]: the file being written after them, [done] and [total] 0 as nothing is counted.
  */
 data class ExportProgress(val stage: Stage, val done: Int, val total: Int) {
-    enum class Stage { IMAGES, TEXT, DOWNLOAD_OCR, READ_SCANS }
+    enum class Stage { IMAGES, TEXT, DOWNLOAD_OCR, READ_SCANS, READ_PAGES, WRITE_FILE }
 }
 
 /** The pictures made, one a page in page order, and the zero-based [reduced] pages that got fewer pixels than the size chosen gives. */

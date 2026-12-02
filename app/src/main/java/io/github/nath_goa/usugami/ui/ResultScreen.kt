@@ -32,7 +32,9 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.OpenInNew
 import androidx.compose.material.icons.automirrored.rounded.TextSnippet
+import androidx.compose.material.icons.rounded.AutoStories
 import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.Description
 import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.FolderZip
 import androidx.compose.material.icons.rounded.Image
@@ -513,7 +515,7 @@ private const val ZIP_DIALOG_DELAY_MS = 400L
 private fun resultHeading(kind: OutputType, single: Boolean): Int = when (kind) {
     OutputType.PDF -> if (single) R.string.result_heading_one else R.string.result_heading_many
     OutputType.JPEG, OutputType.PNG -> if (single) R.string.result_heading_image_one else R.string.result_heading_image_many
-    OutputType.TEXT -> if (single) R.string.result_heading_text_one else R.string.result_heading_text_many
+    OutputType.TEXT, OutputType.EPUB, OutputType.DOCX -> if (single) R.string.result_heading_text_one else R.string.result_heading_text_many
 }
 
 /**
@@ -605,12 +607,14 @@ private class Arrival(play: Boolean) {
     }
 }
 
-/** The icon a file of this type shows beside its name: a PDF, an image or a text file. */
+/** The icon a file of this type shows beside its name: a PDF, an image, a text file, an e-book or a Word document (as Home's EPUB to PDF and Word to PDF show). */
 internal val OutputType.icon: ImageVector
     get() = when (this) {
         OutputType.PDF -> Icons.Rounded.PictureAsPdf
         OutputType.JPEG, OutputType.PNG -> Icons.Rounded.Image
         OutputType.TEXT -> Icons.AutoMirrored.Rounded.TextSnippet
+        OutputType.EPUB -> Icons.Rounded.AutoStories
+        OutputType.DOCX -> Icons.Rounded.Description
     }
 
 /**

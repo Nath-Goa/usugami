@@ -7,7 +7,9 @@ enum class OutputType(val mime: String, val extension: String) {
     PDF("application/pdf", "pdf"),
     JPEG("image/jpeg", "jpg"),
     PNG("image/png", "png"),
-    TEXT("text/plain", "txt");
+    TEXT("text/plain", "txt"),
+    EPUB("application/epub+zip", "epub"),
+    DOCX("application/vnd.openxmlformats-officedocument.wordprocessingml.document", "docx");
 
     val isImage: Boolean get() = this == JPEG || this == PNG
 
@@ -17,16 +19,20 @@ enum class OutputType(val mime: String, val extension: String) {
             "jpg", "jpeg" -> JPEG
             "png" -> PNG
             "txt" -> TEXT
+            "epub" -> EPUB
+            "docx" -> DOCX
             else -> PDF
         }
 
-        /** What a file of the type [mime] is shown as: an image, a text file, or else a PDF. */
+        /** What a file of the type [mime] is shown as: an image, a text file, an e-book, a Word document, or else a PDF. */
         fun ofMime(mime: String): OutputType {
             val type = mime.substringBefore(';').trim().lowercase(Locale.ROOT)
             return when {
                 type == PNG.mime -> PNG
                 type.startsWith("image/") -> JPEG
                 type.startsWith("text/") -> TEXT
+                type == EPUB.mime -> EPUB
+                type == DOCX.mime -> DOCX
                 else -> PDF
             }
         }
