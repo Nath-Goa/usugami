@@ -52,10 +52,12 @@ import java.text.Bidi
 import java.util.Collections
 import java.util.IdentityHashMap
 import java.util.TreeSet
+import kotlin.math.IEEErem
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.atan2
 import kotlin.math.cos
+import kotlin.math.hypot
 import kotlin.math.max
 import kotlin.math.roundToLong
 import kotlin.math.sin
@@ -91,6 +93,9 @@ internal object Redactor {
 
     /** A line within this of level, or of a quarter turn from it, is read as text extraction reads it (see Finder.levelled): a quarter of a degree, in radians. */
     private const val LEVEL_TOLERANCE = PI / 720
+
+    /** A glyph turned up to this from the one before it on its line (20 degrees, in radians) carries on that line, as round a seal (see Finder.levelled). */
+    private const val CURVE_STEP = PI / 9
 
     /** Annotation flags (/F): hidden, and not shown on the screen (though perhaps printed). */
     private const val HIDDEN = 1 shl 1
@@ -435,6 +440,22 @@ internal object Redactor {
         /** The glyph each levelled copy text extraction was given stands for (see [levelled]). */
         private val drawn = IdentityHashMap<TextPosition, TextPosition>()
 
+        /** The glyph [levelled] turned last, while the next may carry on its line. */
+        private var turned: Turn? = null
+
+        /** How far below the page the lowest copy [levelled] made lies, as the copies read (see [Turn.line]). */
+        private var floor = 0f
+
+        /**
+         * A glyph [levelled] turned: where it ends on the page and its baseline's direction there,
+         * its size, the turn and move that made its copy, and how far below the page's middle the
+         * copy's line lies.
+         */
+        private class Turn(
+            val endX: Float, val endY: Float, val angle: Double, val size: Float,
+            val cosine: Float, val sine: Float, val moveX: Float, val moveY: Float, val line: Float,
+        )
+
         /** A page PDFBox can't read (a font on it naming an encoding it doesn't have, damaged content) is counted as not read, and the next is read. */
         override fun processPage(page: PDPage) {
             // Outside the try: what it throws to stop the search is no unreadable page.
@@ -455,6 +476,8 @@ internal object Redactor {
             glyphs.clear()
             line.clear()
             drawn.clear()
+            turned = null
+            floor = 0f
             pendingBreak = false
             frame = page.shownFrame()
         }
@@ -487,33 +510,75 @@ internal object Redactor {
         /**
          * [glyph], or, on a line that is neither level nor a quarter turn from level as the page is
          * shown (to a quarter of a degree; a watermark written across the page, the text layer of a
-         * scan lying askew), a copy of it, turned about the page's corner to run level and moved well
-         * off the page, which text extraction is given in its place. Text extraction takes a line
-         * to run level or a quarter turn round: along a line written at 45 degrees each glyph is a
-         * little higher than the one before, and was taken for a line of its own, as on a long line
-         * a few degrees off, after a few words, in the middle of a word. Turned, its glyphs are all
-         * at one height, and off the page they never share a line with the page's other text.
-         * [drawn] leads back to the glyph, for where it is drawn. Vertical writing stays as it is.
+         * scan lying askew), a copy of it, turned to run level and moved well off the page, which
+         * text extraction is given in its place. Text extraction takes a line to run level or a
+         * quarter turn round: along a line written at 45 degrees each glyph is a little higher than
+         * the one before, and was taken for a line of its own, as on a long line a few degrees off,
+         * after a few words, in the middle of a word. [drawn] leads back to the glyph, for where it
+         * is drawn. Vertical writing stays as it is.
+         *
+         * A glyph that starts on the line of the glyph turned before it (within half its size of that
+         * one's baseline) and is turned no more than [CURVE_STEP] from it carries on that line: its
+         * copy goes where the turn of the glyph before puts its start, turned by its own angle, so
+         * that the words of a seal, each letter turned its own way, or of a text layer whose words lie
+         * at angles a little apart, stay one line, with the room between them as it is; also a glyph
+         * near level there. Any other line starts below those turned before it on the page, so that
+         * the copies of two lines never fall on one another, where text extraction would take one
+         * for a copy of the other and leave it out.
          */
         private fun levelled(glyph: TextPosition): TextPosition {
+            val last = turned
+            turned = null
             if (glyph.font?.isVertical == true) return glyph
             val m = glyph.textMatrix
-            // The baseline's direction, from the way a page turned by /Rotate shows as level.
-            val off = atan2(m.shearY.toDouble(), m.scaleX.toDouble()) - Math.toRadians(glyph.rotation.toDouble())
-            val quarter = PI / 2
-            val fromQuarter = off - (off / quarter).roundToLong() * quarter
-            if (!fromQuarter.isFinite() || abs(fromQuarter) <= LEVEL_TOLERANCE) return glyph
+            // The baseline's direction on the page, and as the page is shown, turned by /Rotate.
+            val angle = atan2(m.shearY.toDouble(), m.scaleX.toDouble())
+            val rotation = Math.toRadians(glyph.rotation.toDouble())
+            val off = angle - rotation
+            // The text's size: its "up", one unit of text space.
+            val size = hypot(m.shearX, m.scaleY)
+            if (!off.isFinite() || !size.isFinite() || size <= 0f) return glyph
+            val x = m.translateX
+            val y = m.translateY
             val cosine = cos(-off).toFloat()
             val sine = sin(-off).toFloat()
-            val away = -3f * (glyph.pageWidth + glyph.pageHeight)
-            val turned = m.multiply(Matrix(cosine, sine, -sine, cosine, away, away))
-            val endX = glyph.endX * cosine - glyph.endY * sine + away
-            val endY = glyph.endX * sine + glyph.endY * cosine + away
+            // Up for the copies, which all run level as the page is shown, and how far below the
+            // page's middle a point lies along it.
+            val upX = -sin(rotation).toFloat()
+            val upY = cos(rotation).toFloat()
+            fun below(px: Float, py: Float) = -((px - glyph.pageWidth / 2) * upX + (py - glyph.pageHeight / 2) * upY)
+            var to: Pair<Float, Float>? = null
+            if (last != null) {
+                val across = (y - last.endY) * cos(last.angle).toFloat() - (x - last.endX) * sin(last.angle).toFloat()
+                if (abs(across) <= 0.5f * max(size, last.size) && abs((angle - last.angle).IEEErem(2 * PI)) <= CURVE_STEP) {
+                    val toX = x * last.cosine - y * last.sine + last.moveX
+                    val toY = x * last.sine + y * last.cosine + last.moveY
+                    // Unless it would stray from that line's place below the page.
+                    if (abs(below(toX, toY) - last.line) <= max(size, last.size)) to = toX to toY
+                }
+            }
+            val line: Float
+            if (to == null) {
+                val quarter = PI / 2
+                if (abs(off - (off / quarter).roundToLong() * quarter) <= LEVEL_TOLERANCE) return glyph
+                val height = glyph.height.takeIf { it.isFinite() } ?: 0f
+                line = max(3f * (glyph.pageWidth + glyph.pageHeight), floor + 4f * max(size, abs(height)))
+                to = glyph.pageWidth / 2 - upX * line to glyph.pageHeight / 2 - upY * line
+            } else {
+                line = last!!.line
+            }
+            val moveX = to.first - (x * cosine - y * sine)
+            val moveY = to.second - (x * sine + y * cosine)
+            val matrix = m.multiply(Matrix(cosine, sine, -sine, cosine, moveX, moveY))
+            val endX = glyph.endX * cosine - glyph.endY * sine + moveX
+            val endY = glyph.endX * sine + glyph.endY * cosine + moveY
             val copy = TextPosition(
-                glyph.rotation, glyph.pageWidth, glyph.pageHeight, turned, endX, endY, glyph.height, endX - turned.translateX,
+                glyph.rotation, glyph.pageWidth, glyph.pageHeight, matrix, endX, endY, glyph.height, endX - matrix.translateX,
                 glyph.widthOfSpace, glyph.unicode, glyph.characterCodes, glyph.font, glyph.fontSize, glyph.fontSizeInPt.toInt(),
             )
             drawn[copy] = glyph
+            floor = max(floor, max(below(to.first, to.second), below(endX, endY)))
+            turned = Turn(glyph.endX, glyph.endY, angle, size, cosine, sine, moveX, moveY, line)
             return copy
         }
 

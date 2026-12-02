@@ -519,6 +519,64 @@ class RedactionDeviceTest {
         assertEquals("Red pixels left of the watermark", 0, pixels(render(redacted, 1, 2f)).count(::red))
     }
 
+    /**
+     * Page 1: a seal, its words round a circle in red, each letter turned its own way. Page 2: three
+     * lines of a text layer whose words lie at two angles by turns, as text recognition may give
+     * them (half a degree and one, 2.8 and 3.2 degrees, either side of level). Page 3: two lines 30
+     * degrees either side of level. Every phrase is found where it is, and the seal blacked out whole.
+     */
+    @Test fun textOnACurveOrAtAnglesThatChangeAlongItsLineIsFound() {
+        val file = File(context.cacheDir, "curved.pdf")
+        val font = PDType1Font.HELVETICA
+        fun width(text: String, size: Float) = font.getStringWidth(text) / 1000f * size
+        fun show(content: PDPageContentStream, text: String, x: Float, y: Float, size: Float, degrees: Double) {
+            content.beginText()
+            content.setFont(font, size)
+            content.setTextMatrix(com.tom_roush.pdfbox.util.Matrix.getRotateInstance(Math.toRadians(degrees), x, y))
+            content.showText(text)
+            content.endText()
+        }
+        PDDocument().use { doc ->
+            PDPageContentStream(doc, PDPage(PDRectangle.A4).also(doc::addPage)).use { content ->
+                content.setNonStrokingColor(1f, 0f, 0f)
+                val seal = "SEAL OF WOLFGANG TIFFLINGER"
+                val radius = 150f
+                var angle = Math.PI / 2 + width(seal, 14f) / radius / 2
+                for (letter in seal.map(Char::toString)) {
+                    show(content, letter, 297f + radius * kotlin.math.cos(angle).toFloat(), 450f + radius * kotlin.math.sin(angle).toFloat(), 14f, Math.toDegrees(angle - Math.PI / 2))
+                    angle -= width(letter, 14f) / radius
+                }
+            }
+            PDPageContentStream(doc, PDPage(PDRectangle.A4).also(doc::addPage)).use { content ->
+                for ((k, angles) in listOf(0.5 to 1.0, 2.8 to 3.2, -0.3 to 0.3).withIndex()) {
+                    val middle = Math.toRadians((angles.first + angles.second) / 2)
+                    var along = 0f
+                    for ((i, word) in listOf("lorem", "ipsum", "Wolfgang", "Tifflinger", "dolor", "sit", "amet").withIndex()) {
+                        val x = 60f + along * kotlin.math.cos(middle).toFloat()
+                        val y = 700f - 100f * k + along * kotlin.math.sin(middle).toFloat()
+                        show(content, word, x, y, 11f, if (i % 2 == 0) angles.first else angles.second)
+                        along += width("$word ", 11f)
+                    }
+                }
+            }
+            PDPageContentStream(doc, PDPage(PDRectangle.A4).also(doc::addPage)).use { content ->
+                show(content, "PRIVATE WOLFGANG TIFFLINGER", 100f, 300f, 14f, 30.0)
+                show(content, "PRIVATE WOLFGANG TIFFLINGER", 300f, 69.05f, 14f, -30.0)
+            }
+            doc.save(file)
+        }
+        val source = import(file)
+        val seal = engine.findText(source, "seal of wolfgang tifflinger")
+        assertEquals("The seal", 1, seal.size)
+        for (phrase in listOf("lorem ipsum", "ipsum wolfgang", "wolfgang tifflinger", "tifflinger dolor", "sit amet")) {
+            assertEquals("$phrase on each line", 3, engine.findText(source, phrase).count { it.first().page == 1 })
+        }
+        assertEquals("Both lines at 30 degrees", 2, engine.findText(source, "private wolfgang tifflinger").count { it.first().page == 2 })
+        assertTrue("The seal is red to begin with", pixels(render(file, 0, 2f)).count(::red) > 1000)
+        val redacted = save(engine.redact(source, seal.flatten(), "curved_redacted").file, "curved_redacted.pdf")
+        assertEquals("Red pixels left of the seal", 0, pixels(render(redacted, 0, 2f)).count(::red))
+    }
+
     // ---- Redacting ----
 
     /** Every string and every decoded stream reachable in [doc], as text, for searching. */
