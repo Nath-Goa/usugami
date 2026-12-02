@@ -262,6 +262,8 @@ class PdfToolsEngine(private val context: Context) {
     /**
      * A PDF of [input]'s pages for each of [groups], named [baseName] and the pages it holds, such
      * as "Report_p3-5" (see [FileNames.pageParts]); one PDF not named [byPages] is named [baseName].
+     * Each holds nothing of the other pages: not their links, fields or pictures, nor the letters
+     * only they show in the fonts they share.
      */
     fun split(
         input: PdfInput,
@@ -286,6 +288,8 @@ class PdfToolsEngine(private val context: Context) {
                 val readings = sourcePages.map { page -> lazy { XObjectCleanup.namedBy(page) } }
                 val pageLists = Collections.newSetFromMap(IdentityHashMap<COSDictionary, Boolean>())
                 sourcePages.mapNotNullTo(pageLists) { it.resources?.cosObject }
+                // Where a part is written first, to be read again (see below).
+                val first = File(outputDir, "part.tmp")
                 return groups.mapIndexed { index, pages ->
                     check()
                     require(pages.all { it in sourcePages.indices })
@@ -319,10 +323,22 @@ class PdfToolsEngine(private val context: Context) {
                         if (read.all { it != null }) XObjectCleanup.narrowLists(dest, pageLists, read.map { it!! }, cuts, check)
                         // What was cut from what the part shares with the source, a later part may need.
                         try {
-                            dest.save(target)
+                            dest.save(first)
                         } finally {
                             cuts.putBack()
                         }
+                    }
+                    // The part's fonts forget every letter its own pages don't show: the source's
+                    // pages shared them, and a font's map can spell out the other pages' text. Not
+                    // in the part as made: it holds the source's very fonts, which the next parts
+                    // need whole. Read again from the file, they are its own (see FontCleanup.forget).
+                    try {
+                        load(first, "").use { own ->
+                            FontCleanup.forget(own, own.pages.toList(), emptyList(), everyFont = true, check = check)
+                            own.save(target)
+                        }
+                    } finally {
+                        first.delete()
                     }
                     PdfFile(target, pages.size, 0)
                 }

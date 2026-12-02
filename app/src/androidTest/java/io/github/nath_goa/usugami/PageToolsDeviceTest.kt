@@ -52,6 +52,7 @@ import io.github.nath_goa.usugami.ui.SplitMode
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.runBlocking
 import org.junit.After
+import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -404,6 +405,24 @@ class PageToolsDeviceTest {
         assertForgotten(engine.reorganize(letter, emptyList(), pagesOf(letter, 1), "letter_removed").file, 0)
         assertForgotten(engine.reorganize(letter, emptyList(), listOf(PdfPageRef.blank(0, 595f, 842f), PdfPageRef(letter.id, 1)), "letter_laid_out").file, 1)
         assertForgotten(engine.merge(listOf(letter, alpha), listOf(PdfPageRef(letter.id, 1), PdfPageRef(alpha.id, 0)), "letter_merged").file, 0)
+    }
+
+    /**
+     * Each part of a split of LibreOffice's letter (see above) keeps in its font only the letters its
+     * own pages show; the part made after it, of both pages, and the PDF split are whole.
+     */
+    @Test fun eachPartOfASplitSpellsOnlyItsOwnPages() {
+        val file = asset("libreoffice-letter.pdf")
+        val source = import(file)
+        val bytes = source.file.readBytes()
+        val parts = engine.split(source, listOf(listOf(1), listOf(0), listOf(0, 1)), "letter").map { save(it.file, "split_${it.file.name}") }
+        assertEquals("Page 2's part maps 太 and 郎 only", LETTER_CODES.filter { it in TARO }, lettersIn(parts[0]))
+        assertSamePage(file, 1, parts[0], 0)
+        assertEquals("Page 1's part, made after it, keeps every letter", LETTER_CODES, lettersIn(parts[1]))
+        assertSamePage(file, 0, parts[1], 0)
+        assertEquals("So does the part of both pages", LETTER_CODES, lettersIn(parts[2]))
+        for (index in 0..1) assertSamePage(file, index, parts[2], index)
+        assertArrayEquals("The PDF split is as it was", bytes, source.file.readBytes())
     }
 
     /**
