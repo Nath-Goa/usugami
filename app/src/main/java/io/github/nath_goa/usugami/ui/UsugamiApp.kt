@@ -49,6 +49,7 @@ import io.github.nath_goa.usugami.core.OutputType
 import io.github.nath_goa.usugami.core.PageGroups
 import io.github.nath_goa.usugami.core.ReadFrom
 import io.github.nath_goa.usugami.core.RecentFile
+import io.github.nath_goa.usugami.core.ResultKind
 import io.github.nath_goa.usugami.core.SharedFiles
 import io.github.nath_goa.usugami.core.SharedKind
 import io.github.nath_goa.usugami.core.ShortcutPlace
@@ -77,6 +78,7 @@ import io.github.nath_goa.usugami.ui.kit.UsugamiDialog
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -185,10 +187,10 @@ fun UsugamiApp(
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     LaunchedEffect(vm, pdfVm, lifecycle) {
         lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
-            merge(vm.zipShares, pdfVm.zipShares).collect { intent ->
+            merge(vm.zipShares.map { it to ResultKind.IMAGES_TO_PDF }, pdfVm.zipShares.map { it to ResultKind.PDF_TOOL }).collect { (intent, of) ->
                 try {
                     context.startActivity(intent)
-                    RatePrompts.resultUsed(context)
+                    RatePrompts.resultUsed(context, of)
                 } catch (_: ActivityNotFoundException) {
                     vm.showMessage(R.string.msg_no_share_app)
                 }
@@ -423,13 +425,13 @@ fun UsugamiApp(
     }
 
     /**
-     * Opens the share screen for a result's files, which [intent] gives, as [launch] does. Opening it
-     * counts as sharing (Android doesn't say whether an app was then picked): Usugami may now ask to
-     * be rated (see RatePrompts).
+     * Opens the share screen for the files of the result [of], which [intent] gives, as [launch]
+     * does. Opening it counts as sharing (Usugami doesn't ask Android which app, if any, was then
+     * picked): Usugami may now ask to be rated (see RatePrompts).
      */
-    fun shareResult(@StringRes noApp: Int, intent: () -> Intent) = launch(noApp) {
+    fun shareResult(@StringRes noApp: Int, of: ResultKind, intent: () -> Intent) = launch(noApp) {
         context.startActivity(intent())
-        RatePrompts.resultUsed(context)
+        RatePrompts.resultUsed(context, of)
     }
 
     fun openSourceCode() = launch(R.string.msg_no_browser) { context.startActivity(Intent(Intent.ACTION_VIEW, SOURCE_CODE_URL.toUri())) }
@@ -884,9 +886,10 @@ fun UsugamiApp(
     // later, on another screen or over the next result before that is saved: the question waits for
     // the next one saved or shared. So does one whose save only ended after its screen was left (a
     // save goes on when images shared meanwhile put the result away): whatever is due off a result
-    // screen is dropped. Another result can open straight over this one (a shortcut from a tool's
-    // result to Images to PDF's, which waited behind it): that is another screen too, and a
-    // question showing goes with the result it was for.
+    // screen is dropped, and RatePrompts is told whose result shows, so that a save ending over the
+    // other kind's result isn't counted. Another result can open straight over this one (a shortcut
+    // from a tool's result to Images to PDF's, which waited behind it): that is another screen too,
+    // and a question showing goes with the result it was for.
     LaunchedEffect(base, rateDue) {
         val now = if (onResult) base else null
         if (now == null || (rateResult != null && rateResult != now)) {
@@ -894,6 +897,7 @@ fun UsugamiApp(
             askingToRate = false
         }
         rateResult = now
+        RatePrompts.resultShows(now?.let { if (it == "images/result") ResultKind.IMAGES_TO_PDF else ResultKind.PDF_TOOL })
     }
     val showing by lifecycle.currentStateAsState()
     val rateFree = onResult && screen == base && showing.isAtLeast(Lifecycle.State.RESUMED) && !resultOverlay &&
@@ -1248,7 +1252,7 @@ fun UsugamiApp(
                                     if (file.isPdf) preview(file) else launch(R.string.msg_no_pdf_app) { context.startActivity(vm.viewIntent(file)) }
                                 }
                             },
-                            share = { if (vm.checkResult()) shareResult(R.string.msg_no_share_app) { vm.shareIntent(files) } },
+                            share = { if (vm.checkResult()) shareResult(R.string.msg_no_share_app, ResultKind.IMAGES_TO_PDF) { vm.shareIntent(files) } },
                             saveToDownloads = if (vm.canSaveToDownloads) vm::saveToDownloads else null,
                             saveAs = {
                                 if (vm.checkResult()) {
@@ -1298,7 +1302,7 @@ fun UsugamiApp(
                                     if (file.isPdf) preview(file) else launch(noAppToOpen(file.type.mime)) { context.startActivity(pdfVm.viewIntent(file)) }
                                 }
                             },
-                            share = { if (pdfVm.checkResult()) shareResult(noAppToShare(files)) { pdfVm.shareIntent(files) } },
+                            share = { if (pdfVm.checkResult()) shareResult(noAppToShare(files), ResultKind.PDF_TOOL) { pdfVm.shareIntent(files) } },
                             saveToDownloads = if (pdfVm.canSaveToDownloads) pdfVm::saveToDownloads else null,
                             saveAs = {
                                 if (pdfVm.checkResult()) {
@@ -1321,7 +1325,7 @@ fun UsugamiApp(
                                 }
                             },
                             // Each PDF of several also has Share and Save buttons of its own.
-                            shareOne = { file -> if (pdfVm.checkResult()) shareResult(noAppToShare(listOf(file))) { pdfVm.shareIntent(listOf(file)) } },
+                            shareOne = { file -> if (pdfVm.checkResult()) shareResult(noAppToShare(listOf(file)), ResultKind.PDF_TOOL) { pdfVm.shareIntent(listOf(file)) } },
                             saveOneToDownloads = if (pdfVm.canSaveToDownloads) pdfVm::saveOneToDownloads else null,
                             saveOneAs = { file ->
                                 if (pdfVm.checkResult()) {

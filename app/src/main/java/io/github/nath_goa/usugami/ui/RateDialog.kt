@@ -13,6 +13,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -46,7 +47,20 @@ fun RateDialog(place: RatePlace, onRate: () -> Unit, onLater: () -> Unit, onNeve
         // The words and the three answers scroll together: with large text in landscape the title and
         // three buttons one under the other would leave the words no room, and cut the last button off.
         text = {
-            Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState())) {
+            Column(
+                Modifier
+                    .fillMaxWidth()
+                    // Material keeps 24 dp under this slot for the row of buttons below it. That row is
+                    // empty here, so the answers reach into it and only the dialog's own 24 dp is under them.
+                    .layout { measurable, constraints ->
+                        val under = 24.dp.roundToPx()
+                        val placeable = measurable.measure(
+                            if (constraints.hasBoundedHeight) constraints.copy(maxHeight = constraints.maxHeight + under) else constraints,
+                        )
+                        layout(placeable.width, (placeable.height - under).coerceAtLeast(0)) { placeable.place(0, 0) }
+                    }
+                    .verticalScroll(rememberScrollState()),
+            ) {
                 Text(stringResource(if (play) R.string.rate_play_body else R.string.rate_github_body))
                 Spacer(Modifier.height(24.dp))
                 // Three answers, one under the other: side by side they don't fit a phone in any language.
@@ -59,7 +73,7 @@ fun RateDialog(place: RatePlace, onRate: () -> Unit, onLater: () -> Unit, onNeve
                 }
             }
         },
-        // Empty, as the ZIP dialog's is: the answers are with the words above.
+        // Empty: the answers are with the words above.
         confirmButton = {},
     )
 }

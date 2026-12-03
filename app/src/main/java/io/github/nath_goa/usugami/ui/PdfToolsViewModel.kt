@@ -31,6 +31,7 @@ import io.github.nath_goa.usugami.core.PdfPageSelection
 import io.github.nath_goa.usugami.core.PictureItem
 import io.github.nath_goa.usugami.core.RedactBox
 import io.github.nath_goa.usugami.core.Redaction
+import io.github.nath_goa.usugami.core.ResultKind
 import io.github.nath_goa.usugami.core.SharedKind
 import io.github.nath_goa.usugami.core.SignaturePlacement
 import io.github.nath_goa.usugami.core.isOutOfSpace
@@ -2345,7 +2346,7 @@ class PdfToolsViewModel(private val app: Application, private val handle: SavedS
     /** A save of [files], or of a ZIP file of them, went through: Usugami may now ask to be rated (see [RatePrompts]). */
     private fun resultSaved(files: List<PdfFile>) {
         markSaved(files)
-        RatePrompts.resultUsed(app)
+        RatePrompts.resultUsed(app, ResultKind.PDF_TOOL)
     }
 
     /** [files] have been saved; the result is, once each of its PDFs is. */

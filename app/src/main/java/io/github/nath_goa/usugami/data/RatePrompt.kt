@@ -8,6 +8,7 @@ import androidx.core.content.edit
 import io.github.nath_goa.usugami.core.RatePlace
 import io.github.nath_goa.usugami.core.RateRules
 import io.github.nath_goa.usugami.core.RateSession
+import io.github.nath_goa.usugami.core.ResultKind
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -15,10 +16,10 @@ import kotlinx.coroutines.flow.asStateFlow
 /**
  * Usugami's request to be rated: on Google Play for a copy Google Play installed, with a star on
  * GitHub for every other. It is asked once each time Usugami runs (from its start until Android
- * stops it), after the first result saved or shared (its share screen opened: Android doesn't say
- * whether an app was then picked), until the user opens the page to rate or star it or asks not to
- * be asked again, which is remembered. The question is Usugami's own dialog and the page a link
- * handed to another app: no library of Google's is used, and nothing is sent anywhere.
+ * stops it), after the first result saved or shared (its share screen opened: Usugami doesn't ask
+ * Android which app, if any, was then picked), until the user opens the page to rate or star it or
+ * asks not to be asked again, which is remembered. The question is Usugami's own dialog and the page
+ * a link handed to another app: no library of Google's is used, and nothing is sent anywhere.
  */
 object RatePrompts {
     private const val PREFS = "rate"
@@ -42,6 +43,9 @@ object RatePrompts {
 
     // The question's turn while Usugami runs: one for the whole app, as both view models' results count.
     private var session = RateSession()
+
+    // The result the screen shows, as the screen says (see resultShows); null on every other screen.
+    private var showing: ResultKind? = null
     private val _due = MutableStateFlow(false)
 
     /** A result was saved or shared and the question waits to be asked, once the result screen is free. */
@@ -55,11 +59,24 @@ object RatePrompts {
     /** The user opened the page to rate or star Usugami, or asked not to be asked again. */
     fun answered(context: Context) = prefs(context).edit { putBoolean(KEY_ANSWERED, true) }
 
-    /** A result was saved, or the share screen opened for it: the moment after which Usugami asks. */
+    /**
+     * The screen now shows the result [of]; null for every other screen. A save goes on when its
+     * result is left: one that ends over another screen, or over the other kind's result, isn't
+     * counted (see [resultUsed]).
+     */
     @Synchronized
-    fun resultUsed(context: Context) {
+    fun resultShows(of: ResultKind?) {
+        showing = of
+    }
+
+    /**
+     * The result [of] was saved, or the share screen opened for it: the moment after which Usugami
+     * asks, when that result is the one the screen shows.
+     */
+    @Synchronized
+    fun resultUsed(context: Context, of: ResultKind) {
         if (!enabled) return
-        session.resultUsed(isAnswered(context))
+        session.resultUsed(of, showing, isAnswered(context))
         _due.value = session.due
     }
 
@@ -95,7 +112,10 @@ object RatePrompts {
         null
     }
 
-    /** For tests: as if Usugami had just been started, having asked nothing yet. The answer is kept. */
+    /**
+     * For tests: as if Usugami had just been started, having asked nothing yet. The answer is kept,
+     * and so is the result the screen shows.
+     */
     @Synchronized
     @VisibleForTesting
     internal fun restarted() {

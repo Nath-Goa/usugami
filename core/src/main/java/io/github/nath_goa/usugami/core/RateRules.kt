@@ -17,10 +17,13 @@ object RateRules {
         if (onGooglePlay && installer == GOOGLE_PLAY) RatePlace.GOOGLE_PLAY else RatePlace.GITHUB
 }
 
+/** Whose result a screen shows, or was saved or shared: Images to PDF's (a scan's too), or a PDF tool's. */
+enum class ResultKind { IMAGES_TO_PDF, PDF_TOOL }
+
 /**
  * When Usugami asks to be rated, from the time it starts until Android stops it: once, after a
- * result was saved or shared (the share screen opened for it: Android doesn't say whether an app was
- * then picked), and never before. Not safe for threads: its owner sees to that.
+ * result was saved or shared (the share screen opened for it: Usugami doesn't ask Android which app,
+ * if any, was then picked), and never before. Not safe for threads: its owner sees to that.
  */
 class RateSession {
     private var asked = false
@@ -30,11 +33,14 @@ class RateSession {
         private set
 
     /**
-     * A result was saved or shared. [answered] says the user answered for good at some earlier time
-     * (opened the page to rate or star, or asked not to be asked again): then nothing is ever due.
+     * The result [of] was saved or shared, while the screen shows the result [showing] (null: no
+     * result). A save can end after its result was left, over another screen or the other kind's
+     * result: that one doesn't count, as the question is asked over the result it is for. [answered]
+     * says the user answered for good at some earlier time (opened the page to rate or star, or
+     * asked not to be asked again): then nothing is ever due.
      */
-    fun resultUsed(answered: Boolean) {
-        if (!asked && !answered) due = true
+    fun resultUsed(of: ResultKind, showing: ResultKind?, answered: Boolean) {
+        if (!asked && !answered && of == showing) due = true
     }
 
     /** The result was left before the question was asked: it waits for the next one saved or shared. */

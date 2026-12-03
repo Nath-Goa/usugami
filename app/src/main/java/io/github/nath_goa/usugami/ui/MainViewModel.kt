@@ -32,6 +32,7 @@ import io.github.nath_goa.usugami.core.PageCrop
 import io.github.nath_goa.usugami.core.PageGroups
 import io.github.nath_goa.usugami.core.PageLook
 import io.github.nath_goa.usugami.core.ReadFrom
+import io.github.nath_goa.usugami.core.ResultKind
 import io.github.nath_goa.usugami.core.SharedFiles
 import io.github.nath_goa.usugami.core.SharedKind
 import io.github.nath_goa.usugami.core.ShortcutTarget
@@ -2115,7 +2116,7 @@ class MainViewModel(private val app: Application, private val handle: SavedState
     /** The result's PDFs, or a ZIP file of them, are saved: Usugami may now ask to be rated (see [RatePrompts]). */
     private fun resultSaved() {
         _saved.value = true
-        RatePrompts.resultUsed(app)
+        RatePrompts.resultUsed(app, ResultKind.IMAGES_TO_PDF)
     }
 
     private fun startSave() {

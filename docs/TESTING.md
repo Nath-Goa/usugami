@@ -1012,13 +1012,13 @@ On a phone or emulator, with the release APKs:
   until Usugami has been closed from the recent apps and opened again. After Don't ask again, or
   once Star on GitHub or Rate on Google Play has opened its page (a star or a rating given there or
   not), it never comes back. It waits for the result screen's own question and menus, which takes a
-  quick hand, in a run where it hasn't asked yet: share a PDF, come back and tap Start over within a
-  second: "Start over?" shows alone, and the dialog comes about a second after Cancel. With several
-  PDFs (Split PDF, on Android 10 or later), share one, come back and at once open another's Save
-  menu, or Share or save as ZIP: the dialog comes about a second after the menu is closed. With no
-  browser installed Star on GitHub says no app can open web links and asks again the next time. With
-  the largest text and display size, in landscape, its words and its three buttons can all be
-  scrolled to.
+  quick hand, each in a run of its own where it hasn't asked yet and before any answer for good:
+  share a PDF, come back and tap Start over within a second: "Start over?" shows alone, and the
+  dialog comes about a second after Cancel. With several PDFs (Split PDF, on Android 10 or later),
+  share one, come back and at once open another's Save menu, or Share or save as ZIP: the dialog
+  comes about a second after the menu is closed. With no browser installed Star on GitHub says no
+  app can open web links and asks again the next time. With the largest text and display size, in
+  landscape, its words and its three buttons can all be scrolled to.
 - Recent files: save a PDF with Save as, delete it in the Files app and come back to Usugami: it
   has left the list.
 - A digitally signed PDF that Compress PDF kept as it was and Usugami watermarked, then signed
