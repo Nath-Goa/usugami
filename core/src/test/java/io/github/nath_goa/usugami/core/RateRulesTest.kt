@@ -41,6 +41,19 @@ class RateRulesTest {
     }
 
     @Test
+    fun aSaveThatEndsAfterItsResultWasLeftIsDroppedToo() {
+        val session = RateSession()
+        // Left while it was being saved; the save ends on another screen, which drops it again.
+        session.resultLeft()
+        session.resultUsed(answered = false)
+        session.resultLeft()
+        assertFalse(session.due)
+        // The next result isn't asked over before it is saved or shared itself.
+        session.resultUsed(answered = false)
+        assertTrue(session.due)
+    }
+
+    @Test
     fun theQuestionIsAskedOnceWhileUsugamiRuns() {
         val session = RateSession()
         session.resultUsed(answered = false)

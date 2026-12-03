@@ -15,8 +15,9 @@ import kotlinx.coroutines.flow.asStateFlow
 /**
  * Usugami's request to be rated: on Google Play for a copy Google Play installed, with a star on
  * GitHub for every other. It is asked once each time Usugami runs (from its start until Android
- * stops it), after the first result saved or shared, until the user rates or stars it or asks not
- * to be asked again, which is remembered. The question is Usugami's own dialog and the page a link
+ * stops it), after the first result saved or shared (its share screen opened: Android doesn't say
+ * whether an app was then picked), until the user opens the page to rate or star it or asks not to
+ * be asked again, which is remembered. The question is Usugami's own dialog and the page a link
  * handed to another app: no library of Google's is used, and nothing is sent anywhere.
  */
 object RatePrompts {
@@ -48,13 +49,13 @@ object RatePrompts {
 
     private fun prefs(context: Context) = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
 
-    /** Whether the user rated or starred Usugami, or asked not to be asked again: it never asks then. */
+    /** Whether the user opened the page to rate or star Usugami, or asked not to be asked again: it never asks then. */
     fun isAnswered(context: Context): Boolean = prefs(context).getBoolean(KEY_ANSWERED, false)
 
-    /** The user rated or starred Usugami, or asked not to be asked again. */
+    /** The user opened the page to rate or star Usugami, or asked not to be asked again. */
     fun answered(context: Context) = prefs(context).edit { putBoolean(KEY_ANSWERED, true) }
 
-    /** A result was saved or shared: the moment after which Usugami asks, its file being in the user's hands. */
+    /** A result was saved, or the share screen opened for it: the moment after which Usugami asks. */
     @Synchronized
     fun resultUsed(context: Context) {
         if (!enabled) return

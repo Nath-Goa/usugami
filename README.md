@@ -798,11 +798,12 @@ old "PDFer".
   so the signatures stay valid, and turning it off gives back the PDF exactly as it was signed. A
   PDF whose certification allows no changes gets no mark, and Usugami says so.
 - **A request to rate Usugami**, at most once each time Usugami is started: a moment after you save
-  or share the first file a tool made, never before. Usugami from Google Play asks for a rating
-  there and opens its page in the Play Store app; every other copy asks for a star on GitHub and
-  opens the repository in your browser. **Not now** leaves it for the next time, and **Don't ask
-  again**, a rating or a star ends it. To know which page to offer, Usugami asks Android which app
-  installed it; the answer stays on the phone, and no Google code is involved.
+  the first file a tool made or open the share screen for it, never before. Usugami from Google
+  Play asks for a rating there and opens its page in the Play Store app; every other copy asks for a
+  star on GitHub and opens the repository in your browser. **Not now** leaves it for the next time;
+  **Don't ask again** ends it, and so does opening the page to rate or star. To know which page to
+  offer, Usugami asks Android which app installed it; the answer stays on the phone, and no Google
+  code is involved.
 - When a tool makes several PDFs (Split PDF in parts, a tool working on several files, or one PDF
   per image), **Share or save as ZIP** puts them all in one ZIP file, named after them, to share
   or save in one go.

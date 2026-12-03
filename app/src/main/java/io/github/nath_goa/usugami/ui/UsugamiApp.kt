@@ -423,8 +423,9 @@ fun UsugamiApp(
     }
 
     /**
-     * Opens the share screen for a result's files, which [intent] gives, as [launch] does. A result
-     * shared is in the user's hands, as one saved is: Usugami may now ask to be rated (see RatePrompts).
+     * Opens the share screen for a result's files, which [intent] gives, as [launch] does. Opening it
+     * counts as sharing (Android doesn't say whether an app was then picked): Usugami may now ask to
+     * be rated (see RatePrompts).
      */
     fun shareResult(@StringRes noApp: Int, intent: () -> Intent) = launch(noApp) {
         context.startActivity(intent())
@@ -869,17 +870,31 @@ fun UsugamiApp(
         }
     }
 
-    // Usugami asks to be rated (see RatePrompts) once a result was saved or shared: over that result's
-    // screen, a moment later, while Usugami shows and nothing else goes on there (a save, a ZIP file,
-    // the watermark, a question, a menu, files shared on their way in).
+    // Usugami asks to be rated (see RatePrompts) once a result was saved or its share screen opened:
+    // over that result's screen, a moment later, while Usugami shows and nothing else goes on there (a
+    // save, a ZIP file, the watermark, a question, a menu, files shared on their way in).
     val rateDue by RatePrompts.due.collectAsStateWithLifecycle()
     var askingToRate by rememberSaveable { mutableStateOf(false) }
     // One of the result screen's own dialog or menus is open, which Usugami doesn't see otherwise.
     var resultOverlay by remember { mutableStateOf(false) }
     val onResult = base.endsWith("/result")
-    // A result left before the question was asked isn't asked over later, on another screen or over
-    // the next result before that is saved: the question waits for the next one saved or shared.
-    LaunchedEffect(onResult) { if (!onResult) RatePrompts.resultLeft() }
+    // The result screen the question is for; null on every other screen.
+    var rateResult by rememberSaveable { mutableStateOf(if (onResult) base else null) }
+    // The question belongs to its result screen. A result left before it was asked isn't asked over
+    // later, on another screen or over the next result before that is saved: the question waits for
+    // the next one saved or shared. So does one whose save only ended after its screen was left (a
+    // save goes on when images shared meanwhile put the result away): whatever is due off a result
+    // screen is dropped. Another result can open straight over this one (a shortcut from a tool's
+    // result to Images to PDF's, which waited behind it): that is another screen too, and a
+    // question showing goes with the result it was for.
+    LaunchedEffect(base, rateDue) {
+        val now = if (onResult) base else null
+        if (now == null || (rateResult != null && rateResult != now)) {
+            RatePrompts.resultLeft()
+            askingToRate = false
+        }
+        rateResult = now
+    }
     val showing by lifecycle.currentStateAsState()
     val rateFree = onResult && screen == base && showing.isAtLeast(Lifecycle.State.RESUMED) && !resultOverlay &&
         progress == null && !pdfProcessing && !busySaving && !pdfSaving && zipProgress == null && pdfZipProgress == null &&
@@ -894,11 +909,10 @@ fun UsugamiApp(
             askingToRate = true
         }
     }
-    // The question belongs to its result screen: it goes when another screen opens, and when files
-    // shared or a shortcut bring a question of their own (two questions never lie over each other).
-    // It isn't asked again while Usugami runs.
-    LaunchedEffect(onResult, confirmShare, confirmLeavePdf, confirmShortcut) {
-        if (!onResult || confirmShare || confirmLeavePdf || confirmShortcut != null) askingToRate = false
+    // It also goes when files shared or a shortcut bring a question of their own (two questions never
+    // lie over each other). It isn't asked again while Usugami runs.
+    LaunchedEffect(confirmShare, confirmLeavePdf, confirmShortcut) {
+        if (confirmShare || confirmLeavePdf || confirmShortcut != null) askingToRate = false
     }
     // Also when it shows again with the screen after Android stopped Usugami: that is then this run's question.
     LaunchedEffect(askingToRate) { if (askingToRate) RatePrompts.asking() }

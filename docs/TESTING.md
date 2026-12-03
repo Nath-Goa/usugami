@@ -265,13 +265,13 @@ colour of its letters (a coloured band, white on dark, a rule through the ring l
 of at least 3:1 measured as WCAG does); and a translated page's picture at 150 dpi, a huge page kept
 in its shape within 12 million pixels. For Usugami OCR they also check that its Latin
 dictionary has every German and Portuguese letter (ä, ö, ü, ß, ã, õ, ç and the accented vowels,
-capitals too). So is the request to rate Usugami (`RateRulesTest`): Google Play's page only for the
-edition Google Play has, when Google Play installed it, and a star on GitHub for every other copy;
-the question due once a result was saved or shared, not over a result left before it was asked, once
-while Usugami runs, and never after an answer for good. The translations are checked as well
-(`TranslationsTest`): each language has every English text and no other, with the same placeholders,
-plural forms and line breaks, apostrophes and quotes escaped, and the store texts of both apps
-within F-Droid's limits.
+capitals too). The request to rate Usugami is checked too (`RateRulesTest`): Google Play's page only
+for the edition Google Play has, when Google Play installed it, and a star on GitHub for every other
+copy; the question due once a result was saved or shared, not over a result left before it was
+asked nor for a save that ended after its result was left, once while Usugami runs, and never after
+an answer for good. The translations are checked as well (`TranslationsTest`): each language has
+every English text and no other, with the same placeholders, plural forms and line breaks,
+apostrophes and quotes escaped, and the store texts of both apps within F-Droid's limits.
 
 ## 2. Device tests (Android)
 
@@ -684,12 +684,12 @@ opening Choose a tool;
   languages known from its phone's locale (Portuguese from Portugal, German from Austria and
   Indonesian written "in" too), a language Usugami lacks falling back to English
 - the request to rate Usugami (`RatePromptDeviceTest`), on the real screens with the share screen
-  and the pages caught: not asked over a result before it is saved or shared; asked a moment after
-  Share, and after a save, once while Usugami runs; Not now remembering nothing, so the next run
-  asks again; Star on GitHub opening github.com/Nath-Goa/usugami and Don't ask again opening
-  nothing, each remembered for good; and, with Google Play given as the installer, Usugami OCR
-  asking for a rating and opening its own page in the Play Store app, the other two editions still
-  asking for a star
+  and the pages caught: not asked over a result before it is saved or its share screen opened; asked
+  a moment after Share, and after a save, once while Usugami runs; Not now remembering nothing, so
+  the next run asks again; Star on GitHub opening github.com/Nath-Goa/usugami and Don't ask again
+  opening nothing, each remembered for good; and, with Google Play given as the installer, Usugami
+  OCR asking for a rating and opening its own page in the Play Store app, the other two editions
+  still asking for a star
 - opening files: Usugami is in Android's "Open with" list once, under its own name, for the six PDF
   and document types, and for binary data, a ZIP file or no type when the address ends in .pdf,
   .PDF (after several dots too), .docx, .xlsx, .pptx or .epub, but not for binary data without such
@@ -1004,15 +1004,21 @@ On a phone or emulator, with the release APKs:
   Open GitHub opens github.com/Nath-Goa/usugami in the same way. Back returns from there to
   Donate, and from Donate to Settings.
 - The request to rate Usugami: after a fresh install, make a PDF with any tool. Nothing asks while
-  the result screen shows. Save it (or share it and come back): about a second later a dialog asks,
-  with three buttons one under the other. Installed from an APK, it asks for a star and Star on
-  GitHub opens github.com/Nath-Goa/usugami in the browser; Usugami installed from Google Play asks
-  for a rating and Rate on Google Play opens Usugami's page in the Play Store app. Not now (also
-  Back, or a tap outside) closes it, and it doesn't come back for more PDFs saved until Usugami
-  has been closed from the recent apps and opened again. After Don't ask again, a star or a
-  rating, it never comes back. It doesn't show while a "Start over?" question or a Save menu is
-  open, and with no browser installed Star on GitHub says no app can open web links and asks
-  again the next time.
+  the result screen shows. Save it (or tap Share and come back, an app picked or not): about a
+  second later a dialog asks, with three buttons one under the other. Installed from an APK, it asks
+  for a star and Star on GitHub opens github.com/Nath-Goa/usugami in the browser; Usugami installed
+  from Google Play asks for a rating and Rate on Google Play opens Usugami's page in the Play Store
+  app. Not now (also Back, or a tap outside) closes it, and it doesn't come back for more PDFs saved
+  until Usugami has been closed from the recent apps and opened again. After Don't ask again, or
+  once Star on GitHub or Rate on Google Play has opened its page (a star or a rating given there or
+  not), it never comes back. It waits for the result screen's own question and menus, which takes a
+  quick hand, in a run where it hasn't asked yet: share a PDF, come back and tap Start over within a
+  second: "Start over?" shows alone, and the dialog comes about a second after Cancel. With several
+  PDFs (Split PDF, on Android 10 or later), share one, come back and at once open another's Save
+  menu, or Share or save as ZIP: the dialog comes about a second after the menu is closed. With no
+  browser installed Star on GitHub says no app can open web links and asks again the next time. With
+  the largest text and display size, in landscape, its words and its three buttons can all be
+  scrolled to.
 - Recent files: save a PDF with Save as, delete it in the Files app and come back to Usugami: it
   has left the list.
 - A digitally signed PDF that Compress PDF kept as it was and Usugami watermarked, then signed

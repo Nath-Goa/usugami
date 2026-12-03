@@ -4,6 +4,9 @@ import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
@@ -12,6 +15,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
 import androidx.core.net.toUri
 import io.github.nath_goa.usugami.R
 import io.github.nath_goa.usugami.core.RatePlace
@@ -25,7 +29,7 @@ const val PLAY_APP_PAGE = "market://details?id="
 /** The same page on Google Play's website, for a phone whose Play Store app can't open it. */
 const val PLAY_WEB_PAGE = "https://play.google.com/store/apps/details?id="
 
-/** How long a result saved or shared is left alone before Usugami asks to be rated: the message that it is saved is read first. */
+/** How long a result is left alone, once saved or back from the share screen, before Usugami asks to be rated: the message that it is saved is read first. */
 const val RATE_WAIT_MS = 1_000L
 
 /**
@@ -39,22 +43,24 @@ fun RateDialog(place: RatePlace, onRate: () -> Unit, onLater: () -> Unit, onNeve
     UsugamiDialog(
         onDismissRequest = onLater,
         title = { Text(stringResource(if (play) R.string.rate_play_title else R.string.rate_github_title)) },
-        // Scrolls when large text in landscape leaves too little room for all it says.
+        // The words and the three answers scroll together: with large text in landscape the title and
+        // three buttons one under the other would leave the words no room, and cut the last button off.
         text = {
-            Column(Modifier.verticalScroll(rememberScrollState())) {
+            Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState())) {
                 Text(stringResource(if (play) R.string.rate_play_body else R.string.rate_github_body))
-            }
-        },
-        // Three answers, one under the other: side by side they don't fit a phone in any language.
-        confirmButton = {
-            Column(horizontalAlignment = Alignment.End) {
-                QuietButton(onClick = onRate) {
-                    Text(stringResource(if (play) R.string.rate_play_button else R.string.rate_github_button), textAlign = TextAlign.End)
+                Spacer(Modifier.height(24.dp))
+                // Three answers, one under the other: side by side they don't fit a phone in any language.
+                Column(Modifier.align(Alignment.End), horizontalAlignment = Alignment.End) {
+                    QuietButton(onClick = onRate) {
+                        Text(stringResource(if (play) R.string.rate_play_button else R.string.rate_github_button), textAlign = TextAlign.End)
+                    }
+                    QuietButton(onClick = onLater) { Text(stringResource(R.string.rate_later), textAlign = TextAlign.End) }
+                    QuietButton(onClick = onNever) { Text(stringResource(R.string.rate_never), textAlign = TextAlign.End) }
                 }
-                QuietButton(onClick = onLater) { Text(stringResource(R.string.rate_later), textAlign = TextAlign.End) }
-                QuietButton(onClick = onNever) { Text(stringResource(R.string.rate_never), textAlign = TextAlign.End) }
             }
         },
+        // Empty, as the ZIP dialog's is: the answers are with the words above.
+        confirmButton = {},
     )
 }
 

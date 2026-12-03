@@ -19,8 +19,8 @@ object RateRules {
 
 /**
  * When Usugami asks to be rated, from the time it starts until Android stops it: once, after a
- * result was saved or shared, and never before its file is in the user's hands. Not safe for
- * threads: its owner sees to that.
+ * result was saved or shared (the share screen opened for it: Android doesn't say whether an app was
+ * then picked), and never before. Not safe for threads: its owner sees to that.
  */
 class RateSession {
     private var asked = false
@@ -31,7 +31,7 @@ class RateSession {
 
     /**
      * A result was saved or shared. [answered] says the user answered for good at some earlier time
-     * (rated, starred, or asked not to be asked again): then nothing is ever due.
+     * (opened the page to rate or star, or asked not to be asked again): then nothing is ever due.
      */
     fun resultUsed(answered: Boolean) {
         if (!asked && !answered) due = true

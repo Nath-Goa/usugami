@@ -29,9 +29,10 @@ import org.junit.Test
 import java.io.File
 
 /**
- * Usugami's request to be rated: asked over a result once it was saved or shared, never before,
- * once each time Usugami runs, until it is rated or starred or "Don't ask again" is chosen; with a
- * star on GitHub for a copy Google Play didn't install, and on Google Play for one it did.
+ * Usugami's request to be rated: asked over a result once it was saved or its share screen opened,
+ * never before, once each time Usugami runs, until its page was opened to rate or star it or "Don't
+ * ask again" is chosen; with a star on GitHub for a copy Google Play didn't install, and on Google
+ * Play for one it did.
  */
 class RatePromptDeviceTest {
     private val instrumentation = InstrumentationRegistry.getInstrumentation()
@@ -171,8 +172,9 @@ class RatePromptDeviceTest {
     private fun assertNotAsked(why: String) {
         Thread.sleep(3 * RATE_WAIT_MS)
         assertFalse(why, asked())
-        // The result screen still takes the screen reader's place.
-        assertTrue(why, nodes().any { it.says(app.getString(R.string.result_heading_one)) })
+        // The result screen still takes the screen reader's place. Its bar's title: share() may have
+        // scrolled the heading off a short screen.
+        assertTrue("The result screen still shows ($why)", nodes().any { it.says(app.getString(R.string.result_title)) })
     }
 
     @Test fun aResultSharedIsAskedOverOnceARunUntilUsugamiIsStarred() {
