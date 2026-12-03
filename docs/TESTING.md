@@ -265,9 +265,13 @@ colour of its letters (a coloured band, white on dark, a rule through the ring l
 of at least 3:1 measured as WCAG does); and a translated page's picture at 150 dpi, a huge page kept
 in its shape within 12 million pixels. For Usugami OCR they also check that its Latin
 dictionary has every German and Portuguese letter (ä, ö, ü, ß, ã, õ, ç and the accented vowels,
-capitals too). The translations are checked as well (`TranslationsTest`): each language has every
-English text and no other, with the same placeholders, plural forms and line breaks, apostrophes
-and quotes escaped, and the store texts of both apps within F-Droid's limits.
+capitals too). So is the request to rate Usugami (`RateRulesTest`): Google Play's page only for the
+edition Google Play has, when Google Play installed it, and a star on GitHub for every other copy;
+the question due once a result was saved or shared, not over a result left before it was asked, once
+while Usugami runs, and never after an answer for good. The translations are checked as well
+(`TranslationsTest`): each language has every English text and no other, with the same placeholders,
+plural forms and line breaks, apostrophes and quotes escaped, and the store texts of both apps
+within F-Droid's limits.
 
 ## 2. Device tests (Android)
 
@@ -286,6 +290,11 @@ tests wait a fixed time for the screen: `ScreensDeviceTest` scrolls down Home ha
 step, so on a machine under load a test such as `severalPdfsAreSharedOrSavedAsOneZip` can time out
 looking for a tool on Home. That is the test's timing, not the app's (2.0.1 does the same): run it
 again once the machine is quiet.
+
+The tests run with Usugami's request to be rated turned off: their runner, `UsugamiTestRunner`,
+does that before the first test. An edition's tests share one process, and Usugami asks once each
+time it runs, so the question would otherwise cover the result screen of whichever test first saved
+or shared a result. `RatePromptDeviceTest` turns it on for itself.
 
 A full run of Usugami's tests (over 500 of them, about 25 minutes on an emulator) needs:
 
@@ -674,6 +683,13 @@ opening Choose a tool;
   OCR no such tool and no text of it, and Home neither lists nor finds it), and each of the seven
   languages known from its phone's locale (Portuguese from Portugal, German from Austria and
   Indonesian written "in" too), a language Usugami lacks falling back to English
+- the request to rate Usugami (`RatePromptDeviceTest`), on the real screens with the share screen
+  and the pages caught: not asked over a result before it is saved or shared; asked a moment after
+  Share, and after a save, once while Usugami runs; Not now remembering nothing, so the next run
+  asks again; Star on GitHub opening github.com/Nath-Goa/usugami and Don't ask again opening
+  nothing, each remembered for good; and, with Google Play given as the installer, Usugami OCR
+  asking for a rating and opening its own page in the Play Store app, the other two editions still
+  asking for a star
 - opening files: Usugami is in Android's "Open with" list once, under its own name, for the six PDF
   and document types, and for binary data, a ZIP file or no type when the address ends in .pdf,
   .PDF (after several dots too), .docx, .xlsx, .pptx or .epub, but not for binary data without such
@@ -987,6 +1003,16 @@ On a phone or emulator, with the release APKs:
   steps, "Donate with GitHub Sponsors instead" opens the four steps for GitHub Sponsors, whose
   Open GitHub opens github.com/Nath-Goa/usugami in the same way. Back returns from there to
   Donate, and from Donate to Settings.
+- The request to rate Usugami: after a fresh install, make a PDF with any tool. Nothing asks while
+  the result screen shows. Save it (or share it and come back): about a second later a dialog asks,
+  with three buttons one under the other. Installed from an APK, it asks for a star and Star on
+  GitHub opens github.com/Nath-Goa/usugami in the browser; Usugami installed from Google Play asks
+  for a rating and Rate on Google Play opens Usugami's page in the Play Store app. Not now (also
+  Back, or a tap outside) closes it, and it doesn't come back for more PDFs saved until Usugami
+  has been closed from the recent apps and opened again. After Don't ask again, a star or a
+  rating, it never comes back. It doesn't show while a "Start over?" question or a Save menu is
+  open, and with no browser installed Star on GitHub says no app can open web links and asks
+  again the next time.
 - Recent files: save a PDF with Save as, delete it in the Files app and come back to Usugami: it
   has left the list.
 - A digitally signed PDF that Compress PDF kept as it was and Usugami watermarked, then signed

@@ -1200,6 +1200,18 @@
     <string name="keep">Manter</string>
     <string name="ok">OK</string>
 
+    <!-- Usugami's request to be rated, asked over a result once it was saved or shared. A copy installed by Google
+         Play asks for a rating there (rate_play_*); every other copy asks for a star on GitHub (rate_github_*).
+         The three answers are buttons one under the other. -->
+    <string name="rate_play_title">Avaliar o Usugami?</string>
+    <string name="rate_play_body">O Usugami é gratuito e não tem anúncios. Uma avaliação no Google Play ajuda outras pessoas a encontrá-lo.</string>
+    <string name="rate_play_button">Avaliar no Google Play</string>
+    <string name="rate_github_title">Dar uma estrela ao Usugami no GitHub?</string>
+    <string name="rate_github_body">O Usugami é gratuito e não tem anúncios. Uma estrela no GitHub ajuda outras pessoas a encontrá-lo.</string>
+    <string name="rate_github_button">Dar uma estrela no GitHub</string>
+    <string name="rate_later">Agora não</string>
+    <string name="rate_never">Não perguntar novamente</string>
+
     <!-- Messages -->
     <!-- The images Android 12 and later can read. -->
     <plurals name="msg_skipped_unsupported">

@@ -1124,6 +1124,18 @@
     <string name="keep">रखें</string>
     <string name="ok">ठीक है</string>
 
+    <!-- Usugami's request to be rated, asked over a result once it was saved or shared. A copy installed by Google
+         Play asks for a rating there (rate_play_*); every other copy asks for a star on GitHub (rate_github_*).
+         The three answers are buttons one under the other. -->
+    <string name="rate_play_title">Usugami को रेटिंग दें?</string>
+    <string name="rate_play_body">Usugami मुफ़्त है और इसमें कोई विज्ञापन नहीं है। Google Play पर आपकी रेटिंग से दूसरे लोगों को इसे ढूंढने में मदद मिलती है।</string>
+    <string name="rate_play_button">Google Play पर रेटिंग दें</string>
+    <string name="rate_github_title">GitHub पर Usugami को स्टार दें?</string>
+    <string name="rate_github_body">Usugami मुफ़्त है और इसमें कोई विज्ञापन नहीं है। GitHub पर आपके स्टार से दूसरे लोगों को इसे ढूंढने में मदद मिलती है।</string>
+    <string name="rate_github_button">GitHub पर स्टार दें</string>
+    <string name="rate_later">अभी नहीं</string>
+    <string name="rate_never">दोबारा न पूछें</string>
+
     <!-- Messages -->
     <plurals name="msg_skipped_unsupported">
         <item quantity="one">%d फ़ाइल छोड़ दी गई: सिर्फ़ JPG, PNG, HEIC, AVIF, WebP, BMP और GIF इमेज समर्थित हैं।</item>

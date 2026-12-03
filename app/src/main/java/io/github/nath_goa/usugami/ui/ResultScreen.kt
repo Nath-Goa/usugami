@@ -52,11 +52,13 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -169,8 +171,23 @@ fun ResultScreen(
     /** Whether this result's arrival has played ([onGreeted] says it has): it plays once per result. */
     greeted: Boolean = true,
     onGreeted: () -> Unit = {},
+    /**
+     * Told whether one of the screen's own dialog or menus is open ("Start over?", a Save menu, the ZIP
+     * menu), so that nothing else is laid over it: Usugami's request to be rated waits.
+     */
+    onOverlay: (Boolean) -> Unit = {},
 ) {
     var confirmStartOver by rememberSaveable { mutableStateOf(false) }
+    // The name of the file whose Save menu is open: one for the whole screen, so the saved state
+    // doesn't grow with the files.
+    val saveMenu = rememberSaveable { mutableStateOf<String?>(null) }
+    // Whether the "Share or save as ZIP" menu is open.
+    val zipMenu = rememberSaveable { mutableStateOf(false) }
+    val overlay = confirmStartOver || saveMenu.value != null || zipMenu.value
+    val tellOverlay by rememberUpdatedState(onOverlay)
+    LaunchedEffect(overlay) { tellOverlay(overlay) }
+    // The screen goes, and what was open on it with it.
+    DisposableEffect(Unit) { onDispose { tellOverlay(false) } }
     val single = files.size == 1
     // What the result is, as its first file is: a tool makes one kind of file.
     val kind = files.firstOrNull()?.type ?: OutputType.PDF
@@ -211,9 +228,6 @@ fun ResultScreen(
         // redraws only those.
         val bars = WindowInsets.navigationBars.asPaddingValues()
         val direction = LocalLayoutDirection.current
-        // The name of the file whose Save menu is open: one for the whole screen, so the saved state
-        // doesn't grow with the files.
-        val saveMenu = rememberSaveable { mutableStateOf<String?>(null) }
         val wide = Modifier.widthIn(max = 480.dp).fillMaxWidth()
         // It changes the PDFs, so it comes with them. Only with a PDF to put it on (an empty list is a
         // screen sliding away before it had files: it keeps the card).
@@ -374,7 +388,7 @@ fun ResultScreen(
                                     ActionRow(Icons.Rounded.Print, stringResource(R.string.print), enabled = !marking) { print(files[0]) }
                                 }
                             }
-                            if (!single) ZipRow(enabled = idle, onShare = actions.shareZip, onSave = actions.saveZip)
+                            if (!single) ZipRow(enabled = idle, open = zipMenu, onShare = actions.shareZip, onSave = actions.saveZip)
                         }
                     }
                     AnimatedVisibility(
@@ -421,10 +435,10 @@ fun ResultScreen(
     }
 }
 
-/** "Share or save as ZIP": a menu with the two ways, under the row. */
+/** "Share or save as ZIP": a menu with the two ways, under the row. [open] holds whether the menu is open. */
 @Composable
-private fun ZipRow(enabled: Boolean, onShare: () -> Unit, onSave: () -> Unit) {
-    var menu by rememberSaveable { mutableStateOf(false) }
+private fun ZipRow(enabled: Boolean, open: MutableState<Boolean>, onShare: () -> Unit, onSave: () -> Unit) {
+    var menu by open
     Box(Modifier.fillMaxWidth()) {
         ActionRow(Icons.Rounded.FolderZip, stringResource(R.string.zip_button), enabled = enabled) { menu = true }
         // The items can still be tapped while the menu fades out: only the first tap counts.

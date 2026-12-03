@@ -51,6 +51,7 @@ import io.github.nath_goa.usugami.data.PdfPasswordRequired
 import io.github.nath_goa.usugami.data.PdfSaver
 import io.github.nath_goa.usugami.data.PdfToolsEngine
 import io.github.nath_goa.usugami.data.PdfWrongPassword
+import io.github.nath_goa.usugami.data.RatePrompts
 import io.github.nath_goa.usugami.data.ReaderFiles
 import io.github.nath_goa.usugami.data.ResultZip
 import io.github.nath_goa.usugami.data.saveCopy
@@ -2285,7 +2286,7 @@ class PdfToolsViewModel(private val app: Application, private val handle: SavedS
                     }
                 }
                 message(text)
-                markSaved(saved)
+                resultSaved(saved)
             } catch (e: CancellationException) {
                 throw e
             } catch (_: Exception) {
@@ -2338,7 +2339,13 @@ class PdfToolsViewModel(private val app: Application, private val handle: SavedS
         }
         // Counted as saving, so that Back and Start over wait for it as they do for a save of the PDFs.
         startSave()
-        zipper.saveTo(files, uri, onSaved = { markSaved(files) }, finished = ::endSave)
+        zipper.saveTo(files, uri, onSaved = { resultSaved(files) }, finished = ::endSave)
+    }
+
+    /** A save of [files], or of a ZIP file of them, went through: Usugami may now ask to be rated (see [RatePrompts]). */
+    private fun resultSaved(files: List<PdfFile>) {
+        markSaved(files)
+        RatePrompts.resultUsed(app)
     }
 
     /** [files] have been saved; the result is, once each of its PDFs is. */

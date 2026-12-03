@@ -1163,6 +1163,18 @@
     <string name="keep">Conservar</string>
     <string name="ok">Aceptar</string>
 
+    <!-- Usugami's request to be rated, asked over a result once it was saved or shared. A copy installed by Google
+         Play asks for a rating there (rate_play_*); every other copy asks for a star on GitHub (rate_github_*).
+         The three answers are buttons one under the other. -->
+    <string name="rate_play_title">¿Valorar Usugami?</string>
+    <string name="rate_play_body">Usugami es gratis y no tiene anuncios. Una valoración en Google Play ayuda a que otras personas lo encuentren.</string>
+    <string name="rate_play_button">Valorar en Google Play</string>
+    <string name="rate_github_title">¿Dar una estrella a Usugami en GitHub?</string>
+    <string name="rate_github_body">Usugami es gratis y no tiene anuncios. Una estrella en GitHub ayuda a que otras personas lo encuentren.</string>
+    <string name="rate_github_button">Dar una estrella en GitHub</string>
+    <string name="rate_later">Ahora no</string>
+    <string name="rate_never">No volver a preguntar</string>
+
     <!-- Messages -->
     <plurals name="msg_skipped_unsupported">
         <item quantity="one">Se omitió %d archivo: solo se admiten imágenes JPG, PNG, HEIC, AVIF, WebP, BMP y GIF.</item>

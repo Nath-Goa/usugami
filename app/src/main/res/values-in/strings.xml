@@ -1122,6 +1122,18 @@
     <string name="keep">Pertahankan</string>
     <string name="ok">Oke</string>
 
+    <!-- Usugami's request to be rated, asked over a result once it was saved or shared. A copy installed by Google
+         Play asks for a rating there (rate_play_*); every other copy asks for a star on GitHub (rate_github_*).
+         The three answers are buttons one under the other. -->
+    <string name="rate_play_title">Beri rating untuk Usugami?</string>
+    <string name="rate_play_body">Usugami gratis dan tanpa iklan. Rating di Google Play membantu orang lain menemukannya.</string>
+    <string name="rate_play_button">Beri rating di Google Play</string>
+    <string name="rate_github_title">Beri bintang untuk Usugami di GitHub?</string>
+    <string name="rate_github_body">Usugami gratis dan tanpa iklan. Bintang di GitHub membantu orang lain menemukannya.</string>
+    <string name="rate_github_button">Beri bintang di GitHub</string>
+    <string name="rate_later">Nanti saja</string>
+    <string name="rate_never">Jangan tanya lagi</string>
+
     <!-- Messages -->
     <!-- The images Android 12 and later can read. -->
     <plurals name="msg_skipped_unsupported">

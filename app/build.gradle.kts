@@ -26,7 +26,8 @@ android {
         applicationId = "io.github.nath_goa.usugami"
         minSdk = 26
         targetSdk = 36
-        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+        // AndroidJUnitRunner, with Usugami's request to be rated off (see UsugamiTestRunner).
+        testInstrumentationRunner = "io.github.nath_goa.usugami.UsugamiTestRunner"
         versionCode = 26
         versionName = "4.0.3"
     }
