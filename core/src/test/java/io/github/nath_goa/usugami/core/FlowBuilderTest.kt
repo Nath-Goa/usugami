@@ -81,6 +81,29 @@ class FlowBuilderTest {
     }
 
     @Test
+    fun aBooksChapterHeadsAndItsRomanPageNumbersAreLeftOutAndTheParagraphTheyCutIsJoined() {
+        // The book's title over its left pages, each chapter's over three of its right ones (too few for half of them);
+        // its first ten pages numbered in Roman numerals. A word on page 5 is broken over to page 6.
+        val chapters = listOf("The Early Years", "The Middle Years", "The Late Years")
+        val roman = listOf("i", "ii", "iii", "iv", "v", "vi", "vii", "viii", "ix", "x")
+        val pages = (0 until 18).map { i ->
+            val head = if (i % 2 == 0) line("A Life in Three Parts", 50f, 20f) else line(chapters[i / 6], 400f, 20f)
+            val text = when (i) {
+                4 -> listOf("Page 5 of the story tells how she grew up by the river and how she bene-")
+                5 -> listOf("fited from the long summers there.")
+                else -> listOf("Page ${i + 1} of the story is told on this page, and how the") + river.drop(1)
+            }
+            page(i, listOf(head, line(roman.getOrElse(i) { "${i + 1}" }, 295f, 770f)) + paragraph(text, 50f, 100f))
+        }
+        val built = build(*pages.toTypedArray())
+        val texts = texts(built.document!!)
+        assertTrue(built.withoutRunning)
+        assertEquals(17, texts.size)
+        assertTrue(texts.all { it.startsWith("Page ") })
+        assertTrue(texts[4].endsWith("how she benefited from the long summers there."))
+    }
+
+    @Test
     fun aParagraphCutByThePageEndIsJoinedWithItsRestAndAFootnoteFollowsIt() {
         // Its last line full, as a line the page's end cuts is.
         val first = page(0, listOf(line(river[0], 50f, 650f, width = 400f), line(river[1], 50f, 663f, width = 400f), line("A note at the foot of the page.", 50f, 760f, size = 8f)))

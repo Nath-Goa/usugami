@@ -64,9 +64,11 @@ class FlowBuilt(val document: FlowDocument?, val withoutRunning: Boolean)
  *   right-to-left text), its pictures where they stand among its lines; then its [TurnedLines], each
  *   group grouped and read the same way, turned.
  * - Running headers, footers and page numbers are left out: in a document of [RUNNING_MIN_PAGES]
- *   pages or more, a line in the top or bottom tenth of its page whose text, its digits taken as one
- *   sign ("Page 3 of 12" is "Page # of #"), comes again at about the same place on half the pages or
- *   more, or on half the odd pages or half the even pages (books put other headers on each).
+ *   pages or more, a line in the top or bottom tenth of its page whose text, its numbers taken as one
+ *   sign ("Page 3 of 12" is "Page # of #", and "xiv" is "#"), comes again at about the same place on
+ *   half the pages or more, or on half the odd pages or half the even pages (books put other headers
+ *   on each); and a book's head that changes with the chapter, on [CHAPTER_HEAD_PAGES] pages of one
+ *   parity or more one after another and on none of the other between them (see chapterHeads).
  * - Pictures are left out that are smaller than [MIN_PICTURE] points on a side, that cover nearly
  *   the whole of a page with text (the scan under its text layer, a background), and that are shown
  *   at the same place on half the pages or more (a logo in a header), in a document of
@@ -134,9 +136,14 @@ object FlowBuilder {
     /** Two blocks side by side, each at least this share of the page wide, are two columns of text, not a table's row. */
     const val COLUMN_SHARE = 0.3f
 
+    /** A running head that changes with the chapter is on at least this many pages of one parity of the chapter. */
+    const val CHAPTER_HEAD_PAGES = 3
+
     private const val DEFAULT_SIZE = 11f
     private val DIGITS = Regex("\\d+")
     private val SPACES = Regex("\\s+")
+    private val WORD = Regex("[a-z]+")
+    private val ROMAN = Regex("m{0,4}(?:cm|cd|d?c{0,3})(?:xc|xl|l?x{0,3})(?:ix|iv|v?i{0,3})")
 
     /**
      * The [pages] chosen (in order, each once) as one document (see [FlowBuilder]), with the PDF's
@@ -247,16 +254,60 @@ object FlowBuilder {
             for (line in page.lines) {
                 val middle = (line.top + line.bottom) / 2
                 if (middle > RUNNING_SHARE * page.height && middle < (1 - RUNNING_SHARE) * page.height) continue
-                val key = line.text.trim().lowercase().replace(DIGITS, "#").replace(SPACES, " ")
+                val key = runningKey(line.text)
                 if (key.isEmpty()) continue
                 byText.getOrPut(key) { ArrayList() } += Seen(page.page, line, middle / page.height, line.left / page.width, line.right / page.width)
             }
         }
-        return repeated(byText.values, pages, { it.page }, { it.line }) { a, b ->
+        val samePlace = { a: Seen, b: Seen ->
             abs(a.y - b.y) <= SAME_PLACE_Y && (
                 abs(a.left - b.left) <= SAME_PLACE_X || abs(a.right - b.right) <= SAME_PLACE_X ||
                     abs((a.left + a.right) - (b.left + b.right)) / 2 <= SAME_PLACE_X
                 )
+        }
+        val found = repeated(byText.values, pages, { it.page }, { it.line }, samePlace).toMutableSet()
+        chapterHeads(byText.values, samePlace) { found += it.line }
+        return found
+    }
+
+    /**
+     * [text] as the key of a line that may run over the pages: in lower case, its spaces one, and its
+     * numbers one sign, "#": digits, and a word that is a Roman numeral, as a book's first pages are numbered.
+     */
+    private fun runningKey(text: String): String =
+        text.trim().lowercase().replace(DIGITS, "#").replace(WORD) { if (ROMAN.matches(it.value)) "#" else it.value }.replace(SPACES, " ")
+
+    /**
+     * Tells [found] of a book's running heads that change with its chapters (the chapter's title over
+     * its right-hand pages, the book's over the left): of [groups], each the showings of one text, the
+     * showings at one place ([samePlace]) on [CHAPTER_HEAD_PAGES] or more pages of one parity, one
+     * after another (one page of the run may lack it, as a full-page figure does), and on no page of
+     * the other parity between them. A table's header row, repeated at the top of each page a table runs
+     * over, is on every page, so it stays.
+     */
+    private fun chapterHeads(groups: Collection<List<Seen>>, samePlace: (Seen, Seen) -> Boolean, found: (Seen) -> Unit) {
+        for (seen in groups) {
+            if (seen.size < CHAPTER_HEAD_PAGES) continue
+            val taken = HashSet<Seen>()
+            for (anchor in seen) {
+                if (anchor in taken) continue
+                val near = seen.filter { samePlace(anchor, it) }
+                val parity = anchor.page % 2
+                val own = near.mapTo(java.util.TreeSet()) { it.page }.filter { it % 2 == parity }
+                // The run of pages around the anchor's, each at most two pages of its parity after the one before.
+                var first = own.indexOf(anchor.page)
+                var last = first
+                while (first > 0 && own[first] - own[first - 1] <= 4) first--
+                while (last < own.size - 1 && own[last + 1] - own[last] <= 4) last++
+                if (last - first + 1 < CHAPTER_HEAD_PAGES) continue
+                val from = own[first]
+                val to = own[last]
+                if (near.any { it.page % 2 != parity && it.page in from..to }) continue
+                for (s in near) if (s.page % 2 == parity && s.page in from..to) {
+                    taken += s
+                    found(s)
+                }
+            }
         }
     }
 
