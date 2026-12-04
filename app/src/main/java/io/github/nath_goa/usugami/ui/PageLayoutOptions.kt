@@ -29,6 +29,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
@@ -199,7 +200,9 @@ internal class PageLayoutChoices {
  */
 @Composable
 internal fun PageLayoutOptions(input: PdfInput, shown: PdfInput, vm: PdfToolsViewModel, action: ToolAction) {
-    val state = rememberSaveable(input.id, saver = PageLayoutChoices.Saver) { PageLayoutChoices() }
+    // Saved under the PDF, as Translate PDF's pages are: what rememberSaveable gives back isn't checked
+    // against its keys, so a PDF put in the place of another after Start over would take its choices.
+    val state = key(input.id) { rememberSaveable(saver = PageLayoutChoices.Saver) { PageLayoutChoices() } }
     // Every page's size as shown, exactly, from the PDF the previews are drawn from.
     val sizes by produceState<List<Pair<Float, Float>>?>(null, shown.path) { value = vm.shownPageSizes(shown) }
     // Once, here: the button follows the choices for as long as these options show. The sizes are

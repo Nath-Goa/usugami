@@ -14,6 +14,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -150,8 +151,10 @@ internal fun FromPdfOptions(input: PdfInput, shown: PdfInput, vm: PdfToolsViewMo
     // Text recognition reads the app's language unless another is picked, as in the Convert sheet.
     val appLanguage = AppLanguage.shownIn(LocalContext.current).ocr
     var language by rememberSaveable { mutableStateOf(appLanguage) }
-    var pages by rememberSaveable(input.id) { mutableStateOf("") }
-    var name by rememberSaveable(input.id) { mutableStateOf(vm.defaultName(PdfTool.PDF_TO_IMAGES_OR_TEXT, input)) }
+    // Saved under the PDF, as Translate PDF's pages are: what rememberSaveable gives back isn't checked
+    // against its keys, so a PDF put in the place of another after Start over took its pages and name.
+    var pages by key(input.id) { rememberSaveable { mutableStateOf("") } }
+    var name by key(input.id) { rememberSaveable { mutableStateOf(vm.defaultName(PdfTool.PDF_TO_IMAGES_OR_TEXT, input)) } }
 
     // The sections that come and go carry the gap above them, so each gap opens and closes with its section.
     Column {
