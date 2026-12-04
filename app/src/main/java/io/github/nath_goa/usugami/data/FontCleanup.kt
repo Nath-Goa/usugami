@@ -44,7 +44,8 @@ import kotlin.math.floor
  * [forget]'s everyFont, or where a page that goes can't be read, every code those that stay don't
  * show): their entries in /ToUnicode and in /Widths (a composite font's /W and /CIDToGIDMap), their
  * glyph names in /Encoding /Differences become /.notdef, and their glyphs go where a code leads to
- * its glyph beyond doubt (see [pruneProgram]); but a code that gives a space stays ([spaceCodes]).
+ * its glyph beyond doubt (see [pruneProgram]); but a code that gives a space stays ([spaceCodes]):
+ * code 32, where the map gives no space, keeps its width and glyph but not its letter in the map.
  * Ported from the web app's redact/fonts.js.
  *
  * A page that stays must look, and copy out, exactly as before. Whatever isn't fully understood here
@@ -233,7 +234,7 @@ internal object FontCleanup {
 
     /** What is found of a font: which codes give a space, and what PDFBox makes of it as it is. */
     internal class Facts {
-        var spaces: BitSet? = null
+        var spaces: Spaces? = null
         var seen: Seen? = null
         var seenKnown = false
     }
@@ -245,6 +246,13 @@ internal object FontCleanup {
      * which the names in its /Differences decide where nothing else does.
      */
     internal data class Seen(val space: Float, val average: Float, val standard: Boolean, val symbolic: Boolean)
+
+    /**
+     * The codes of a font that give a space ([codes], see [spaceCodes]). [unmapped]: code 32 is
+     * among them only for its width and its glyph, which PDFBox sizes the space by where the font's
+     * map gives none; the map gives code 32 another letter or none, and that entry may go like any.
+     */
+    internal class Spaces(val codes: BitSet, val unmapped: Boolean)
 
     /** Up to [most] values and [budget] bytes of them, the oldest going first to make room. */
     private class Kept<T>(private val most: Int = 64, private val budget: Long = 32L shl 20) {
@@ -356,16 +364,19 @@ internal object FontCleanup {
             val last = if (size == 1) 0xFF else 0xFFFF
             val gone = if (codes.all) BitSet().apply { set(0, last + 1) } else codes.set.clone() as BitSet
             gone.andNot(kept.set)
-            gone.andNot(spaces)
+            // The map forgets code 32's letter where 32 stays only for PDFBox's width of the space.
+            val unmapsSpace = spaces.unmapped && gone[32]
+            gone.andNot(spaces.codes)
             val dropped = Dropped(gone, last, codes.all)
-            if (gone.isEmpty) continue
+            val unmapping = if (unmapsSpace) Dropped((gone.clone() as BitSet).apply { set(32) }, last, codes.all) else dropped
+            if (gone.isEmpty && !unmapsSpace) continue
             if (!facts.seenKnown) {
                 facts.seen = seen(font)
                 facts.seenKnown = true
             }
             // A font PDFBox can't read stays whole: whether its space would stay as wide isn't known.
             val before = facts.seen ?: continue
-            forgetCodes(doc, font, before, kept.set, spaces, dropped, usersOnce, cache)
+            forgetCodes(doc, font, before, kept.set, spaces.codes, dropped, unmapping, usersOnce, cache)
         }
     }
 
@@ -377,9 +388,10 @@ internal object FontCleanup {
      * each name /Differences gives is the one of the encoding beneath, and otherwise draws each glyph
      * as wide as /Widths says; and a name of no Latin letter makes a font without flags symbolic to
      * it. So where that changes, the names are put back, and where the space isn't as wide as before,
-     * the widths; if it still isn't the same, the whole font is.
+     * the widths; if it still isn't the same, the whole font is. The map forgets the codes [unmapping]
+     * says to: those [dropped] says to, and code 32 where it stays only for its width ([Spaces.unmapped]).
      */
-    private fun forgetCodes(doc: PDDocument, font: COSDictionary, before: Seen, kept: BitSet, spaces: BitSet, dropped: Dropped, users: () -> Map<COSBase, Int>, cache: Cache) {
+    private fun forgetCodes(doc: PDDocument, font: COSDictionary, before: Seen, kept: BitSet, spaces: BitSet, dropped: Dropped, unmapping: Dropped, users: () -> Map<COSBase, Int>, cache: Cache) {
         val descendant = items(font.getDictionaryObject(COSName.DESCENDANT_FONTS)).singleOrNull() as? COSDictionary
         val descriptor = (descendant ?: font).getDictionaryObject(COSName.FONT_DESC) as? COSDictionary
         val asItWas = listOfNotNull(font, descendant, descriptor).filter { it !is COSStream }.map { it to COSDictionary(it) }
@@ -391,7 +403,7 @@ internal object FontCleanup {
         }
         try {
             if (font.getCOSName(COSName.SUBTYPE) == COSName.TYPE3) pruneCharProcs(doc, font, kept, spaces, dropped) else pruneProgram(doc, font, kept, spaces, dropped, users, cache)
-            pruneToUnicode(doc, font, dropped, cache)
+            pruneToUnicode(doc, font, unmapping, cache)
             val names = font.getItem(COSName.ENCODING)
             // The lists of widths as they were: the font's own, or its descendant's.
             val widths = ArrayList<Triple<COSDictionary, COSName, COSBase?>>()
@@ -869,11 +881,13 @@ internal object FontCleanup {
     /**
      * The codes of [font] that give a space. PDFBox copies out a space where a gap between letters is
      * wider than a part of the font's space, whose width it takes from the code the /ToUnicode map
-     * gives a space, and without one from code 32; another viewer may go by the /Differences.
+     * gives a space, and without one from code 32 (where it reads a map, from code 32's glyph in the
+     * font: [Spaces.unmapped]); another viewer may go by the /Differences.
      */
-    private fun spaceCodes(font: COSDictionary, size: Int, cache: Cache): BitSet {
+    private fun spaceCodes(font: COSDictionary, size: Int, cache: Cache): Spaces {
         val out = BitSet()
         val last = if (size == 1) 0xFF else 0xFFFF
+        var mapRead = false
         (font.getDictionaryObject(COSName.TO_UNICODE) as? COSStream)?.let { map ->
             try {
                 // Read as PDFBox reads it.
@@ -891,6 +905,7 @@ internal object FontCleanup {
                     if (cmap.toUnicode(code) == " ") out.set(code)
                     code = listed.nextSetBit(code + 1)
                 }
+                mapRead = true
             } catch (_: Exception) {
                 // A map PDFBox can't read: it goes by code 32.
             }
@@ -899,8 +914,10 @@ internal object FontCleanup {
             differencesOf((font.getDictionaryObject(COSName.ENCODING) as? COSDictionary)?.takeIf { it !is COSStream })
                 ?.forEach { (code, name) -> if (name.name == "space") out.set(code) }
         }
+        // Code 32 alone where nothing gives a space; with a map read, only for its width and glyph.
+        val unmapped = out.isEmpty && mapRead
         if (out.isEmpty) out.set(32)
-        return out
+        return Spaces(out, unmapped)
     }
 
     /**

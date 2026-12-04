@@ -669,6 +669,45 @@ class FontCleanupDeviceTest {
         assertSamePage(source, result, 1)
     }
 
+    /**
+     * A font whose map gives no space: PDFBox takes the width of the space from code 32 in the font,
+     * so that code keeps its width and glyph. Its letter in the map (f, as a font that numbers its
+     * letters as the text first uses them has it) goes all the same where only the page that goes
+     * showed it.
+     */
+    @Test fun aMapForgetsCode32sLetterWhereItGivesNoSpace() {
+        val source = File(dir, "map-code32.pdf")
+        PDDocument().use { doc ->
+            val descriptor = dict(
+                "Type" to COSName.FONT_DESC, "FontName" to name("Usugami-Serif"), "Flags" to COSInteger.get(32), "FontBBox" to array(-166, -225, 1000, 931),
+                "ItalicAngle" to COSInteger.ZERO, "Ascent" to COSInteger.get(718), "Descent" to COSInteger.get(-207), "CapHeight" to COSInteger.get(718), "StemV" to COSInteger.get(88),
+            )
+            val font = dict(
+                "Type" to COSName.FONT, "Subtype" to COSName.TRUE_TYPE, "BaseFont" to name("Usugami-Serif"), "Encoding" to COSName.WIN_ANSI_ENCODING,
+                "FirstChar" to COSInteger.get(32), "LastChar" to COSInteger.get(66), "Widths" to array(*Array(35) { if (it == 0) 278 else 556 }), "FontDescriptor" to descriptor,
+                "ToUnicode" to stream(doc, "/CIDInit /ProcSet findresource begin 12 dict begin begincmap /CMapName /U def 1 begincodespacerange <00> <FF> endcodespacerange 1 beginbfchar <20> <0066> endbfchar 2 beginbfrange <30> <39> <0030> <41> <42> <0041> endbfrange endcmap CMapName currentdict /CMap defineresource pop end end"),
+            )
+            val resources = dict("Font" to dict("F1" to font))
+            page(doc, resources, "BT /F1 20 Tf 72 700 Td ( AB) Tj ET")
+            page(doc, resources, "BT /F1 20 Tf 72 700 Td (01234) Tj 100 0 Td (56789) Tj ET")
+            doc.save(source)
+        }
+        val space = PDDocument.load(source).use { doc ->
+            val font = fontsOf(doc).single()
+            assertEquals("The map has f to begin with", "0123456789ABf", letters(font))
+            PDFontFactory.createFont(font).spaceWidth
+        }
+
+        val result = forget(source, "map-code32-forgotten.pdf", going = setOf(0))
+        PDDocument.load(result).use { doc ->
+            val font = fontsOf(doc).single()
+            assertEquals("The map has the digits page 2 shows, and no f", "0123456789", letters(font))
+            assertEquals("Code 32 keeps its width", 278, ((font.getDictionaryObject(COSName.WIDTHS) as COSArray).getObject(0) as COSNumber).intValue())
+            assertEquals("PDFBox takes the space as wide as before", space, PDFontFactory.createFont(font).spaceWidth)
+        }
+        assertSamePage(source, result, 1)
+    }
+
     @Test fun fontsThatAreNotFullyUnderstoodAreLeftWhole() {
         // A one-byte TrueType font with a named encoding (WinAnsi): which glyph a code leads to then
         // goes by the letters' names and the program's Unicode table, as each viewer reads them. Its

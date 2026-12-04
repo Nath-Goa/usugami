@@ -36,7 +36,9 @@ All notable changes to Usugami are listed here. The format is based on
   for a font without a space of its own, such as TeX's bitmap fonts, whose widths set how wide a
   copied-out space is), and, in the TrueType fonts where a letter leads to its glyph beyond doubt
   (as LibreOffice, ReportLab and most PDF libraries embed them) and in Type 3 fonts, their glyphs
-  are emptied; the space stays. A font only the removed pages showed text with is emptied. Every
+  are emptied; the space stays (in a font whose list gives no space, code 32 keeps the width and
+  glyph PDFBox sizes the space by, but its letter leaves the list where only the removed pages
+  showed it). A font only the removed pages showed text with is emptied. Every
   page that stays looks and copies out exactly as before; a font that isn't fully understood is left
   as it was, and so is every font when a page that stays can't be read with certainty. The fonts a
   form lists for its fields, and those the look of a field or of a free-text comment is drawn with,
