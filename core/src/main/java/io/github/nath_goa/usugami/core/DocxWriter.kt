@@ -209,14 +209,16 @@ private class DocxBuilder(
         out.append("<w:p><w:pPr>")
         if (level > 0) out.append("<w:pStyle w:val=\"Heading").append(level).append("\"/>")
         if (!inCell) pageBreak(out)
-        if (indent != null) out.append("<w:tabs><w:tab w:val=\"").append(if (p.rtl) "right" else "left").append("\" w:pos=\"").append(indent).append("\"/></w:tabs>")
+        // The marker's tab goes to the hanging indent. In a right-to-left paragraph Word's "left" (of a
+        // tab, an indent or w:jc) is its start, the right.
+        if (indent != null) out.append("<w:tabs><w:tab w:val=\"left\" w:pos=\"").append(indent).append("\"/></w:tabs>")
         if (p.rtl) out.append("<w:bidi/>")
         if (inCell) out.append("<w:spacing w:after=\"0\"/>")
         if (indent != null) out.append("<w:ind w:left=\"").append(indent).append("\" w:hanging=\"").append(indent).append("\"/>")
         when (p.align) {
             BlockAlign.START -> Unit
             BlockAlign.CENTER -> out.append("<w:jc w:val=\"center\"/>")
-            // In a right-to-left paragraph, Word's "right" is its end too.
+            // In a right-to-left paragraph, Word's "right" is its end, the left.
             BlockAlign.END -> out.append("<w:jc w:val=\"right\"/>")
         }
         if (font != null || size != null || p.rtl) {
