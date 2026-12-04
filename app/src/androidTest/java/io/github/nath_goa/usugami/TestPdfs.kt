@@ -512,3 +512,119 @@ fun cjkFont(encoding: String, ordering: String, supplement: Int, subtype: String
 
 /** Pages [indexes] (zero-based) of [input], not turned: a page list for PdfToolsEngine.reorganize. */
 fun pagesOf(input: PdfInput, vararg indexes: Int): List<PdfPageRef> = indexes.map { PdfPageRef(input.id, it) }
+
+/**
+ * What [flowPdf] writes, in reading order: the heading, the left column's paragraphs and list items,
+ * the right column's, the picture between its two paragraphs ("[picture]"), and the last paragraph,
+ * which runs on to the second page, and the second page's.
+ */
+val FLOW_READING = listOf(
+    "Field notes from the valley",
+    "The valley lies between two long ridges that run from the north to the south, and a slow river winds along its floor past farms, mills and a few small villages that have stood there for many hundreds of years.",
+    "The second paragraph tells of the weather in the spring, when the snow melts on the ridges and the river rises. Some words here are bold and some are italic.",
+    "Apples from the north orchard",
+    "Pears from the river garden",
+    "The right column begins with the story of the old mill, which ground the grain of the whole valley until the new road was built and the trucks came to take the harvest away to the town.",
+    "[picture]",
+    "After the mill closed its doors the miller kept bees in the yard and sold honey at the market every week, and then the rain came down over the hills for three days and the river ran over its banks.",
+    "The end of the notes.",
+)
+
+/**
+ * A PDF for PDF to EPUB and PDF to Word, its words those of [FLOW_READING]: an A4 page with a heading
+ * in Helvetica Bold across its top, two columns of Times below it (a word in bold and one in italic,
+ * a list of two items with bullets in the left column, a picture of 120 × 80 pixels in many colours
+ * shown 150 × 100 points big between the right column's paragraphs), and a second page whose first
+ * paragraph is the rest of the first page's last; titled "Field notes" by A. Walker, in British English.
+ */
+fun flowPdf(file: File): File = file.also {
+    val roman = PDType1Font.TIMES_ROMAN
+    val pixels = IntArray(120 * 80) { i -> val x = i % 120; val y = i / 120; 0xFF shl 24 or (x * 2 shl 16) or (y * 3 shl 8) or ((x + y) and 0xFF) }
+    // Opaque, so it is stored without a mask, in RGB, and read as it is stored.
+    val bitmap = Bitmap.createBitmap(pixels, 120, 80, Bitmap.Config.ARGB_8888).apply { setHasAlpha(false) }
+    PDDocument().use { doc ->
+        doc.documentInformation.title = "Field notes"
+        doc.documentInformation.author = "A. Walker"
+        doc.documentCatalog.language = "en_GB"
+        val first = PDPage(PDRectangle.A4).also(doc::addPage)
+        val second = PDPage(PDRectangle.A4).also(doc::addPage)
+        PDPageContentStream(doc, first).use { content ->
+            fun lines(lines: List<String>, x: Float, top: Float): Float {
+                var y = top
+                for (line in lines) {
+                    content.beginText()
+                    content.setFont(roman, 10f)
+                    content.newLineAtOffset(x, y)
+                    content.showText(line)
+                    content.endText()
+                    y -= 12f
+                }
+                return y
+            }
+            content.beginText()
+            content.setFont(PDType1Font.HELVETICA_BOLD, 20f)
+            content.newLineAtOffset(56f, 780f)
+            content.showText(FLOW_READING[0])
+            content.endText()
+            // The left column.
+            var y = lines(wrapped(FLOW_READING[1], roman, 10f, 229f), 56f, 740f) - 6f
+            val styled = "Some words here are bold and some are italic."
+            y = lines(wrapped(FLOW_READING[2].removeSuffix(styled).trim(), roman, 10f, 229f), 56f, y)
+            content.beginText()
+            content.newLineAtOffset(56f, y)
+            for ((text, font) in listOf("Some words here are " to roman, "bold" to PDType1Font.TIMES_BOLD, " and some are " to roman, "italic" to PDType1Font.TIMES_ITALIC, "." to roman)) {
+                content.setFont(font, 10f)
+                content.showText(text)
+            }
+            content.endText()
+            y -= 18f
+            for (item in FLOW_READING.subList(3, 5)) {
+                content.beginText()
+                content.setFont(roman, 10f)
+                content.newLineAtOffset(60f, y)
+                content.showText("•")
+                content.endText()
+                lines(listOf(item), 72f, y)
+                y -= 14f
+            }
+            // The right column, with the picture between its paragraphs.
+            val below = lines(wrapped(FLOW_READING[5], roman, 10f, 229f), 310f, 740f)
+            val pictureBottom = below - 96f
+            content.drawImage(LosslessFactory.createFromImage(doc, bitmap), 310f, pictureBottom, 150f, 100f)
+            // Its last paragraph stops at "and then the", and runs on to the second page.
+            lines(wrapped(FLOW_READING[7].substringBefore(" rain came down"), roman, 10f, 229f), 310f, pictureBottom - 14f)
+        }
+        PDPageContentStream(doc, second).use { content ->
+            var y = 780f
+            for (line in wrapped("rain came down" + FLOW_READING[7].substringAfter(" rain came down"), roman, 10f, 229f) + listOf("") + FLOW_READING[8]) {
+                if (line.isNotEmpty()) {
+                    content.beginText()
+                    content.setFont(roman, 10f)
+                    content.newLineAtOffset(56f, y)
+                    content.showText(line)
+                    content.endText()
+                }
+                y -= 12f
+            }
+        }
+        doc.save(file)
+    }
+    bitmap.recycle()
+}
+
+/** [text] cut into lines no wider than [width] points in [font] at [size], word by word. */
+private fun wrapped(text: String, font: PDType1Font, size: Float, width: Float): List<String> {
+    val lines = ArrayList<String>()
+    var line = ""
+    for (word in text.split(' ')) {
+        val longer = if (line.isEmpty()) word else "$line $word"
+        if (line.isNotEmpty() && font.getStringWidth(longer) / 1000f * size > width) {
+            lines += line
+            line = word
+        } else {
+            line = longer
+        }
+    }
+    if (line.isNotEmpty()) lines += line
+    return lines
+}
