@@ -120,8 +120,14 @@ object FlowBuilder {
     /** A table's next row starts at most this many font sizes below the one before it ends. */
     const val ROW_GAP_EM = 2f
 
-    /** A list's bullet or number stands at most this many font sizes before its item. */
+    /** A list's bullet or number stands at most this many font sizes before its item… */
     const val MARKER_GAP_EM = 6f
+
+    /** …and further than this many only where lines near it run across the space (see gutterBetween). */
+    const val MARKER_NEAR_EM = 1.5f
+
+    /** How far above and below a bullet, in font sizes, a line that runs across the space after it is looked for. */
+    const val GUTTER_ROWS = 6f
 
     /** Text set smaller than this share of a paragraph's size, between it and its rest, is a footnote. */
     const val FOOTNOTE_SIZE = 0.9f
@@ -357,7 +363,7 @@ object FlowBuilder {
             }
             val block = blocks[i]
             val next = blocks.getOrNull(i + 1)
-            if (next != null && marks(block, next)) {
+            if (next != null && marks(block, next) && !gutterBetween(block, next, lines)) {
                 units += Piece(para(next, page, turned, marker = block.text.trim()), block.lines + next.lines)
                 i += 2
                 continue
@@ -376,6 +382,26 @@ object FlowBuilder {
         if (!marker) return false
         val gap = if (next.rtl) block.left - next.right else next.left - block.right
         return gap >= -0.5f * next.size && gap <= MARKER_GAP_EM * next.size
+    }
+
+    /**
+     * Whether a column's gutter lies between [block] and [next], side by side in a row: wider than
+     * [MARKER_NEAR_EM] font sizes, and none of [lines] above or below them, within [GUTTER_ROWS] of
+     * their size, runs across it. So the number of an equation at the end of a column's line is no
+     * bullet of the line beside it in the next column; a list's bullet stands apart from its text only
+     * where the lines around the list run across.
+     */
+    private fun gutterBetween(block: SourceBlock, next: SourceBlock, lines: List<SourceLine>): Boolean {
+        val size = next.size
+        val from = if (next.rtl) next.right else block.right
+        val to = if (next.rtl) block.left else next.left
+        if (to - from <= MARKER_NEAR_EM * size) return false
+        val top = min(block.top, next.top) - GUTTER_ROWS * size
+        val bottom = max(block.bottom, next.bottom) + GUTTER_ROWS * size
+        return lines.none { line ->
+            line.bottom > top && line.top < bottom && line.left < from + 0.5f * size && line.right > to - 0.5f * size &&
+                line !in block.lines && line !in next.lines
+        }
     }
 
     /** The table starting at [blocks]' [start], with the index of the block after it; null when none starts there (see [FlowBuilder]). */
