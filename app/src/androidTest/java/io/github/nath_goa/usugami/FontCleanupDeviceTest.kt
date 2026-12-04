@@ -632,6 +632,43 @@ class FontCleanupDeviceTest {
         }
     }
 
+    /**
+     * pdf.js draws a code of a Type 1 font it has no program for, whose glyph has no name (code 128
+     * in the standard encoding) and no width, as wide as code 32 (else 1, i or I). Here code 32 is a
+     * letter (/Differences gives it A) only page 1 shows, and the map gives code 129 the space: code
+     * 32 keeps its width all the same, Z forgets its own, and PDFBox and Android draw page 2 as before.
+     */
+    @Test fun aType1FontKeepsTheWidthPdfjsTakesForItsSpace() {
+        val source = File(dir, "pdfjs-space.pdf")
+        PDDocument().use { doc ->
+            val descriptor = dict(
+                "Type" to COSName.FONT_DESC, "FontName" to name("Usugami-Sans"), "Flags" to COSInteger.get(32), "FontBBox" to array(-166, -225, 1000, 931),
+                "ItalicAngle" to COSInteger.ZERO, "Ascent" to COSInteger.get(718), "Descent" to COSInteger.get(-207), "CapHeight" to COSInteger.get(718), "StemV" to COSInteger.get(88),
+            )
+            val font = dict(
+                "Type" to COSName.FONT, "Subtype" to COSName.TYPE1, "BaseFont" to name("Usugami-Sans"), "FontDescriptor" to descriptor,
+                "Encoding" to dict("Type" to COSName.ENCODING, "Differences" to array(32, "A")),
+                "FirstChar" to COSInteger.get(32), "LastChar" to COSInteger.get(129), "Widths" to array(*Array(98) { if (it == 0) 667 else if (it == 96) 0 else if (it == 97) 278 else 500 }),
+                "ToUnicode" to stream(doc, "/CIDInit /ProcSet findresource begin 12 dict begin begincmap /CMapName /U def 1 begincodespacerange <00> <FF> endcodespacerange 1 beginbfchar <81> <0020> endbfchar endcmap CMapName currentdict /CMap defineresource pop end end"),
+            )
+            val resources = dict("Font" to dict("F1" to helvetica(), "FT" to font))
+            page(doc, resources, "BT /F1 12 Tf 72 760 Td (PAGE 1) Tj ET BT /FT 30 Tf 72 600 Td ( Z) Tj ET")
+            page(doc, resources, "BT /F1 12 Tf 72 760 Td (PAGE 2) Tj ET BT /FT 30 Tf 72 600 Td (Hello\\200World) Tj ET")
+            doc.save(source)
+        }
+        fun drawn(file: File, index: Int) = PDDocument.load(file).use { doc ->
+            PDFRenderer(doc).renderImage(index, 2f).let { IntArray(it.width * it.height).also { pixels -> it.getPixels(pixels, 0, it.width, 0, 0, it.width, it.height) } }
+        }
+
+        val result = forget(source, "pdfjs-space-forgotten.pdf", going = setOf(0))
+        PDDocument.load(result).use { doc ->
+            val widths = (fontsOf(doc).first { it.getCOSName(COSName.BASE_FONT)?.name == "Usugami-Sans" }.getDictionaryObject(COSName.WIDTHS) as COSArray)
+            assertEquals("Code 32 keeps its width, Z forgets its own", listOf(667, 0, 0, 278), listOf(32, 90, 128, 129).map { (widths.getObject(it - 32) as COSNumber).intValue() })
+        }
+        assertTrue("PDFBox draws page 2 as before", drawn(source, 1).contentEquals(drawn(result, 1)))
+        assertSamePage(source, result, 1)
+    }
+
     @Test fun fontsThatAreNotFullyUnderstoodAreLeftWhole() {
         // A one-byte TrueType font with a named encoding (WinAnsi): which glyph a code leads to then
         // goes by the letters' names and the program's Unicode table, as each viewer reads them. Its

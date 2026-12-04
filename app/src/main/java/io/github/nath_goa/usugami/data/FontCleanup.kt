@@ -52,7 +52,8 @@ import kotlin.math.floor
  * a name doesn't lead to, text shown where it isn't clear with which font, a font kind, an encoding
  * or a map this doesn't know. If a page that stays can't be read at all, no font is touched: it
  * might show any letter of any of them. So is what a viewer would read otherwise once cut: widths
- * that would all be one where they weren't ([fixedPitch]), and glyph names whose cut would make
+ * that would all be one where they weren't ([fixedPitch]), the width pdf.js takes for a Type 1
+ * font's space ([PDFJS_SPACE_CODES]), and glyph names whose cut would make
  * PDFBox take a font for another kind ([Seen]); and the fonts a viewer draws a field's text with
  * again (the form's, and those of the looks of a field or of a comment with /DA). A map the cut
  * would leave without any entry keeps one, a code that goes giving no letter ([pruneToUnicode]).
@@ -1011,19 +1012,32 @@ internal object FontCleanup {
     }
 
     /**
+     * The codes whose widths pdf.js (its Font._spaceWidth) goes through, in order, for the width of a
+     * Type 1 font's space: the first that isn't 0 gives it. It draws a code at that width where the
+     * font's program is missing or can't be read, the code's glyph has no name in the encoding (as
+     * code 128 in the standard encoding) and its own width is 0. PDFBox and Android don't use it.
+     */
+    private val PDFJS_SPACE_CODES = intArrayOf(0x20, 0x2212, 0x31, 0x69, 0x49)
+
+    /**
      * Sets the widths of the dropped codes to 0 (a new array: the old one may be another font's too).
      * Not where the widths left would make a font that wasn't one look fixed-pitch (see [fixedPitch]):
-     * a page that stays showing only digits, which have one width, in a font that isn't embedded.
+     * a page that stays showing only digits, which have one width, in a font that isn't embedded. In a
+     * Type 1 font, the width pdf.js takes for the space stays ([PDFJS_SPACE_CODES]), whichever pages
+     * showed its code: an embedded one too, as pdf.js takes a program it can't read for none.
      */
     private fun pruneWidths(font: COSDictionary, dropped: (Int) -> Boolean) {
         val first = integer(font.getDictionaryObject(COSName.FIRST_CHAR)) ?: return
         val widths = font.getDictionaryObject(COSName.WIDTHS) as? COSArray ?: return
         val values = (0 until widths.size()).map { widths.getObject(it) as? COSNumber ?: return }
-        if (values.indices.none { dropped(first + it) && values[it].floatValue() != 0f }) return
+        val type1 = font.getCOSName(COSName.SUBTYPE).let { it == COSName.TYPE1 || it == COSName.MM_TYPE1 }
+        val space = if (type1) PDFJS_SPACE_CODES.map { it - first }.firstOrNull { it in values.indices && values[it].floatValue() != 0f } ?: -1 else -1
+        val cut = { i: Int -> dropped(first + i) && i != space }
+        if (values.indices.none { cut(it) && values[it].floatValue() != 0f }) return
         val before = values.map { it.floatValue() }
         val missing = ((font.getDictionaryObject(COSName.FONT_DESC) as? COSDictionary)?.getDictionaryObject(COSName.MISSING_WIDTH) as? COSNumber)?.floatValue() ?: 0f
-        if (fixedPitch(before.filterIndexed { i, _ -> !dropped(first + i) }, missing) && !fixedPitch(before, missing)) return
-        font.setItem(COSName.WIDTHS, COSArray().apply { values.forEachIndexed { i, width -> add(if (dropped(first + i)) COSInteger.ZERO else width) } })
+        if (fixedPitch(before.filterIndexed { i, _ -> !cut(i) }, missing) && !fixedPitch(before, missing)) return
+        font.setItem(COSName.WIDTHS, COSArray().apply { values.forEachIndexed { i, width -> add(if (cut(i)) COSInteger.ZERO else width) } })
     }
 
     /**

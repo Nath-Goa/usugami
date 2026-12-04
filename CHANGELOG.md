@@ -42,10 +42,12 @@ All notable changes to Usugami are listed here. The format is based on
   form lists for its fields, and those the look of a field or of a free-text comment is drawn with,
   are kept whole (a viewer draws the field again with them as a value is typed in); so are a font's
   widths where those left would all be one (a viewer would then draw a font that isn't embedded with
-  all letters as wide), and the names of a font's letters where without them PDFBox would take it
-  for another kind of font. A list of letters none of which would be left keeps one code of the
-  removed letters, giving no letter (a viewer takes an empty list for none, and finds the letters
-  another way). Split PDF takes longer for it: about a third longer for 300 pages split into single
+  all letters as wide), the width Firefox's viewer (pdf.js) takes for a Type 1 font's space (it draws
+  a letter the font has no name for as wide, so the words of a page that stays would move), and the
+  names of a font's letters where without them PDFBox would take it for another kind of font. A
+  list of letters none of which would be left keeps one code of the removed letters, giving no
+  letter (a viewer takes an empty list for none, and finds the letters another way). Split PDF
+  takes longer for it: about a third longer for 300 pages split into single
   pages, and up to ten times as long where a PDF embeds a large font whole (such as a Chinese font
   of 20 MB), whose parts then keep only their own letters of it (156 KB a part instead of 11.7 MB).
 - **Redact PDF:**
