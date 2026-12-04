@@ -110,6 +110,12 @@ private class EpubBuilder(
         return right > left
     }
 
+    /**
+     * The outline's entries (those leading to a block), else the headings, in reading order: a
+     * table of contents an EPUB reader follows from start to end (a PDF's bookmarks may lead back).
+     * Each gets a title (its block's text, or its page's number, when its own is empty) and a level
+     * at most one deeper than the one before.
+     */
     private fun entries(): List<Entry> {
         val count = doc.blocks.size
         val raw: List<Triple<String?, Int, Int>> = doc.outline.filter { it.block in 0 until count }.map { Triple(it.title, it.level, it.block) }
@@ -118,6 +124,7 @@ private class EpubBuilder(
                     if (block is FlowParagraph && block.heading > 0) Triple(block.text, block.heading, index) else null
                 }
             }
+            .sortedBy { it.third }
         var previous = 0
         return raw.map { (title, level, block) ->
             val target = doc.blocks[block]
