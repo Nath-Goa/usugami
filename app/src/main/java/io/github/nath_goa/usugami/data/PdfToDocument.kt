@@ -326,9 +326,9 @@ internal suspend fun PdfToolsEngine.readFlowDocument(
             } else {
                 asPictures += noText
             }
-            // The pages to put in as pictures of themselves; their pictures taken for text recognition go.
+            // The pages to put in as pictures of themselves. The pictures taken from them for text recognition
+            // stay in the folder: a page with text may show the same image, from the same file (see DocumentPictures).
             val toDraw = (asPictures + failed).sorted()
-            for (index in toDraw) noTextPictures[index]?.forEach { File(media, it.file).delete() }
             val drawer = if (toDraw.isEmpty()) null else drawing.drawer()
             for ((done, index) in toDraw.withIndex()) {
                 check()
