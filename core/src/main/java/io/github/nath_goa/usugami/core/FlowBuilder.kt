@@ -351,32 +351,38 @@ object FlowBuilder {
                 TextBlocks.group(listOf(line), width, height).firstOrNull()?.let { Piece(para(it, page, turned), it.lines) }
             }
         }
-        val blocks = TextBlocks.group(lines, width, height)
+        val gutters = if (turned) emptyList() else TextBlocks.gutters(lines)
+        val blocks = TextBlocks.group(lines, width, height, gutters)
         val units = ArrayList<Piece>()
-        var i = 0
-        while (i < blocks.size) {
-            val table = if (turned) null else tableAt(blocks, i, page, width)
+        // The blocks gone into a unit; those of a row beyond a gutter from a table's come after it.
+        val used = BooleanArray(blocks.size)
+        for (i in blocks.indices) {
+            if (used[i]) continue
+            val table = if (turned) null else tableAt(blocks, i, page, width, gutters, used)
             if (table != null) {
-                units += table.first
-                i = table.second
+                units += table
                 continue
             }
+            used[i] = true
             val block = blocks[i]
-            val next = blocks.getOrNull(i + 1)
-            if (next != null && marks(block, next) && !gutterBetween(block, next, lines)) {
+            val after = (i + 1 until blocks.size).firstOrNull { !used[it] }
+            val next = after?.let { blocks[it] }
+            if (after != null && next != null && marks(block, next) && !gutterBetween(block, next, lines)) {
                 units += Piece(para(next, page, turned, marker = block.text.trim()), block.lines + next.lines)
-                i += 2
+                used[after] = true
                 continue
             }
             units += Piece(para(block, page, turned), block.lines)
-            i++
         }
         return units
     }
 
-    /** Whether [block], one line, is the bullet or number of the list item [next] beside it in its row, or a footnote's number set smaller. */
+    /**
+     * Whether [block], one line, is the bullet or number of the list item [next] beside it in its
+     * row, or a footnote's number set smaller; an item has words (a number beside a number is a table's).
+     */
     private fun marks(block: SourceBlock, next: SourceBlock): Boolean {
-        if (block.row != next.row || block.lines.size != 1) return false
+        if (block.row != next.row || block.lines.size != 1 || next.text.none(Char::isLetter)) return false
         val text = block.text.trim()
         val marker = TextBlocks.isMarkerOnly(text) || TextBlocks.isNoteMark(text) && block.size < TextBlocks.NOTE_SIZE * next.size
         if (!marker) return false
@@ -404,25 +410,55 @@ object FlowBuilder {
         }
     }
 
-    /** The table starting at [blocks]' [start], with the index of the block after it; null when none starts there (see [FlowBuilder]). */
-    private fun tableAt(blocks: List<SourceBlock>, start: Int, page: Int, width: Float): Pair<Piece, Int>? {
-        if (start > 0 && blocks[start - 1].row == blocks[start].row) return null
+    /**
+     * The table starting at [blocks]' [start], its blocks then [used]; null when none starts there
+     * (see [FlowBuilder]). Its rows are the blocks of a row on its side of the page's [gutters]: the
+     * lines of the column beside it are no cells of it.
+     */
+    private fun tableAt(blocks: List<SourceBlock>, start: Int, page: Int, width: Float, gutters: List<Gutter>, used: BooleanArray): Piece? {
+        if (start > 0 && blocks[start - 1].row == blocks[start].row && !TextBlocks.apart(gutters, blocks[start - 1].lines, blocks[start].lines)) return null
+        /** [from] until [to], blocks of one row, in the parts that gutters keep apart. */
+        fun parts(from: Int, to: Int): List<IntRange> {
+            val found = ArrayList<IntRange>()
+            var first = from
+            for (k in from + 1 until to) if (TextBlocks.apart(gutters, blocks[k - 1].lines, blocks[k].lines)) {
+                found += first until k
+                first = k
+            }
+            found += first until to
+            return found
+        }
         val rows = ArrayList<List<SourceBlock>>()
+        val taken = ArrayList<Int>()
+        var left = 0f
+        var right = 0f
         var j = start
         while (j < blocks.size) {
             var end = j + 1
             while (end < blocks.size && blocks[end].row == blocks[j].row) end++
-            val row = blocks.subList(j, end)
+            val part = if (rows.isEmpty()) {
+                parts(j, end).first()
+            } else {
+                parts(j, end).firstOrNull { range -> range.any { min(blocks[it].right, right) > max(blocks[it].left, left) } }
+            } ?: break
+            if (part.any { used[it] }) break
+            val row = part.map { blocks[it] }
             if (!isRow(row, width)) break
             val previous = rows.lastOrNull()
             if (previous != null && !(previous.size == row.size && follows(previous, row))) break
+            if (rows.isEmpty()) {
+                left = row.minOf { it.left }
+                right = row.maxOf { it.right }
+            }
             rows += row
+            taken += part
             j = end
         }
         if (rows.size < 2) return null
+        for (k in taken) used[k] = true
         val cells = rows.map { row -> row.map { para(it, page, turned = false) } }
         val rtl = rows.sumOf { row -> row.count { it.rtl } } * 2 > rows.sumOf { it.size }
-        return Piece(Table(cells, page, rtl), rows.flatMap { row -> row.flatMap { it.lines } }) to j
+        return Piece(Table(cells, page, rtl), rows.flatMap { row -> row.flatMap { it.lines } })
     }
 
     /** Whether [row], blocks starting side by side, can be a table's row: two or more, each of a few lines, apart from each other, not a list's item nor two columns of text. */

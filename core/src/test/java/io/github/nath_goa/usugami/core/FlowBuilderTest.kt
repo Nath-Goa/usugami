@@ -101,6 +101,18 @@ class FlowBuilderTest {
     }
 
     @Test
+    fun aTableBesideTheNextColumnKeepsThatColumnsLinesOutOfItsCells() {
+        // Two columns, 50-280 and 320-550: figures under the left one's words, the right one's words beside them.
+        val left = paragraph(List(4) { "the left column has lines of its own that fill it" } + "and ends.", 50f, 100f, width = 230f)
+        val cells = listOf(listOf("plain", "28.54", "10.02"), listOf("deep", "25.03", "7.76"), listOf("deeper", "24.52", "7.46"))
+        val table = cells.flatMapIndexed { row, texts -> texts.mapIndexed { column, text -> line(text, 60f + 80f * column, 165f + 13f * row) } }
+        val right = paragraph(List(8) { "the right column runs on beside the figures and" } + "ends here.", 320f, 100f, width = 230f)
+        val document = build(page(0, left + table + right)).document!!
+        assertEquals(listOf(left.joinToString(" ") { it.text }, "[table]", right.joinToString(" ") { it.text }), texts(document))
+        assertEquals(cells, (document.blocks[1] as FlowTable).rows.map { row -> row.map { cell -> cell.joinToString(" ") { it.text } } })
+    }
+
+    @Test
     fun aPictureGoesWhereItStandsInItsColumn() {
         val left = listOf("The left column starts here and its words run", "on down the page in lines that fill it.")
         val below = listOf("Below the picture the left column goes on with", "more of its own words until it ends.")

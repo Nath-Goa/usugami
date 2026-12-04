@@ -28,6 +28,13 @@ data class SourceLine(
     val family: FlowFamily = FlowFamily.SERIF,
 )
 
+/**
+ * A gap running down a page between two columns of its running text, from [from] to [to] across
+ * (points from the page's left edge): [before] are the lines of running text on its left, [after]
+ * those on its right (see [TextBlocks.gutters]). Compared by identity.
+ */
+internal class Gutter(val from: Float, val to: Float, val before: Set<SourceLine>, val after: Set<SourceLine>)
+
 /** How a block's lines line up, in the direction it is written: [START] is the left of left-to-right text and the right of right-to-left text. */
 enum class BlockAlign { START, CENTER, END }
 
@@ -159,6 +166,12 @@ object TextBlocks {
     /** A line at least this wide (in font sizes) is running text, whose line step tells the page's line spacing. */
     internal const val LONG_LINE_EM = 15f
 
+    /** A gutter between columns has at least this many lines of running text on each side… */
+    internal const val GUTTER_LINES = 3
+
+    /** …and is at least this many of their font sizes wide. */
+    internal const val MIN_GUTTER_EM = 0.5f
+
     /** A line ending this close (in font sizes) to the end its column's lines share, before it or past it, is full. */
     internal const val FULL_LINE_EM = 1.5f
 
@@ -259,11 +272,19 @@ object TextBlocks {
      * label over the next), else [BlockAlign.START]; a single line with leader dots (a contents
      * entry) is always [BlockAlign.START]. Never throws for any numbers, NaN among them.
      */
-    fun group(lines: List<SourceLine>, pageWidth: Float, pageHeight: Float): List<SourceBlock> {
+    fun group(lines: List<SourceLine>, pageWidth: Float, pageHeight: Float): List<SourceBlock> = group(lines, pageWidth, pageHeight, emptyList())
+
+    /**
+     * As [group], with the [gutters] between the page's columns of running text (see [TextBlocks.gutters]):
+     * a bullet, a number or a table's amount across one from a line belongs to another column, so
+     * it doesn't start a block of the line (the number of an equation at a column's end, a table's
+     * figure beside the next column's text).
+     */
+    internal fun group(lines: List<SourceLine>, pageWidth: Float, pageHeight: Float, gutters: List<Gutter>): List<SourceBlock> {
         val usable = lines.mapNotNull { usable(it, pageWidth, pageHeight) }
         if (usable.isEmpty()) return emptyList()
         val rows = rows(usable)
-        val tableRows = tableRows(rows)
+        val tableRows = tableRows(rows, gutters)
         val spacing = spacing(usable, tableRows)
         val columns = Columns(usable, spacing)
         val blocks = ArrayList<Block>()
@@ -271,7 +292,8 @@ object TextBlocks {
             var afterMarker = false
             var previous: Line? = null
             for (line in row) {
-                val target = if (afterMarker || line in tableRows || previous != null && notesBeside(previous, line) || MARKER.containsMatchIn(line.text)) {
+                val marked = afterMarker && !(previous != null && apart(gutters, listOf(previous.source), listOf(line.source)))
+                val target = if (marked || line in tableRows || previous != null && notesBeside(previous, line) || MARKER.containsMatchIn(line.text)) {
                     null
                 } else {
                     blocks.filter { it.open && continues(it, line, spacing, columns, pageWidth) }.minWithOrNull(
@@ -304,19 +326,82 @@ object TextBlocks {
      * percentage) after it in its row, as large as it. A table's next row lies further below than a
      * paragraph's next line, but a page of little running text would take that step for its spacing.
      */
-    private fun tableRows(rows: List<List<Line>>): Set<Line> {
+    private fun tableRows(rows: List<List<Line>>, gutters: List<Gutter>): Set<Line> {
         val found = HashSet<Line>()
         for (row in rows) {
             for (line in row) {
                 if (numbersOnly(line.text)) continue
                 val amountAfter = row.any { other ->
                     other !== line && numbersOnly(other.text) && sameSize(other.size, line.size) &&
-                        (if (line.rtl) other.right <= line.left else other.left >= line.right)
+                        (if (line.rtl) other.right <= line.left else other.left >= line.right) &&
+                        !apart(gutters, listOf(line.source), listOf(other.source))
                 }
                 if (amountAfter) found += line
             }
         }
         return found
+    }
+
+    /**
+     * The gaps between the columns of running text of a page's [lines]: where at least
+     * [GUTTER_LINES] lines of running text ([LONG_LINE_EM] font sizes wide or more) start within a
+     * font size of each other, and as many lie wholly before them (by [MIN_GUTTER_EM] of their size
+     * or more) beside them, the gap from the furthest of these to that start; and the same mirrored,
+     * for columns whose lines share their ends (right-to-left text). A table's columns, a list's
+     * bullets and lines around a picture make none: they aren't lines of running text side by side.
+     */
+    internal fun gutters(lines: List<SourceLine>): List<Gutter> {
+        class Box(val line: SourceLine, val left: Float, val right: Float, val top: Float, val bottom: Float, val size: Float)
+        val prose = lines.mapNotNull { line ->
+            if (!(line.left.isFinite() && line.right.isFinite() && line.top.isFinite() && line.bottom.isFinite() && line.size.isFinite() && line.size > 0f)) return@mapNotNull null
+            val left = min(line.left, line.right)
+            val right = max(line.left, line.right)
+            if (right - left < LONG_LINE_EM * line.size) null else Box(line, left, right, min(line.top, line.bottom), max(line.top, line.bottom), line.size)
+        }
+        if (prose.size < 2 * GUTTER_LINES) return emptyList()
+        fun identity(boxes: List<Box>): Set<SourceLine> = java.util.Collections.newSetFromMap(java.util.IdentityHashMap<SourceLine, Boolean>()).apply { boxes.forEach { add(it.line) } }
+        val found = ArrayList<Gutter>()
+        for (mirrored in booleanArrayOf(false, true)) {
+            fun start(box: Box): Float = if (mirrored) -box.right else box.left
+            fun end(box: Box): Float = if (mirrored) -box.left else box.right
+            val byStart = prose.sortedBy { start(it) }
+            var i = 0
+            while (i < byStart.size) {
+                val first = start(byStart[i])
+                val em = byStart[i].size
+                var next = i + 1
+                while (next < byStart.size && start(byStart[next]) - first <= em) next++
+                val column = byStart.subList(i, next)
+                i = next
+                if (column.size < GUTTER_LINES) continue
+                val top = column.minOf { it.top }
+                val bottom = column.maxOf { it.bottom }
+                val before = prose.filter { end(it) <= first - MIN_GUTTER_EM * it.size && it.bottom > top && it.top < bottom }
+                if (before.size < GUTTER_LINES) continue
+                val reach = before.maxOf { end(it) }
+                found += if (mirrored) Gutter(-first, -reach, identity(column), identity(before)) else Gutter(reach, first, identity(before), identity(column))
+            }
+        }
+        return found
+    }
+
+    /**
+     * Whether one of [gutters] lies between [a] and [b], lines (a block's) side by side in a row:
+     * one ends before it and the other starts after it (within half a font size), and one of them
+     * is a line of the running text beside it. Not a table's cell beside the next, nor a bullet beside its item.
+     */
+    internal fun apart(gutters: List<Gutter>, a: List<SourceLine>, b: List<SourceLine>): Boolean {
+        if (gutters.isEmpty() || a.isEmpty() || b.isEmpty()) return false
+        val size = (a + b).maxOf { if (it.size.isFinite() && it.size > 0f) it.size else 1f }
+        val slack = 0.5f * size
+        val aLeft = a.minOf { min(it.left, it.right) }
+        val aRight = a.maxOf { max(it.left, it.right) }
+        val bLeft = b.minOf { min(it.left, it.right) }
+        val bRight = b.maxOf { max(it.left, it.right) }
+        return gutters.any { gutter ->
+            aRight <= gutter.from + slack && bLeft >= gutter.to - slack && (a.any { it in gutter.before } || b.any { it in gutter.after }) ||
+                bRight <= gutter.from + slack && aLeft >= gutter.to - slack && (b.any { it in gutter.before } || a.any { it in gutter.after })
+        }
     }
 
     /** Whether [text] is a number alone: a digit, and no letter ("2", "85,00 €", "21 %", "£4.90"). */
