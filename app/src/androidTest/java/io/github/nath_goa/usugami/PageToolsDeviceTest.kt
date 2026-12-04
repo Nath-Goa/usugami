@@ -1683,6 +1683,45 @@ class PageToolsDeviceTest {
         }
     }
 
+    /**
+     * A push button of a page that stays writes its caption in a Type 3 font of its look's list,
+     * the list every page shares, whose glyph draws a picture the removed page drew too. A viewer
+     * draws the caption again with that font (as the button is pressed, or the form asks it to),
+     * which FontCleanup keeps whole for it: the glyph's picture was emptied all the same. It stays,
+     * and the removed page's photo still goes.
+     */
+    @Test fun aButtonsType3FontKeepsWhatItsGlyphsDraw() {
+        val file = made("button_type3.pdf")
+        PDDocument().use { doc ->
+            val shared = COSDictionary()
+            val list = COSObject(shared)
+            val type3 = dict(
+                "Type" to COSName.FONT, "Subtype" to COSName.TYPE3, "FontBBox" to numbers(0, 0, 100, 100), "FontMatrix" to numbers(0.01f, 0, 0, 0.01f, 0, 0),
+                "CharProcs" to dict("a" to stream(doc, "100 0 d0 q 100 0 0 100 0 0 cm /Kept Do Q")), "Encoding" to dict("Type" to COSName.ENCODING, "Differences" to array(COSInteger.get(97), name("a"))),
+                "FirstChar" to COSInteger.get(97), "LastChar" to COSInteger.get(97), "Widths" to numbers(100), "Resources" to list,
+            )
+            shared.setItem(COSName.FONT, dict("F1" to PDType1Font.HELVETICA.cosObject, "T3" to type3))
+            shared.setItem(COSName.XOBJECT, dict("Kept" to picture(doc, "KEPT IMAGE"), "Icon" to picture(doc, "ICON IMAGE"), "Gone" to picture(doc, "GONE PHOTO")))
+            val first = page(doc, "PAGE ONE", "", list)
+            val icon = form(doc, "q 50 0 0 50 0 0 cm /Icon Do Q", numbers(0, 0, 50, 50), "Resources" to list)
+            val button = widget(
+                first, 600, "FT" to COSName.BTN, "Ff" to COSInteger.get(65536), "T" to COSString("button"), "DA" to COSString("/T3 12 Tf 0 g"),
+                "MK" to dict("I" to icon, "CA" to COSString("a")), "AP" to dict("N" to icon),
+            )
+            first.cosObject.setItem(COSName.ANNOTS, array(button))
+            PDAcroForm(doc).also { doc.documentCatalog.acroForm = it }.cosObject.setItem(COSName.FIELDS, array(button))
+            page(doc, "PAGE TWO", "q 200 0 0 100 100 300 cm /Gone Do Q q 100 0 0 50 100 500 cm /Kept Do Q", list)
+            doc.save(file)
+        }
+        val source = import(file)
+        val result = engine.reorganize(source, emptyList(), pagesOf(source, 0), "button_type3").file
+        val everything = everythingIn(result)
+        assertFalse("Page 2 removed: its photo is still in the file", everything.contains("GONE PHOTO"))
+        assertTrue("The button's icon stays", everything.contains("ICON IMAGE"))
+        assertTrue("The picture the glyph of the button's font draws stays", everything.contains("KEPT IMAGE"))
+        assertTrue("Page 1 looks as it did", render(result, 0).sameAs(render(source.file, 0)))
+    }
+
     /** A picture written into the content itself (an inline image), ended by an EI that no Q follows. */
     private val inlineImage = "BI /W 1 /H 1 /BPC 8 /CS /G ID x EI"
 

@@ -314,20 +314,50 @@ internal object XObjectCleanup {
      * pattern cells, soft masks and Type 3 glyphs those draw, all of it read (see [namedBy]). Only
      * what is named of a list counts: a pattern, a soft mask, a font or a look whose resources are
      * the list the page shares with others names what it draws, as the page does, and the list's
-     * other pictures (those of pages that went) aren't counted for it. If the content can't be read
-     * with certainty, everything its resources list counts, and all its looks hold. [reading] is
-     * shared by the pages of one clean-up, whose [into] is the same for each.
+     * other pictures (those of pages that went) aren't counted for it. The fonts of the looks of a
+     * field, or of a comment that says how its text is set (/DA), count whole: a viewer draws such a
+     * look again with them (a value typed, a button pressed, /NeedAppearances), whatever it shows
+     * now, and FontCleanup keeps them whole for it. Of a Type 3 font there, that is what every glyph
+     * of it draws, all of them read: its resources may be the list every page shares, all of which
+     * would count otherwise. If the content can't be read with certainty, everything its resources
+     * list counts, and all its looks hold. [reading] is shared by the pages of one clean-up, whose
+     * [into] is the same for each.
      */
     private fun usedBy(page: PDPage, into: MutableSet<COSBase>, reading: KeptReading) {
-        readNames(page, reading)?.let { reader ->
-            // What a stream read for a page before draws is in [into] already: the reader won't read it again.
-            into += reader.drawn
-            reader.drawn.clear()
+        val reader = readNames(page, reading)
+        if (reader == null) {
+            collect(page.resources?.cosObject, into)
+            // Each look by itself: a state of a check box can be named /P, which isn't a link up there.
+            for (look in pageLooks(page)) collect(look, into)
             return
         }
-        collect(page.resources?.cosObject, into)
-        // Each look by itself: a state of a check box can be named /P, which isn't a link up there.
-        for (look in pageLooks(page)) collect(look, into)
+        val chain = listOfNotNull(page.resources?.cosObject)
+        // Once a glyph can't be read, the reader is no longer trusted for this page (see [KeptReading]).
+        var readable = true
+        for (item in page.cosObject.getCOSArray(COSName.ANNOTS) ?: COSArray()) {
+            val annotation = item.resolve() as? COSDictionary ?: continue
+            if (annotation.getCOSName(COSName.SUBTYPE) != COSName.WIDGET && !annotation.containsKey(COSName.DA)) continue
+            for (look in looksOf(annotation)) {
+                val own = look.getDictionaryObject(COSName.RESOURCES) as? COSDictionary
+                val fonts = own?.getDictionaryObject(COSName.FONT) as? COSDictionary ?: continue
+                for (name in fonts.keySet()) {
+                    val font = fonts.getDictionaryObject(name)
+                    if (readable && font is COSDictionary && font.getCOSName(COSName.SUBTYPE) == COSName.TYPE3) {
+                        try {
+                            reader.font(font, listOf(own) + chain.filter { it !== own }, 1)
+                            continue
+                        } catch (_: Exception) {
+                            readable = false
+                            reading.reader = null
+                        }
+                    }
+                    collect(font, into)
+                }
+            }
+        }
+        // What a stream read for a page before draws is in [into] already: the reader won't read it again.
+        into += reader.drawn
+        reader.drawn.clear()
     }
 
     /**
@@ -579,7 +609,7 @@ internal object XObjectCleanup {
         }
 
         /** The glyphs of a Type 3 font: drawn with the font's resources, or without any with the page's. */
-        private fun font(font: COSDictionary?, chain: List<COSDictionary>, depth: Int) {
+        fun font(font: COSDictionary?, chain: List<COSDictionary>, depth: Int) {
             if (font == null || font.getCOSName(COSName.SUBTYPE) != COSName.TYPE3) return
             val glyphs = font.getDictionaryObject(COSName.CHAR_PROCS) as? COSDictionary ?: return
             val own = font.getDictionaryObject(COSName.RESOURCES) as? COSDictionary

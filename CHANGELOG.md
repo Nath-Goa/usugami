@@ -101,7 +101,9 @@ All notable changes to Usugami are listed here. The format is based on
   - **A picture a page that stays still shows is kept** where it was emptied, when a removed page
     drew it too: one the page draws under the name `/P` or `/Parent`, or that a check box's state
     of that name shows; one shown through the glyph of a Type 3 font, the look of a comment, or a
-    form that takes it from the page's resources; and one the page draws after an inline image
+    form that takes it from the page's resources; one the glyph of a Type 3 font draws that a
+    field's look writes with (a viewer writes a button's caption or a value typed with it again);
+    and one the page draws after an inline image
     whose end PDFBox read past (it ends one only where Q, EMC or S follows, and took what came
     between for the image). The same holds in **Redact PDF**, for a picture a redacted page drew.
 - **Merge PDF:**
