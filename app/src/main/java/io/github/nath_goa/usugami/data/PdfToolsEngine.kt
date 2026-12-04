@@ -290,17 +290,11 @@ class PdfToolsEngine(private val context: Context) {
                 val readings = sourcePages.map { page -> lazy { XObjectCleanup.namedBy(page) } }
                 val pageLists = Collections.newSetFromMap(IdentityHashMap<COSDictionary, Boolean>())
                 sourcePages.mapNotNullTo(pageLists) { it.resources?.cosObject }
-                // Which pages meet each list of pictures, patterns or graphics states (see
-                // XObjectCleanup.meetings): every page read, once, for the first part that asks.
-                val meetings by lazy {
-                    XObjectCleanup.meetings(
-                        readings.map {
-                            check()
-                            it.value
-                        },
-                        pageLists,
-                    )
-                }
+                // Whether pages outside a part meet a list of pictures, patterns or graphics states
+                // its forms, patterns or soft masks hold (see XObjectCleanup.Sharing): what the pages
+                // can draw with is followed once, for the first part that asks, and a page outside
+                // is read only where that can't tell.
+                val sharing = XObjectCleanup.Sharing(sourcePages, readings, check)
                 // Where a part is written first, to be read again (see below); and what its fonts'
                 // bytes are found to hold, for the next parts, which hold the same fonts.
                 val first = File(outputDir, "part.tmp")
@@ -323,7 +317,7 @@ class PdfToolsEngine(private val context: Context) {
                             // the list whole.
                             page.resources?.cosObject?.let { resources ->
                                 val named = readings[pageIndex].value
-                                imported.resources = PDResources(if (named == null) resources else XObjectCleanup.namedOnly(resources, named[resources]))
+                                imported.resources = PDResources(if (named == null) resources else XObjectCleanup.namedOnly(resources, named.named[resources]))
                             }
                         }
                         // The layers, as the source has them (all of them, as Merge takes them): what
@@ -340,11 +334,9 @@ class PdfToolsEngine(private val context: Context) {
                         // of the pages can't be read: what it names of the list isn't known.
                         val read = pages.map { readings[it].value }
                         val inPart = BitSet().apply { pages.forEach(::set) }
-                        val sharedOutside = { entries: COSDictionary ->
-                            val outside = (meetings[entries]?.clone() as? BitSet)?.apply { andNot(inPart) }
-                            outside != null && !outside.isEmpty
+                        if (read.all { it != null }) {
+                            XObjectCleanup.narrowLists(dest, pageLists, read.map { it!! }, { entries, owners -> sharing.outside(entries, inPart, owners) }, cuts, check)
                         }
-                        if (read.all { it != null }) XObjectCleanup.narrowLists(dest, pageLists, read.map { it!! }, sharedOutside, cuts, check)
                         // What was cut from what the part shares with the source, a later part may need.
                         try {
                             dest.save(first)

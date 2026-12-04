@@ -1885,6 +1885,43 @@ class PageToolsDeviceTest {
     }
 
     /**
+     * Split: to find whether pages outside a part draw with a list of pictures a form of the part
+     * holds as its own, every page of the PDF was read, also where the form holds that list in
+     * itself or is all that holds it, so that no other can draw with it: the part of one page of a
+     * long PDF of figures took two to twelve times as long. Each page read lets the split stop
+     * there if it is cancelled, which counts them: the part's own page is the only one read now,
+     * and its figure keeps its list whole, the picture it doesn't draw too.
+     */
+    @Test fun aPartOfOnePageReadsNoOtherPage() {
+        val file = made("one_of_many.pdf")
+        PDDocument().use { doc ->
+            val shared = COSDictionary()
+            val pictures = COSDictionary()
+            shared.setItem(COSName.FONT, dict("F1" to PDType1Font.HELVETICA.cosObject))
+            shared.setItem(COSName.XOBJECT, pictures)
+            val list = COSObject(shared)
+            repeat(80) { index ->
+                pictures.setItem(name("Photo$index"), picture(doc, "PHOTO $index"))
+                // A form's own resources, in itself on even pages, by a reference on odd ones.
+                val own = dict("ExtGState" to dict("Half" to dict("ca" to COSFloat(0.5f))), "XObject" to dict("Im" to picture(doc, "FIGURE $index"), "Spare" to picture(doc, "SPARE $index")))
+                pictures.setItem(name("Figure$index"), form(doc, "q /Half gs 100 0 0 50 0 0 cm /Im Do Q", numbers(0, 0, 100, 50), "Resources" to if (index % 2 == 0) own else COSObject(own)))
+                page(doc, "PAGE ${index + 1}", "q 200 0 0 100 100 300 cm /Photo$index Do Q q 1 0 0 1 100 500 cm /Figure$index Do Q", list)
+            }
+            doc.save(file)
+        }
+        val source = import(file)
+        for (index in listOf(40, 41)) {
+            var checks = 0
+            val part = engine.split(source, listOf(listOf(index)), "one_of_many", false) { checks++ }.single().file
+            assertTrue("The part of page ${index + 1} was ready to stop $checks times, as if it read the other pages", checks < 20)
+            val everything = everythingIn(part)
+            assertTrue("The part of page ${index + 1} has its photo and all its figure holds", listOf("PHOTO", "FIGURE", "SPARE").all { everything.contains("$it $index") })
+            assertFalse("The part of page ${index + 1} has the next page's figure", everything.contains("FIGURE ${index + 1}"))
+            assertTrue("Page ${index + 1} looks in its part as it did", render(part, 0).sameAs(render(source.file, index)))
+        }
+    }
+
+    /**
      * Split: one dictionary can be a list's fonts, colour spaces and pictures at once, or one page's
      * fonts and another page's pictures. Cut down to a part's pictures wherever it was met, it took
      * from a page of the part its font and its colour space, with the other page's picture.

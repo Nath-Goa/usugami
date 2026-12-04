@@ -515,6 +515,9 @@ internal object XObjectCleanup {
         /** Every stream named (an image, a form, a pattern) and every one read (those, soft masks, glyphs, looks). */
         val drawn = identitySet<COSBase>()
 
+        /** Every stream and Type 3 font read with resources of its own (see [Names.owners]). */
+        val owners = identitySet<COSDictionary>()
+
         /** Each stream is read once with each chain of lists it is drawn with. */
         private val done = IdentityHashMap<COSStream, MutableSet<List<Int>>>()
         private val ids = IdentityHashMap<COSDictionary, Int>()
@@ -590,10 +593,12 @@ internal object XObjectCleanup {
             }
         }
 
-        /** Reads [stream]'s content, drawn with [own] resources (its own, if not given) before those of [chain]. */
-        fun show(stream: COSStream, chain: List<COSDictionary>, depth: Int, own: COSDictionary? = stream.getDictionaryObject(COSName.RESOURCES) as? COSDictionary) {
+        /** Reads [stream]'s content, drawn with the resources [owner] holds as its own (the stream, or a Type 3 font for its glyph) before those of [chain]. */
+        fun show(stream: COSStream, chain: List<COSDictionary>, depth: Int, owner: COSDictionary = stream) {
             if (depth > MAX_FORM_DEPTH) throw IOException("Forms nested too deeply")
             drawn += stream
+            val own = owner.getDictionaryObject(COSName.RESOURCES) as? COSDictionary
+            if (own != null) owners += owner
             val inner = if (own != null && chain.firstOrNull() !== own) listOf(own) + chain.filter { it !== own } else chain
             val key = inner.map { ids.getOrPut(it) { ids.size } }
             if (!done.getOrPut(stream) { HashSet() }.add(key)) return
@@ -612,8 +617,7 @@ internal object XObjectCleanup {
         fun font(font: COSDictionary?, chain: List<COSDictionary>, depth: Int) {
             if (font == null || font.getCOSName(COSName.SUBTYPE) != COSName.TYPE3) return
             val glyphs = font.getDictionaryObject(COSName.CHAR_PROCS) as? COSDictionary ?: return
-            val own = font.getDictionaryObject(COSName.RESOURCES) as? COSDictionary
-            for (glyph in glyphs.keySet()) (glyphs.getDictionaryObject(glyph) as? COSStream)?.let { show(it, chain, depth + 1, own) }
+            for (glyph in glyphs.keySet()) (glyphs.getDictionaryObject(glyph) as? COSStream)?.let { show(it, chain, depth + 1, font) }
         }
 
         /**
@@ -669,7 +673,14 @@ internal object XObjectCleanup {
      * list in it has no end, PDFBox read past an inline image's end (see [passedOver]), forms nest
      * too deeply, there is too much of it): nothing may then be left out of what it lists.
      */
-    fun namedBy(page: PDPage): Map<COSDictionary, Map<COSName, Set<COSName>>>? = readNames(page)?.named
+    fun namedBy(page: PDPage): Names? = readNames(page)?.let { Names(it.named, it.owners) }
+
+    /**
+     * What [namedBy] finds a page asks: by list of resources, the names asked of it, by kind
+     * ([named]); and the forms, pattern cells, soft masks' groups, looks and Type 3 fonts read with
+     * resources of their own ([owners]), through which alone a page meets a list other than its own.
+     */
+    class Names(val named: Map<COSDictionary, Map<COSName, Set<COSName>>>, val owners: Set<COSDictionary>)
 
     /**
      * [page]'s content and its annotations' looks, read (see [NamedResources]); null if not with
@@ -718,23 +729,112 @@ internal object XObjectCleanup {
     }
 
     /**
-     * For each list of pictures, of patterns or of graphics states that the content of a page
-     * is drawn with (other than one of [lists], the pages' lists of resources), the pages that
-     * meet it, by their index in [readings] (what [namedBy] gives for each page; null for a page
-     * that can't be read with certainty, which meets none): those of the lists of the pages, and
-     * of the forms, pattern cells, soft masks, glyphs and looks they draw. The forms of several
-     * pages can share one in their own resources.
+     * For the parts of a split of [pages]: whether pages outside a part meet a list of pictures,
+     * of patterns or of graphics states that a form, a pattern cell, a soft mask's group, a look or
+     * a Type 3 font of the part holds in its own resources (see [outside]). The forms of several
+     * pages can share one. What each page can draw with, from its list of resources and its
+     * annotations' looks, is followed once, for the first part that asks, without reading any
+     * content; a page is read (by [readings], once for all the parts) only where that can't tell.
      */
-    fun meetings(readings: List<Map<COSDictionary, Map<COSName, Set<COSName>>>?>, lists: Set<COSDictionary>): Map<COSDictionary, BitSet> {
-        val met = IdentityHashMap<COSDictionary, BitSet>()
-        for ((index, reading) in readings.withIndex()) {
-            for (resources in reading?.keys.orEmpty()) for (kind in NAMED_KINDS) {
-                val entries = resources.getDictionaryObject(kind) as? COSDictionary ?: continue
-                if (entries !in lists) met.getOrPut(entries) { BitSet() }.set(index)
+    class Sharing(private val pages: List<PDPage>, private val readings: List<Lazy<Names?>>, private val check: () -> Unit) {
+        /** Each list, form, pattern, graphics state, font and soft mask followed, by what holds it. */
+        private val parents = IdentityHashMap<COSDictionary, MutableList<COSDictionary>>()
+
+        /** Each list of pictures, of patterns or of graphics states, by the lists of resources that hold it as that kind. */
+        private val holders = IdentityHashMap<COSDictionary, MutableList<COSDictionary>>()
+
+        /** Each list of resources, by the streams and Type 3 fonts that hold it as their own. */
+        private val owners = IdentityHashMap<COSDictionary, MutableList<COSDictionary>>()
+
+        /** The pages (by index) drawn with each list of resources, and those with each look. */
+        private val roots = IdentityHashMap<COSDictionary, BitSet>()
+        private var followed = false
+
+        /**
+         * Whether a page outside [part] (indexes in [pages]) meets [entries] through a stream or a
+         * Type 3 font that holds a list holding [entries] as its own resources and that the part's
+         * pages don't read ([read]: what [Names.owners] gives for them). Through one they read, a
+         * page asks of [entries] what they ask, its own list being looked in first. A page that
+         * can't be read with certainty meets none.
+         */
+        fun outside(entries: COSDictionary, part: BitSet, read: Set<COSDictionary>): Boolean {
+            if (!followed) follow()
+            val others = identitySet<COSDictionary>()
+            for (holder in holders[entries].orEmpty()) for (owner in owners[holder].orEmpty()) if (owner !in read) others += owner
+            if (others.isEmpty()) return false
+            // The pages that can reach one of them, other than through what the part's pages read.
+            val reaching = BitSet()
+            val seen = identitySet<COSDictionary>()
+            val pending = ArrayDeque<COSDictionary>(others)
+            while (pending.isNotEmpty()) {
+                val item = pending.removeLast()
+                if (!seen.add(item) || item in read) continue
+                roots[item]?.let(reaching::or)
+                parents[item]?.let(pending::addAll)
+            }
+            reaching.andNot(part)
+            var index = reaching.nextSetBit(0)
+            while (index >= 0) {
+                check()
+                if (readings[index].value?.owners?.any { it in others } == true) return true
+                index = reaching.nextSetBit(index + 1)
+            }
+            return false
+        }
+
+        /** Follows what each page can draw with, as [NamedResources] reads it, noting what holds each list and stream. */
+        private fun follow() {
+            followed = true
+            // Each with whether it is a list of resources; else a form, a pattern, a graphics state, a font or a look.
+            val pending = ArrayDeque<Pair<COSDictionary, Boolean>>()
+            val seenLists = identitySet<COSDictionary>()
+            val seenItems = identitySet<COSDictionary>()
+            val seenKinds = identitySet<COSDictionary>()
+            var visited = 0
+            fun reach(from: COSDictionary, to: COSBase?, resources: Boolean = false) {
+                val item = to?.resolve() as? COSDictionary ?: return
+                parents.getOrPut(item) { ArrayList() } += from
+                pending += item to resources
+            }
+            for ((index, page) in pages.withIndex()) {
+                for (start in listOfNotNull<COSDictionary>(page.resources?.cosObject) + pageLooks(page)) {
+                    roots.getOrPut(start) { BitSet() }.set(index)
+                    pending += start to (start !is COSStream)
+                }
+                while (pending.isNotEmpty()) {
+                    val (item, resources) = pending.removeLast()
+                    if (!(if (resources) seenLists else seenItems).add(item)) continue
+                    if (++visited % 2000 == 0) check()
+                    if (resources) {
+                        for (kind in FOLLOWED_KINDS) {
+                            val list = item.getDictionaryObject(kind) as? COSDictionary ?: continue
+                            if (kind != COSName.FONT) holders.getOrPut(list) { ArrayList() } += item
+                            parents.getOrPut(list) { ArrayList() } += item
+                            if (seenKinds.add(list)) for (name in list.keySet()) reach(list, list.getDictionaryObject(name))
+                        }
+                        continue
+                    }
+                    // Resources of its own: a form's, a pattern cell's, a look's, a soft mask's group's, a Type 3 font's.
+                    val own = item.getDictionaryObject(COSName.RESOURCES) as? COSDictionary
+                    if (own != null && (item is COSStream || item.getCOSName(COSName.SUBTYPE) == COSName.TYPE3)) {
+                        owners.getOrPut(own) { ArrayList() } += item
+                        reach(item, own, resources = true)
+                    }
+                    if (item is COSStream) continue
+                    // A graphics state's soft mask and font, a shading pattern's graphics state.
+                    (item.getDictionaryObject(COSName.SMASK) as? COSDictionary)?.takeIf { it !is COSStream }?.let { mask ->
+                        parents.getOrPut(mask) { ArrayList() } += item
+                        reach(mask, mask.getDictionaryObject(COSName.G))
+                    }
+                    reach(item, (item.getDictionaryObject(COSName.FONT) as? COSArray)?.getObject(0))
+                    reach(item, item.getDictionaryObject(COSName.EXT_G_STATE))
+                }
             }
         }
-        return met
     }
+
+    /** The kinds of resources [Sharing] follows: those whose own resources a page's content can draw with. */
+    private val FOLLOWED_KINDS = NAMED_KINDS + COSName.FONT
 
     /**
      * For a part of a split, [doc], whose pages' [readings] (by [namedBy]) were all certain: a form,
@@ -743,27 +843,29 @@ internal object XObjectCleanup {
      * part. Each such reference leads instead to a copy of the list that keeps what the part's pages
      * name of it (see [namedOnly]), and no other picture, pattern or graphics state. So does a list
      * of pictures, of patterns or of graphics states that one of [lists] holds, or that the part's
-     * pages and pages outside the part meet ([sharedOutside], see [meetings]), wherever a list of
-     * resources holds it as that kind: pages' lists of their own can share it, and the forms,
-     * pattern cells and soft masks of several pages can name it in their own resources. A list only
-     * the part's own pages meet is theirs, and stays whole; so does one they never meet, such as
-     * the own list of a Type 3 font a field keeps that they don't write in. Nowhere else: the same
-     * dictionary can be a list's fonts or colour spaces too, or another page's, and those stay
-     * whole. Those objects are shared with the source: each change is noted in [changes], to be
-     * put back once [doc] is saved.
+     * pages and pages outside the part meet ([sharedOutside]: given the list and what the part's
+     * pages read with resources of their own, see [Sharing]), wherever a list of resources holds it
+     * as that kind: pages' lists of their own can share it, and the forms, pattern cells and soft
+     * masks of several pages can name it in their own resources. A list only the part's own pages
+     * meet is theirs, and stays whole. So, without asking, does one they name all of, and one a
+     * form or a font they read holds in itself, in resources it holds in itself: no other can
+     * reach it. So does one they never meet, such as the own list of a Type 3 font a field keeps
+     * that they don't write in. Nowhere else: the same dictionary can be a list's fonts or colour
+     * spaces too, or another page's, and those stay whole. Those objects are shared with the
+     * source: each change is noted in [changes], to be put back once [doc] is saved.
      */
     fun narrowLists(
         doc: PDDocument,
         lists: Set<COSDictionary>,
-        readings: List<Map<COSDictionary, Map<COSName, Set<COSName>>>>,
-        sharedOutside: (COSDictionary) -> Boolean,
+        readings: List<Names>,
+        sharedOutside: (entries: COSDictionary, read: Set<COSDictionary>) -> Boolean,
         changes: PageCleanup.Changes,
         check: () -> Unit,
     ) {
         val copies = IdentityHashMap<COSDictionary, COSDictionary>()
         fun copyOf(list: COSDictionary) = copies.getOrPut(list) {
             val named = HashMap<COSName, MutableSet<COSName>>()
-            for (reading in readings) reading[list]?.forEach { (kind, names) -> named.getOrPut(kind) { HashSet() } += names }
+            for (reading in readings) reading.named[list]?.forEach { (kind, names) -> named.getOrPut(kind) { HashSet() } += names }
             namedOnly(list, named)
         }
         // The lists of one kind [lists] hold, and the names the part's pages ask of each list of one
@@ -772,15 +874,32 @@ internal object XObjectCleanup {
         for (list in lists) for (kind in NAMED_KINDS) (list.getDictionaryObject(kind) as? COSDictionary)?.let { if (it !in lists) kindLists += it }
         val asked = IdentityHashMap<COSDictionary, MutableSet<COSName>>()
         for (reading in readings) {
-            for ((resources, kinds) in reading) for (kind in NAMED_KINDS) {
+            for ((resources, kinds) in reading.named) for (kind in NAMED_KINDS) {
                 val entries = resources.getDictionaryObject(kind) as? COSDictionary ?: continue
                 asked.getOrPut(entries) { HashSet() } += kinds[kind].orEmpty()
             }
         }
-        val shared = IdentityHashMap<COSDictionary, Boolean>()
-        // One the part's pages never read with (a font's they don't write in, a copy made for
-        // them) brings nothing of what they draw: as it is, it can't be told whose it is.
-        fun isShared(entries: COSDictionary) = shared.getOrPut(entries) { entries in kindLists || (entries in asked && sharedOutside(entries)) }
+        // What the part's pages read with resources of their own; and the lists those hold in
+        // themselves (not by a reference), in resources they hold in themselves: such a list is
+        // the form's or the font's alone, and a page drawing it asks of it what the part's pages ask.
+        val read = identitySet<COSDictionary>()
+        for (reading in readings) read += reading.owners
+        val alone = identitySet<COSDictionary>()
+        for (owner in read) {
+            val resources = owner.getItem(COSName.RESOURCES) as? COSDictionary ?: continue
+            for (kind in NAMED_KINDS) (resources.getItem(kind) as? COSDictionary)?.let(alone::add)
+        }
+        /** What the part keeps of [entries], a list of one kind: those the part's pages name; [entries] itself if that is all. */
+        fun cutDown(entries: COSDictionary) = copies.getOrPut(entries) { keeping(entries, asked[entries].orEmpty()) }
+        // The lists to cut, settled before anything is changed, so that pages outside the part are
+        // read as the source has them; only asked of one that holds what the part's pages don't
+        // name. Not one they never read with (a font's they don't write in, a copy made for them):
+        // as it is, it can't be told whose it is.
+        val shared = identitySet<COSDictionary>().apply { addAll(kindLists) }
+        for (entries in asked.keys) {
+            if (entries in shared || entries in lists || entries in alone || cutDown(entries) === entries) continue
+            if (sharedOutside(entries, read)) shared += entries
+        }
         // A list of resources whose pictures, patterns or graphics states are cut: its copy, by the list.
         val holders = IdentityHashMap<COSDictionary, COSDictionary>()
         /** What a reference to [value] leads to instead; null for a value left as it is. */
@@ -793,8 +912,8 @@ internal object XObjectCleanup {
             var copy: COSDictionary? = null
             for (kind in NAMED_KINDS) {
                 val entries = value.getDictionaryObject(kind) as? COSDictionary ?: continue
-                if (entries in lists || !isShared(entries)) continue
-                val kept = copies.getOrPut(entries) { keeping(entries, asked[entries].orEmpty()) }
+                if (entries in lists || entries !in shared) continue
+                val kept = cutDown(entries)
                 if (kept === entries) continue
                 if (copy == null) copy = COSDictionary(value)
                 copy.setItem(kind, kept)
