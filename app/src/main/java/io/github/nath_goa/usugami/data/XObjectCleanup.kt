@@ -294,9 +294,10 @@ internal object XObjectCleanup {
         // Most pages' resources don't reach any of [drawn], and their content needn't be read; a
         // look of an annotation can reach them through a list of its own, though.
         val reaches = IdentityHashMap<COSBase, Boolean>()
+        val reading = KeptReading()
         for (page in users) {
             check()
-            if (mayDraw(page, drawn, reaches) || pageLooks(page).any { look -> identitySet<COSBase>().also { collect(look, it) }.any { it in drawn } }) usedBy(page, used)
+            if (mayDraw(page, drawn, reaches) || pageLooks(page).any { look -> identitySet<COSBase>().also { collect(look, it) }.any { it in drawn } }) usedBy(page, used, reading)
         }
         collect(doc.documentCatalog.cosObject.getCOSDictionary(COSName.ACRO_FORM)?.getDictionaryObject(COSName.DR), used)
         // What an image drawn there needs to look as it does: its soft mask, its mask, its
@@ -314,16 +315,30 @@ internal object XObjectCleanup {
      * what is named of a list counts: a pattern, a soft mask, a font or a look whose resources are
      * the list the page shares with others names what it draws, as the page does, and the list's
      * other pictures (those of pages that went) aren't counted for it. If the content can't be read
-     * with certainty, everything its resources list counts, and all its looks hold.
+     * with certainty, everything its resources list counts, and all its looks hold. [reading] is
+     * shared by the pages of one clean-up, whose [into] is the same for each.
      */
-    private fun usedBy(page: PDPage, into: MutableSet<COSBase>) {
-        readNames(page)?.let { reader ->
+    private fun usedBy(page: PDPage, into: MutableSet<COSBase>, reading: KeptReading) {
+        readNames(page, reading)?.let { reader ->
+            // What a stream read for a page before draws is in [into] already: the reader won't read it again.
             into += reader.drawn
+            reader.drawn.clear()
             return
         }
         collect(page.resources?.cosObject, into)
         // Each look by itself: a state of a check box can be named /P, which isn't a link up there.
         for (look in pageLooks(page)) collect(look, into)
+    }
+
+    /**
+     * What the pages that stay of one [emptyUnused] are read with: one reader for all of them, so
+     * that a form, a pattern cell, a soft mask or a Type 3 glyph drawn with the same lists (pages
+     * often share one list, which those name as their own) is read once, not again for each page.
+     * After a page that can't be read to its end, the next starts with a new reader: what that page
+     * left half read mustn't count as read.
+     */
+    private class KeptReading {
+        var reader: NamedResources? = null
     }
 
     /** The looks of [page]'s annotations (see [looksOf]). */
@@ -478,6 +493,12 @@ internal object XObjectCleanup {
 
         private fun kindsOf(resources: COSDictionary) = named.getOrPut(resources) { HashMap() }
 
+        /** Starts on another page: the limits count what is read for each page by itself. */
+        fun startPage() {
+            streams = 0
+            decoded = 0L
+        }
+
         /** All of [input], decoded content; throws rather than fill memory once more than [MAX_NAMED_BYTES] has been read in all. */
         fun bytesOf(input: InputStream): ByteArray = input.use {
             val out = ByteArrayOutputStream()
@@ -620,9 +641,13 @@ internal object XObjectCleanup {
      */
     fun namedBy(page: PDPage): Map<COSDictionary, Map<COSName, Set<COSName>>>? = readNames(page)?.named
 
-    /** [page]'s content and its annotations' looks, read (see [NamedResources]); null if not with certainty (see [namedBy]). */
-    private fun readNames(page: PDPage): NamedResources? {
-        val reader = NamedResources()
+    /**
+     * [page]'s content and its annotations' looks, read (see [NamedResources]); null if not with
+     * certainty (see [namedBy]). With [reading], by the reader the pages before used.
+     */
+    private fun readNames(page: PDPage, reading: KeptReading? = null): NamedResources? {
+        val reader = if (reading == null) NamedResources() else reading.reader ?: NamedResources().also { reading.reader = it }
+        reader.startPage()
         val chain = listOfNotNull(page.resources?.cosObject)
         return try {
             reader.read(reader.bytesOf(page.contents), chain, 0)
@@ -630,6 +655,7 @@ internal object XObjectCleanup {
             for (look in pageLooks(page)) reader.show(look, chain, 1)
             reader
         } catch (_: Exception) {
+            reading?.reader = null
             null
         }
     }

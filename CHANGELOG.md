@@ -95,7 +95,9 @@ All notable changes to Usugami are listed here. The format is based on
     whose resources are the list every page shares, as LibreOffice writes them. Such a page
     counted every picture of that list as its own. It goes too when the page left out draws it
     after a small picture written into its content (an inline image) whose end PDFBox read past,
-    on the page or in a form. The same holds in **Redact PDF**.
+    on the page or in a form. The same holds in **Redact PDF**. What such patterns, soft masks and
+    fonts draw is read once for all the pages that stay, not again for each: a PDF of 2000 such
+    pages took two to three times as long to reorganize or redact.
   - **A picture a page that stays still shows is kept** where it was emptied, when a removed page
     drew it too: one the page draws under the name `/P` or `/Parent`, or that a check box's state
     of that name shows; one shown through the glyph of a Type 3 font, the look of a comment, or a

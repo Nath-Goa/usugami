@@ -15,6 +15,7 @@ import com.tom_roush.pdfbox.cos.COSArray
 import com.tom_roush.pdfbox.cos.COSBase
 import com.tom_roush.pdfbox.cos.COSDictionary
 import com.tom_roush.pdfbox.cos.COSFloat
+import com.tom_roush.pdfbox.cos.COSInputStream
 import com.tom_roush.pdfbox.cos.COSInteger
 import com.tom_roush.pdfbox.cos.COSName
 import com.tom_roush.pdfbox.cos.COSNull
@@ -48,6 +49,7 @@ import io.github.nath_goa.usugami.data.PdfInput
 import io.github.nath_goa.usugami.data.PdfPageRef
 import io.github.nath_goa.usugami.data.PdfToolsEngine
 import io.github.nath_goa.usugami.data.ToolJob
+import io.github.nath_goa.usugami.data.XObjectCleanup
 import io.github.nath_goa.usugami.ui.PdfTool
 import io.github.nath_goa.usugami.ui.PdfToolsViewModel
 import io.github.nath_goa.usugami.ui.SplitMode
@@ -64,6 +66,8 @@ import org.junit.Assert.fail
 import org.junit.Assume.assumeTrue
 import org.junit.Test
 import java.io.File
+import java.util.Collections
+import java.util.IdentityHashMap
 
 /** Reorganize PDF and Flatten PDF, checked by reading the result back and by rendering it. */
 class PageToolsDeviceTest {
@@ -1629,6 +1633,54 @@ class PageToolsDeviceTest {
         assertFalse("Page 2 removed: its photo is still in the file", everything.contains("GONE PHOTO"))
         assertTrue("The picture page 1 paints with stays", everything.contains("KEPT IMAGE"))
         assertTrue("Page 1 looks as it did", render(result, 0).sameAs(render(source.file, 0)))
+    }
+
+    /**
+     * Pages that share one list of resources (as LibreOffice writes them) whose Type 3 font, pattern
+     * and soft mask name that list as their own: what those draw was read again for each page that
+     * stays, so Reorganize and Redact of a long PDF took seconds (7 s for 2000 pages on an emulator).
+     * It is read once for all of them, and the removed page's photo still goes.
+     */
+    @Test fun whatThePagesThatStayShareIsReadOnceForAllOfThem() {
+        PDDocument().use { doc ->
+            var reads = 0
+            val shared = COSDictionary()
+            val list = COSObject(shared)
+            // A glyph that counts how often it is read.
+            val glyph = object : COSStream() {
+                override fun createInputStream(): COSInputStream = super.createInputStream().also { reads++ }
+            }.apply { createOutputStream().use { it.write("500 0 d0 0 0 300 600 re f".toByteArray()) } }
+            val type3 = dict(
+                "Type" to COSName.FONT, "Subtype" to COSName.TYPE3, "FontBBox" to numbers(0, 0, 1000, 1000), "FontMatrix" to numbers(0.001f, 0, 0, 0.001f, 0, 0),
+                "CharProcs" to dict("g" to glyph), "Encoding" to dict("Type" to COSName.ENCODING, "Differences" to array(COSInteger.get(33), name("g"))),
+                "FirstChar" to COSInteger.get(33), "LastChar" to COSInteger.get(33), "Widths" to numbers(500), "Resources" to list,
+            )
+            val cell = stream(
+                doc, "0 0 6 6 re f",
+                "Type" to COSName.PATTERN, "PatternType" to COSInteger.ONE, "PaintType" to COSInteger.ONE, "TilingType" to COSInteger.ONE,
+                "BBox" to numbers(0, 0, 12, 12), "XStep" to COSInteger.get(12), "YStep" to COSInteger.get(12), "Resources" to list,
+            )
+            val mask = dict(
+                "Type" to COSName.EXT_G_STATE,
+                "SMask" to dict(
+                    "Type" to COSName.MASK, "S" to COSName.LUMINOSITY,
+                    "G" to form(doc, "1 g 0 0 600 850 re f", numbers(0, 0, 600, 850), "Group" to dict("S" to COSName.TRANSPARENCY, "CS" to COSName.DEVICEGRAY), "Resources" to list),
+                ),
+            )
+            val photo = picture(doc, "GONE PHOTO")
+            shared.setItem(COSName.FONT, dict("F1" to PDType1Font.HELVETICA.cosObject, "T3" to type3))
+            shared.setItem(COSName.XOBJECT, dict("Gone" to photo))
+            shared.setItem(COSName.PATTERN, dict("P1" to cell))
+            shared.setItem(COSName.EXT_G_STATE, dict("GS1" to mask))
+            val first = page(doc, "PAGE ONE", "q 200 0 0 100 100 300 cm /Gone Do Q", list)
+            repeat(200) { page(doc, "PAGE ${it + 2}", "BT /T3 12 Tf 72 700 Td (!) Tj ET /Pattern cs /P1 scn 72 600 100 50 re f q /GS1 gs 0 g 72 500 100 50 re f Q", list) }
+            val drawn = Collections.newSetFromMap(IdentityHashMap<COSBase, Boolean>())
+            XObjectCleanup.drawnBy(first, drawn)
+            reads = 0
+            XObjectCleanup.emptyUnused(doc, drawn, doc.pages.drop(1)) {}
+            assertEquals("The glyph is read once for the 200 pages that stay", 1, reads)
+            assertEquals("Page 1's photo is emptied", 1, photo.getInt(COSName.WIDTH))
+        }
     }
 
     /** A picture written into the content itself (an inline image), ended by an EI that no Q follows. */
