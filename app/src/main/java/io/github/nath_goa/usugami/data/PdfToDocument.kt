@@ -162,6 +162,9 @@ private const val PAGE_DPI = 150f
 private const val PAGE_PIXELS = 4_000_000f
 private const val PAGE_SIDE = 4000f
 
+/** A page renderer draws this many pages or pictures at most before it is made again (see LazyDrawer). */
+private const val RENDERER_PAGES = 16
+
 /** The deepest bookmark read, and how many are read at most. */
 private const val BOOKMARK_DEPTH = 32
 private const val MAX_BOOKMARKS = 10_000
@@ -291,7 +294,9 @@ internal suspend fun PdfToolsEngine.readFlowDocument(
                             onProgress(ExportProgress(ExportProgress.Stage.READ_SCANS, done, noText.size))
                             val (width, height) = sizes.getValue(index)
                             val lines = try {
-                                val picture = drawForReading(drawer.renderer, index)
+                                // Null only when it couldn't be made again: the page fails as one that couldn't be drawn.
+                                val current = drawing.drawer() ?: throw IOException("The PDF renderer couldn't be made again")
+                                val picture = drawForReading(current.renderer, index)
                                 val toPointsX = width / picture.width
                                 val toPointsY = height / picture.height
                                 // The recognizer recycles the picture once it is done with it.
@@ -329,7 +334,8 @@ internal suspend fun PdfToolsEngine.readFlowDocument(
                 check()
                 onProgress(ExportProgress(ExportProgress.Stage.IMAGES, done, toDraw.size))
                 val (width, height) = sizes.getValue(index)
-                val drawn = if (drawer == null) null else drawWholePage(drawer, index, width, height, media)
+                val current = if (drawer == null) null else drawing.drawer()
+                val drawn = if (current == null) null else drawWholePage(current, index, width, height, media)
                 when {
                     drawn == null -> {
                         asPictures.remove(index)
@@ -365,21 +371,45 @@ internal suspend fun PdfToolsEngine.readFlowDocument(
 /**
  * The renderer of a PDF's view (see viewOf), made the first time it is asked for: null when it
  * couldn't be made (it is asked for no more then), or reads another number of pages than the PDF.
- * The storage running full while the view is made fails as it is.
+ * The storage running full while the view is made fails as it is. Asked for once for each page or
+ * picture it draws, it is made again after [RENDERER_PAGES] of them: Android's renderer keeps what it
+ * read of each page it drew, a scan's whole picture too, until it is closed, so a long scan's memory
+ * outside the Java heap grew by its file's size (163 MB for a 103 MB scan of 112 pages).
  */
 private class LazyDrawer(private val original: PdfInput, private val view: () -> PdfInput) {
     private var made: PageDrawer? = null
     private var tried = false
+
+    /** The view [made] draws, once it is made, and how many times [made] has been asked for. */
+    private var viewed: PdfInput? = null
+    private var asked = 0
 
     /** Whether the view draws the PDF's form fields and comments: it isn't the PDF itself. */
     var annotationsDrawn = false
         private set
 
     fun drawer(): PageDrawer? {
+        val open = made
+        val input = viewed
+        if (open != null && input != null && ++asked > RENDERER_PAGES) {
+            asked = 1
+            made = null
+            open.close()
+            made = try {
+                PageDrawer(input)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                if (e.isOutOfSpace()) throw e
+                null
+            }
+            return made
+        }
         if (tried) return made
         tried = true
         made = try {
             val input = view()
+            viewed = input
             val drawer = PageDrawer(input)
             if (drawer.renderer.pageCount != original.pageCount) {
                 drawer.close()
