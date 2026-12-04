@@ -244,10 +244,12 @@ internal class FlowPictures(private val folder: File) {
 }
 
 /**
- * The page a document is laid out on: the PDF's first page, [width] × [height] points, made smaller
- * by [scale] when a side is longer than [longest] (and at least [shortest] a side); an A4 page when
- * the PDF's size makes no sense. [margin] on each side is 2.54 cm, less on a small page; the text
- * area is what lies between the margins.
+ * The page a document is laid out on: the PDF's first page, [width] × [height] points, each side
+ * between [shortest] and [longest]; an A4 page when the PDF's size makes no sense. A page wider than
+ * [longest] is made narrower by [scale], and so are its text's and pictures' sizes, which were set
+ * for its width; a page only too long is cut shorter, as the text flows on to the next page anyway
+ * (a receipt's roll keeps its text's size). [margin] on each side is 2.54 cm, less on a small page;
+ * the text area is what lies between the margins.
  */
 internal class FlowPage(pageWidth: Float, pageHeight: Float, longest: Float = Float.MAX_VALUE, shortest: Float = 0f) {
     val scale: Float
@@ -258,9 +260,9 @@ internal class FlowPage(pageWidth: Float, pageHeight: Float, longest: Float = Fl
         val sane = pageWidth.isFinite() && pageHeight.isFinite() && pageWidth >= 1f && pageHeight >= 1f
         val w = if (sane) pageWidth else A4_WIDTH
         val h = if (sane) pageHeight else A4_HEIGHT
-        scale = min(1f, min(longest / w, longest / h))
-        width = max(w * scale, shortest)
-        height = max(h * scale, shortest)
+        scale = min(1f, longest / w)
+        width = (w * scale).coerceIn(shortest, longest)
+        height = (h * scale).coerceIn(shortest, longest)
     }
 
     val margin: Float = min(INCH, min(width, height) / 8f)

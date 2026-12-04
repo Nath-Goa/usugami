@@ -20,8 +20,8 @@ object DocxWriter {
      * the second. Nothing else in it changes from one run to the next: the same [doc], pictures and
      * [modified] give the same bytes.
      *
-     * Its pages are the PDF's first page's size (made smaller, text and all, when a side is longer
-     * than the 22 inches Word allows), with margins of 2.54 cm (less on a small page). Headings use
+     * Its pages are the PDF's first page's size (made narrower, text and all, when wider than the 22
+     * inches Word allows; cut shorter when longer), with margins of 2.54 cm (less on a small page). Headings use
      * Word's Heading 1-3 styles, a list item is its marker as written, a tab and its text under a
      * hanging indent, a table has equal columns and thin borders (one of more than the 63 columns
      * Word allows is written as its cells' paragraphs), and a picture is as large as it was on the
