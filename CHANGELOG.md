@@ -57,11 +57,11 @@ All notable changes to Usugami are listed here. The format is based on
     button on a page that stays that resets, sends or hides fields it lists, or a link that hides a
     comment, kept the field or comment it named in the PDF, value and all, where anyone who opens
     the file as text could read it. Now what goes is emptied where it is, also a field with no
-    name of its own, only a tooltip, a default value or choices. Such a list keeps its
-    entry, now empty, so a button that resets some fields doesn't come to reset all of them. A
-    field of a redacted page that the form's own list doesn't lead to (as in a PDF whose pages were
-    copied from another) goes too, and a comment that a page that stays lists as well stays as it
-    was.
+    name of its own, only a tooltip, an export name, a default or rich value, or choices. Such a
+    list keeps its entry, now empty, so a button that resets some fields doesn't come to reset all
+    of them. A field of a redacted page that the form's own list doesn't lead to (as in a PDF whose
+    pages were copied from another) goes too, and a comment that a page that stays lists as well
+    stays as it was.
   - **A page the PDF lists twice** (two pages on the screen, one page in the file) is blacked out
     wherever boxes were drawn on either of the two. Only the boxes of the last one were painted, so
     what was boxed on the other showed again, on both.
@@ -127,11 +127,13 @@ All notable changes to Usugami are listed here. The format is based on
     through a form that names it as its own; where each page has a list of its own that shares
     one list of pictures with the others, a form that names that list of pictures brought every
     page's pictures, and so did a list of pictures that the forms, patterns or soft masks of
-    several pages share in their own resources. A list only the part's own pages use stays whole.
+    several pages share in their own resources. Such a list stays whole where only the part's own
+    pages use it, where only forms, patterns or fonts they draw hold it, and where they don't draw
+    with it at all (such as the pictures of a Type 3 font that a field keeps but doesn't write in).
     A page whose content can't be read to its end keeps the whole list, so nothing it draws can go
     missing. A list of pictures that is also a page's list of fonts or of colour spaces (one list
-    can be both) is cut only as the pictures: the fonts and colour spaces stay whole, so the page
-    keeps its text and its colours.
+    can be both) is cut only as the pictures: the fonts and colour spaces stay whole, with all
+    else the list holds, so the page keeps its text and its colours.
   - **A picture a page draws after an inline image** whose end PDFBox read past is no longer left
     out of the page's part.
   - **What a hidden layer holds stays hidden.** A part had none of the PDF's layers, so what a
