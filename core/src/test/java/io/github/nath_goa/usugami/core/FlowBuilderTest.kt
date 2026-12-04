@@ -104,6 +104,16 @@ class FlowBuilderTest {
     }
 
     @Test
+    fun aLanguageTheTextIsNotWrittenInIsLeftOut() {
+        val arabic = listOf(line("يغطي هذا التقرير موسم الربيع في الحقول الشمالية", 50f, 50f, width = 400f))
+        fun language(lines: List<SourceLine>, declared: String) = FlowBuilder.build(listOf(page(0, lines)), null, null, declared, "Test", emptyList()).document!!.language
+        assertEquals(null, language(arabic, "en-US"))
+        assertEquals("ar", language(arabic, "ar"))
+        assertEquals("en-US", language(paragraph(river, 50f, 50f), "en-US"))
+        assertEquals(null, language(paragraph(river, 50f, 50f), "ja"))
+    }
+
+    @Test
     fun aParagraphCutByThePageEndIsJoinedWithItsRestAndAFootnoteFollowsIt() {
         // Its last line full, as a line the page's end cuts is.
         val first = page(0, listOf(line(river[0], 50f, 650f, width = 400f), line(river[1], 50f, 663f, width = 400f), line("A note at the foot of the page.", 50f, 760f, size = 8f)))

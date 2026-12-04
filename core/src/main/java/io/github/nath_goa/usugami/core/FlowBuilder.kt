@@ -1,5 +1,7 @@
 package io.github.nath_goa.usugami.core
 
+import java.lang.Character.UnicodeScript
+import java.util.Locale
 import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.min
@@ -88,6 +90,9 @@ class FlowBuilt(val document: FlowDocument?, val withoutRunning: Boolean)
  * - The outline is the PDF's bookmarks of the pages there are, each leading to the paragraph on its
  *   page that says its title (which becomes a heading if it wasn't), else to the page's first block;
  *   without such bookmarks, the headings. Levels are kept well nested (see [FlowOutlineEntry]).
+ * - The PDF's language is the document's only when its text can be in it (see writtenIn): a PDF
+ *   keeps the language of the template or settings it was made with, so Arabic or Chinese may say
+ *   it is English.
  */
 object FlowBuilder {
     /** A document with fewer pages than this has no running headers to leave out. */
@@ -179,7 +184,7 @@ object FlowBuilder {
         val document = FlowDocument(
             title = title?.trim()?.takeIf { it.isNotEmpty() },
             author = author?.trim()?.takeIf { it.isNotEmpty() },
-            language = language,
+            language = language?.takeIf { writtenIn(it, blocks) },
             name = name,
             pageWidth = first.width,
             pageHeight = first.height,
@@ -189,6 +194,73 @@ object FlowBuilder {
             outline = outline(blocks, bookmarks),
         )
         return FlowBuilt(document, running.isNotEmpty())
+    }
+
+    /**
+     * Languages and the scripts they are written in: a document's text in another script isn't in
+     * them. Only languages whose script is certain; a Latin one written in another (Malay in Jawi) is
+     * too rare to ask about.
+     */
+    private val SCRIPTS: Map<String, Set<UnicodeScript>> = buildMap {
+        val latin = setOf(UnicodeScript.LATIN)
+        for (code in "af ca cs cy da de en es et eu fi fil fr ga gl hr hu id is it lt lv ms mt nb nl nn no pl pt ro sk sl sq sv sw tl tr vi".split(' ')) put(code, latin)
+        for (code in "ar ckb fa ps sd ug ur".split(' ')) put(code, setOf(UnicodeScript.ARABIC))
+        for (code in "he iw yi".split(' ')) put(code, setOf(UnicodeScript.HEBREW))
+        for (code in "be bg mk ru uk".split(' ')) put(code, setOf(UnicodeScript.CYRILLIC))
+        put("sr", setOf(UnicodeScript.CYRILLIC, UnicodeScript.LATIN))
+        put("el", setOf(UnicodeScript.GREEK))
+        put("zh", setOf(UnicodeScript.HAN))
+        put("ja", setOf(UnicodeScript.HAN, UnicodeScript.HIRAGANA, UnicodeScript.KATAKANA))
+        put("ko", setOf(UnicodeScript.HANGUL, UnicodeScript.HAN))
+        for (code in "hi mr ne sa".split(' ')) put(code, setOf(UnicodeScript.DEVANAGARI))
+        put("bn", setOf(UnicodeScript.BENGALI))
+        put("gu", setOf(UnicodeScript.GUJARATI))
+        put("pa", setOf(UnicodeScript.GURMUKHI, UnicodeScript.ARABIC))
+        put("ta", setOf(UnicodeScript.TAMIL))
+        put("te", setOf(UnicodeScript.TELUGU))
+        put("kn", setOf(UnicodeScript.KANNADA))
+        put("ml", setOf(UnicodeScript.MALAYALAM))
+        put("si", setOf(UnicodeScript.SINHALA))
+        put("th", setOf(UnicodeScript.THAI))
+        put("lo", setOf(UnicodeScript.LAO))
+        put("km", setOf(UnicodeScript.KHMER))
+        put("my", setOf(UnicodeScript.MYANMAR))
+        put("ka", setOf(UnicodeScript.GEORGIAN))
+        put("hy", setOf(UnicodeScript.ARMENIAN))
+        put("am", setOf(UnicodeScript.ETHIOPIC))
+    }
+
+    /**
+     * Whether [blocks]' text can be in [language] (a BCP 47 tag): it has at least as many letters in
+     * the language's scripts (see [SCRIPTS]) as in any other one script. Else the document says no
+     * language rather than a wrong one, which readers would read it aloud and break its lines in, and
+     * Word check its spelling in. A language [SCRIPTS] doesn't know, a tag that names its script
+     * ("sr-Latn"), and text without letters keep it.
+     */
+    private fun writtenIn(language: String, blocks: List<FlowBlock>): Boolean {
+        val subtags = language.split('-')
+        val scripts = SCRIPTS[subtags.first().lowercase(Locale.ROOT)] ?: return true
+        if (subtags.drop(1).any { it.length == 4 && it.all(Char::isLetter) }) return true
+        val counts = HashMap<UnicodeScript, Int>()
+        fun count(text: String) {
+            var i = 0
+            while (i < text.length) {
+                val cp = text.codePointAt(i)
+                i += Character.charCount(cp)
+                if (Character.isLetter(cp)) counts.merge(UnicodeScript.of(cp), 1, Int::plus)
+            }
+        }
+        for (block in blocks) {
+            when (block) {
+                is FlowParagraph -> count(block.text)
+                is FlowTable -> for (row in block.rows) for (cell in row) for (paragraph in cell) count(paragraph.text)
+                is FlowPicture -> Unit
+            }
+        }
+        if (counts.isEmpty()) return true
+        val inIt = scripts.sumOf { counts[it] ?: 0 }
+        val other = counts.filterKeys { it !in scripts }.values.maxOrNull() ?: 0
+        return inIt >= other
     }
 
     // The document's pieces while it is being made.
