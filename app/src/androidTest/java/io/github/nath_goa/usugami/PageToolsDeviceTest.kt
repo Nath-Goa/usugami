@@ -1856,6 +1856,35 @@ class PageToolsDeviceTest {
     }
 
     /**
+     * Split: a text field's look holds, in fonts of its own, a Type 3 font it doesn't write in, and
+     * the page outside the part does write in it. The font stays whole for the field, but the list
+     * of pictures of its own resources was cut to what the part's pages draw of it, which is
+     * nothing: the picture its glyph draws went. A list the part's pages never read with stays whole.
+     */
+    @Test fun aFieldsType3FontKeepsWhatItsGlyphDrawsInAPart() {
+        val file = made("field_type3.pdf")
+        PDDocument().use { doc ->
+            val pictures = COSObject(dict("Pic" to picture(doc, "FIELD GLYPH IMAGE")))
+            val type3 = dict(
+                "Type" to COSName.FONT, "Subtype" to COSName.TYPE3, "FontBBox" to numbers(0, 0, 100, 100), "FontMatrix" to numbers(0.01f, 0, 0, 0.01f, 0, 0),
+                "CharProcs" to dict("a" to stream(doc, "100 0 d0 q 100 0 0 100 0 0 cm /Pic Do Q")), "Encoding" to dict("Type" to COSName.ENCODING, "Differences" to array(COSInteger.get(97), name("a"))),
+                "FirstChar" to COSInteger.get(97), "LastChar" to COSInteger.get(97), "Widths" to numbers(100), "Resources" to COSObject(dict("XObject" to pictures)),
+            )
+            val first = page(doc, "PAGE ONE")
+            page(doc, "PAGE TWO", "BT /T3 60 Tf 100 500 Td (a) Tj ET", dict("Font" to dict("F1" to PDType1Font.HELVETICA.cosObject, "T3" to type3)))
+            val look = form(doc, "/Tx BMC EMC", numbers(0, 0, 228, 20), "Resources" to dict("Font" to dict("T3" to type3)))
+            val field = widget(first, 600, "FT" to COSName.TX, "T" to COSString("glyphs"), "DA" to COSString("/T3 12 Tf 0 g"), "AP" to dict("N" to look))
+            first.cosObject.setItem(COSName.ANNOTS, array(field))
+            PDAcroForm(doc).also { doc.documentCatalog.acroForm = it }.cosObject.setItem(COSName.FIELDS, array(field))
+            doc.save(file)
+        }
+        val source = import(file)
+        val parts = engine.split(source, listOf(listOf(0), listOf(1)), "field_type3")
+        assertTrue("The part of page 1 keeps the picture the glyph of its field's font draws", everythingIn(parts[0].file).contains("FIELD GLYPH IMAGE"))
+        assertTrue("Page 1 looks in its part as it did", render(parts[0].file, 0).sameAs(render(source.file, 0)))
+    }
+
+    /**
      * Split: one dictionary can be a list's fonts, colour spaces and pictures at once, or one page's
      * fonts and another page's pictures. Cut down to a part's pictures wherever it was met, it took
      * from a page of the part its font and its colour space, with the other page's picture.

@@ -742,13 +742,15 @@ internal object XObjectCleanup {
      * resources the source's pages are drawn with) as its own, and would bring all of it into the
      * part. Each such reference leads instead to a copy of the list that keeps what the part's pages
      * name of it (see [namedOnly]), and no other picture, pattern or graphics state. So does a list
-     * of pictures, of patterns or of graphics states that one of [lists] holds, or that pages
-     * outside the part meet too ([sharedOutside], see [meetings]), wherever a list of resources
-     * holds it as that kind: pages' lists of their own can share it, and the forms, pattern cells
-     * and soft masks of several pages can name it in their own resources. A list only the part's
-     * own pages meet is theirs, and stays whole. Nowhere else: the same dictionary can be a list's
-     * fonts or colour spaces too, or another page's, and those stay whole. Those objects are shared
-     * with the source: each change is noted in [changes], to be put back once [doc] is saved.
+     * of pictures, of patterns or of graphics states that one of [lists] holds, or that the part's
+     * pages and pages outside the part meet ([sharedOutside], see [meetings]), wherever a list of
+     * resources holds it as that kind: pages' lists of their own can share it, and the forms,
+     * pattern cells and soft masks of several pages can name it in their own resources. A list only
+     * the part's own pages meet is theirs, and stays whole; so does one they never meet, such as
+     * the own list of a Type 3 font a field keeps that they don't write in. Nowhere else: the same
+     * dictionary can be a list's fonts or colour spaces too, or another page's, and those stay
+     * whole. Those objects are shared with the source: each change is noted in [changes], to be
+     * put back once [doc] is saved.
      */
     fun narrowLists(
         doc: PDDocument,
@@ -776,7 +778,9 @@ internal object XObjectCleanup {
             }
         }
         val shared = IdentityHashMap<COSDictionary, Boolean>()
-        fun isShared(entries: COSDictionary) = shared.getOrPut(entries) { entries in kindLists || sharedOutside(entries) }
+        // One the part's pages never read with (a font's they don't write in, a copy made for
+        // them) brings nothing of what they draw: as it is, it can't be told whose it is.
+        fun isShared(entries: COSDictionary) = shared.getOrPut(entries) { entries in kindLists || (entries in asked && sharedOutside(entries)) }
         // A list of resources whose pictures, patterns or graphics states are cut: its copy, by the list.
         val holders = IdentityHashMap<COSDictionary, COSDictionary>()
         /** What a reference to [value] leads to instead; null for a value left as it is. */
