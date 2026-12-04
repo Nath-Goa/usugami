@@ -29,8 +29,10 @@ import java.io.FileOutputStream
 import java.io.FilterOutputStream
 import java.io.IOException
 import java.io.OutputStream
+import java.nio.ByteBuffer
 import java.util.IdentityHashMap
 import java.util.Locale
+import java.util.zip.CRC32
 import kotlin.math.abs
 import kotlin.math.ceil
 import kotlin.math.hypot
@@ -77,7 +79,8 @@ internal class PageDrawer(view: PdfInput) : Closeable {
  * and one that needs no change is copied as it is (without its metadata); an image of any other kind
  * (a palette, CMYK, a mask, JPEG 2000, a fax) is drawn by [drawer]'s renderer, the part of the page it
  * covers, as it shows there. Each is written as a JPEG at quality [JPEG_QUALITY], or a PNG when it
- * has few colours (a drawing, a chart). The same image shown again, the same way, is written once.
+ * has few colours (a drawing, a chart). The same image shown again, the same way, is written once;
+ * one drawn, once for each page it is drawn on, unless it looks the same there (see [drawn]).
  * Stencil masks (a shape filled with a colour) aren't pictures. An image that can't be decoded nor
  * drawn, or runs out of memory, is left out and counted in [leftOut]; the storage running full fails
  * as it is.
@@ -92,6 +95,9 @@ internal class DocumentPictures(private val media: File, private val drawer: () 
 
     /** The file each image was written to, the way it was shown; null when it couldn't be. */
     private val written = HashMap<String, String?>()
+
+    /** The file of each image drawn, by its place and its pixels (see [drawn]). */
+    private val drawnAlike = HashMap<String, String>()
     private var made = 0
 
     /**
@@ -146,14 +152,19 @@ internal class DocumentPictures(private val media: File, private val drawer: () 
         val way = Way.of(shown.across, shown.up)
         val crop = way?.let { crop(shown) }
         val box = shown.box
-        // Decoded, it is the same picture wherever it is shown the same way; drawn, wherever it is at the same place.
-        val key = if (way != null && decodable(shown.image)) "$id ${way.ordinal} ${crop?.joinToString(",")}" else "$id at ${box.left.toInt()},${box.top.toInt()},${box.right.toInt()},${box.bottom.toInt()}"
+        // Decoded, it is the same picture wherever it is shown the same way. Drawn, it shows what its page shows
+        // there, the page's own text under a stamp too: only on its page, and in the file once wherever it looks the same.
+        val key = if (way != null && decodable(shown.image)) {
+            "$id ${way.ordinal} ${crop?.joinToString(",")}"
+        } else {
+            "$id p$index at ${box.left.toInt()},${box.top.toInt()},${box.right.toInt()},${box.bottom.toInt()}"
+        }
         val file = if (written.containsKey(key)) {
             written[key]
         } else {
             val name = "p%04d-%d".format(Locale.ROOT, index + 1, ++made)
             val taken = try {
-                (if (way != null && decodable(shown.image)) decoded(shown, way, crop, name) else null) ?: drawn(shown, index, frame, name)
+                (if (way != null && decodable(shown.image)) decoded(shown, way, crop, name) else null) ?: drawn(shown, id, index, frame, name)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -328,11 +339,13 @@ internal class DocumentPictures(private val media: File, private val drawer: () 
     }
 
     /**
-     * [shown], drawn by the renderer from page [index] (as shown, [frame]): the part of the page it
-     * covers, at its own resolution within [MIN_SCALE] and [MAX_SCALE] pixels to the point and the
-     * picture's limits, on white; null without a renderer.
+     * [shown], the image numbered [id], drawn by the renderer from page [index] (as shown, [frame]):
+     * the part of the page it covers, at its own resolution within [MIN_SCALE] and [MAX_SCALE] pixels
+     * to the point and the picture's limits, on white; null without a renderer. Drawn the same, pixel
+     * for pixel, at the same place on another page (a stamp over the same blank margin), it is the
+     * file written for that page.
      */
-    private fun drawn(shown: Shown, index: Int, frame: PageFrame, name: String): String? {
+    private fun drawn(shown: Shown, id: Int, index: Int, frame: PageFrame, name: String): String? {
         val drawer = drawer() ?: return null
         val box = shown.box
         val boxWidth = box.width()
@@ -351,10 +364,26 @@ internal class DocumentPictures(private val media: File, private val drawer: () 
                 PageRendering.renderPart(page, bitmap, frame.shownWidth, frame.shownHeight, scale, box.left * scale, box.top * scale)
             }
             bitmap.setHasAlpha(false)
-            return write(bitmap, name)
+            val same = "$id at ${box.left.toInt()},${box.top.toInt()},${box.right.toInt()},${box.bottom.toInt()} ${bitmap.width}x${bitmap.height} ${pixelSum(bitmap)}"
+            drawnAlike[same]?.let { return it }
+            return write(bitmap, name).also { drawnAlike[same] = it }
         } finally {
             bitmap.recycle()
         }
+    }
+
+    /** A checksum of [bitmap]'s pixels, row by row. */
+    private fun pixelSum(bitmap: Bitmap): Long {
+        val sum = CRC32()
+        val row = IntArray(bitmap.width)
+        val bytes = ByteBuffer.allocate(row.size * 4)
+        for (y in 0 until bitmap.height) {
+            bitmap.getPixels(row, 0, bitmap.width, 0, y, bitmap.width, 1)
+            bytes.clear()
+            bytes.asIntBuffer().put(row)
+            sum.update(bytes.array(), 0, row.size * 4)
+        }
+        return sum.value
     }
 
     /** [bitmap] without alpha: PDFBox-Android decodes gray as alpha alone, the gray value as its alpha; such a bitmap is drawn as the gray it stands for. */

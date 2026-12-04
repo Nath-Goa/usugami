@@ -1,5 +1,6 @@
 package io.github.nath_goa.usugami
 
+import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.net.Uri
 import androidx.test.platform.app.InstrumentationRegistry
@@ -11,6 +12,7 @@ import com.tom_roush.pdfbox.pdmodel.PDPageContentStream
 import com.tom_roush.pdfbox.pdmodel.common.PDRectangle
 import com.tom_roush.pdfbox.pdmodel.common.PDStream
 import com.tom_roush.pdfbox.pdmodel.font.PDType0Font
+import com.tom_roush.pdfbox.pdmodel.graphics.image.LosslessFactory
 import com.tom_roush.pdfbox.text.PDFTextStripper
 import io.github.nath_goa.usugami.core.FlowFamily
 import io.github.nath_goa.usugami.core.FlowOutlineEntry
@@ -36,6 +38,7 @@ import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeTrue
 import org.junit.Test
@@ -181,6 +184,25 @@ class DocumentReadingDeviceTest {
         assertEquals((0 until 40).toList(), reading.asPictures)
         assertTrue(reading.failed.isEmpty() && reading.pagesLeftOut.isEmpty())
         assertEquals((0 until 40).toList(), reading.document!!.blocks.map { (it as FlowPicture).page })
+    }
+
+    /** One stamp with a soft mask, drawn over each page's own words at the same place: each page has the picture of what it shows there. */
+    @Test fun aStampDrawnOverEachPagesOwnWordsIsAPictureOfItsOwnOnEachPage() {
+        val file = File(dir, "stamp.pdf")
+        PDDocument().use { doc ->
+            val stamp = Bitmap.createBitmap(IntArray(100 * 100) { 0x80FF0000.toInt() }, 100, 100, Bitmap.Config.ARGB_8888)
+            val image = LosslessFactory.createFromImage(doc, stamp)
+            stamp.recycle()
+            for (word in listOf("Apples", "Oranges")) {
+                val page = PDPage(PDRectangle.A4).also(doc::addPage)
+                writeText(doc, page, "$word in the basket")
+                PDPageContentStream(doc, page, PDPageContentStream.AppendMode.APPEND, true).use { it.drawImage(image, 60f, 650f, 200f, 100f) }
+            }
+            doc.save(file)
+        }
+        val pictures = read(import(file), listOf(0, 1)).document!!.blocks.filterIsInstance<FlowPicture>()
+        assertEquals(listOf(0, 1), pictures.map { it.page })
+        assertNotEquals(pictures[0].file, pictures[1].file)
     }
 
     /**
