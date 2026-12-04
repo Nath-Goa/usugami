@@ -560,17 +560,26 @@ object FlowBuilder {
         if (rows.size < 2) return null
         for (k in taken) used[k] = true
         val cells = rows.map { row -> row.map { para(it, page, turned = false) } }
-        val rtl = rows.sumOf { row -> row.count { it.rtl } } * 2 > rows.sumOf { it.size }
+        // Read from the right as its rows are (see isRow), however many of its cells are numbers.
+        val rtl = leftward(rows.first())
         return Piece(Table(cells, page, rtl), rows.flatMap { row -> row.flatMap { it.lines } })
     }
 
-    /** Whether [row], blocks starting side by side, can be a table's row: two or more, each of a few lines, apart from each other, not a list's item nor two columns of text. */
+    /**
+     * Whether [row], blocks starting side by side, can be a table's row: two or more, each of a few
+     * lines, apart from each other in the order they are read (from the right in a Hebrew or Arabic
+     * one, see [leftward]), not a list's item nor two columns of text.
+     */
     private fun isRow(row: List<SourceBlock>, width: Float): Boolean {
         if (row.size < 2) return false
         if (row.size == 2 && (marks(row[0], row[1]) || row.all { it.right - it.left >= COLUMN_SHARE * width })) return false
         if (row.any { it.lines.size > MAX_CELL_LINES }) return false
-        return row.zipWithNext().all { (a, b) -> if (b.rtl && a.rtl) b.right <= a.left + 0.5f * a.size else b.left >= a.right - 0.5f * a.size }
+        val leftward = leftward(row)
+        return row.zipWithNext().all { (a, b) -> if (leftward) b.right <= a.left + 0.5f * a.size else b.left >= a.right - 0.5f * a.size }
     }
+
+    /** Whether [row], blocks side by side in the order grouping reads them, is read from the right. */
+    private fun leftward(row: List<SourceBlock>): Boolean = row.size >= 2 && row.first().left > row.last().left
 
     /** Whether [row] follows [previous] as a table's next row: just below it, each cell under the one before it. */
     private fun follows(previous: List<SourceBlock>, row: List<SourceBlock>): Boolean {

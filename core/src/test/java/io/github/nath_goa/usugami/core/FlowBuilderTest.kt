@@ -142,6 +142,21 @@ class FlowBuilderTest {
     }
 
     @Test
+    fun anArabicTableWithAmountsKeepsItsHeaderRowAndItsColumns() {
+        // From the right: a name, then two amounts; the header row all words.
+        val cells = listOf(listOf("الحقل", "الأنواع", "النباتات"), listOf("الشمالي", "12", "1240"), listOf("الشرقي", "17", "2015"))
+        val table = cells.flatMapIndexed { row, texts ->
+            texts.mapIndexed { column, text ->
+                val right = 520f - 150f * column
+                SourceLine(text, right - text.length * 5f, 300f + 15f * row, right, 312f + 15f * row, 10f, rtl = text.any(Char::isLetter))
+            }
+        }
+        val found = build(page(0, table)).document!!.blocks.single() as FlowTable
+        assertEquals(cells, found.rows.map { row -> row.map { cell -> cell.joinToString(" ") { it.text } } })
+        assertTrue(found.rtl)
+    }
+
+    @Test
     fun aTableBesideTheNextColumnKeepsThatColumnsLinesOutOfItsCells() {
         // Two columns, 50-280 and 320-550: figures under the left one's words, the right one's words beside them.
         val left = paragraph(List(4) { "the left column has lines of its own that fill it" } + "and ends.", 50f, 100f, width = 230f)

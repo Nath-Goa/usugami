@@ -520,23 +520,33 @@ object TextBlocks {
         val sorted = lines.sortedWith(
             compareBy<Line>({ it.top }, { it.left }, { it.bottom }, { it.right }, { it.size }, { it.text }, { it.bold }, { it.rtl }),
         )
+        val letters = lines.sumOf { line -> line.text.count(Char::isLetter) }
+        val pageRtl = lines.sumOf { line -> if (line.rtl) line.text.count(Char::isLetter) else 0 } * 2 > letters
         val rows = ArrayList<List<Line>>()
         var row = ArrayList<Line>()
         for (line in sorted) {
             val first = row.firstOrNull()
             if (first != null && line.top - first.top > ROW_EM * max(first.size, line.size)) {
-                rows += across(row)
+                rows += across(row, pageRtl)
                 row = ArrayList()
             }
             row += line
         }
-        rows += across(row)
+        rows += across(row, pageRtl)
         return rows
     }
 
-    /** A row's lines in reading order: left to right, or right to left when most of them are right-to-left text. */
-    private fun across(row: List<Line>): List<Line> =
-        if (row.count { it.rtl } * 2 > row.size) row.sortedByDescending { it.right } else row.sortedBy { it.left }
+    /**
+     * A row's lines in reading order: left to right, or right to left when most of those with letters
+     * are right-to-left text. Numbers alone go either way, so a row of a Hebrew or Arabic table with
+     * amounts is read from the right as its header is; a row of numbers alone goes the way most of
+     * the page's letters do ([pageRtl]).
+     */
+    private fun across(row: List<Line>, pageRtl: Boolean): List<Line> {
+        val worded = row.filter { line -> line.text.any(Char::isLetter) }
+        val rtl = if (worded.isEmpty()) pageRtl else worded.count { it.rtl } * 2 > worded.size
+        return if (rtl) row.sortedByDescending { it.right } else row.sortedBy { it.left }
+    }
 
     /**
      * A line's column: its neighbours, the lines of its size starting where it starts (within
