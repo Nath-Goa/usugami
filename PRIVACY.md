@@ -52,8 +52,8 @@ public, so please don't include personal details. To report a security problem p
   which app installed it: a copy that Google Play installed asks for a rating on Google Play, and
   every other copy for a star on GitHub. Usugami uses the answer for that only and doesn't store
   it, and it stays on your phone. **Rate on Google Play** opens Usugami's page in the Play Store
-  app, and **Star on GitHub** opens its repository in your browser. Usugami sends nothing about
-  you along: Google's Privacy Policy (https://policies.google.com/privacy) or GitHub's
+  app, and **Star on GitHub** opens its repository in your browser or the GitHub app. Usugami sends
+  nothing about you along: Google's Privacy Policy (https://policies.google.com/privacy) or GitHub's
   (https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement)
   applies to what you do there. A star on GitHub is public, under your GitHub account, as a rating
   on Google Play is under your Google account (see "Data collection and sharing" below).
