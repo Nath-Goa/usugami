@@ -82,13 +82,19 @@ internal class PageDrawer(view: PdfInput) : Closeable {
  * has few colours (a drawing, a chart). The same image shown again, the same way, is written once;
  * one drawn, once for each page it is drawn on, unless it looks the same there (see [drawn]).
  * Stencil masks (a shape filled with a colour) aren't pictures. An image that can't be decoded nor
- * drawn, or runs out of memory, is left out and counted in [leftOut]; the storage running full fails
+ * drawn, or runs out of memory, is left out and counted (see [leftOutOn]); the storage running full fails
  * as it is.
  */
 internal class DocumentPictures(private val media: File, private val drawer: () -> PageDrawer?) {
-    /** How many pictures were left out because they couldn't be decoded nor drawn. */
-    var leftOut = 0
-        private set
+    /** The images that couldn't be decoded nor drawn, by their numbers (see [ids]), on each zero-based page they were to be taken from. */
+    private val failedOn = HashMap<Int, MutableSet<Int>>()
+
+    /**
+     * How many images were left out of [pages] (zero-based) because they couldn't be decoded nor
+     * drawn: each once, however many of them show it. Not those of a page that then went in as a
+     * picture of itself, which shows them.
+     */
+    fun leftOutOn(pages: Collection<Int>): Int = pages.flatMapTo(HashSet()) { failedOn[it].orEmpty() }.size
 
     /** A number for each image met, the same for each showing of it. */
     private val ids = IdentityHashMap<COSBase, Int>()
@@ -144,7 +150,7 @@ internal class DocumentPictures(private val media: File, private val drawer: () 
 
     /**
      * [shown], on page [index] (zero-based, as shown [frame]), as a picture in [media]; null when it
-     * couldn't be decoded nor drawn (counted in [leftOut]). [check] is called before the work.
+     * couldn't be decoded nor drawn (counted, see [leftOutOn]). [check] is called before the work.
      */
     fun take(shown: Shown, index: Int, frame: PageFrame, check: () -> Unit): PagePicture? {
         check()
@@ -174,9 +180,11 @@ internal class DocumentPictures(private val media: File, private val drawer: () 
                 null
             }
             written[key] = taken
-            if (taken == null) leftOut++
             taken
-        } ?: return null
+        } ?: run {
+            failedOn.getOrPut(index) { HashSet() } += id
+            return null
+        }
         return PagePicture(file, "i$id", box.left, box.top, box.right, box.bottom)
     }
 

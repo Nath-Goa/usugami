@@ -50,7 +50,8 @@ enum class DocumentKind(val type: OutputType) {
  * - [formsOrComments]: the pages with form fields or comments (see [withFormsOrComments]), whose
  *   text and looks are not in the file.
  * - [withoutRunning]: running headers, footers and page numbers were left out.
- * - [picturesLeftOut]: how many pictures were left out because they couldn't be decoded, or memory ran out.
+ * - [picturesLeftOut]: how many pictures were left out because they couldn't be decoded, or memory ran out
+ *   (not those of a page put in as a picture of itself, which shows them).
  */
 class DocumentOutcome(
     val file: PdfFile,
@@ -361,7 +362,8 @@ internal suspend fun PdfToolsEngine.readFlowDocument(
         val annotationsDrawn = drawing.annotationsDrawn
         val formsOrComments = annotated.filter { !(annotationsDrawn && (it in drawnWhole || it in read)) }.sorted()
         return FlowReading(
-            built.document, asPictures.sorted(), read, failed.sorted(), pagesLeftOut.sorted(), formsOrComments, built.withoutRunning, pictures.leftOut,
+            built.document, asPictures.sorted(), read, failed.sorted(), pagesLeftOut.sorted(), formsOrComments, built.withoutRunning,
+            pictures.leftOutOn(inputs.filterValues { it.wholePage == null }.keys),
         )
     } finally {
         drawing.close()
