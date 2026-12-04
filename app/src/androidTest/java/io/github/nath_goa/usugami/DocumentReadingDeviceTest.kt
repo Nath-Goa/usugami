@@ -25,6 +25,7 @@ import io.github.nath_goa.usugami.data.office.OfficeKind
 import io.github.nath_goa.usugami.data.pagesToDocument
 import io.github.nath_goa.usugami.data.readFlowDocument
 import java.io.File
+import java.util.Locale
 import java.util.zip.ZipFile
 import javax.xml.parsers.DocumentBuilderFactory
 import kotlinx.coroutines.runBlocking
@@ -61,6 +62,16 @@ class DocumentReadingDeviceTest {
     }
 
     private fun letters(text: String): String = text.filter { it.isLetterOrDigit() }
+
+    private fun <T> inLocale(locale: Locale, block: () -> T): T {
+        val before = Locale.getDefault()
+        Locale.setDefault(locale)
+        try {
+            return block()
+        } finally {
+            Locale.setDefault(before)
+        }
+    }
 
     @Test fun twoColumnsAHeadingBoldAndItalicAListAPictureAndASecondPage() {
         val input = import(flowPdf(File(dir, "notes.pdf")))
@@ -128,7 +139,8 @@ class DocumentReadingDeviceTest {
             doc.save(file)
         }
         val progress = ArrayList<ExportProgress>()
-        val reading = read(import(file), listOf(0, 1, 2), progress)
+        // In a language with digits of its own, the pictures' names keep plain ones.
+        val reading = inLocale(Locale("ar", "EG")) { read(import(file), listOf(0, 1, 2), progress) }
         assertEquals(listOf(1), reading.asPictures)
         assertTrue(reading.read.isEmpty() && reading.failed.isEmpty() && reading.pagesLeftOut.isEmpty())
         assertEquals(ExportProgress(ExportProgress.Stage.IMAGES, 0, 1), progress.last())
@@ -137,6 +149,7 @@ class DocumentReadingDeviceTest {
         assertEquals(2, blocks.size)
         assertEquals("A page with words on it.", (blocks[0] as FlowParagraph).text)
         val page = blocks[1] as FlowPicture
+        assertEquals("page0002.jpg", page.file)
         assertTrue(page.wholePage)
         assertEquals(1, page.page)
         assertEquals(PDRectangle.A4.width, page.width, 0.5f)

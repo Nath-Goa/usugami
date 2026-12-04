@@ -420,7 +420,7 @@ private fun drawWholePage(drawer: PageDrawer, index: Int, width: Float, height: 
             drawer.renderer.openPage(index).use { page -> PageRendering.render(page, bitmap, width, height) }
             bitmap.setHasAlpha(false)
             if (allWhite(bitmap)) return ""
-            val file = "page%04d.jpg".format(index + 1)
+            val file = "page%04d.jpg".format(Locale.ROOT, index + 1)
             writePicture(bitmap, File(media, file), png = false)
             return file
         } catch (e: CancellationException) {

@@ -30,6 +30,7 @@ import java.io.FilterOutputStream
 import java.io.IOException
 import java.io.OutputStream
 import java.util.IdentityHashMap
+import java.util.Locale
 import kotlin.math.abs
 import kotlin.math.ceil
 import kotlin.math.hypot
@@ -150,7 +151,7 @@ internal class DocumentPictures(private val media: File, private val drawer: () 
         val file = if (written.containsKey(key)) {
             written[key]
         } else {
-            val name = "p%04d-%d".format(index + 1, ++made)
+            val name = "p%04d-%d".format(Locale.ROOT, index + 1, ++made)
             val taken = try {
                 (if (way != null && decodable(shown.image)) decoded(shown, way, crop, name) else null) ?: drawn(shown, index, frame, name)
             } catch (e: CancellationException) {
