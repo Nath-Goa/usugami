@@ -10,6 +10,7 @@ import com.tom_roush.pdfbox.pdmodel.PDPage
 import com.tom_roush.pdfbox.pdmodel.PDPageContentStream
 import com.tom_roush.pdfbox.pdmodel.common.PDRectangle
 import com.tom_roush.pdfbox.pdmodel.common.PDStream
+import com.tom_roush.pdfbox.pdmodel.font.PDType0Font
 import com.tom_roush.pdfbox.text.PDFTextStripper
 import io.github.nath_goa.usugami.core.FlowFamily
 import io.github.nath_goa.usugami.core.FlowOutlineEntry
@@ -36,12 +37,13 @@ import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
+import org.junit.Assume.assumeTrue
 import org.junit.Test
 
 /**
  * PDF to EPUB and PDF to Word in the engine: a PDF's pages read into the document whose text flows
- * (tests 1-3), and the files made of it read back by the app's own EPUB to PDF and Word to PDF and
- * as XML (tests 4-5).
+ * (tests 1-4), and the files made of it read back by the app's own EPUB to PDF and Word to PDF and
+ * as XML (tests 5-6).
  */
 class DocumentReadingDeviceTest {
     private val context = InstrumentationRegistry.getInstrumentation().targetContext
@@ -184,6 +186,38 @@ class DocumentReadingDeviceTest {
         val document = read(import(file), listOf(0)).document ?: throw AssertionError("No document")
         val text = document.blocks.joinToString("") { (it as? FlowParagraph)?.text ?: "[not text]" }
         assertEquals(letters(columns.joinToString("")), letters(text))
+    }
+
+    /** A line of Hebrew drawn as Word draws it, a word at a time from the right, each word's letters from the left: its words come out in the order they are read. */
+    @Test fun aRightToLeftLineDrawnAWordAtATimeFromTheRightIsReadInOrder() {
+        val font = File("/system/fonts").listFiles().orEmpty().filter { "Hebrew" in it.name && it.name.endsWith(".ttf") }.minByOrNull { it.name }
+        assumeTrue("A Hebrew font on the phone", font != null)
+        val file = File(dir, "hebrew.pdf")
+        PDDocument().use { doc ->
+            val page = PDPage(PDRectangle.A4).also(doc::addPage)
+            val hebrew = PDType0Font.load(doc, font!!)
+            PDPageContentStream(doc, page).use { content ->
+                fun draw(text: String, left: Float) {
+                    content.beginText()
+                    content.setFont(hebrew, 20f)
+                    content.newLineAtOffset(left, 700f)
+                    content.showText(text)
+                    content.endText()
+                }
+                val space = hebrew.getStringWidth(" ") / 1000f * 20f
+                var right = 520f
+                for (word in listOf("את", "זה", "יפה")) {
+                    // The word's letters from its left, then the space on its left.
+                    val left = right - hebrew.getStringWidth(word) / 1000f * 20f
+                    draw(word.reversed(), left)
+                    draw(" ", left - space)
+                    right = left - space
+                }
+            }
+            doc.save(file)
+        }
+        val document = read(import(file), listOf(0)).document ?: throw AssertionError("No document")
+        assertEquals(listOf("את זה יפה"), document.blocks.map { (it as FlowParagraph).text })
     }
 
     // ---- The files, read back ----

@@ -449,7 +449,7 @@ internal class PageLineReader(
         }
         var gap = false
         var before = -1
-        for ((glyph, mirrored) in Redactor.readingOrder(piece.map { it?.glyph })) {
+        for ((glyph, mirrored) in Redactor.readingOrder(shownOrder(piece))) {
             if (glyph == null) {
                 gap = true
                 continue
@@ -501,6 +501,35 @@ internal class PageLineReader(
             shown.minOf { it.box.left }, shown.minOf { it.box.top }, shown.maxOf { it.box.right }, shown.maxOf { it.box.bottom },
             median(placed.map { it.size }), bold, rightToLeft(text), runs, family,
         )
+    }
+
+    /**
+     * With [flow]: [piece]'s glyphs left to right as they are shown, as [Redactor.readingOrder] takes
+     * a line. A line with right-to-left letters may be drawn otherwise: Word draws it a word at a
+     * time from the right, each word's glyphs from the left, and some PDFs a glyph at a time from the
+     * right. Each run of glyphs drawn left to right (cut where a glyph starts more than [BACK_EM] of
+     * its size before the one drawn before it) then goes where it stands across the page; read in
+     * the order drawn, the words came out last first. A line without right-to-left letters, or drawn
+     * left to right throughout, stays as it is drawn.
+     */
+    private fun shownOrder(piece: List<Placed?>): List<TextPosition?> {
+        val glyphs = piece.map { it?.glyph }
+        val rtl = piece.any { placed ->
+            placed != null && placed.glyph.unicode.orEmpty().any { c ->
+                Character.getDirectionality(c).let { it == Character.DIRECTIONALITY_RIGHT_TO_LEFT || it == Character.DIRECTIONALITY_RIGHT_TO_LEFT_ARABIC }
+            }
+        }
+        if (!rtl) return glyphs
+        val runs = ArrayList<MutableList<Placed?>>()
+        var last: Placed? = null
+        for (placed in piece) {
+            if (runs.isEmpty() || placed != null && last != null && placed.box.left < last.box.left - BACK_EM * placed.size) runs += ArrayList<Placed?>()
+            runs.last() += placed
+            if (placed != null) last = placed
+        }
+        if (runs.size == 1) return glyphs
+        // Stable: runs that start at one place keep the order they are drawn in.
+        return runs.sortedBy { run -> run.minOfOrNull { it?.box?.left ?: Float.MAX_VALUE } ?: Float.MAX_VALUE }.flatten().map { it?.glyph }
     }
 
     /**
@@ -819,6 +848,9 @@ internal class PageLineReader(
 
         /** …each at most this share of their size under the one before. */
         private const val STACKED_GAP_EM = 0.5f
+
+        /** A glyph drawn starting this share of its size or more before the one drawn before it starts a run of its own (see [shownOrder]). */
+        private const val BACK_EM = 0.1f
 
         /** Two pieces of one line further apart than this share of their size have a word's end between them. */
         private const val WORD_SPACE = 0.12f
