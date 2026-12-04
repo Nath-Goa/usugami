@@ -69,8 +69,14 @@ class FlowBuilt(val document: FlowDocument?, val withoutRunning: Boolean)
  *   pages or more, a line in the top or bottom tenth of its page whose text, its numbers taken as one
  *   sign ("Page 3 of 12" is "Page # of #", and "xiv" is "#"), comes again at about the same place on
  *   half the pages or more, or on half the odd pages or half the even pages (books put other headers
- *   on each); and a book's head that changes with the chapter, on [CHAPTER_HEAD_PAGES] pages of one
- *   parity or more one after another and on none of the other between them (see chapterHeads).
+ *   on each); a book's head that changes with the chapter, on [CHAPTER_HEAD_PAGES] pages of one
+ *   parity or more one after another and on none of the other between them (see chapterHeads); and
+ *   a head over every page of a chapter, the line nearest the page's edge, at the same place and of
+ *   the same size on two pages or more one after another (one page between may lack it, as a chapter's first does). A line
+ *   of numbers alone counts only where it is a page's number (nearest the page's edge and no more
+ *   than about twice the pages, or growing with the page: "12" on page 12, "xiv") or the same on
+ *   each page (a year): an amount in a table isn't. Never left out: a cell of a table's row (two
+ *   lines or more side by side, with a row of the table just above or below lined up with them).
  * - Pictures are left out that are smaller than [MIN_PICTURE] points on a side, that cover nearly
  *   the whole of a page with text (the scan under its text layer, a background), and that are shown
  *   at the same place on half the pages or more (a logo in a header), in a document of
@@ -141,8 +147,11 @@ object FlowBuilder {
     /** Two blocks side by side, each at least this share of the page wide, are two columns of text, not a table's row. */
     const val COLUMN_SHARE = 0.3f
 
-    /** A running head that changes with the chapter is on at least this many pages of one parity of the chapter. */
+    /** A running head that changes with the chapter is on at least this many pages of one parity of the chapter… */
     const val CHAPTER_HEAD_PAGES = 3
+
+    /** …or, nearest the page's edge, on this many pages one after another. */
+    const val RUN_HEAD_PAGES = 2
 
     private const val DEFAULT_SIZE = 11f
     private val DIGITS = Regex("\\d+")
@@ -315,7 +324,13 @@ object FlowBuilder {
 
     // Running headers and footers.
 
-    private class Seen(val page: Int, val line: SourceLine, val y: Float, val left: Float, val right: Float)
+    /**
+     * A line of a page in its top or bottom tenth that may run over the pages: its [page], its place
+     * there as shares of the page ([y] its middle, [left], [right]), whether it is the [outermost]
+     * line there (none lies between it and the page's edge), and its [number], when its text is
+     * numbers alone (see pageNumber).
+     */
+    private class Seen(val page: Int, val line: SourceLine, val y: Float, val left: Float, val right: Float, val outermost: Boolean, val number: Int?)
 
     /** The lines of [pages] that are running headers, footers or page numbers (see [FlowBuilder]). */
     private fun runningLines(pages: List<FlowPageInput>): Set<SourceLine> {
@@ -325,10 +340,14 @@ object FlowBuilder {
             if (page.wholePage != null || !(page.width > 0f && page.height > 0f)) continue
             for (line in page.lines) {
                 val middle = (line.top + line.bottom) / 2
-                if (middle > RUNNING_SHARE * page.height && middle < (1 - RUNNING_SHARE) * page.height) continue
+                val top = middle <= RUNNING_SHARE * page.height
+                if (!top && middle < (1 - RUNNING_SHARE) * page.height) continue
+                if (inTableRow(line, page.lines, page.width)) continue
                 val key = runningKey(line.text)
                 if (key.isEmpty()) continue
-                byText.getOrPut(key) { ArrayList() } += Seen(page.page, line, middle / page.height, line.left / page.width, line.right / page.width)
+                val outermost = page.lines.none { other -> if (top) other.bottom <= line.top else other.top >= line.bottom }
+                val number = if (key.none(Char::isLetter)) pageNumber(line.text) else null
+                byText.getOrPut(key) { ArrayList() } += Seen(page.page, line, middle / page.height, line.left / page.width, line.right / page.width, outermost, number)
             }
         }
         val samePlace = { a: Seen, b: Seen ->
@@ -337,9 +356,99 @@ object FlowBuilder {
                     abs((a.left + a.right) - (b.left + b.right)) / 2 <= SAME_PLACE_X
                 )
         }
-        val found = repeated(byText.values, pages, { it.page }, { it.line }, samePlace).toMutableSet()
-        chapterHeads(byText.values, samePlace) { found += it.line }
+        // Numbers alone: only those that are the pages' numbers, or the same on each page.
+        val numbered = 2 * (pages.maxOf { it.page } + 1) + 10
+        val groups = byText.map { (key, seen) ->
+            if (key.any(Char::isLetter)) {
+                seen
+            } else {
+                seen.filter { s ->
+                    s.outermost && s.number != null && s.number in 1..numbered || seen.any { t ->
+                        t !== s && t.page != s.page && samePlace(s, t) &&
+                            (t.line.text.trim() == s.line.text.trim() || s.number != null && t.number != null && t.number - s.number == t.page - s.page)
+                    }
+                }
+            }
+        }
+        val found = repeated(groups, pages, { it.page }, { it.line }, samePlace).toMutableSet()
+        chapterHeads(groups, samePlace) { found += it.line }
+        for ((key, seen) in byText) if (key.any(Char::isLetter)) runHeads(seen, samePlace) { found += it.line }
         return found
+    }
+
+    /**
+     * Whether [line] is a cell of a table's row on its page of [lines], [width] points wide: another
+     * line stands beside it in its row, and in the row just above or below (within [ROW_GAP_EM] + 2
+     * of its font sizes) two lines narrower than a column of text ([COLUMN_SHARE] of the page) line
+     * up with two of its row's, starting or ending where they do. A running head beside its page's
+     * number has a paragraph's lines below it, which reach across.
+     */
+    private fun inTableRow(line: SourceLine, lines: List<SourceLine>, width: Float): Boolean {
+        val size = line.size
+        if (!(size.isFinite() && size > 0f)) return false
+        val row = lines.filter { other -> other === line || abs(other.top - line.top) <= 0.5f * max(size, other.size) && (other.left >= line.right || other.right <= line.left) }
+        if (row.size < 2) return false
+        val rowTop = row.minOf { it.top }
+        val rowBottom = row.maxOf { it.bottom }
+        val reach = (ROW_GAP_EM + 2) * size
+        for (below in booleanArrayOf(true, false)) {
+            val near = lines.filter { other ->
+                other !in row && if (below) other.top >= rowBottom - 0.5f * size && other.top <= rowBottom + reach else other.bottom <= rowTop + 0.5f * size && other.bottom >= rowTop - reach
+            }
+            val nearest = (if (below) near.minByOrNull { it.top } else near.maxByOrNull { it.bottom }) ?: continue
+            val next = near.filter { abs(it.top - nearest.top) <= 0.5f * size && it.right - it.left < COLUMN_SHARE * width }
+            val linedUp = row.count { cell -> next.any { abs(it.left - cell.left) <= 1.5f * size || abs(it.right - cell.right) <= 1.5f * size } }
+            if (linedUp >= 2) return true
+        }
+        return false
+    }
+
+    /** The number [text], numbers alone, starts with: its first digits ("12", "- 12 -", "12 / 40") or Roman numeral ("xiv"); null for none. */
+    private fun pageNumber(text: String): Int? {
+        val digits = DIGITS.find(text)
+        val word = WORD.find(text.lowercase())?.takeIf { ROMAN.matches(it.value) }
+        return when {
+            digits != null && (word == null || digits.range.first < word.range.first) -> digits.value.takeLast(9).toIntOrNull()
+            word != null -> romanValue(word.value)
+            else -> null
+        }
+    }
+
+    /** The value of [roman], a Roman numeral in small letters. */
+    private fun romanValue(roman: String): Int {
+        val values = mapOf('i' to 1, 'v' to 5, 'x' to 10, 'l' to 50, 'c' to 100, 'd' to 500, 'm' to 1000)
+        var total = 0
+        for ((i, c) in roman.withIndex()) {
+            val value = values.getValue(c)
+            val next = roman.getOrNull(i + 1)?.let { values.getValue(it) } ?: 0
+            total += if (value < next) -value else value
+        }
+        return total
+    }
+
+    /**
+     * Tells [found] of a chapter's head over each of its pages: of [seen], the showings of one text,
+     * those nearest the page's edge, at one place ([samePlace]) and of one size, on [RUN_HEAD_PAGES]
+     * pages or more one after another, one page between at most.
+     */
+    private fun runHeads(seen: List<Seen>, samePlace: (Seen, Seen) -> Boolean, found: (Seen) -> Unit) {
+        val outer = seen.filter { it.outermost }
+        if (outer.size < RUN_HEAD_PAGES) return
+        val taken = HashSet<Seen>()
+        for (anchor in outer) {
+            if (anchor in taken) continue
+            // Of one size too: a chapter's title set big on its first page isn't the head over its next.
+            val near = outer.filter { samePlace(anchor, it) && max(anchor.line.size, it.line.size) <= min(anchor.line.size, it.line.size) * (1 + TextBlocks.SIZE_TOLERANCE) }
+                .sortedBy { it.page }
+            var start = 0
+            for (k in 1..near.size) {
+                if (k == near.size || near[k].page - near[k - 1].page > 2) {
+                    val run = near.subList(start, k)
+                    if (run.mapTo(HashSet()) { it.page }.size >= RUN_HEAD_PAGES) for (s in run) if (taken.add(s)) found(s)
+                    start = k
+                }
+            }
+        }
     }
 
     /**
@@ -354,8 +463,7 @@ object FlowBuilder {
      * its right-hand pages, the book's over the left): of [groups], each the showings of one text, the
      * showings at one place ([samePlace]) on [CHAPTER_HEAD_PAGES] or more pages of one parity, one
      * after another (one page of the run may lack it, as a full-page figure does), and on no page of
-     * the other parity between them. A table's header row, repeated at the top of each page a table runs
-     * over, is on every page, so it stays.
+     * the other parity between them.
      */
     private fun chapterHeads(groups: Collection<List<Seen>>, samePlace: (Seen, Seen) -> Boolean, found: (Seen) -> Unit) {
         for (seen in groups) {

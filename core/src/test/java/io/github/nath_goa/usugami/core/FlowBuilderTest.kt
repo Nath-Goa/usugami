@@ -104,6 +104,48 @@ class FlowBuilderTest {
     }
 
     @Test
+    fun aTablesRowsAtTheTopAndBottomOfEachPageAndItsRepeatedHeaderStayWhileItsPageNumbersGo() {
+        // A ledger from margin to margin, its header row repeated on each page, numbered at the foot.
+        val pages = (0 until 4).map { p ->
+            val lines = arrayListOf(line("Date", 50f, 40f), line("Description", 150f, 40f), line("Amount", 400f, 40f))
+            var y = 57f
+            var r = 0
+            while (y < 740f) {
+                val n = p * 41 + r
+                lines += line("%02d/03".format(1 + n % 28), 50f, y)
+                lines += line(listOf("Card payment", "Direct debit", "Transfer from savings", "Standing order")[n % 4], 150f, y)
+                lines += line("%,d.%02d".format(100 + n * 37, n % 100), 400f, y)
+                y += 17f
+                r++
+            }
+            page(p, lines + line("Page ${p + 1} of 4", 280f, 770f))
+        }
+        val built = build(*pages.toTypedArray())
+        val cells = built.document!!.blocks.flatMap { block ->
+            when (block) {
+                is FlowTable -> block.rows.flatMap { row -> row.flatMap { cell -> cell.map { it.text } } }
+                is FlowParagraph -> listOf(block.text)
+                is FlowPicture -> emptyList()
+            }
+        }
+        assertTrue(built.withoutRunning)
+        assertEquals(pages.flatMap { it.lines }.map { it.text }.filter { !it.startsWith("Page ") }, cells)
+    }
+
+    @Test
+    fun aChaptersHeadOverEachOfItsPagesIsLeftOutAndTheParagraphItCutIsJoined() {
+        // The head nearest the page's top changes with the chapter, every two pages, too few for half of them.
+        val pages = (0 until 6).map { i ->
+            val text = if (i == 2) listOf("When the spring came the fields by the river turned green and the") else listOf("children played on the banks after school.")
+            page(i, listOf(line(listOf("Spring in the valley", "Summer in the valley", "Autumn in the valley")[i / 2], 50f, 20f)) + paragraph(text, 50f, 100f))
+        }
+        val texts = texts(build(*pages.toTypedArray()).document!!)
+        assertTrue(texts.none { "valley" in it })
+        assertEquals("When the spring came the fields by the river turned green and the children played on the banks after school.", texts[2])
+        assertEquals(5, texts.size)
+    }
+
+    @Test
     fun aLanguageTheTextIsNotWrittenInIsLeftOut() {
         val arabic = listOf(line("يغطي هذا التقرير موسم الربيع في الحقول الشمالية", 50f, 50f, width = 400f))
         fun language(lines: List<SourceLine>, declared: String) = FlowBuilder.build(listOf(page(0, lines)), null, null, declared, "Test", emptyList()).document!!.language
