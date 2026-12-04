@@ -155,6 +155,18 @@ class FlowBuilderTest {
     }
 
     @Test
+    fun aDropCapGoesBackAtTheStartOfItsParagraphWhichStaysWhole() {
+        // "T" three lines tall, the paragraph's first three lines beside it, the rest under it.
+        val cap = line("T", 50f, 96f, size = 40f, width = 24f)
+        val beside = listOf("he river runs past the old mill and under the stone bridge where", "the children used to fish in the long summer evenings after their", "school was over for the day, and the bells rang out across the")
+            .mapIndexed { i, text -> line(text, 76f, 100f + i * 13f, width = 374f) }
+        val under = paragraph(listOf("valley when the mill stopped for the night and the men went", "home."), 50f, 139f)
+        val document = build(page(0, listOf(line("Chapter One", 50f, 50f, size = 20f), cap) + beside + under)).document!!
+        assertEquals(listOf("Chapter One", "The river runs past the old mill and under the stone bridge where ${beside.drop(1).joinToString(" ") { it.text }} ${under.joinToString(" ") { it.text }}"), texts(document))
+        assertEquals(listOf("Chapter One"), document.outline.map { it.title })
+    }
+
+    @Test
     fun aLanguageTheTextIsNotWrittenInIsLeftOut() {
         val arabic = listOf(line("يغطي هذا التقرير موسم الربيع في الحقول الشمالية", 50f, 50f, width = 400f))
         fun language(lines: List<SourceLine>, declared: String) = FlowBuilder.build(listOf(page(0, lines)), null, null, declared, "Test", emptyList()).document!!.language

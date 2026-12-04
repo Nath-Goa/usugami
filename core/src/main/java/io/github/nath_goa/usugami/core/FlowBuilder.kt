@@ -73,15 +73,19 @@ class FlowBuilt(val document: FlowDocument?, val withoutRunning: Boolean)
  *   on each); a book's head that changes with the chapter, on [CHAPTER_HEAD_PAGES] pages of one
  *   parity or more one after another and on none of the other between them (see chapterHeads); and
  *   a head over every page of a chapter, the line nearest the page's edge, at the same place and of
- *   the same size on two pages or more one after another (one page between may lack it, as a chapter's first does). A line
- *   of numbers alone counts only where it is a page's number (nearest the page's edge and no more
- *   than about twice the pages, or growing with the page: "12" on page 12, "xiv") or the same on
- *   each page (a year): an amount in a table isn't. Never left out: a cell of a table's row (two
- *   lines or more side by side, with a row of the table just above or below lined up with them).
+ *   the same size on two pages or more one after another (one page between may lack it, as a
+ *   chapter's first does). A line of numbers alone counts only where it is a page's number (nearest
+ *   the page's edge and no more than about twice the pages, or growing with the page: "12" on page
+ *   12, "xiv") or the same on each page (a year): an amount in a table isn't. Never left out: a cell
+ *   of a table's row (two lines or more side by side, with a row of the table just above or below
+ *   lined up with them).
+ * - A drop cap, a paragraph's first letter set [DROP_CAP_SCALE] times as big as the lines beside it
+ *   or more, two of them at least, goes back at the start of the paragraph's first line, the lines
+ *   beside it moved out to where it starts: no heading of one letter, nor a paragraph cut in two.
  * - Pictures are left out that are smaller than [MIN_PICTURE] points on a side, that cover nearly
- *   the whole of a page with text other than running lines (the scan under its text layer, a background), and that are shown
- *   at the same place on half the pages or more (a logo in a header), in a document of
- *   [RUNNING_MIN_PAGES] pages or more.
+ *   the whole of a page with text other than running lines (the scan under its text layer, a
+ *   background), and that are shown at the same place on half the pages or more (a logo in a
+ *   header), in a document of [RUNNING_MIN_PAGES] pages or more.
  * - The body size is the size most of the document's letters have, its family theirs. A heading is a
  *   block of at most [HEADING_LINES] lines, with a letter, at least [HEADING_SCALE] times the body
  *   size, not ending with a word a hyphen broke; its level (1 to 3) is its size's rank among the
@@ -154,7 +158,14 @@ object FlowBuilder {
     /** …or, nearest the page's edge, on this many pages one after another. */
     const val RUN_HEAD_PAGES = 2
 
+    /** A drop cap is at least this many times as big as the lines beside it… */
+    const val DROP_CAP_SCALE = 1.8f
+
+    /** …which start at most this many of their font sizes after it. */
+    const val DROP_CAP_GAP_EM = 3f
+
     private const val DEFAULT_SIZE = 11f
+    private const val OPENING_QUOTES = "\"'“‘„«‹「『"
     private val DIGITS = Regex("\\d+")
     private val SPACES = Regex("\\s+")
     private val WORD = Regex("[a-z]+")
@@ -582,9 +593,44 @@ object FlowBuilder {
             width >= MIN_PICTURE && height >= MIN_PICTURE && !(hasText && covering) && picture !in repeated
         }
         val items = ArrayList<Item>()
-        items += ordered(units(lines, page.width, page.height, page.page, turned = false), pictures, page.page, page.width)
+        items += ordered(units(withDropCaps(lines), page.width, page.height, page.page, turned = false), pictures, page.page, page.width)
         for (turned in page.turned) items += ordered(units(turned.lines, turned.width, turned.height, page.page, turned = true), emptyList(), page.page, turned.width)
         return items
+    }
+
+    /**
+     * [lines] with each drop cap put back at the start of its paragraph's first line, and the lines
+     * beside it moved out to where it starts (see [FlowBuilder]). A drop cap is one letter, or two
+     * with an opening quote, not written right to left.
+     */
+    private fun withDropCaps(lines: List<SourceLine>): List<SourceLine> {
+        val gone = java.util.Collections.newSetFromMap(java.util.IdentityHashMap<SourceLine, Boolean>())
+        val moved = java.util.IdentityHashMap<SourceLine, SourceLine>()
+        for (cap in lines) {
+            val letters = cap.text.trim()
+            if (cap.rtl || letters.isEmpty() || letters.length > 2 || !letters.last().isLetter() || letters.dropLast(1).any { it !in OPENING_QUOTES }) continue
+            val beside = lines.filter { line ->
+                line !== cap && line !in gone && !moved.containsKey(line) && !line.rtl && line.size * DROP_CAP_SCALE <= cap.size &&
+                    (line.top + line.bottom) / 2 in cap.top..cap.bottom &&
+                    line.left >= cap.right - 0.5f * line.size && line.left <= cap.right + DROP_CAP_GAP_EM * line.size
+            }.sortedBy { it.top }
+            if (beside.size < 2 || beside.first().top > cap.top + 0.5f * cap.size) continue
+            gone += cap
+            val first = beside.first()
+            val rest = first.text.trimStart()
+            val runs = if (first.runs.isEmpty()) {
+                emptyList()
+            } else {
+                val style = cap.runs.firstOrNull { it.text.isNotBlank() }
+                val capRun = FlowRun(letters, bold = style?.bold ?: cap.bold, italic = style?.italic ?: false)
+                val lead = first.runs.indexOfFirst { it.text.isNotBlank() }
+                listOf(capRun) + first.runs.drop(max(lead, 0)).mapIndexed { i, run -> if (i == 0) run.copy(text = run.text.trimStart()) else run }
+            }
+            moved[first] = first.copy(text = letters + rest, left = cap.left, runs = runs)
+            for (line in beside.drop(1)) moved[line] = line.copy(left = cap.left)
+        }
+        if (gone.isEmpty()) return lines
+        return lines.mapNotNull { if (it in gone) null else moved[it] ?: it }
     }
 
     /** [lines] of a page [width] × [height] points big grouped into the paragraphs, list items and tables they are, in the order [TextBlocks.group] gives. */
