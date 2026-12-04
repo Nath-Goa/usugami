@@ -33,13 +33,12 @@ import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
-import org.junit.Ignore
 import org.junit.Test
 
 /**
  * PDF to EPUB and PDF to Word in the engine: a PDF's pages read into the document whose text flows
  * (tests 1-2), and the files made of it read back by the app's own EPUB to PDF and Word to PDF and
- * as XML (tests 3-4, which need the writers).
+ * as XML (tests 3-4).
  */
 class DocumentReadingDeviceTest {
     private val context = InstrumentationRegistry.getInstrumentation().targetContext
@@ -197,9 +196,7 @@ class DocumentReadingDeviceTest {
         assertEquals("Each paragraph once", 1, got.windowed(expected.length).count { it == expected })
     }
 
-    @Ignore("Needs lane W's EpubWriter: the integration lets it run")
     @Test fun anEpubReadsBack() = readsBack(DocumentKind.EPUB)
 
-    @Ignore("Needs lane W's DocxWriter: the integration lets it run")
     @Test fun aWordDocumentReadsBack() = readsBack(DocumentKind.WORD)
 }
