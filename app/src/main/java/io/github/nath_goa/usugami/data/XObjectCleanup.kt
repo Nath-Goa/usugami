@@ -30,6 +30,7 @@ import java.io.InputStream
 import java.util.BitSet
 import java.util.Collections
 import java.util.IdentityHashMap
+import java.util.zip.CRC32
 import kotlin.math.max
 import kotlin.math.min
 
@@ -88,11 +89,21 @@ internal object XObjectCleanup {
     class Placement(val xobject: COSBase, val matrix: FloatArray, val extent: FloatArray, val clip: FloatArray?)
 
     /**
-     * Finds where a page's content draws each image and form, those inside forms included; with
+     * An image a page's content draws inline (BI … ID … EI), not a stencil mask: [width] × [height]
+     * pixels, its unit square taken to the page's coordinates by [matrix] and cut to [clip] as a
+     * [Placement]'s are; [sum], a checksum of its data, which with its size tells the same image
+     * drawn again.
+     */
+    class InlinePlacement(val width: Int, val height: Int, val matrix: FloatArray, val clip: FloatArray?, val sum: Long)
+
+    /**
+     * Finds where a page's content draws each image and form, those inside forms included, and each
+     * image it draws inline ([inline]); with
      * [annotationsOnly], only where its annotations' appearances do (see [place]).
      */
     private class PlacedXObjects(private val annotationsOnly: Boolean = false) : PDFStreamEngine() {
         val found = ArrayList<Placement>()
+        val inline = ArrayList<InlinePlacement>()
         private var inAnnotation = false
         private var clip: FloatArray? = null
 
@@ -121,6 +132,14 @@ internal object XObjectCleanup {
                         COSName.FORM -> PDFormXObject(xobject).let { form ->
                             form.bBox?.let { box -> found += Placement(xobject, form.matrix.multiply(ctm).values(), box.corners(), clip) }
                         }
+                    }
+                }
+                "BI" -> operator.imageParameters?.let { parameters ->
+                    val width = parameters.getInt(COSName.W, COSName.WIDTH, -1)
+                    val height = parameters.getInt(COSName.H, COSName.HEIGHT, -1)
+                    if (width > 0 && height > 0 && !parameters.getBoolean(COSName.IM, COSName.IMAGE_MASK, false)) {
+                        val sum = CRC32().apply { operator.imageData?.let { update(it) } }.value
+                        inline += InlinePlacement(width, height, graphicsState.currentTransformationMatrix.values(), clip, sum)
                     }
                 }
                 "q" -> saved += clip
@@ -219,6 +238,13 @@ internal object XObjectCleanup {
     /** Where [page]'s content draws each image and form (see [Placement]); null if its content can't be read. */
     fun placements(page: PDPage): List<Placement>? = try {
         PlacedXObjects().apply { processPage(page) }.found
+    } catch (_: Exception) {
+        null
+    }
+
+    /** [placements] of [page], and where it draws each image inline (see [InlinePlacement]); null if its content can't be read. */
+    fun placementsAndInline(page: PDPage): Pair<List<Placement>, List<InlinePlacement>>? = try {
+        PlacedXObjects().apply { processPage(page) }.let { it.found to it.inline }
     } catch (_: Exception) {
         null
     }

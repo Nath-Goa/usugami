@@ -70,15 +70,15 @@ internal class PageDrawer(view: PdfInput) : Closeable {
 
 /**
  * Takes the pictures a PDF's pages show out of it, into the folder [media], for PDF to EPUB and PDF
- * to Word: each image a page's content draws (see [XObjectCleanup.placements]), as much of it as the
+ * to Word: each image a page's content draws (see [XObjectCleanup.placementsAndInline]), as much of it as the
  * page shows (cut to what clips it and to the page), turned and mirrored as it is shown when it is
  * drawn turned by quarters, with no side over [MAX_SIDE] pixels and no more than [MAX_PIXELS].
  *
  * An image PDFBox decodes as it is stored (a JPEG in gray or RGB, or 8 bits a sample of gray or RGB,
  * without a mask or a decode array) is read from the PDF, a large JPEG sampled down as it is read,
  * and one that needs no change is copied as it is (without its metadata); an image of any other kind
- * (a palette, CMYK, a mask, JPEG 2000, a fax) is drawn by [drawer]'s renderer, the part of the page it
- * covers, as it shows there. Each is written as a JPEG at quality [JPEG_QUALITY], or a PNG when it
+ * (a palette, CMYK, a mask, JPEG 2000, a fax), and one drawn inline in the content, is drawn by
+ * [drawer]'s renderer, the part of the page it covers, as it shows there. Each is written as a JPEG at quality [JPEG_QUALITY], or a PNG when it
  * has few colours (a drawing, a chart). The same image shown again, the same way, is written once;
  * one drawn, once for each page it is drawn on, unless it looks the same there (see [drawn]).
  * Stencil masks (a shape filled with a colour) aren't pictures. An image that can't be decoded nor
@@ -96,8 +96,10 @@ internal class DocumentPictures(private val media: File, private val drawer: () 
      */
     fun leftOutOn(pages: Collection<Int>): Int = pages.flatMapTo(HashSet()) { failedOn[it].orEmpty() }.size
 
-    /** A number for each image met, the same for each showing of it. */
+    /** A number for each image met, the same for each showing of it; one drawn inline by its size and checksum (see [XObjectCleanup.InlinePlacement]). */
     private val ids = IdentityHashMap<COSBase, Int>()
+    private val inlineIds = HashMap<String, Int>()
+    private var nextId = 0
 
     /** The file each image was written to, the way it was shown; null when it couldn't be. */
     private val written = HashMap<String, String?>()
@@ -107,15 +109,26 @@ internal class DocumentPictures(private val media: File, private val drawer: () 
     private var made = 0
 
     /**
-     * An image a page shows: [image], as stored; [origin], [across] and [up], where its bottom-left
-     * corner is on the page as shown (points, y down) and where its rows and columns run: its unit
-     * square's bottom-left corner, and its x and y sides; [box], the part of it the page shows.
+     * An image a page shows: [image], as stored, or null for one drawn inline, [inline]; [pixelsWide]
+     * × [pixelsHigh], its size; [origin], [across] and [up], where its bottom-left corner is on the
+     * page as shown (points, y down) and where its rows and columns run: its unit square's bottom-left
+     * corner, and its x and y sides; [box], the part of it the page shows.
      */
-    class Shown(val image: COSStream, val originX: Float, val originY: Float, val across: FloatArray, val up: FloatArray, val box: RectF)
+    class Shown(
+        val image: COSStream?,
+        val inline: String?,
+        val pixelsWide: Int,
+        val pixelsHigh: Int,
+        val originX: Float,
+        val originY: Float,
+        val across: FloatArray,
+        val up: FloatArray,
+        val box: RectF,
+    )
 
     /** The images [page] (as shown, [frame]) draws, and where; stencil masks and images the page doesn't show left out. Empty if its content can't be read. */
     fun shownOn(page: PDPage, frame: PageFrame): List<Shown> {
-        val placements = XObjectCleanup.placements(page) ?: return emptyList()
+        val (placements, inline) = XObjectCleanup.placementsAndInline(page) ?: return emptyList()
         val width = frame.shownWidth
         val height = frame.shownHeight
         fun shown(x: Float, y: Float): Pair<Float, Float> {
@@ -123,11 +136,7 @@ internal class DocumentPictures(private val media: File, private val drawer: () 
             return shownX to height - shownY
         }
         val found = ArrayList<Shown>()
-        for (placement in placements) {
-            val image = placement.xobject as? COSStream ?: continue
-            if (image.getCOSName(COSName.SUBTYPE) != COSName.IMAGE) continue
-            if (image.getBoolean(COSName.IMAGE_MASK, false)) continue
-            val m = placement.matrix
+        fun place(image: COSStream?, key: String?, pixelsWide: Int, pixelsHigh: Int, m: FloatArray, clip: FloatArray?) {
             val (originX, originY) = shown(m[4], m[5])
             val (acrossX, acrossY) = shown(m[0] + m[4], m[1] + m[5])
             val (upX, upY) = shown(m[2] + m[4], m[3] + m[5])
@@ -135,16 +144,23 @@ internal class DocumentPictures(private val media: File, private val drawer: () 
             val up = floatArrayOf(upX - originX, upY - originY)
             val xs = floatArrayOf(originX, originX + across[0], originX + up[0], originX + across[0] + up[0])
             val ys = floatArrayOf(originY, originY + across[1], originY + up[1], originY + across[1] + up[1])
-            if (xs.any { !it.isFinite() } || ys.any { !it.isFinite() }) continue
+            if (xs.any { !it.isFinite() } || ys.any { !it.isFinite() }) return
             val box = RectF(xs.min(), ys.min(), xs.max(), ys.max())
-            placement.clip?.let { clip ->
+            if (clip != null) {
                 val (l, t) = shown(clip[0], clip[3])
                 val (r, b) = shown(clip[2], clip[1])
-                if (!box.intersect(min(l, r), min(t, b), max(l, r), max(t, b))) continue
+                if (!box.intersect(min(l, r), min(t, b), max(l, r), max(t, b))) return
             }
-            if (!box.intersect(0f, 0f, width, height)) continue
-            found += Shown(image, originX, originY, across, up, box)
+            if (!box.intersect(0f, 0f, width, height)) return
+            found += Shown(image, key, pixelsWide, pixelsHigh, originX, originY, across, up, box)
         }
+        for (placement in placements) {
+            val image = placement.xobject as? COSStream ?: continue
+            if (image.getCOSName(COSName.SUBTYPE) != COSName.IMAGE) continue
+            if (image.getBoolean(COSName.IMAGE_MASK, false)) continue
+            place(image, null, image.getInt(COSName.WIDTH, 0), image.getInt(COSName.HEIGHT, 0), placement.matrix, placement.clip)
+        }
+        for (image in inline) place(null, "${image.width}x${image.height} ${image.sum}", image.width, image.height, image.matrix, image.clip)
         return found
     }
 
@@ -154,14 +170,17 @@ internal class DocumentPictures(private val media: File, private val drawer: () 
      */
     fun take(shown: Shown, index: Int, frame: PageFrame, check: () -> Unit): PagePicture? {
         check()
-        val id = ids.getOrPut(shown.image) { ids.size }
+        val image = shown.image
+        val id = if (image != null) ids.getOrPut(image) { nextId++ } else inlineIds.getOrPut(shown.inline.orEmpty()) { nextId++ }
         val way = Way.of(shown.across, shown.up)
         val crop = way?.let { crop(shown) }
         val box = shown.box
+        // The way it is turned when it is decoded, not drawn.
+        val decodedWay = way?.takeIf { image != null && decodable(image) }
         // Decoded, it is the same picture wherever it is shown the same way. Drawn, it shows what its page shows
         // there, the page's own text under a stamp too: only on its page, and in the file once wherever it looks the same.
-        val key = if (way != null && decodable(shown.image)) {
-            "$id ${way.ordinal} ${crop?.joinToString(",")}"
+        val key = if (decodedWay != null) {
+            "$id ${decodedWay.ordinal} ${crop?.joinToString(",")}"
         } else {
             "$id p$index at ${box.left.toInt()},${box.top.toInt()},${box.right.toInt()},${box.bottom.toInt()}"
         }
@@ -170,7 +189,7 @@ internal class DocumentPictures(private val media: File, private val drawer: () 
         } else {
             val name = "p%04d-%d".format(Locale.ROOT, index + 1, ++made)
             val taken = try {
-                (if (way != null && decodable(shown.image)) decoded(shown, way, crop, name) else null) ?: drawn(shown, id, index, frame, name)
+                (if (decodedWay != null && image != null) decoded(image, shown, decodedWay, crop, name) else null) ?: drawn(shown, id, index, frame, name)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -272,9 +291,8 @@ internal class DocumentPictures(private val media: File, private val drawer: () 
         else -> null
     }
 
-    /** [shown] read from the PDF and written as [name] (see [DocumentPictures]); null when PDFBox couldn't, or it is a JPEG BitmapFactory mightn't read right. */
-    private fun decoded(shown: Shown, way: Way, crop: FloatArray?, name: String): String? {
-        val image = shown.image
+    /** [shown], [image], read from the PDF and written as [name] (see [DocumentPictures]); null when PDFBox couldn't, or it is a JPEG BitmapFactory mightn't read right. */
+    private fun decoded(image: COSStream, shown: Shown, way: Way, crop: FloatArray?, name: String): String? {
         val width = image.getInt(COSName.WIDTH, -1)
         val height = image.getInt(COSName.HEIGHT, -1)
         if (width <= 0 || height <= 0) return null
@@ -359,10 +377,9 @@ internal class DocumentPictures(private val media: File, private val drawer: () 
         val boxWidth = box.width()
         val boxHeight = box.height()
         if (!(boxWidth > 0f && boxHeight > 0f)) return null
-        val image = shown.image
         val own = max(
-            image.getInt(COSName.WIDTH, 0) / max(hypot(shown.across[0], shown.across[1]), 1e-3f),
-            image.getInt(COSName.HEIGHT, 0) / max(hypot(shown.up[0], shown.up[1]), 1e-3f),
+            shown.pixelsWide / max(hypot(shown.across[0], shown.across[1]), 1e-3f),
+            shown.pixelsHigh / max(hypot(shown.up[0], shown.up[1]), 1e-3f),
         )
         val scale = minOf(own.coerceIn(MIN_SCALE, MAX_SCALE), MAX_SIDE / boxWidth, MAX_SIDE / boxHeight, sqrt(MAX_PIXELS / (boxWidth * boxHeight)))
         val bitmap = createBitmap(max(1, ceil(boxWidth * scale).toInt()), max(1, ceil(boxHeight * scale).toInt()))

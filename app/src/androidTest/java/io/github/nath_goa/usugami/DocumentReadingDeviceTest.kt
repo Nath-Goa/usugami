@@ -205,6 +205,25 @@ class DocumentReadingDeviceTest {
         assertNotEquals(pictures[0].file, pictures[1].file)
     }
 
+    /** A small picture written into the page's content itself (BI … ID … EI), as Ghostscript writes them, beside the page's words. */
+    @Test fun aPictureDrawnInlineInThePagesContentIsTaken() {
+        val file = File(dir, "inline.pdf")
+        PDDocument().use { doc ->
+            val page = PDPage(PDRectangle.A4).also(doc::addPage)
+            // 8 × 8 pixels of gray, even bytes from 0x30 up: none is white space, an E or an I.
+            val pixels = ByteArray(64) { (0x30 + it * 2).toByte() }
+            val content = "q 120 0 0 120 60 560 cm BI /W 8 /H 8 /CS /G /BPC 8 ID ".toByteArray() + pixels + " EI Q".toByteArray()
+            page.setContents(PDStream(doc, content.inputStream()))
+            writeText(doc, page, "A chart of the harvest is beside these words.", 200f, 600f)
+            doc.save(file)
+        }
+        val reading = read(import(file), listOf(0))
+        val pictures = reading.document!!.blocks.filterIsInstance<FlowPicture>()
+        assertEquals(1, pictures.size)
+        assertTrue(File(media, pictures[0].file).length() > 0)
+        assertEquals(0, reading.picturesLeftOut)
+    }
+
     /** Four photos, each over its whole page with only the book's title and the page's number on it: each page arrives as a picture of itself, with no note. */
     @Test fun photoPagesWithOnlyARunningFooterArriveAsPicturesOfThemselves() {
         val file = File(dir, "photos.pdf")
