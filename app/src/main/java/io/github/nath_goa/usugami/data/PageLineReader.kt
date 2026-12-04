@@ -112,6 +112,12 @@ internal class PageLineReader(
     /** With [flow]: the page's lines that are a bullet or a number set apart from its text (see [markEnd]). */
     private val markerLines: MutableSet<SourceLine> = Collections.newSetFromMap(IdentityHashMap())
 
+    /** With [flow]: the page's lines of one glyph, with it (see [withoutStacked]). */
+    private val singles = IdentityHashMap<SourceLine, Placed>()
+
+    /** How many glyphs of the page have been read: each glyph's place in the order they are drawn. */
+    private var drawn = 0
+
     /** Reads the wanted pages, in one pass over the page tree. */
     fun read(doc: PDDocument) {
         require(wanted.isNotEmpty())
@@ -143,6 +149,8 @@ internal class PageLineReader(
         lines.clear()
         outlinedBold.clear()
         markerLines.clear()
+        singles.clear()
+        drawn = 0
         turned.clear()
         lineLetters = 0
         turnedLetters = 0
@@ -234,7 +242,7 @@ internal class PageLineReader(
                 turnedLetters += lettersOf(glyph)
                 if (flow && box != null) {
                     val way = wayOf(glyph, frame)
-                    if (way != TILTED) turned += Turned(glyph, way, turnedBox(box, way, frame), sizeOf(glyph), gapBefore, lineStart)
+                    if (way != TILTED) turned += Turned(glyph, way, turnedBox(box, way, frame), sizeOf(glyph), gapBefore, lineStart, drawn++)
                     lineStart = false
                 }
                 gapBefore = false
@@ -247,7 +255,7 @@ internal class PageLineReader(
             }
             gapBefore = false
             lineLetters += lettersOf(glyph)
-            val placed = Placed(glyph, box, sizeOf(glyph), baselineOf(glyph, frame))
+            val placed = Placed(glyph, box, sizeOf(glyph), baselineOf(glyph, frame), drawn++)
             if (last != null) {
                 val apart = GAP_EM * max(placed.size, last.size)
                 // With [flow], a glyph far from the one before it but beside what the piece reaches still
@@ -275,8 +283,11 @@ internal class PageLineReader(
         return if (Redactor.readable(unicode)) unicode.count(Char::isLetter) else 0
     }
 
-    /** A glyph with its box on the page as shown, its font size, and how far down the page as shown its baseline is. */
-    private class Placed(val glyph: TextPosition, val box: GlyphBox, val size: Float, val baseline: Float)
+    /**
+     * A glyph with its box on the page as shown, its font size, how far down the page as shown its
+     * baseline is, and its place in the order the page's glyphs are drawn.
+     */
+    private class Placed(val glyph: TextPosition, val box: GlyphBox, val size: Float, val baseline: Float, val order: Int = -1)
 
     /** How far down the page as shown [glyph]'s baseline is, a text rise included: its text rendering matrix's origin. */
     private fun baselineOf(glyph: TextPosition, frame: PageFrame): Float {
@@ -385,7 +396,9 @@ internal class PageLineReader(
         // With [flow], they stay in the line's text, raised.
         val raised: MutableSet<TextPosition> = Collections.newSetFromMap(IdentityHashMap())
         for (run in notes) for (i in run) piece[i]?.let { raised += it.glyph }
-        made(piece, raised)?.let { lines += it }
+        val line = made(piece, raised) ?: return
+        lines += line
+        if (flow) placed.filter { !it.glyph.unicode.isNullOrBlank() }.singleOrNull()?.let { singles[line] = it }
     }
 
     /**
@@ -559,8 +572,12 @@ internal class PageLineReader(
 
     private fun nameOf(font: PDFont): String = try { font.name } catch (_: RuntimeException) { null }.orEmpty()
 
-    /** A glyph that runs up or down the page as shown, or upside down, [way] it runs ([DOWN], [UP] or [UPSIDE_DOWN]), with its [box] on the page turned so that it runs left to right. */
-    private class Turned(val glyph: TextPosition, val way: Int, val box: GlyphBox, val size: Float, val gapBefore: Boolean, val lineStart: Boolean)
+    /**
+     * A glyph that runs up or down the page as shown, or upside down, [way] it runs ([DOWN], [UP] or
+     * [UPSIDE_DOWN]), with its [box] on the page turned so that it runs left to right, and its place
+     * in the order the page's glyphs are drawn.
+     */
+    private class Turned(val glyph: TextPosition, val way: Int, val box: GlyphBox, val size: Float, val gapBefore: Boolean, val lineStart: Boolean, val order: Int)
 
     /** Which way [glyph]'s line runs on the page as shown: [DOWN], [UP] or [UPSIDE_DOWN] within [TURN_SLOPE], else [TILTED]. Writing down the page runs down its "up". */
     private fun wayOf(glyph: TextPosition, frame: PageFrame): Int {
@@ -685,8 +702,61 @@ internal class PageLineReader(
     override fun endPage(page: PDPage) {
         endLine()
         val frame = frame
+        // Before the turned lines are made: vertical writing drawn upright goes among them.
+        val level = if (flow && frame != null) withoutStacked(lines, frame) else lines
         val turnedText = if (flow && frame != null) turnedLines(frame) else emptyList()
-        read = PageLines(if (flow) joinedPieces(lines) else ArrayList(lines), hasText = lineLetters > 0 || turnedLetters >= TURNED_LETTERS, turnedText)
+        read = PageLines(if (flow) joinedPieces(level) else ArrayList(lines), hasText = lineLetters > 0 || turnedLetters >= TURNED_LETTERS, turnedText)
+    }
+
+    /**
+     * With [flow]: [lines] without the glyphs of vertical writing drawn upright, each under the one
+     * before, as a word processor draws Chinese or Japanese written down the page (in a font that
+     * isn't vertical, which [turnedLines] reads as it reads text running down the page). Text
+     * extraction gives each such glyph a line of its own, and grouping would read the glyphs side by
+     * side across the columns. A page is written so when at least half of its letters are in runs of
+     * [STACKED_GLYPHS] or more lines of one glyph, each just under the one before in the order they
+     * are drawn (see [stacksOn]); then every line of one glyph of the page (its punctuation too) goes
+     * into [turned] as text running down it, in the order drawn, where the columns become lines.
+     */
+    private fun withoutStacked(lines: List<SourceLine>, frame: PageFrame): List<SourceLine> {
+        if (singles.size < STACKED_GLYPHS) return lines
+        // The letters in runs long enough: a column of figures (a table's) has none.
+        var stacked = 0
+        var run = 0
+        var runLetters = 0
+        var previous: Placed? = null
+        for (line in lines) {
+            val glyph = singles[line]
+            if (glyph == null || previous == null || !stacksOn(previous, glyph)) {
+                if (run >= STACKED_GLYPHS) stacked += runLetters
+                run = 0
+                runLetters = 0
+            }
+            if (glyph != null) {
+                run++
+                runLetters += line.text.count(Char::isLetter)
+            }
+            previous = glyph
+        }
+        if (run >= STACKED_GLYPHS) stacked += runLetters
+        val letters = lines.sumOf { line -> line.text.count(Char::isLetter) }
+        if (stacked == 0 || stacked * 2 < letters) return lines
+        for (line in lines) {
+            val glyph = singles[line] ?: continue
+            turned += Turned(glyph.glyph, DOWN, turnedBox(glyph.box, DOWN, frame), glyph.size, gapBefore = false, lineStart = true, order = glyph.order)
+        }
+        turned.sortBy { it.order }
+        return lines.filter { it !in singles }
+    }
+
+    /** Whether [below] is the next glyph down a column after [above]: under it, of about its size, at most [STACKED_GAP_EM] of it apart. */
+    private fun stacksOn(above: Placed, below: Placed): Boolean {
+        val size = max(above.size, below.size)
+        if (!(size > 0f) || size > SAME_LINE_SIZE * min(above.size, below.size)) return false
+        val overlap = min(above.box.right, below.box.right) - max(above.box.left, below.box.left)
+        val gap = below.box.top - above.box.bottom
+        return overlap >= 0.5f * min(above.box.right - above.box.left, below.box.right - below.box.left) &&
+            gap >= -ROW_SHARE * size && gap <= STACKED_GAP_EM * size
     }
 
     private object NoWriter : Writer() {
@@ -743,6 +813,12 @@ internal class PageLineReader(
         private const val UP = 1
         private const val UPSIDE_DOWN = 2
         private const val TILTED = -1
+
+        /** Vertical writing drawn upright has runs of at least this many glyphs, one under the other (see [withoutStacked])… */
+        private const val STACKED_GLYPHS = 4
+
+        /** …each at most this share of their size under the one before. */
+        private const val STACKED_GAP_EM = 0.5f
 
         /** Two pieces of one line further apart than this share of their size have a word's end between them. */
         private const val WORD_SPACE = 0.12f

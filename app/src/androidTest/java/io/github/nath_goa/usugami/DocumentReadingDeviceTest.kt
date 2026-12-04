@@ -3,10 +3,13 @@ package io.github.nath_goa.usugami
 import android.graphics.BitmapFactory
 import android.net.Uri
 import androidx.test.platform.app.InstrumentationRegistry
+import com.tom_roush.pdfbox.cos.COSDictionary
+import com.tom_roush.pdfbox.cos.COSName
 import com.tom_roush.pdfbox.pdmodel.PDDocument
 import com.tom_roush.pdfbox.pdmodel.PDPage
 import com.tom_roush.pdfbox.pdmodel.PDPageContentStream
 import com.tom_roush.pdfbox.pdmodel.common.PDRectangle
+import com.tom_roush.pdfbox.pdmodel.common.PDStream
 import com.tom_roush.pdfbox.text.PDFTextStripper
 import io.github.nath_goa.usugami.core.FlowFamily
 import io.github.nath_goa.usugami.core.FlowOutlineEntry
@@ -37,8 +40,8 @@ import org.junit.Test
 
 /**
  * PDF to EPUB and PDF to Word in the engine: a PDF's pages read into the document whose text flows
- * (tests 1-2), and the files made of it read back by the app's own EPUB to PDF and Word to PDF and
- * as XML (tests 3-4).
+ * (tests 1-3), and the files made of it read back by the app's own EPUB to PDF and Word to PDF and
+ * as XML (tests 4-5).
  */
 class DocumentReadingDeviceTest {
     private val context = InstrumentationRegistry.getInstrumentation().targetContext
@@ -157,6 +160,30 @@ class DocumentReadingDeviceTest {
         val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }.also { BitmapFactory.decodeFile(File(media, page.file).path, it) }
         assertEquals("image/jpeg", bounds.outMimeType)
         assertEquals(1240 to 1754, bounds.outWidth to bounds.outHeight)
+    }
+
+    /**
+     * Japanese written down the page as Word draws it, each glyph upright in a font that isn't
+     * vertical and under the one before, in two columns read from the right: the document reads
+     * a column after the other, not across them.
+     */
+    @Test fun japaneseWrittenDownThePageInUprightGlyphsIsReadAColumnAtATime() {
+        val columns = listOf("吾輩は猫である。名前はまだ無い。", "どこで生れたかとんと見当がつかぬ。")
+        val file = File(dir, "vertical.pdf")
+        PDDocument().use { doc ->
+            val page = PDPage(PDRectangle.A4).also(doc::addPage)
+            page.cosObject.setItem(COSName.RESOURCES, COSDictionary().apply {
+                setItem(COSName.FONT, COSDictionary().apply { setItem("F1", cjkFont("UniJIS-UCS2-H", "Japan1", 6)) })
+            })
+            val content = columns.mapIndexed { i, column ->
+                "BT /F1 12 Tf 1 0 0 1 ${500 - 20 * i} 760 Tm " + column.map { "<%04X> Tj 0 -12 Td".format(it.code) }.joinToString(" ") + " ET"
+            }
+            page.setContents(PDStream(doc, content.joinToString("\n").byteInputStream(Charsets.ISO_8859_1)))
+            doc.save(file)
+        }
+        val document = read(import(file), listOf(0)).document ?: throw AssertionError("No document")
+        val text = document.blocks.joinToString("") { (it as? FlowParagraph)?.text ?: "[not text]" }
+        assertEquals(letters(columns.joinToString("")), letters(text))
     }
 
     // ---- The files, read back ----
