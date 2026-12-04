@@ -28,7 +28,8 @@ class TurnedLines(val lines: List<SourceLine>, val width: Float, val height: Flo
  * [height] points: its crop box, turned by its /Rotate); its [lines] running left to right across it
  * (see [SourceLine]), read from the PDF's text or by text recognition; its [turned] lines; the
  * [pictures] it shows; and [wholePage], the file of the page drawn as a picture of itself, when it
- * had no text that could be read (it then has nothing else).
+ * had no text that could be read, or only running headers and footers (see [FlowBuilder.runningOnly]):
+ * it is then all there is of the page, its lines read only to tell the others' running lines.
  */
 class FlowPageInput(
     val page: Int,
@@ -78,7 +79,7 @@ class FlowBuilt(val document: FlowDocument?, val withoutRunning: Boolean)
  *   each page (a year): an amount in a table isn't. Never left out: a cell of a table's row (two
  *   lines or more side by side, with a row of the table just above or below lined up with them).
  * - Pictures are left out that are smaller than [MIN_PICTURE] points on a side, that cover nearly
- *   the whole of a page with text (the scan under its text layer, a background), and that are shown
+ *   the whole of a page with text other than running lines (the scan under its text layer, a background), and that are shown
  *   at the same place on half the pages or more (a logo in a header), in a document of
  *   [RUNNING_MIN_PAGES] pages or more.
  * - The body size is the size most of the document's letters have, its family theirs. A heading is a
@@ -332,12 +333,23 @@ object FlowBuilder {
      */
     private class Seen(val page: Int, val line: SourceLine, val y: Float, val left: Float, val right: Float, val outermost: Boolean, val number: Int?)
 
-    /** The lines of [pages] that are running headers, footers or page numbers (see [FlowBuilder]). */
+    /**
+     * The zero-based pages of [pages] (as [build] takes them) whose text is all running headers,
+     * footers or page numbers (see [FlowBuilder]): a photo with the book's title and its number under
+     * it, which then has nothing in the document but what is left of its pictures.
+     */
+    fun runningOnly(pages: List<FlowPageInput>): List<Int> {
+        val running = runningLines(pages)
+        if (running.isEmpty()) return emptyList()
+        return pages.filter { page -> page.wholePage == null && page.lines.isNotEmpty() && page.lines.all { it in running } && page.turned.all { it.lines.isEmpty() } }.map { it.page }
+    }
+
+    /** The lines of [pages] that are running headers, footers or page numbers (see [FlowBuilder]); a page drawn whole may hold its lines for this. */
     private fun runningLines(pages: List<FlowPageInput>): Set<SourceLine> {
         if (pages.size < RUNNING_MIN_PAGES) return emptySet()
         val byText = HashMap<String, MutableList<Seen>>()
         for (page in pages) {
-            if (page.wholePage != null || !(page.width > 0f && page.height > 0f)) continue
+            if (!(page.width > 0f && page.height > 0f)) continue
             for (line in page.lines) {
                 val middle = (line.top + line.bottom) / 2
                 val top = middle <= RUNNING_SHARE * page.height
@@ -561,7 +573,8 @@ object FlowBuilder {
     private fun pageItems(page: FlowPageInput, running: Set<SourceLine>, repeated: Set<PagePicture>): List<Item> {
         page.wholePage?.let { return listOf(Picture(FlowPicture(it, page.width, page.height, page.page, wholePage = true))) }
         val lines = page.lines.filter { it !in running }
-        val hasText = page.lines.isNotEmpty() || page.turned.any { it.lines.isNotEmpty() }
+        // Running lines alone leave a covering picture in: a photo under the book's title and the page's number.
+        val hasText = lines.isNotEmpty() || page.turned.any { it.lines.isNotEmpty() }
         val pictures = page.pictures.filter { picture ->
             val width = picture.right - picture.left
             val height = picture.bottom - picture.top

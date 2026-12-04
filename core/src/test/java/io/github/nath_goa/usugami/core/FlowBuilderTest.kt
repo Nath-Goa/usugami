@@ -146,6 +146,15 @@ class FlowBuilderTest {
     }
 
     @Test
+    fun photosWithOnlyARunningFooterUnderThemKeepTheirPicturesAndAreTold() {
+        val pages = (0 until 4).map { p ->
+            page(p, listOf(line("The Garden Journal", 40f, 770f), line("${p + 1}", 560f, 770f)), listOf(PagePicture("p$p.jpg", "i$p", 0f, 0f, width, height)))
+        }
+        assertEquals(listOf(0, 1, 2, 3), FlowBuilder.runningOnly(pages))
+        assertEquals(listOf("[p0.jpg]", "[p1.jpg]", "[p2.jpg]", "[p3.jpg]"), texts(build(*pages.toTypedArray()).document!!))
+    }
+
+    @Test
     fun aLanguageTheTextIsNotWrittenInIsLeftOut() {
         val arabic = listOf(line("يغطي هذا التقرير موسم الربيع في الحقول الشمالية", 50f, 50f, width = 400f))
         fun language(lines: List<SourceLine>, declared: String) = FlowBuilder.build(listOf(page(0, lines)), null, null, declared, "Test", emptyList()).document!!.language

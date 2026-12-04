@@ -205,6 +205,28 @@ class DocumentReadingDeviceTest {
         assertNotEquals(pictures[0].file, pictures[1].file)
     }
 
+    /** Four photos, each over its whole page with only the book's title and the page's number on it: each page arrives as a picture of itself, with no note. */
+    @Test fun photoPagesWithOnlyARunningFooterArriveAsPicturesOfThemselves() {
+        val file = File(dir, "photos.pdf")
+        PDDocument().use { doc ->
+            val photo = Bitmap.createBitmap(IntArray(60 * 80) { i -> 0xFF000000.toInt() or ((i * 40503) and 0xFFFFFF) }, 60, 80, Bitmap.Config.ARGB_8888).apply { setHasAlpha(false) }
+            val image = LosslessFactory.createFromImage(doc, photo)
+            photo.recycle()
+            repeat(4) { p ->
+                val page = PDPage(PDRectangle.A4).also(doc::addPage)
+                PDPageContentStream(doc, page).use { it.drawImage(image, 0f, 0f, PDRectangle.A4.width, PDRectangle.A4.height) }
+                writeText(doc, page, "The Garden Journal", 40f, 30f)
+                writeText(doc, page, "${p + 1}", 540f, 30f)
+            }
+            doc.save(file)
+        }
+        val reading = read(import(file), (0 until 4).toList())
+        val pictures = reading.document!!.blocks.map { it as FlowPicture }
+        assertEquals((0 until 4).toList(), pictures.map { it.page })
+        assertTrue(pictures.all { it.wholePage })
+        assertTrue(reading.asPictures.isEmpty() && reading.pagesLeftOut.isEmpty())
+    }
+
     /**
      * Japanese written down the page as Word draws it, each glyph upright in a font that isn't
      * vertical and under the one before, in two columns read from the right: the document reads

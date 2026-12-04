@@ -186,7 +186,8 @@ private val LANGUAGE_TAG = Regex("[A-Za-z]{2,8}(?:-[A-Za-z0-9]{1,8})*")
  * comment shown): read by text recognition when [ocr] is given, as [pagesToText] reads them, with
  * the pictures they show; and those it didn't read, or all of them without it, drawn as pictures of
  * themselves (see [PAGE_DPI]), except a page that comes out all white, which is blank. A page that
- * can't be read is one with no text to read.
+ * can't be read is one with no text to read. So is, without a note, a page a picture covers whose
+ * text is all running headers and footers (see [FlowBuilder.runningOnly]): a photo in a book.
  */
 internal suspend fun PdfToolsEngine.readFlowDocument(
     input: PdfInput,
@@ -205,6 +206,8 @@ internal suspend fun PdfToolsEngine.readFlowDocument(
         val sizes = HashMap<Int, Pair<Float, Float>>()
         // The pages with no text to read that were drawn on, and the pictures each shows (with text recognition only).
         val noText = ArrayList<Int>()
+        // The pages with text that a picture covers (see FlowBuilder.runningOnly).
+        val covered = HashSet<Int>()
         val noTextPictures = HashMap<Int, List<PagePicture>>()
         var annotated: Set<Int> = emptySet()
         val started = HashSet<Int>()
@@ -246,8 +249,8 @@ internal suspend fun PdfToolsEngine.readFlowDocument(
                     if (e.isOutOfSpace()) throw e
                     emptyList()
                 }
-                val covered = shown.any { it.box.width() >= FlowBuilder.COVERING * frame.shownWidth && it.box.height() >= FlowBuilder.COVERING * frame.shownHeight }
-                val hasText = lines.hasText || !covered && (lines.lines.any { ExportText.hasText(it.text) } || lines.turned.any { t -> t.lines.any { ExportText.hasText(it.text) } })
+                val coveredPage = shown.any { it.box.width() >= FlowBuilder.COVERING * frame.shownWidth && it.box.height() >= FlowBuilder.COVERING * frame.shownHeight }
+                val hasText = lines.hasText || !coveredPage && (lines.lines.any { ExportText.hasText(it.text) } || lines.turned.any { t -> t.lines.any { ExportText.hasText(it.text) } })
                 if (!hasText && ocr == null) {
                     noText += index
                     return@PageLineReader
@@ -262,6 +265,7 @@ internal suspend fun PdfToolsEngine.readFlowDocument(
                 val taken = kept.mapNotNull { pictures.take(it, index, frame, check) }
                 if (hasText) {
                     inputs[index] = FlowPageInput(index, frame.shownWidth, frame.shownHeight, lines.lines, lines.turned, taken)
+                    if (coveredPage) covered += index
                 } else {
                     noText += index
                     noTextPictures[index] = taken
@@ -277,8 +281,11 @@ internal suspend fun PdfToolsEngine.readFlowDocument(
         val failed = ArrayList<Int>()
         val pagesLeftOut = ArrayList<Int>()
         val drawnWhole = HashSet<Int>()
-        if (noText.isNotEmpty()) {
-            if (ocr != null) {
+        // A picture covering a page whose text is all running lines, as a photo with the book's title and its number under it
+        // is, was left out above as the scan under a text layer: the page goes in as a picture of itself, with no note.
+        val plates = if (covered.isEmpty()) emptyList() else FlowBuilder.runningOnly(pages.mapNotNull { inputs[it] }).filter { it in covered }
+        if (noText.isNotEmpty() || plates.isNotEmpty()) {
+            if (ocr != null && noText.isNotEmpty()) {
                 ocr.ensureReady(language) { fraction ->
                     check()
                     onProgress(ExportProgress(ExportProgress.Stage.DOWNLOAD_OCR, if (fraction == null) 0 else (fraction * 100).toInt(), if (fraction == null) 0 else 100))
@@ -329,7 +336,7 @@ internal suspend fun PdfToolsEngine.readFlowDocument(
             }
             // The pages to put in as pictures of themselves. The pictures taken from them for text recognition
             // stay in the folder: a page with text may show the same image, from the same file (see DocumentPictures).
-            val toDraw = (asPictures + failed).sorted()
+            val toDraw = (asPictures + failed + plates).sorted()
             val drawer = if (toDraw.isEmpty()) null else drawing.drawer()
             for ((done, index) in toDraw.withIndex()) {
                 check()
@@ -338,6 +345,7 @@ internal suspend fun PdfToolsEngine.readFlowDocument(
                 val current = if (drawer == null) null else drawing.drawer()
                 val drawn = if (current == null) null else drawWholePage(current, index, width, height, media)
                 when {
+                    // A photo page that can't be drawn keeps its running lines, which go: nothing of it is in the file.
                     drawn == null -> {
                         asPictures.remove(index)
                         failed.remove(index)
@@ -349,7 +357,8 @@ internal suspend fun PdfToolsEngine.readFlowDocument(
                         failed.remove(index)
                     }
                     else -> {
-                        inputs[index] = FlowPageInput(index, width, height, wholePage = drawn)
+                        // A photo page keeps its lines, to tell the other pages' running lines as before.
+                        inputs[index] = FlowPageInput(index, width, height, lines = inputs[index]?.lines.orEmpty(), wholePage = drawn)
                         drawnWhole += index
                     }
                 }
