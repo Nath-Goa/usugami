@@ -42,8 +42,8 @@ import org.junit.Test
 
 /**
  * PDF to EPUB and PDF to Word in the engine: a PDF's pages read into the document whose text flows
- * (tests 1-4), and the files made of it read back by the app's own EPUB to PDF and Word to PDF and
- * as XML (tests 5-6).
+ * (tests 1-5), and the files made of it read back by the app's own EPUB to PDF and Word to PDF and
+ * as XML (tests 6-7).
  */
 class DocumentReadingDeviceTest {
     private val context = InstrumentationRegistry.getInstrumentation().targetContext
@@ -162,6 +162,25 @@ class DocumentReadingDeviceTest {
         val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }.also { BitmapFactory.decodeFile(File(media, page.file).path, it) }
         assertEquals("image/jpeg", bounds.outMimeType)
         assertEquals(1240 to 1754, bounds.outWidth to bounds.outHeight)
+    }
+
+    /** Forty pages without text, more than one page renderer draws before it is made again: every page arrives as its picture, in order. */
+    @Test fun aLongScanArrivesWholeThoughThePageRendererIsMadeAgainOnTheWay() {
+        val file = File(dir, "long-scan.pdf")
+        PDDocument().use { doc ->
+            repeat(40) { index ->
+                val page = PDPage(PDRectangle(144f, 144f)).also(doc::addPage)
+                PDPageContentStream(doc, page).use { content ->
+                    content.addRect(index * 3f, 20f, 20f, 20f)
+                    content.fill()
+                }
+            }
+            doc.save(file)
+        }
+        val reading = read(import(file), (0 until 40).toList())
+        assertEquals((0 until 40).toList(), reading.asPictures)
+        assertTrue(reading.failed.isEmpty() && reading.pagesLeftOut.isEmpty())
+        assertEquals((0 until 40).toList(), reading.document!!.blocks.map { (it as FlowPicture).page })
     }
 
     /**
