@@ -60,6 +60,14 @@ class FlowBuilderTest {
     }
 
     @Test
+    fun aTitleInCapitalsOverTwoLinesIsOneHeading() {
+        val lines = listOf(line("WE HAVE", 255f, 50f, size = 20f), line("SOME PLANES", 245f, 74f, size = 20f)) + paragraph(river, 50f, 120f)
+        val document = build(page(0, lines)).document!!
+        assertEquals(listOf("WE HAVE SOME PLANES", river.joinToString(" ")), texts(document))
+        assertEquals(listOf("WE HAVE SOME PLANES" to 1), document.outline.map { it.title to it.level })
+    }
+
+    @Test
     fun runningHeadersFootersAndPageNumbersAreLeftOut() {
         val pages = (0 until 4).map { i ->
             page(i, listOf(line("Annual report 2025", 50f, 20f), line("${i + 1}", 295f, 770f)) + paragraph(listOf("Part ${i + 1} of the story is told on this page, and how the") + river.drop(1), 50f, 100f))

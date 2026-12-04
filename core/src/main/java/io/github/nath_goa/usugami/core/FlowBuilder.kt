@@ -73,8 +73,10 @@ class FlowBuilt(val document: FlowDocument?, val withoutRunning: Boolean)
  *   [RUNNING_MIN_PAGES] pages or more.
  * - The body size is the size most of the document's letters have, its family theirs. A heading is a
  *   block of at most [HEADING_LINES] lines, with a letter, at least [HEADING_SCALE] times the body
- *   size; its level (1 to 3) is its size's rank among the headings' sizes. A short line in bold at
- *   the body size is a paragraph in bold, unless a bookmark names it.
+ *   size, not ending with a word a hyphen broke; its level (1 to 3) is its size's rank among the
+ *   headings' sizes. Headings of one level just below each other on a page, lined up alike, are one
+ *   (a title in capitals, whose lines grouping keeps apart). A short line in bold at the body size
+ *   is a paragraph in bold, unless a bookmark names it.
  * - A paragraph cut by a page's end, or by its column's, is joined with its rest only when certain:
  *   the rest is the next paragraph after it (on the next page of the PDF, or starting higher in
  *   another column of its page), with only pictures, smaller text (footnotes) and turned text
@@ -120,6 +122,9 @@ object FlowBuilder {
     /** A table's next row starts at most this many font sizes below the one before it ends. */
     const val ROW_GAP_EM = 2f
 
+    /** A heading's next line, kept apart by grouping, is at most this many of its font sizes below it (see joinHeadings). */
+    const val HEADING_GAP_EM = 1f
+
     /** A list's bullet or number stands at most this many font sizes before its item, and on its side of a gutter between columns. */
     const val MARKER_GAP_EM = 6f
 
@@ -158,6 +163,7 @@ object FlowBuilder {
         check()
         headings(items, body.size)
         bookmarkHeadings(items, bookmarks)
+        joinHeadings(items)
         markers(items)
         join(items)
         val blocks = items.mapNotNull { it.block() }
@@ -576,7 +582,8 @@ object FlowBuilder {
     /** Makes headings of the short big paragraphs of [items] (see [FlowBuilder]). */
     private fun headings(items: List<Item>, bodySize: Float) {
         val candidates = items.filterIsInstance<Para>().filter {
-            !it.turned && it.lineCount <= HEADING_LINES && it.size >= HEADING_SCALE * bodySize && it.text.any(Char::isLetter)
+            !it.turned && it.lineCount <= HEADING_LINES && it.size >= HEADING_SCALE * bodySize && it.text.any(Char::isLetter) &&
+                !brokenWord(it.text.trimEnd())
         }
         if (candidates.isEmpty()) return
         val levels = HashMap<Float, Int>()
@@ -590,6 +597,44 @@ object FlowBuilder {
             levels[size] = level
         }
         for (para in candidates) para.heading = levels.getValue(para.size)
+    }
+
+    /**
+     * Joins the lines of a heading that grouping kept apart (a title in capitals, each line of which
+     * starts like an address's next line) into one: headings of one level following each other on a
+     * page, of one size, lined up alike, the next at most [HEADING_GAP_EM] of their size below the one before.
+     */
+    private fun joinHeadings(items: MutableList<Item>) {
+        var i = 0
+        while (i < items.size - 1) {
+            val first = items[i] as? Para
+            val next = items[i + 1] as? Para
+            if (first == null || next == null || !headingGoesOn(first, next)) {
+                i++
+                continue
+            }
+            val text = StringBuilder(first.text)
+            joinOn(first.runs, text, next.text)
+            for (run in next.runs) add(first.runs, run)
+            first.left = min(first.left, next.left)
+            first.right = max(first.right, next.right)
+            first.bottom = next.bottom
+            items.removeAt(i + 1)
+        }
+    }
+
+    /** Whether [next] is the next line of the heading [first] (see [joinHeadings]). */
+    private fun headingGoesOn(first: Para, next: Para): Boolean {
+        if (first.heading == 0 || next.heading != first.heading || first.turned || next.turned || next.marker != null) return false
+        if (next.page != first.page || first.lastPage != first.page || next.size != first.size || next.align != first.align || next.rtl != first.rtl) return false
+        val em = first.size
+        val gap = next.top - first.bottom
+        if (gap < -0.5f * em || gap > HEADING_GAP_EM * em) return false
+        return when (next.align) {
+            BlockAlign.CENTER -> abs((next.left + next.right) / 2 - (first.left + first.right) / 2) <= em
+            BlockAlign.START -> if (first.rtl) abs(next.right - first.right) <= em else abs(next.left - first.left) <= em
+            BlockAlign.END -> if (first.rtl) abs(next.left - first.left) <= em else abs(next.right - first.right) <= em
+        }
     }
 
     /** Makes a heading of each short paragraph a bookmark names on its page, at the bookmark's level (3 at most). */
@@ -677,6 +722,9 @@ object FlowBuilder {
         }
     }
 
+    /** Whether [text] ends with a word broken by a hyphen ("complex-"), as a line of running text does and a heading doesn't. */
+    private fun brokenWord(text: String): Boolean = text.length >= 2 && (text.last() == '-' || text.last() == '‐') && text[text.length - 2].isLetter()
+
     /** Whether [rest] is the rest of [first], cut by a page's or a column's end (see [FlowBuilder]). */
     private fun joins(first: Para, rest: Para): Boolean {
         if (rest.heading != 0 || rest.marker != null || rest.turned) return false
@@ -688,8 +736,7 @@ object FlowBuilder {
         val text = first.text.trimEnd()
         val next = rest.text.trimStart()
         if (text.isEmpty() || next.isEmpty()) return false
-        val brokenWord = text.length >= 2 && (text.last() == '-' || text.last() == '‐') && text[text.length - 2].isLetter()
-        if (TextBlocks.endsSentence(text) && !brokenWord) return false
+        if (TextBlocks.endsSentence(text) && !brokenWord(text)) return false
         val start = next.codePointAt(0)
         return Character.isLetter(start) && Character.isLowerCase(start)
     }
