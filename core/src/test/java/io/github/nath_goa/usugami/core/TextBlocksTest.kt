@@ -392,6 +392,15 @@ class TextBlocksTest {
         assertEquals(1000, group(List(1000) { line("Same", 72f, 100f) }).size)
     }
 
+    /** A statement's column of amounts, right-aligned, beside descriptions: each amount is its row's own block, not the next line of the one above. */
+    @Test fun amountsRightAlignedUnderEachOtherAreEachABlockOfTheirOwn() {
+        val rows = listOf("Garden centre" to "1,512.62", "Rail ticket" to "-38.12", "Corner grocery" to "-172.66")
+        val lines = rows.flatMapIndexed { i, (what, amount) ->
+            listOf(line(what, 130f, 100f + 14f * i), line(amount, 440f - amount.length * 5f, 100f + 14f * i))
+        }
+        assertEquals(rows.flatMap { listOf(it.first, it.second) }, group(lines).map { it.text })
+    }
+
     private companion object {
         const val ABOUT = "Usugami makes PDF files on the phone without sending anything anywhere. It reads pictures, documents " +
             "and other PDFs, and it keeps every page as sharp as the original allows. Nothing leaves the phone unless " +

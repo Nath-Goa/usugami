@@ -81,7 +81,8 @@ data class SourceBlock(
  *   one font size of it: a line indented (or outdented) from that margin starts the next paragraph,
  *   also where the paragraph before it ends with a full line;
  * - when the last line is narrower than running text (15 font sizes), the line doesn't start with a
- *   capital letter or a digit: such lines are an address's or labels', each an entry of its own. Not
+ *   capital letter or a digit, nor are both numbers alone (a column's amounts, "-38.12" under
+ *   "1,512.62"): such lines are an address's or labels', each an entry of its own. Not
  *   so when the last line is full, as running text in a narrow column is: it doesn't end a sentence,
  *   which ends in the lines of its column below it, and it reaches the end its column's lines share
  *   (the furthest of its neighbours', the lines of its size starting where it starts that run on
@@ -648,6 +649,8 @@ object TextBlocks {
         // Department", "Invoice no. 12" over "Date: 3 May"), however they are aligned. Unless it is
         // full, as running text in a narrow column is ("Laufen, Straßenfotografie und" over "Ehrenamt").
         if (prevEnd - prevStart < LONG_LINE_EM * em && startsAnEntry(line.text) && !full(prev, line, rtl, columns)) return false
+        // A number alone under a number alone narrower than running text: a column's next amount ("-38.12" under "1,512.62"), not a line going on.
+        if (prevEnd - prevStart < LONG_LINE_EM * em && numbersOnly(prev.text) && numbersOnly(line.text)) return false
         // Centred text: the centres agree and the starts don't, or both lines are centred on the page.
         val centred = centresAlike && (abs(shift) > SAME_EDGE_EM * em || centredOnPage(prev.left, prev.right, pageWidth) && centredOnPage(line.left, line.right, pageWidth))
         if (startsAlike && !centred) {
