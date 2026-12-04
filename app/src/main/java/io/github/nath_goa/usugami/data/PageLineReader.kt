@@ -3,17 +3,25 @@ package io.github.nath_goa.usugami.data
 import com.tom_roush.pdfbox.pdmodel.PDDocument
 import com.tom_roush.pdfbox.pdmodel.PDPage
 import com.tom_roush.pdfbox.pdmodel.font.PDFont
+import com.tom_roush.pdfbox.pdmodel.graphics.state.RenderingMode
 import com.tom_roush.pdfbox.text.PDFTextStripper
 import com.tom_roush.pdfbox.text.TextPosition
 import io.github.nath_goa.usugami.core.ExportText
+import io.github.nath_goa.usugami.core.FlowFamily
+import io.github.nath_goa.usugami.core.FlowRun
 import io.github.nath_goa.usugami.core.GlyphBox
 import io.github.nath_goa.usugami.core.PageFrame
 import io.github.nath_goa.usugami.core.SourceLine
+import io.github.nath_goa.usugami.core.TurnedLines
 import io.github.nath_goa.usugami.core.isOutOfSpace
 import java.io.Writer
+import java.util.Collections
 import java.util.IdentityHashMap
+import kotlin.math.abs
+import kotlin.math.atan2
 import kotlin.math.hypot
 import kotlin.math.max
+import kotlin.math.min
 import kotlinx.coroutines.CancellationException
 
 /**
@@ -21,8 +29,10 @@ import kotlinx.coroutines.CancellationException
  * ([hasText]): any in its lines, or many ([PageLineReader.TURNED_LETTERS] or more) in text it
  * doesn't translate (tilted, upside down, running down the page). A page that does is not a scan
  * to read with text recognition; a scan with a few such letters on it (a watermark, a stamp) still is.
+ * Read for a document whose text flows, [turned] holds its lines that run up or down the page, or
+ * upside down (see [PageLineReader]); else it is empty.
  */
-internal class PageLines(val lines: List<SourceLine>, val hasText: Boolean)
+internal class PageLines(val lines: List<SourceLine>, val hasText: Boolean, val turned: List<TurnedLines> = emptyList())
 
 /**
  * Reads the lines of the [wanted] pages (zero-based) of a PDF for Translate PDF, each as a
@@ -47,10 +57,24 @@ internal class PageLines(val lines: List<SourceLine>, val hasText: Boolean)
  * text (see [raisedNotes]). A glyph that starts more
  * than a point outside the crop box is left out, as the page shows only what is inside it. The
  * storage running full while a page is read is no unreadable page: it goes up as it is.
+ *
+ * With [flow] (PDF to EPUB and PDF to Word, which make a document of the text rather than paint over
+ * the page), the lines are read the same way, with these differences:
+ * - text drawn invisibly is read too: a scan's text layer is the text to put in the document;
+ * - each line also has its [SourceLine.runs], its text in pieces of one style: bold (as above, or
+ *   by a name such as TeX's CMBX10, or drawn filled and outlined in one colour, as Word makes bold
+ *   of a font without a bold face), italic (a font named Italic, Oblique or "-It", one whose
+ *   descriptor says italic or slants it, or text slanted more than about 8 degrees, as made-up
+ *   italics are), and raised (a note's number raised after a word, which stays in its line instead);
+ *   and the [SourceLine.family] most of its letters' typefaces are of (see [familyOf]);
+ * - text running up or down the page, or upside down (within about 10 degrees), is read into
+ *   [PageLines.turned], each way as lines on the page turned so that they run left to right; text
+ *   tilted otherwise (a watermark, a stamp) is still left out.
  */
 internal class PageLineReader(
     private val wanted: Set<Int>,
     private val onStart: (index: Int) -> Unit,
+    private val flow: Boolean = false,
     private val onPage: (index: Int, lines: PageLines?) -> Unit,
 ) : PDFTextStripper() {
     /** The line being read, its glyphs as text extraction gives them; null between two words. */
@@ -73,6 +97,17 @@ internal class PageLineReader(
 
     /** Whether each font met is bold, by the font: asked once each. */
     private val boldFonts = IdentityHashMap<PDFont, Boolean>()
+
+    /** With [flow]: whether each font met is bold or italic by its name and descriptor, and its family: asked once each. */
+    private val flowBoldFonts = IdentityHashMap<PDFont, Boolean>()
+    private val italicFonts = IdentityHashMap<PDFont, Boolean>()
+    private val families = IdentityHashMap<PDFont, FlowFamily>()
+
+    /** With [flow]: the glyphs of the page drawn filled and outlined in one colour, as bold is made of a font without a bold face. */
+    private val outlinedBold: MutableSet<TextPosition> = Collections.newSetFromMap(IdentityHashMap())
+
+    /** With [flow]: the page's glyphs that run up or down it or upside down, in the order read. */
+    private val turned = ArrayList<Turned>()
 
     /** Reads the wanted pages, in one pass over the page tree. */
     fun read(doc: PDDocument) {
@@ -103,6 +138,8 @@ internal class PageLineReader(
     override fun startPage(page: PDPage) {
         line.clear()
         lines.clear()
+        outlinedBold.clear()
+        turned.clear()
         lineLetters = 0
         turnedLetters = 0
         read = null
@@ -114,16 +151,28 @@ internal class PageLineReader(
 
     /**
      * A glyph is read only when it is drawn (filled or stroked, not as the invisible text a scan's
-     * text layer is) and starts within the crop box, with a point to spare for text set on its edge.
-     * Text extraction measures from the crop box's corner, in the page's own directions.
+     * text layer is; with [flow], that too) and starts within the crop box, with a point to spare for
+     * text set on its edge. Text extraction measures from the crop box's corner, in the page's own
+     * directions.
      */
     override fun processTextPosition(text: TextPosition) {
         val mode = graphicsState.textState.renderingMode
-        if (!mode.isFill && !mode.isStroke) return
+        if (!flow && !mode.isFill && !mode.isStroke) return
         val x = text.textMatrix.translateX
         val y = text.textMatrix.translateY
         if (x < -SPARE || x > cropWidth + SPARE || y < -SPARE || y > cropHeight + SPARE) return
-        super.processTextPosition(alongItsLine(text))
+        val placed = alongItsLine(text)
+        if (flow && mode.isFill && mode.isStroke && outlinedInItsColour()) outlinedBold += placed
+        super.processTextPosition(placed)
+    }
+
+    /** Whether text is outlined in the colour it is filled with, as bold is made of a font without a bold face. */
+    private fun outlinedInItsColour(): Boolean = try {
+        val state = graphicsState
+        state.strokingColor.colorSpace == state.nonStrokingColor.colorSpace &&
+            state.strokingColor.components.contentEquals(state.nonStrokingColor.components)
+    } catch (_: RuntimeException) {
+        false
     }
 
     /** As [PageTextReader] places a glyph: in its own direction, so that text extraction finds lines along it. */
@@ -163,20 +212,31 @@ internal class PageLineReader(
         }
         var piece = ArrayList<Placed?>()
         var last: Placed? = null
+        // With [flow], what comes before each turned glyph in this line: a gap, or no turned glyph yet.
+        var gapBefore = false
+        var lineStart = true
         for (glyph in line) {
             if (glyph == null) {
                 piece += null
+                gapBefore = true
                 continue
             }
             val box = Redactor.glyphBox(glyph, frame)
             if (box == null || !box.level) {
                 // Text that runs up or down the page as shown, is tilted or upside down isn't translated.
                 turnedLetters += lettersOf(glyph)
+                if (flow && box != null) {
+                    val way = wayOf(glyph, frame)
+                    if (way != TILTED) turned += Turned(glyph, way, turnedBox(box, way, frame), sizeOf(glyph), gapBefore, lineStart)
+                    lineStart = false
+                }
+                gapBefore = false
                 addLine(piece)
                 piece = ArrayList()
                 last = null
                 continue
             }
+            gapBefore = false
             lineLetters += lettersOf(glyph)
             val placed = Placed(glyph, box, sizeOf(glyph), baselineOf(glyph, frame))
             if (last != null) {
@@ -295,7 +355,7 @@ internal class PageLineReader(
             return
         }
         val notes = raisedNotes(piece)
-        if (notes.isNotEmpty()) {
+        if (notes.isNotEmpty() && !flow) {
             // The line's text without them, so "terme¹" isn't read as "terme1", and each a line of its
             // own, which stays as it is on the page, where the translation runs past it.
             val inNote = BooleanArray(piece.size)
@@ -304,9 +364,21 @@ internal class PageLineReader(
             for (run in notes) addLine(piece.subList(run.first, run.last + 1))
             return
         }
-        val byGlyph = IdentityHashMap<TextPosition, Placed>()
-        for (p in placed) byGlyph[p.glyph] = p
-        // Made as PageTextReader makes a line: in the order it is read, with gaps between its words.
+        // With [flow], they stay in the line's text, raised.
+        val raised: MutableSet<TextPosition> = Collections.newSetFromMap(IdentityHashMap())
+        for (run in notes) for (i in run) piece[i]?.let { raised += it.glyph }
+        made(piece, raised)?.let { lines += it }
+    }
+
+    /**
+     * [piece] as a line of the page, or null when no text is left of it. Its text is made as
+     * PageTextReader makes a line's: in the order it is read, with gaps between its words. With
+     * [flow], also its runs, the glyphs [raised] in raised runs, and its family.
+     */
+    private fun made(piece: List<Placed?>, raised: Set<TextPosition>): SourceLine? {
+        val placed = piece.filterNotNull()
+        if (placed.isEmpty()) return null
+        if (flow) return madeWithRuns(piece, placed, raised)
         val made = StringBuilder()
         var gap = false
         for ((glyph, mirrored) in Redactor.readingOrder(piece.map { it?.glyph })) {
@@ -321,12 +393,78 @@ internal class PageLineReader(
             made.append(unicode)
         }
         val text = ExportText.clean(made.toString()).trim()
-        if (text.isEmpty()) return
+        if (text.isEmpty()) return null
         val bold = placed.count { isBold(it.glyph.font) } * 2 > placed.size
-        lines += SourceLine(
+        return SourceLine(
             text,
             placed.minOf { it.box.left }, placed.minOf { it.box.top }, placed.maxOf { it.box.right }, placed.maxOf { it.box.bottom },
             median(placed.map { it.size }), bold, rightToLeft(text),
+        )
+    }
+
+    /**
+     * [made] with [flow]: the line's text as runs, each glyph cleaned as [ExportText.clean] cleans a
+     * line (with the character before it, which an Arabic ligature needs), a gap between words in the
+     * run before it (in the next one after a raised number), the line trimmed at both ends.
+     */
+    private fun madeWithRuns(piece: List<Placed?>, placed: List<Placed>, raised: Set<TextPosition>): SourceLine? {
+        val runs = ArrayList<FlowRun>()
+        val current = StringBuilder()
+        var style: FlowRun? = null
+        fun close() {
+            val open = style ?: return
+            if (current.isNotEmpty()) runs += open.copy(text = current.toString())
+            current.setLength(0)
+        }
+        var gap = false
+        var before = -1
+        for ((glyph, mirrored) in Redactor.readingOrder(piece.map { it?.glyph })) {
+            if (glyph == null) {
+                gap = true
+                continue
+            }
+            val raw = glyph.unicode.orEmpty().let { if (mirrored) Redactor.mirror(it) else it }
+            val unicode = when {
+                raw.isEmpty() -> raw
+                raw.isBlank() -> raw.filter { !Character.isISOControl(it) || it == '\t' }
+                before >= 0 && !Character.isWhitespace(before) -> String(Character.toChars(before)).let { ExportText.clean(it + raw).removePrefix(it) }
+                else -> ExportText.clean(raw)
+            }
+            if (unicode.isEmpty()) continue
+            val glyphStyle = FlowRun("", bold = isBold(glyph.font) || isFlowBold(glyph.font) || glyph in outlinedBold, italic = isItalic(glyph), raised = glyph in raised)
+            if (gap && before >= 0) {
+                val space = ExportText.gap(before, unicode.codePointAt(0))
+                if (style?.raised == true && !glyphStyle.raised) {
+                    close()
+                    style = glyphStyle
+                }
+                current.append(space)
+            }
+            gap = false
+            if (style != glyphStyle) {
+                close()
+                style = glyphStyle
+            }
+            current.append(unicode)
+            before = unicode.codePointBefore(unicode.length)
+        }
+        close()
+        // Trimmed as a line's text is.
+        while (runs.isNotEmpty() && runs.first().text.isBlank()) runs.removeAt(0)
+        while (runs.isNotEmpty() && runs.last().text.isBlank()) runs.removeAt(runs.size - 1)
+        if (runs.isEmpty()) return null
+        runs[0] = runs[0].let { it.copy(text = it.text.trimStart()) }
+        runs[runs.size - 1] = runs.last().let { it.copy(text = it.text.trimEnd()) }
+        val text = runs.joinToString("") { it.text }
+        if (text.isEmpty()) return null
+        val bold = placed.count { isBold(it.glyph.font) } * 2 > placed.size
+        val byFamily = IntArray(FlowFamily.entries.size)
+        for (p in placed) byFamily[familyOf(p.glyph.font).ordinal] += max(1, lettersOf(p.glyph))
+        val family = FlowFamily.entries.maxWith(compareBy<FlowFamily> { byFamily[it.ordinal] }.thenByDescending { it.ordinal })
+        return SourceLine(
+            text,
+            placed.minOf { it.box.left }, placed.minOf { it.box.top }, placed.maxOf { it.box.right }, placed.maxOf { it.box.bottom },
+            median(placed.map { it.size }), bold, rightToLeft(text), runs, family,
         )
     }
 
@@ -350,9 +488,138 @@ internal class PageLineReader(
         }
     }
 
+    /**
+     * With [flow], whether [font] is bold by more than [isBold] knows: a name TeX gives its bold fonts
+     * (CMBX10), or Demi, or "-Medi" as URW names its Times in bold.
+     */
+    private fun isFlowBold(font: PDFont?): Boolean {
+        if (font == null) return false
+        return flowBoldFonts.getOrPut(font) { FLOW_BOLD_NAME.containsMatchIn(nameOf(font)) }
+    }
+
+    /** Whether [glyph] is italic: its font is (see [PageLineReader]), or its text is slanted more than [SLANT]. */
+    private fun isItalic(glyph: TextPosition): Boolean {
+        val font = glyph.font ?: return false
+        val byFont = italicFonts.getOrPut(font) {
+            val name = nameOf(font)
+            val descriptor = font.fontDescriptor
+            ITALIC_NAME.containsMatchIn(name) || ITALIC_SUFFIX.containsMatchIn(name) ||
+                descriptor != null && (descriptor.isItalic || abs(descriptor.italicAngle) >= ITALIC_ANGLE)
+        }
+        if (byFont) return true
+        if (font.isVertical) return false
+        // Slanted: the text's "up" leans forward, along its baseline.
+        val trm = glyph.textMatrix
+        val baseX = trm.scaleX
+        val baseY = trm.shearY
+        val upX = trm.shearX
+        val upY = trm.scaleY
+        val lengths = hypot(baseX, baseY) * hypot(upX, upY)
+        return lengths > 0f && (baseX * upX + baseY * upY) / lengths > SLANT
+    }
+
+    /**
+     * The family of typeface [font] is: monospaced by its name (Courier, Consolas, "Mono"...) or its
+     * descriptor's fixed pitch; without serifs by its name (Arial, Helvetica, Calibri, "Sans"...);
+     * else with serifs, as most running text is.
+     */
+    private fun familyOf(font: PDFont?): FlowFamily {
+        if (font == null) return FlowFamily.SERIF
+        return families.getOrPut(font) {
+            val name = nameOf(font)
+            when {
+                MONO_NAME.containsMatchIn(name) || font.fontDescriptor?.isFixedPitch == true -> FlowFamily.MONO
+                SANS_NAME.containsMatchIn(name) -> FlowFamily.SANS
+                else -> FlowFamily.SERIF
+            }
+        }
+    }
+
+    private fun nameOf(font: PDFont): String = try { font.name } catch (_: RuntimeException) { null }.orEmpty()
+
+    /** A glyph that runs up or down the page as shown, or upside down, [way] it runs ([DOWN], [UP] or [UPSIDE_DOWN]), with its [box] on the page turned so that it runs left to right. */
+    private class Turned(val glyph: TextPosition, val way: Int, val box: GlyphBox, val size: Float, val gapBefore: Boolean, val lineStart: Boolean)
+
+    /** Which way [glyph]'s line runs on the page as shown: [DOWN], [UP] or [UPSIDE_DOWN] within [TURN_SLOPE], else [TILTED]. Writing down the page runs down its "up". */
+    private fun wayOf(glyph: TextPosition, frame: PageFrame): Int {
+        val trm = glyph.textMatrix
+        val font = glyph.font
+        val vertical = font != null && glyph.characterCodes?.firstOrNull() != null && font.isVertical
+        val vx = if (vertical) -trm.shearX else trm.scaleX
+        val vy = if (vertical) -trm.scaleY else trm.shearY
+        val (x0, y0) = frame.toShown(frame.left, frame.bottom)
+        val (x1, y1) = frame.toShown(frame.left + vx, frame.bottom + vy)
+        val dx = x1 - x0
+        // Down the page as shown.
+        val dy = y0 - y1
+        if (!dx.isFinite() || !dy.isFinite() || dx == 0f && dy == 0f) return TILTED
+        val along = abs(dx)
+        val across = abs(dy)
+        return when {
+            dy > 0f && along <= TURN_SLOPE * across -> DOWN
+            dy < 0f && along <= TURN_SLOPE * across -> UP
+            dx < 0f && across <= TURN_SLOPE * along -> UPSIDE_DOWN
+            else -> TILTED
+        }
+    }
+
+    /** [box], on the page as shown, on the page turned so that text running [way] runs left to right. */
+    private fun turnedBox(box: GlyphBox, way: Int, frame: PageFrame): GlyphBox {
+        val width = frame.shownWidth
+        val height = frame.shownHeight
+        return when (way) {
+            // Turned a quarter anticlockwise: the page's top is its left, its right its top.
+            DOWN -> GlyphBox(box.top, width - box.right, box.bottom, width - box.left, across = true, level = true)
+            // Turned a quarter clockwise: the page's bottom is its left, its left its top.
+            UP -> GlyphBox(height - box.bottom, box.left, height - box.top, box.right, across = true, level = true)
+            else -> GlyphBox(width - box.right, height - box.bottom, width - box.left, height - box.top, across = true, level = true)
+        }
+    }
+
+    /**
+     * The page's [turned] glyphs as lines, a group for each way they run, on the page turned so that
+     * they run left to right: a glyph goes on the line before it when it is in its row and after it,
+     * at most [GAP_EM] font sizes on; a gap text extraction found, or (where text extraction gave a
+     * glyph a line of its own, as it does writing down the page) one of more than a quarter of a font
+     * size, is a gap between words.
+     */
+    private fun turnedLines(frame: PageFrame): List<TurnedLines> {
+        val groups = ArrayList<TurnedLines>()
+        for (way in listOf(DOWN, UP, UPSIDE_DOWN)) {
+            val glyphs = turned.filter { it.way == way }
+            if (glyphs.isEmpty()) continue
+            val found = ArrayList<SourceLine>()
+            var piece = ArrayList<Placed?>()
+            var last: Turned? = null
+            for (glyph in glyphs) {
+                if (last != null) {
+                    val size = max(glyph.size, last.size)
+                    val overlap = min(glyph.box.bottom, last.box.bottom) - max(glyph.box.top, last.box.top)
+                    val height = min(glyph.box.bottom - glyph.box.top, last.box.bottom - last.box.top)
+                    val gap = glyph.box.left - last.box.right
+                    if (overlap >= 0.3f * height && gap >= -0.5f * size && gap <= GAP_EM * size) {
+                        if (glyph.gapBefore || glyph.lineStart && gap > 0.25f * size) piece += null
+                    } else {
+                        made(piece, emptySet())?.let { found += it }
+                        piece = ArrayList()
+                    }
+                }
+                piece += Placed(glyph.glyph, glyph.box, glyph.size, glyph.box.bottom)
+                last = glyph
+            }
+            made(piece, emptySet())?.let { found += it }
+            if (found.isEmpty()) continue
+            val sideways = way != UPSIDE_DOWN
+            groups += TurnedLines(found, if (sideways) frame.shownHeight else frame.shownWidth, if (sideways) frame.shownWidth else frame.shownHeight)
+        }
+        return groups
+    }
+
     override fun endPage(page: PDPage) {
         endLine()
-        read = PageLines(ArrayList(lines), hasText = lineLetters > 0 || turnedLetters >= TURNED_LETTERS)
+        val frame = frame
+        val turnedText = if (flow && frame != null) turnedLines(frame) else emptyList()
+        read = PageLines(ArrayList(lines), hasText = lineLetters > 0 || turnedLetters >= TURNED_LETTERS, turnedText)
     }
 
     private object NoWriter : Writer() {
@@ -375,6 +642,43 @@ internal class PageLineReader(
         const val TURNED_LETTERS = 40
 
         private val BOLD_NAME = Regex("bold|black|heavy", RegexOption.IGNORE_CASE)
+
+        /** Bold by a name [BOLD_NAME] misses: TeX's bold fonts, Demi, URW's "-Medi". */
+        private val FLOW_BOLD_NAME = Regex("(?:^|\\+)(?:CMBX|CMB\\d|CMSSBX|SFBX|SFSX)|demi|-medi\$", RegexOption.IGNORE_CASE)
+
+        /** Italic by its name, in any case… */
+        private val ITALIC_NAME = Regex("italic|oblique|slanted|kursiv|cursiva|corsivo", RegexOption.IGNORE_CASE)
+
+        /** …or ending "It" after a word, as Adobe names them ("MinionPro-It", "MyriadPro-BoldIt"). */
+        private val ITALIC_SUFFIX = Regex("(?<=[a-z\\-,])It$")
+
+        /** A font slanted this many degrees or more is italic. */
+        private const val ITALIC_ANGLE = 4f
+
+        /** Text whose "up" leans forward more than this (the sine of about 8 degrees) is italic. */
+        private const val SLANT = 0.14f
+
+        private val MONO_NAME = Regex(
+            "mono|courier|consol|menlo|monaco|typewriter|inconsolata|fixedsys|letter ?gothic|andale|lucida ?console|" +
+                "(?:^|\\+)(?:CMTT|CMITT|CMSLTT|SFTT|LMMono|txtt|pcrr)",
+            RegexOption.IGNORE_CASE,
+        )
+        private val SANS_NAME = Regex(
+            "sans|arial|helvet|verdana|tahoma|calibri|carlito|aptos|segoe|roboto|futura|frutiger|univers|myriad|gill|" +
+                "trebuchet|franklin|avenir|lato|montserrat|raleway|ubuntu|candara|corbel|geneva|optima|eurostile|nunito|" +
+                "poppins|bahnschrift|grotesk|grotesque|akzidenz|klavika|proxima|gotham|whitney|gothic|heiti|yahei|meiryo|" +
+                "malgun|dotum|gulim|arimo|(?:^|\\+|-)DIN|(?:^|\\+)(?:Inter|CMSS|SFSS|LMSans|phvr|uhvr)",
+            RegexOption.IGNORE_CASE,
+        )
+
+        /** Ways a line runs on the page as shown, besides left to right (see [wayOf]). */
+        private const val DOWN = 0
+        private const val UP = 1
+        private const val UPSIDE_DOWN = 2
+        private const val TILTED = -1
+
+        /** A line running this far off straight for each point it runs (about 10 degrees) runs straight still. */
+        private const val TURN_SLOPE = 0.18f
 
         /** A bullet, a dash, a symbol font's bullet, or an item's number or letter: "1.", "(2)", "a)", "iv.". */
         private val LIST_MARK = Regex("[•◦▪▫‣⁃∙●○■□►▸▹➢➤✓✔✗✘·*\\-–—\\uE000-\\uF8FF]|\\(?\\d{1,3}[.)]|\\(?[a-zA-Z][.)]|\\(?[ivxIVX]{1,5}[.)]")
