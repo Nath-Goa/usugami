@@ -697,6 +697,79 @@
         <item quantity="one">Page %2$s is very large, so its image has fewer pixels than this size gives.</item>
         <item quantity="other">%1$d pages are very large, so their images have fewer pixels than this size gives: %2$s.</item>
     </plurals>
+    <!-- PDF to EPUB and PDF to Word -->
+    <!-- A tool's name on Home and at the top of its screen: it makes an e-book of a PDF. EPUB is the name of a file format for e-books: keep it as it is. -->
+    <string name="tool_pdf_to_epub">PDF to EPUB</string>
+    <!-- What the tool does, under its name on Home: the e-book's text flows to fit the screen it is read on. -->
+    <string name="tool_pdf_to_epub_detail">Make an e-book whose text fits any screen</string>
+    <!-- A tool's name on Home and at the top of its screen: it makes a Word document of a PDF. Name Word as "Word to PDF" does. -->
+    <string name="tool_pdf_to_word">PDF to Word</string>
+    <!-- What the tool does, under its name on Home. .docx is the ending of a Word document's name: keep it as it is. -->
+    <string name="tool_pdf_to_word_detail">Make a document (.docx) you can edit</string>
+    <!-- The button that makes the e-book or the Word document. -->
+    <string name="pdf_to_document_action">Convert</string>
+    <!-- Above the choices of PDF to EPUB: what the e-book has. -->
+    <string name="pdf_to_epub_note">You get the text in reading order, with its headings, lists, tables and pictures, in an e-book whose text fits any screen.</string>
+    <!-- Above the choices of PDF to Word: what the document has. -->
+    <string name="pdf_to_word_note">You get the text in reading order, with its headings, lists, tables and pictures, in a document you can edit.</string>
+    <!-- Under the switch "Read pages without text", in PDF to EPUB and PDF to Word: what it does, and what happens to those pages when it is off. -->
+    <string name="pdf_to_document_read_scans_detail">Scanned pages are read with text recognition. When this is off, they go in as pictures.</string>
+    <!-- Shown in Usugami Lite in place of that switch. Usugami Lite is the app's name: keep it as it is. -->
+    <string name="pdf_to_document_lite_note">Usugami Lite has no text recognition, so scanned pages go in as pictures.</string>
+    <!-- Under the bar while the pages are read: the page being read (%1$d) and how many there are (%2$d). -->
+    <string name="pdf_to_document_progress_page" tools:ignore="PluralsCandidate">Reading page %1$d of %2$d</string>
+    <!-- Under the bar once the pages are read, while the e-book's file is written. -->
+    <string name="pdf_to_epub_progress_writing">Writing the e-book…</string>
+    <!-- Under the bar once the pages are read, while the document's file is written. -->
+    <string name="pdf_to_word_progress_writing">Writing the document…</string>
+    <!-- No page chosen has anything to put in the file: they are blank. -->
+    <string name="pdf_to_document_none">There is nothing on these pages to convert.</string>
+    <string name="pdf_to_document_no_space">There isn\'t enough free storage. Free up some space, or choose fewer pages.</string>
+    <!-- The last line of the "Text recognition isn't available" dialog over PDF to EPUB and PDF to Word. "Read pages without text" is a switch: use its own words. -->
+    <string name="pdf_to_document_ocr_retry">To convert now, turn off \"Read pages without text\" and try again. Pages without text then go in as pictures.</string>
+    <!-- The heading of the result of PDF to EPUB: one e-book, or several. -->
+    <string name="result_heading_epub_one">Your e-book is ready</string>
+    <string name="result_heading_epub_many">Your e-books are ready</string>
+    <!-- The heading of the result of PDF to Word: one document, or several. -->
+    <string name="result_heading_word_one">Your document is ready</string>
+    <string name="result_heading_word_many">Your documents are ready</string>
+    <!-- Said when no app on the phone opens the e-book made, as "No app on this phone can open PDFs." is for PDFs. -->
+    <string name="msg_no_epub_app">No app on this phone can open e-books.</string>
+    <string name="msg_no_word_app">No app on this phone can open Word documents.</string>
+    <!-- Notes on the result of PDF to EPUB and PDF to Word. %1$d counts the pages (never 0), %2$s lists them, such as 3,5-7. Each such page is in the file as a picture of itself. Usugami Lite is the app's name: keep it as it is. -->
+    <plurals name="pdf_to_document_pictures_lite">
+        <item quantity="one">Page %2$s has no text that can be copied, so it is in as a picture. It may be a scan, which Usugami Lite can\'t read.</item>
+        <item quantity="other">%1$d pages have no text that can be copied, so they are in as pictures: %2$s. They may be scans, which Usugami Lite can\'t read.</item>
+    </plurals>
+    <!-- %1$d counts the pages (never 0), %2$s lists them, such as 3,5-7. The switch "Read pages without text" was off. -->
+    <plurals name="pdf_to_document_pictures_off">
+        <item quantity="one">Page %2$s has no text that can be copied, so it is in as a picture.</item>
+        <item quantity="other">%1$d pages have no text that can be copied, so they are in as pictures: %2$s.</item>
+    </plurals>
+    <!-- %1$d counts the pages (never 0), %2$s lists them, such as 3,5-7. Text recognition read them and found no text. -->
+    <plurals name="pdf_to_document_pictures_found">
+        <item quantity="one">No text was found on page %2$s, so it is in as a picture.</item>
+        <item quantity="other">No text was found on %1$d pages, so they are in as pictures: %2$s.</item>
+    </plurals>
+    <!-- %1$d counts the pages (never 0), %2$s lists them, such as 3,5-7. -->
+    <plurals name="pdf_to_document_ocr_failed">
+        <item quantity="one">Text recognition failed on page %2$s, so it is in as a picture.</item>
+        <item quantity="other">Text recognition failed on %1$d pages, so they are in as pictures: %2$s.</item>
+    </plurals>
+    <!-- %1$d counts the pages (never 0), %2$s lists them, such as 3,5-7. They have no text, and no picture of them could be made either: nothing of them is in the file. -->
+    <plurals name="pdf_to_document_pages_left_out">
+        <item quantity="one">Page %2$s couldn\'t be read or drawn, so it was left out.</item>
+        <item quantity="other">%1$d pages couldn\'t be read or drawn, so they were left out: %2$s.</item>
+    </plurals>
+    <!-- %1$d counts the pictures on the pages (never 0) that couldn't be taken into the file. -->
+    <plurals name="pdf_to_document_pictures_left_out">
+        <item quantity="one">A picture couldn\'t be read, so it was left out.</item>
+        <item quantity="other">%1$d pictures couldn\'t be read, so they were left out.</item>
+    </plurals>
+    <!-- A note on the result: the lines at the top and bottom of the pages that repeat on many of them (a book's title, a chapter's name, the page numbers) aren't in the file. -->
+    <string name="pdf_to_document_running_left_out">Headers, footers and page numbers repeated on the pages were left out.</string>
+    <!-- The last note on the result of PDF to EPUB and PDF to Word: what neither ever carries over. -->
+    <string name="pdf_to_document_limits">Colors, exact fonts and drawings made of lines and shapes, such as charts, aren\'t carried over. A table may come out as lines of text.</string>
     <!-- Read and annotate -->
     <!-- A tool's name on Home and at the top of its screen: it opens a PDF, or a Word, Excel, PowerPoint or EPUB file, to read it and to add to it. -->
     <string name="tool_reader">Read and annotate</string>
@@ -1381,6 +1454,8 @@
          tool does. No word that begins with batch, many, several, multiple or bulk: those find the
          tools that work on several files at once. -->
     <string name="search_keywords_pdf_to_images_or_text">JPG, JPEG, PNG, picture, photo, image, export, extract, convert, text, txt, copy, words, screenshot</string>
+    <string name="search_keywords_pdf_to_epub">epub, ebook, e-book, Kindle, book, reader, e-reader, novel, reflow, convert</string>
+    <string name="search_keywords_pdf_to_word">Word, docx, doc, document, edit, editable, Microsoft, Office, convert</string>
     <!-- Also find the tools that work on several files at once. -->
     <string name="search_keywords_batch">batch, many, several, multiple, bulk, at once, all at once</string>
 </resources>

@@ -99,9 +99,10 @@ import java.util.concurrent.ConcurrentHashMap
  * REORGANIZE works on one PDF and can take pages from others. REDACT removes what is under its boxes for good. COMPRESS, PAGE_NUMBERS,
  * WATERMARK and FLATTEN also work on several PDFs, and WORD, POWERPOINT, EXCEL and EPUB on several
  * files, one after another, each into a PDF of its own (see [isBatch]). PDF_TO_IMAGES_OR_TEXT saves a
- * PDF's pages as images or its text, PAGE_LAYOUT crops pages or puts several on a sheet, and
- * DOCUMENT_INFO shows and changes a PDF's title, author and the like; each lives in files of its own
- * (see [ToolAction]). READER opens a PDF to read: its pages in one scroll, text to find, select and
+ * PDF's pages as images or its text, PDF_TO_EPUB and PDF_TO_WORD make an e-book or a Word document
+ * of them whose text flows (see documentKind), PAGE_LAYOUT crops pages or puts several on a sheet,
+ * and DOCUMENT_INFO shows and changes a PDF's title, author and the like; each lives in files of its
+ * own (see [ToolAction]). READER opens a PDF to read: its pages in one scroll, text to find, select and
  * copy, and, in Annotate (Edit PDF until 2.0.0), text, drawings, shapes and pictures put on its pages.
  * It has a screen of its own (ReaderScreen). TRANSLATE makes a new PDF of a PDF's pages with their
  * text in another language; only the standard edition has it (see translationAvailable), and it
@@ -110,7 +111,7 @@ import java.util.concurrent.ConcurrentHashMap
 enum class PdfTool {
     SPLIT, MERGE, COMPRESS, PAGE_NUMBERS, WATERMARK, SIGN, WORD, POWERPOINT, EPUB,
     REORGANIZE, FLATTEN, REDACT, EXCEL,
-    PDF_TO_IMAGES_OR_TEXT, PAGE_LAYOUT, DOCUMENT_INFO,
+    PDF_TO_IMAGES_OR_TEXT, PDF_TO_EPUB, PDF_TO_WORD, PAGE_LAYOUT, DOCUMENT_INFO,
     READER,
     TRANSLATE,
 }
@@ -153,13 +154,15 @@ class PdfToolsViewModel(private val app: Application, private val handle: SavedS
 
     /** What the tools kept in files of their own keep here, beside the PDFs (see ToolState). */
     internal val fromPdf = FromPdfState(handle)
+    /** PDF to EPUB's and PDF to Word's, one for both. */
+    internal val document = DocumentState(handle)
     internal val pageLayout = PageLayoutState(handle)
     internal val documentInfo = DocumentInfoState(handle)
     /** The reader's PDF as it shows (see ReaderState): given the view model too, which it uses only once it is built. */
     internal val reader = ReaderState(this, handle)
     /** Translate PDF's, in every edition: only the standard edition's screens use it. */
     internal val translate = TranslateState(handle)
-    private val ownStates: List<ToolState> = listOf(fromPdf, pageLayout, documentInfo, reader, translate)
+    private val ownStates: List<ToolState> = listOf(fromPdf, document, pageLayout, documentInfo, reader, translate)
 
     private val pictures = PagePictures(app)
     private val history = EditHistory(handle)
@@ -401,8 +404,11 @@ class PdfToolsViewModel(private val app: Application, private val handle: SavedS
 
     init {
         // Android closed Usugami while it made PDFs, which are gone with it (see process); or images or
-        // a text file, when the run was PDF to images or text's.
-        if (handle.remove<Boolean>(KEY_MAKING) == true) message(strings.getString(if (fromPdf.ranHere) R.string.export_interrupted else R.string.msg_making_interrupted))
+        // a text file, when the run was PDF to images or text's, or an e-book or a Word document (PDF
+        // to EPUB's or PDF to Word's): then no PDF is named.
+        if (handle.remove<Boolean>(KEY_MAKING) == true) {
+            message(strings.getString(if (fromPdf.ranHere || document.ranHere) R.string.export_interrupted else R.string.msg_making_interrupted))
+        }
         val keep = if (restored) inputs.value + locked.value else emptyList()
         val keepDocuments = documents.value
         val keepPictures = history.items.value.filterIsInstance<PictureItem>().map { it.path }
@@ -980,13 +986,15 @@ class PdfToolsViewModel(private val app: Application, private val handle: SavedS
     private fun forgetInputs(missing: List<PdfInput>) {
         val ids = missing.mapTo(HashSet()) { it.id }
         // Only with the PDF previewed: Add watermark previews the first of its PDFs. A result showing
-        // keeps its notes (PDF to images or text's, Translate PDF's): they belong to what was made,
-        // not to the PDF.
+        // keeps its notes (PDF to images or text's, PDF to EPUB's or Word's, Translate PDF's): they
+        // belong to what was made, not to the PDF.
         if (inputs.value.firstOrNull()?.id in ids) {
             val notes = fromPdf.notes.value.takeIf { _result.value != null }
+            val documentNotes = document.notes.value.takeIf { _result.value != null }
             val translated = translate.notes.value.takeIf { _result.value != null }
             clearWork()
             fromPdf.setNotes(notes)
+            document.setNotes(documentNotes)
             translate.setNotes(translated)
         }
         setInputs(inputs.value.filterNot { it.id in ids })
@@ -2424,6 +2432,8 @@ class PdfToolsViewModel(private val app: Application, private val handle: SavedS
             PdfTool.REDACT -> named("_redacted")
             // Each image adds its page after this name; the text file is named just this.
             PdfTool.PDF_TO_IMAGES_OR_TEXT -> FileNames.sanitize(base, "Usugami")
+            // Another kind of file keeps the name, as a converted document does: Report.pdf becomes Report.epub.
+            PdfTool.PDF_TO_EPUB, PdfTool.PDF_TO_WORD -> FileNames.sanitize(base, "Usugami")
             PdfTool.PAGE_LAYOUT -> named("_layout")
             PdfTool.DOCUMENT_INFO -> named("_info")
             PdfTool.READER -> named("_annotated")

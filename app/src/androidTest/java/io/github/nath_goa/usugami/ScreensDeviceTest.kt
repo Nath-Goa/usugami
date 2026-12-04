@@ -416,6 +416,8 @@ class ScreensDeviceTest {
             ),
             listOf(
                 R.string.tool_pdf_to_images_or_text,
+                R.string.tool_pdf_to_epub,
+                R.string.tool_pdf_to_word,
             ),
         )
         val expected = headings.zip(sections).flatMap { (heading, tools) -> listOf(heading) + tools }.map(app::getString)
@@ -470,6 +472,8 @@ class ScreensDeviceTest {
         R.string.tool_flatten,
         R.string.tool_document_info,
         R.string.tool_pdf_to_images_or_text,
+        R.string.tool_pdf_to_epub,
+        R.string.tool_pdf_to_word,
     )
 
     /** The tools whose cards are on screen, top to bottom, named in [resources]' language. */
@@ -2587,6 +2591,8 @@ class ScreensDeviceTest {
             R.string.tool_flatten,
             R.string.tool_document_info,
             R.string.tool_pdf_to_images_or_text,
+            R.string.tool_pdf_to_epub,
+            R.string.tool_pdf_to_word,
         )
         for (tool in tools) findBelow("${app.getString(tool)} under Choose a tool") { it.says(app.getString(tool)) }
         assertFalse("No converter", texts().contains(app.getString(R.string.tool_word)))

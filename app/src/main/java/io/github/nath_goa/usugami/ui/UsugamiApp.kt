@@ -139,6 +139,8 @@ fun UsugamiApp(
     val pdfPasswordRemoved by pdfVm.passwordRemoved.collectAsStateWithLifecycle()
     val fromPdfNotes by pdfVm.fromPdf.notes.collectAsStateWithLifecycle()
     val fromPdfOcrProblem by pdfVm.fromPdf.ocrProblem.collectAsStateWithLifecycle()
+    val documentNotes by pdfVm.document.notes.collectAsStateWithLifecycle()
+    val documentOcrProblem by pdfVm.document.ocrProblem.collectAsStateWithLifecycle()
     val translateNotes by pdfVm.translate.notes.collectAsStateWithLifecycle()
     val zipProgress by vm.zipProgress.collectAsStateWithLifecycle()
     val pdfZipProgress by pdfVm.zipProgress.collectAsStateWithLifecycle()
@@ -1293,6 +1295,7 @@ fun UsugamiApp(
                     val files = freezeWhen(!active, pdfResult) ?: emptyList()
                     // Start over forgets the notes as the screen starts to slide away with its files.
                     val notes = freezeWhen(!active, fromPdfNotes)
+                    val documented = freezeWhen(!active, documentNotes)
                     val translated = freezeWhen(!active, translateNotes)
                     BackHandler(enabled = active) { pdfVm.backToEditing() }
                     ResultScreen(
@@ -1302,7 +1305,8 @@ fun UsugamiApp(
                         snackbar = screenSnackbar,
                         actions = ResultActions(
                             back = pdfVm::backToEditing,
-                            // A PDF shows in a preview inside Usugami; images and text files open in another app.
+                            // A PDF shows in a preview inside Usugami; images, text files, e-books and Word
+                            // documents open in another app (never Usugami: see PdfSaver.viewIntent).
                             open = { file ->
                                 if (pdfVm.checkResult()) {
                                     if (file.isPdf) preview(file) else launch(noAppToOpen(file.type.mime)) { context.startActivity(pdfVm.viewIntent(file)) }
@@ -1349,8 +1353,10 @@ fun UsugamiApp(
                         zipProgress = pdfZipProgress,
                         // Said of PDFs only, and the notes of PDF to images or text's images or text only: never both.
                         // Translate PDF's notes are of a PDF, which may have had a password too: both, one after the other.
+                        // PDF to EPUB's and PDF to Word's are of their file, which never has a password.
                         note = listOfNotNull(
                             if (pdfPasswordRemoved) pluralStringResource(R.plurals.pdf_password_removed, files.size) else exportNotesText(notes),
+                            documentNotesText(documented),
                             translateNotesText(translated),
                         ).joinToString("\n\n").ifEmpty { null },
                         savedFiles = pdfSavedFiles,
@@ -1493,6 +1499,7 @@ fun UsugamiApp(
     ocrProblem?.let { OcrProblemDialog(it, onDismiss = vm::dismissOcrProblem) }
     // PDF to images or text's, over its screen: no text was made, and its own switch is the way out.
     fromPdfOcrProblem?.let { OcrProblemDialog(it, retry = R.string.export_text_ocr_retry, onDismiss = { pdfVm.fromPdf.ocrProblem.value = null }) }
+    documentOcrProblem?.let { OcrProblemDialog(it, retry = R.string.pdf_to_document_ocr_retry, onDismiss = { pdfVm.document.ocrProblem.value = null }) }
 
     if (askingToRate) {
         // Google Play for a copy Google Play installed, GitHub for every other.
@@ -1841,7 +1848,9 @@ private val ReaderTypes: Array<String> =
 private fun noAppToOpen(mime: String): Int = if (mime == ZipArchive.MIME) R.string.msg_no_zip_app else when (OutputType.ofMime(mime)) {
     OutputType.PDF -> R.string.msg_no_pdf_app
     OutputType.JPEG, OutputType.PNG -> R.string.msg_no_image_app
-    OutputType.TEXT, OutputType.EPUB, OutputType.DOCX -> R.string.msg_no_text_app
+    OutputType.TEXT -> R.string.msg_no_text_app
+    OutputType.EPUB -> R.string.msg_no_epub_app
+    OutputType.DOCX -> R.string.msg_no_word_app
 }
 
 /** What is said when no app on the phone takes [shared], a tool's files, to share: PDFs, or other files. */

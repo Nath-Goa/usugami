@@ -248,7 +248,7 @@ internal fun RecentFileRow(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Icon(
-            // A ZIP file, or else a PDF, an image or a text file, as its type says.
+            // A ZIP file, or else a PDF, an image, a text file, an e-book or a Word document, as its type says.
             if (file.type == ZipArchive.MIME) Icons.Rounded.FolderZip else OutputType.ofMime(file.type).icon,
             contentDescription = null,
             tint = MaterialTheme.colorScheme.primary,

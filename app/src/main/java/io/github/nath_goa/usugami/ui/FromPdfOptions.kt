@@ -312,9 +312,9 @@ private fun <T> Segments(items: List<T>, selected: T, onSelect: (T) -> Unit, mod
     }
 }
 
-/** A line saying more of the choice above it, on the ground, set in from the screen margin. */
+/** A line saying more of the choice above it, on the ground, set in from the screen margin (PDF to EPUB and PDF to Word's too). */
 @Composable
-private fun Summary(@StringRes text: Int, vararg args: Any) {
+internal fun Summary(@StringRes text: Int, vararg args: Any) {
     Text(
         stringResource(text, *args),
         style = MaterialTheme.typography.bodySmall,

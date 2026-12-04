@@ -147,8 +147,9 @@ class ResultActions(
 )
 
 /**
- * What a tool made: PDFs, or images or text files (PDF to images or text), each with Open, and Share
- * and the ways to save them. The Usugami watermark is only offered when there is a PDF to put it on.
+ * What a tool made: PDFs, images or text files (PDF to images or text), or an e-book or a Word
+ * document (PDF to EPUB, PDF to Word), each with Open, and Share and the ways to save them. The
+ * Usugami watermark and Print are only offered when there is a PDF to put it on or print.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -515,7 +516,9 @@ private const val ZIP_DIALOG_DELAY_MS = 400L
 private fun resultHeading(kind: OutputType, single: Boolean): Int = when (kind) {
     OutputType.PDF -> if (single) R.string.result_heading_one else R.string.result_heading_many
     OutputType.JPEG, OutputType.PNG -> if (single) R.string.result_heading_image_one else R.string.result_heading_image_many
-    OutputType.TEXT, OutputType.EPUB, OutputType.DOCX -> if (single) R.string.result_heading_text_one else R.string.result_heading_text_many
+    OutputType.TEXT -> if (single) R.string.result_heading_text_one else R.string.result_heading_text_many
+    OutputType.EPUB -> if (single) R.string.result_heading_epub_one else R.string.result_heading_epub_many
+    OutputType.DOCX -> if (single) R.string.result_heading_word_one else R.string.result_heading_word_many
 }
 
 /**

@@ -37,9 +37,11 @@ import androidx.compose.material.icons.rounded.Compress
 import androidx.compose.material.icons.rounded.Description
 import androidx.compose.material.icons.rounded.DocumentScanner
 import androidx.compose.material.icons.rounded.Draw
+import androidx.compose.material.icons.rounded.EditNote
 import androidx.compose.material.icons.rounded.FormatListNumbered
 import androidx.compose.material.icons.rounded.GridView
 import androidx.compose.material.icons.rounded.Image
+import androidx.compose.material.icons.rounded.ImportContacts
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Layers
 import androidx.compose.material.icons.rounded.PhotoCamera
@@ -152,10 +154,12 @@ private val OptimizeTools = listOf(
 /**
  * The tools under "Convert from PDF" on Home, in order: those that make other files of a PDF.
  * Translate PDF only in the edition that translates (see translationAvailable), so Home, its search
- * and Choose a tool all leave it out elsewhere.
+ * and Choose a tool all leave it out elsewhere; PDF to EPUB and PDF to Word are in every edition.
  */
 private val FromPdfTools = listOfNotNull(
     PdfTool.PDF_TO_IMAGES_OR_TEXT,
+    PdfTool.PDF_TO_EPUB,
+    PdfTool.PDF_TO_WORD,
     PdfTool.TRANSLATE.takeIf { translationAvailable },
 )
 
@@ -186,6 +190,8 @@ internal val PdfTool.title: Int
         PdfTool.EPUB -> R.string.tool_epub
         PdfTool.REDACT -> R.string.tool_redact
         PdfTool.PDF_TO_IMAGES_OR_TEXT -> R.string.tool_pdf_to_images_or_text
+        PdfTool.PDF_TO_EPUB -> R.string.tool_pdf_to_epub
+        PdfTool.PDF_TO_WORD -> R.string.tool_pdf_to_word
         PdfTool.PAGE_LAYOUT -> R.string.tool_page_layout
         PdfTool.DOCUMENT_INFO -> R.string.tool_document_info
         PdfTool.READER -> R.string.tool_reader
@@ -211,6 +217,8 @@ internal val PdfTool.detail: Int
         PdfTool.EPUB -> R.string.tool_epub_detail
         PdfTool.REDACT -> R.string.tool_redact_detail
         PdfTool.PDF_TO_IMAGES_OR_TEXT -> R.string.tool_pdf_to_images_or_text_detail
+        PdfTool.PDF_TO_EPUB -> R.string.tool_pdf_to_epub_detail
+        PdfTool.PDF_TO_WORD -> R.string.tool_pdf_to_word_detail
         PdfTool.PAGE_LAYOUT -> R.string.tool_page_layout_detail
         PdfTool.DOCUMENT_INFO -> R.string.tool_document_info_detail
         PdfTool.READER -> R.string.tool_reader_detail
@@ -233,6 +241,9 @@ internal val PdfTool.icon: ImageVector
         PdfTool.EPUB -> Icons.Rounded.AutoStories
         PdfTool.REDACT -> Icons.Rounded.VisibilityOff
         PdfTool.PDF_TO_IMAGES_OR_TEXT -> Icons.Rounded.Image
+        // An open book and a page with lines to edit: not EPUB to PDF's and Word to PDF's own.
+        PdfTool.PDF_TO_EPUB -> Icons.Rounded.ImportContacts
+        PdfTool.PDF_TO_WORD -> Icons.Rounded.EditNote
         PdfTool.PAGE_LAYOUT -> Icons.AutoMirrored.Rounded.ViewQuilt
         PdfTool.DOCUMENT_INFO -> Icons.Rounded.Info
         PdfTool.READER -> Icons.AutoMirrored.Rounded.MenuBook
@@ -257,6 +268,8 @@ private val PdfTool.keywords: Int
         PdfTool.EPUB -> R.string.search_keywords_epub
         PdfTool.REDACT -> R.string.search_keywords_redact
         PdfTool.PDF_TO_IMAGES_OR_TEXT -> R.string.search_keywords_pdf_to_images_or_text
+        PdfTool.PDF_TO_EPUB -> R.string.search_keywords_pdf_to_epub
+        PdfTool.PDF_TO_WORD -> R.string.search_keywords_pdf_to_word
         PdfTool.PAGE_LAYOUT -> R.string.search_keywords_page_layout
         PdfTool.DOCUMENT_INFO -> R.string.search_keywords_document_info
         PdfTool.READER -> R.string.search_keywords_reader

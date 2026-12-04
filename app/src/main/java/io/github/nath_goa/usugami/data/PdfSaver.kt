@@ -247,16 +247,29 @@ class PdfSaver(private val context: Context) {
 
     fun viewIntent(file: File): Intent = viewIntent(contentUri(file), typeOf(file))
 
-    /** Opens the file at [uri], of [type], in an app the user picks. */
-    fun viewIntent(uri: Uri, type: String): Intent = Intent(Intent.ACTION_VIEW)
-        .setDataAndType(uri, type)
-        .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+    /**
+     * Opens the file at [uri], of [type], in an app the user picks. An e-book or a Word document only
+     * among the other apps, as [viewElsewhereIntent] does: Usugami opens those too, and would make
+     * one just made of a PDF into a PDF again, or open it without asking once it is the phone's app
+     * for them.
+     */
+    fun viewIntent(uri: Uri, type: String): Intent = when (OutputType.ofMime(type)) {
+        OutputType.EPUB, OutputType.DOCX -> elsewhere(view(uri, type))
+        else -> view(uri, type)
+    }
 
     /**
      * Opens [file] in an app the user picks among the others: never Usugami itself, which opens PDFs
      * too (and may be the phone's PDF app). With no other app, Android's chooser says so itself.
      */
-    fun viewElsewhereIntent(file: File): Intent = Intent.createChooser(viewIntent(file), null)
+    fun viewElsewhereIntent(file: File): Intent = elsewhere(view(contentUri(file), typeOf(file)))
+
+    private fun view(uri: Uri, type: String): Intent = Intent(Intent.ACTION_VIEW)
+        .setDataAndType(uri, type)
+        .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+
+    /** Android's chooser for [view], without Usugami among the apps it offers. */
+    private fun elsewhere(view: Intent): Intent = Intent.createChooser(view, null)
         .putExtra(Intent.EXTRA_EXCLUDE_COMPONENTS, arrayOf(ComponentName(context, MainActivity::class.java)))
 
     private fun contentUri(file: File): Uri = FileProvider.getUriForFile(context, "${context.packageName}.files", file)

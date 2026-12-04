@@ -717,6 +717,85 @@
         <item quantity="many">%1$d páginas são muito grandes, então suas imagens têm menos pixels do que este tamanho oferece: %2$s.</item>
         <item quantity="other">%1$d páginas são muito grandes, então suas imagens têm menos pixels do que este tamanho oferece: %2$s.</item>
     </plurals>
+    <!-- PDF to EPUB and PDF to Word -->
+    <!-- A tool's name on Home and at the top of its screen: it makes an e-book of a PDF. EPUB is the name of a file format for e-books: keep it as it is. -->
+    <string name="tool_pdf_to_epub">PDF para EPUB</string>
+    <!-- What the tool does, under its name on Home: the e-book's text flows to fit the screen it is read on. -->
+    <string name="tool_pdf_to_epub_detail">Crie um e-book com texto que se ajusta a qualquer tela</string>
+    <!-- A tool's name on Home and at the top of its screen: it makes a Word document of a PDF. Name Word as "Word to PDF" does. -->
+    <string name="tool_pdf_to_word">PDF para Word</string>
+    <!-- What the tool does, under its name on Home. .docx is the ending of a Word document's name: keep it as it is. -->
+    <string name="tool_pdf_to_word_detail">Crie um documento (.docx) que você pode editar</string>
+    <!-- The button that makes the e-book or the Word document. -->
+    <string name="pdf_to_document_action">Converter</string>
+    <!-- Above the choices of PDF to EPUB: what the e-book has. -->
+    <string name="pdf_to_epub_note">Você recebe o texto na ordem de leitura, com títulos, listas, tabelas e imagens, em um e-book com texto que se ajusta a qualquer tela.</string>
+    <!-- Above the choices of PDF to Word: what the document has. -->
+    <string name="pdf_to_word_note">Você recebe o texto na ordem de leitura, com títulos, listas, tabelas e imagens, em um documento que você pode editar.</string>
+    <!-- Under the switch "Read pages without text", in PDF to EPUB and PDF to Word: what it does, and what happens to those pages when it is off. -->
+    <string name="pdf_to_document_read_scans_detail">Páginas digitalizadas são lidas com reconhecimento de texto. Com isso desativado, elas entram como imagens.</string>
+    <!-- Shown in Usugami Lite in place of that switch. Usugami Lite is the app's name: keep it as it is. -->
+    <string name="pdf_to_document_lite_note">O Usugami Lite não tem reconhecimento de texto, então páginas digitalizadas entram como imagens.</string>
+    <!-- Under the bar while the pages are read: the page being read (%1$d) and how many there are (%2$d). -->
+    <string name="pdf_to_document_progress_page" tools:ignore="PluralsCandidate">Lendo a página %1$d de %2$d</string>
+    <!-- Under the bar once the pages are read, while the e-book's file is written. -->
+    <string name="pdf_to_epub_progress_writing">Criando o arquivo do e-book…</string>
+    <!-- Under the bar once the pages are read, while the document's file is written. -->
+    <string name="pdf_to_word_progress_writing">Criando o arquivo do documento…</string>
+    <!-- No page chosen has anything to put in the file: they are blank. -->
+    <string name="pdf_to_document_none">Não há nada para converter nestas páginas.</string>
+    <string name="pdf_to_document_no_space">Não há espaço livre suficiente. Libere espaço ou escolha menos páginas.</string>
+    <!-- The last line of the "Text recognition isn't available" dialog over PDF to EPUB and PDF to Word. "Read pages without text" is a switch: use its own words. -->
+    <string name="pdf_to_document_ocr_retry">Para converter agora, desative \"Ler páginas sem texto\" e tente novamente. As páginas sem texto entrarão como imagens.</string>
+    <!-- The heading of the result of PDF to EPUB: one e-book, or several. -->
+    <string name="result_heading_epub_one">Seu e-book está pronto</string>
+    <string name="result_heading_epub_many">Seus e-books estão prontos</string>
+    <!-- The heading of the result of PDF to Word: one document, or several. -->
+    <string name="result_heading_word_one">Seu documento está pronto</string>
+    <string name="result_heading_word_many">Seus documentos estão prontos</string>
+    <!-- Said when no app on the phone opens the e-book made, as "No app on this phone can open PDFs." is for PDFs. -->
+    <string name="msg_no_epub_app">Nenhum app neste celular pode abrir e-books.</string>
+    <string name="msg_no_word_app">Nenhum app neste celular pode abrir documentos do Word.</string>
+    <!-- Notes on the result of PDF to EPUB and PDF to Word. %1$d counts the pages (never 0), %2$s lists them, such as 3,5-7. Each such page is in the file as a picture of itself. Usugami Lite is the app's name: keep it as it is. -->
+    <plurals name="pdf_to_document_pictures_lite" tools:ignore="ImpliedQuantity">
+        <item quantity="one">A página %2$s não tem texto que possa ser copiado, então entrou como imagem. Pode ser uma digitalização, que o Usugami Lite não consegue ler.</item>
+        <item quantity="many">%1$d páginas não têm texto que possa ser copiado, então entraram como imagens: %2$s. Podem ser digitalizações, que o Usugami Lite não consegue ler.</item>
+        <item quantity="other">%1$d páginas não têm texto que possa ser copiado, então entraram como imagens: %2$s. Podem ser digitalizações, que o Usugami Lite não consegue ler.</item>
+    </plurals>
+    <!-- %1$d counts the pages (never 0), %2$s lists them, such as 3,5-7. The switch "Read pages without text" was off. -->
+    <plurals name="pdf_to_document_pictures_off" tools:ignore="ImpliedQuantity">
+        <item quantity="one">A página %2$s não tem texto que possa ser copiado, então entrou como imagem.</item>
+        <item quantity="many">%1$d páginas não têm texto que possa ser copiado, então entraram como imagens: %2$s.</item>
+        <item quantity="other">%1$d páginas não têm texto que possa ser copiado, então entraram como imagens: %2$s.</item>
+    </plurals>
+    <!-- %1$d counts the pages (never 0), %2$s lists them, such as 3,5-7. Text recognition read them and found no text. -->
+    <plurals name="pdf_to_document_pictures_found" tools:ignore="ImpliedQuantity">
+        <item quantity="one">Nenhum texto foi encontrado na página %2$s, então ela entrou como imagem.</item>
+        <item quantity="many">Nenhum texto foi encontrado em %1$d páginas, então elas entraram como imagens: %2$s.</item>
+        <item quantity="other">Nenhum texto foi encontrado em %1$d páginas, então elas entraram como imagens: %2$s.</item>
+    </plurals>
+    <!-- %1$d counts the pages (never 0), %2$s lists them, such as 3,5-7. -->
+    <plurals name="pdf_to_document_ocr_failed" tools:ignore="ImpliedQuantity">
+        <item quantity="one">O reconhecimento de texto falhou na página %2$s, então ela entrou como imagem.</item>
+        <item quantity="many">O reconhecimento de texto falhou em %1$d páginas, então elas entraram como imagens: %2$s.</item>
+        <item quantity="other">O reconhecimento de texto falhou em %1$d páginas, então elas entraram como imagens: %2$s.</item>
+    </plurals>
+    <!-- %1$d counts the pages (never 0), %2$s lists them, such as 3,5-7. They have no text, and no picture of them could be made either: nothing of them is in the file. -->
+    <plurals name="pdf_to_document_pages_left_out" tools:ignore="ImpliedQuantity">
+        <item quantity="one">A página %2$s não pôde ser lida nem convertida em imagem, então foi deixada de fora.</item>
+        <item quantity="many">%1$d páginas não puderam ser lidas nem convertidas em imagem, então foram deixadas de fora: %2$s.</item>
+        <item quantity="other">%1$d páginas não puderam ser lidas nem convertidas em imagem, então foram deixadas de fora: %2$s.</item>
+    </plurals>
+    <!-- %1$d counts the pictures on the pages (never 0) that couldn't be taken into the file. -->
+    <plurals name="pdf_to_document_pictures_left_out" tools:ignore="ImpliedQuantity">
+        <item quantity="one">Uma imagem não pôde ser lida, então foi deixada de fora.</item>
+        <item quantity="many">%1$d imagens não puderam ser lidas, então foram deixadas de fora.</item>
+        <item quantity="other">%1$d imagens não puderam ser lidas, então foram deixadas de fora.</item>
+    </plurals>
+    <!-- A note on the result: the lines at the top and bottom of the pages that repeat on many of them (a book's title, a chapter's name, the page numbers) aren't in the file. -->
+    <string name="pdf_to_document_running_left_out">Cabeçalhos, rodapés e números de página repetidos nas páginas foram deixados de fora.</string>
+    <!-- The last note on the result of PDF to EPUB and PDF to Word: what neither ever carries over. -->
+    <string name="pdf_to_document_limits">Cores, fontes exatas e desenhos feitos de linhas e formas, como gráficos, não são mantidos. Uma tabela pode sair como linhas de texto.</string>
     <!-- Read and annotate -->
     <!-- A tool's name on Home and at the top of its screen: it opens a PDF, or a Word, Excel, PowerPoint or EPUB file, to read it and to add to it. -->
     <string name="tool_reader">Ler e anotar</string>
@@ -1405,6 +1484,8 @@
          tool does. No word that begins with batch, many, several, multiple or bulk: those find the
          tools that work on several files at once. -->
     <string name="search_keywords_pdf_to_images_or_text">JPG, JPEG, PNG, imagem, foto, figura, exportar, extrair, converter, transformar, texto, txt, copiar, palavras, captura de tela, screenshot</string>
+    <string name="search_keywords_pdf_to_epub">epub, e-book, ebook, Kindle, livro, livro digital, livro eletrônico, leitor, romance, converter, transformar</string>
+    <string name="search_keywords_pdf_to_word">Word, docx, doc, documento, editar, editável, Microsoft, Office, converter, transformar</string>
     <!-- Also find the tools that work on several files at once. -->
     <string name="search_keywords_batch">lote, lotes, em lote, vários, várias, muitos, muitas, múltiplos, múltiplas, em massa, de uma vez, todos de uma vez, ao mesmo tempo</string>
 </resources>

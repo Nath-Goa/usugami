@@ -668,6 +668,79 @@
         <item quantity="one">पेज %2$s बहुत बड़ा है, इसलिए उसकी इमेज में उतने पिक्सल नहीं हैं जितने इस साइज़ में होते हैं।</item>
         <item quantity="other">%1$d पेज बहुत बड़े हैं, इसलिए उनकी इमेज में उतने पिक्सल नहीं हैं जितने इस साइज़ में होते हैं: %2$s।</item>
     </plurals>
+    <!-- PDF to EPUB and PDF to Word -->
+    <!-- A tool's name on Home and at the top of its screen: it makes an e-book of a PDF. EPUB is the name of a file format for e-books: keep it as it is. -->
+    <string name="tool_pdf_to_epub">PDF से EPUB</string>
+    <!-- What the tool does, under its name on Home: the e-book's text flows to fit the screen it is read on. -->
+    <string name="tool_pdf_to_epub_detail">ऐसी ई-बुक बनाएं जिसका टेक्स्ट हर स्क्रीन पर फ़िट हो</string>
+    <!-- A tool's name on Home and at the top of its screen: it makes a Word document of a PDF. Name Word as "Word to PDF" does. -->
+    <string name="tool_pdf_to_word">PDF से Word</string>
+    <!-- What the tool does, under its name on Home. .docx is the ending of a Word document's name: keep it as it is. -->
+    <string name="tool_pdf_to_word_detail">ऐसा डॉक्यूमेंट (.docx) बनाएं जिसे आप एडिट कर सकें</string>
+    <!-- The button that makes the e-book or the Word document. -->
+    <string name="pdf_to_document_action">कन्वर्ट करें</string>
+    <!-- Above the choices of PDF to EPUB: what the e-book has. -->
+    <string name="pdf_to_epub_note">आपको पेजों का टेक्स्ट पढ़ने के क्रम में मिलता है, उसकी हेडिंग, सूचियों, टेबल और तस्वीरों के साथ, एक ऐसी ई-बुक में जिसका टेक्स्ट हर स्क्रीन पर फ़िट होता है।</string>
+    <!-- Above the choices of PDF to Word: what the document has. -->
+    <string name="pdf_to_word_note">आपको पेजों का टेक्स्ट पढ़ने के क्रम में मिलता है, उसकी हेडिंग, सूचियों, टेबल और तस्वीरों के साथ, एक ऐसे डॉक्यूमेंट में जिसे आप एडिट कर सकते हैं।</string>
+    <!-- Under the switch "Read pages without text", in PDF to EPUB and PDF to Word: what it does, and what happens to those pages when it is off. -->
+    <string name="pdf_to_document_read_scans_detail">स्कैन किए गए पेज टेक्स्ट पहचान से पढ़े जाते हैं। यह बंद हो, तो वे तस्वीरों के रूप में जोड़े जाते हैं।</string>
+    <!-- Shown in Usugami Lite in place of that switch. Usugami Lite is the app's name: keep it as it is. -->
+    <string name="pdf_to_document_lite_note">Usugami Lite में टेक्स्ट पहचान नहीं है, इसलिए स्कैन किए गए पेज तस्वीरों के रूप में जोड़े जाते हैं।</string>
+    <!-- Under the bar while the pages are read: the page being read (%1$d) and how many there are (%2$d). -->
+    <string name="pdf_to_document_progress_page" tools:ignore="PluralsCandidate">%2$d में से पेज %1$d पढ़ा जा रहा है</string>
+    <!-- Under the bar once the pages are read, while the e-book's file is written. -->
+    <string name="pdf_to_epub_progress_writing">ई-बुक लिखी जा रही है…</string>
+    <!-- Under the bar once the pages are read, while the document's file is written. -->
+    <string name="pdf_to_word_progress_writing">डॉक्यूमेंट लिखा जा रहा है…</string>
+    <!-- No page chosen has anything to put in the file: they are blank. -->
+    <string name="pdf_to_document_none">इन पेजों पर कन्वर्ट करने के लिए कुछ नहीं है।</string>
+    <string name="pdf_to_document_no_space">स्टोरेज में काफ़ी खाली जगह नहीं है। कुछ जगह खाली करें, या कम पेज चुनें।</string>
+    <!-- The last line of the "Text recognition isn't available" dialog over PDF to EPUB and PDF to Word. "Read pages without text" is a switch: use its own words. -->
+    <string name="pdf_to_document_ocr_retry">अभी कन्वर्ट करने के लिए, \"बिना टेक्स्ट वाले पेज पढ़ें\" बंद करें और फिर से कोशिश करें। तब बिना टेक्स्ट वाले पेज तस्वीरों के रूप में जोड़े जाएंगे।</string>
+    <!-- The heading of the result of PDF to EPUB: one e-book, or several. -->
+    <string name="result_heading_epub_one">आपकी ई-बुक तैयार है</string>
+    <string name="result_heading_epub_many">आपकी ई-बुक तैयार हैं</string>
+    <!-- The heading of the result of PDF to Word: one document, or several. -->
+    <string name="result_heading_word_one">आपका डॉक्यूमेंट तैयार है</string>
+    <string name="result_heading_word_many">आपके डॉक्यूमेंट तैयार हैं</string>
+    <!-- Said when no app on the phone opens the e-book made, as "No app on this phone can open PDFs." is for PDFs. -->
+    <string name="msg_no_epub_app">इस फ़ोन पर ऐसा कोई ऐप नहीं है जो ई-बुक खोल सके।</string>
+    <string name="msg_no_word_app">इस फ़ोन पर ऐसा कोई ऐप नहीं है जो Word डॉक्यूमेंट खोल सके।</string>
+    <!-- Notes on the result of PDF to EPUB and PDF to Word. %1$d counts the pages (never 0), %2$s lists them, such as 3,5-7. Each such page is in the file as a picture of itself. Usugami Lite is the app's name: keep it as it is. -->
+    <plurals name="pdf_to_document_pictures_lite" tools:ignore="ImpliedQuantity">
+        <item quantity="one">पेज %2$s पर ऐसा कोई टेक्स्ट नहीं है जिसे कॉपी किया जा सके, इसलिए उसे तस्वीर के रूप में जोड़ा गया। हो सकता है कि यह स्कैन हो, जिसे Usugami Lite नहीं पढ़ सकता।</item>
+        <item quantity="other">%1$d पेजों पर ऐसा कोई टेक्स्ट नहीं है जिसे कॉपी किया जा सके, इसलिए उन्हें तस्वीरों के रूप में जोड़ा गया: %2$s। हो सकता है कि ये स्कैन हों, जिन्हें Usugami Lite नहीं पढ़ सकता।</item>
+    </plurals>
+    <!-- %1$d counts the pages (never 0), %2$s lists them, such as 3,5-7. The switch "Read pages without text" was off. -->
+    <plurals name="pdf_to_document_pictures_off" tools:ignore="ImpliedQuantity">
+        <item quantity="one">पेज %2$s पर ऐसा कोई टेक्स्ट नहीं है जिसे कॉपी किया जा सके, इसलिए उसे तस्वीर के रूप में जोड़ा गया।</item>
+        <item quantity="other">%1$d पेजों पर ऐसा कोई टेक्स्ट नहीं है जिसे कॉपी किया जा सके, इसलिए उन्हें तस्वीरों के रूप में जोड़ा गया: %2$s।</item>
+    </plurals>
+    <!-- %1$d counts the pages (never 0), %2$s lists them, such as 3,5-7. Text recognition read them and found no text. -->
+    <plurals name="pdf_to_document_pictures_found" tools:ignore="ImpliedQuantity">
+        <item quantity="one">पेज %2$s पर कोई टेक्स्ट नहीं मिला, इसलिए उसे तस्वीर के रूप में जोड़ा गया।</item>
+        <item quantity="other">%1$d पेजों पर कोई टेक्स्ट नहीं मिला, इसलिए उन्हें तस्वीरों के रूप में जोड़ा गया: %2$s।</item>
+    </plurals>
+    <!-- %1$d counts the pages (never 0), %2$s lists them, such as 3,5-7. -->
+    <plurals name="pdf_to_document_ocr_failed" tools:ignore="ImpliedQuantity">
+        <item quantity="one">पेज %2$s पर टेक्स्ट पहचान काम नहीं कर पाई, इसलिए उसे तस्वीर के रूप में जोड़ा गया।</item>
+        <item quantity="other">%1$d पेजों पर टेक्स्ट पहचान काम नहीं कर पाई, इसलिए उन्हें तस्वीरों के रूप में जोड़ा गया: %2$s।</item>
+    </plurals>
+    <!-- %1$d counts the pages (never 0), %2$s lists them, such as 3,5-7. They have no text, and no picture of them could be made either: nothing of them is in the file. -->
+    <plurals name="pdf_to_document_pages_left_out" tools:ignore="ImpliedQuantity">
+        <item quantity="one">पेज %2$s न पढ़ा जा सका और न ही उसकी तस्वीर बनाई जा सकी, इसलिए उसे छोड़ दिया गया।</item>
+        <item quantity="other">%1$d पेज न पढ़े जा सके और न ही उनकी तस्वीरें बनाई जा सकीं, इसलिए उन्हें छोड़ दिया गया: %2$s।</item>
+    </plurals>
+    <!-- %1$d counts the pictures on the pages (never 0) that couldn't be taken into the file. -->
+    <plurals name="pdf_to_document_pictures_left_out" tools:ignore="ImpliedQuantity">
+        <item quantity="one">एक तस्वीर पढ़ी नहीं जा सकी, इसलिए उसे छोड़ दिया गया।</item>
+        <item quantity="other">%1$d तस्वीरें पढ़ी नहीं जा सकीं, इसलिए उन्हें छोड़ दिया गया।</item>
+    </plurals>
+    <!-- A note on the result: the lines at the top and bottom of the pages that repeat on many of them (a book's title, a chapter's name, the page numbers) aren't in the file. -->
+    <string name="pdf_to_document_running_left_out">पेजों पर बार-बार आने वाले हेडर, फ़ुटर और पेज नंबर छोड़ दिए गए।</string>
+    <!-- The last note on the result of PDF to EPUB and PDF to Word: what neither ever carries over. -->
+    <string name="pdf_to_document_limits">रंग, सटीक फ़ॉन्ट और रेखाओं व आकृतियों से बनी ड्रॉइंग, जैसे चार्ट, शामिल नहीं होतीं। कोई टेबल सिर्फ़ टेक्स्ट की पंक्तियों के रूप में भी आ सकती है।</string>
     <!-- Read and annotate -->
     <!-- A tool's name on Home and at the top of its screen: it opens a PDF, or a Word, Excel, PowerPoint or EPUB file, to read it and to add to it. -->
     <string name="tool_reader">पढ़ें और एनोटेट करें</string>
@@ -1304,5 +1377,7 @@
          tool does. No word that begins with batch, many, several, multiple or bulk: those find the
          tools that work on several files at once. -->
     <string name="search_keywords_pdf_to_images_or_text">तस्वीर, फ़ोटो, एक्सपोर्ट, निकालें, कन्वर्ट, इमेज में बदलें, शब्द, कॉपी, स्क्रीनशॉट, JPG, JPEG, PNG, picture, photo, image, export, extract, convert, text, txt, copy, words, screenshot</string>
+    <string name="search_keywords_pdf_to_epub">ई-बुक, किताब, पुस्तक, उपन्यास, रीडर, epub, ebook, e-book, Kindle, book, reader, convert</string>
+    <string name="search_keywords_pdf_to_word">वर्ड, डॉक्यूमेंट, दस्तावेज़, एडिट, संपादन, Word, docx, doc, document, edit, editable, Microsoft, Office, convert</string>
     <string name="search_keywords_batch">एक साथ, कई, कई सारी, बहुत सारी, सभी, बैच, batch, many, several, multiple, bulk</string>
 </resources>
