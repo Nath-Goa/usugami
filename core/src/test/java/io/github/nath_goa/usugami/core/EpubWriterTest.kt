@@ -111,6 +111,19 @@ class EpubWriterTest {
         assertArrayEquals(bytes, ByteArrayOutputStream().also { EpubWriter.write(doc, media, it, {}, modified = 1_764_800_000_000L) }.toByteArray())
     }
 
+    @Test
+    fun aBookMadeWhileThePhonesClockReadsBefore1980HasItsMimetypeWithoutAnExtraField() {
+        val doc = FlowDocument(
+            title = null, author = null, language = null, name = "Clock", pageWidth = 595f, pageHeight = 842f, bodySize = 11f,
+            bodyFamily = FlowFamily.SERIF, blocks = listOf(FlowParagraph(listOf(FlowRun("Text")), size = 11f, page = 0)), outline = emptyList(),
+        )
+        for (modified in listOf(0L, 315_532_800_000L, 4_200_000_000_000L)) {
+            val bytes = ByteArrayOutputStream().also { EpubWriter.write(doc, folder.newFolder(), it, {}, modified) }.toByteArray()
+            assertEquals("mimetype", String(bytes, 30, 8, Charsets.US_ASCII))
+            assertEquals("$modified", 0, (bytes[28].toInt() and 0xFF) or (bytes[29].toInt() and 0xFF shl 8))
+        }
+    }
+
     private fun parse(bytes: ByteArray): Document =
         DocumentBuilderFactory.newInstance().apply { isNamespaceAware = true }.newDocumentBuilder().parse(ByteArrayInputStream(bytes))
 

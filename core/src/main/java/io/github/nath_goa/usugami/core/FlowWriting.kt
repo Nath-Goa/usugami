@@ -377,8 +377,10 @@ internal class FlowZip(out: OutputStream, modified: Long, private val check: () 
 
     /**
      * When each entry was made, as the ZIP's local time: [modified] in UTC, within the years a ZIP
-     * header holds. Outside them, Java would add an extra field with the time, which an EPUB's
-     * mimetype mustn't have (and the time zone would change the bytes).
+     * header holds and Java writes there alone. Outside them, Java would add an extra field with the
+     * time, which an EPUB's mimetype mustn't have (and the time zone would change the bytes): before
+     * 1980, at 1980's very first second (Java's sign for "before 1980"), and in Android's Java from
+     * about 2098 on.
      */
     private val entryTime: LocalDateTime = LocalDateTime.ofEpochSecond(Math.floorDiv(modified, 1000L), 0, ZoneOffset.UTC)
         .coerceIn(FIRST_TIME, LAST_TIME)
@@ -461,8 +463,8 @@ internal class FlowZip(out: OutputStream, modified: Long, private val check: () 
 
     private companion object {
         const val BUFFER = 64 * 1024
-        val FIRST_TIME: LocalDateTime = LocalDateTime.of(1980, 1, 1, 0, 0, 0)
-        val LAST_TIME: LocalDateTime = LocalDateTime.of(2107, 12, 31, 23, 59, 58)
+        val FIRST_TIME: LocalDateTime = LocalDateTime.of(1980, 1, 1, 0, 0, 2)
+        val LAST_TIME: LocalDateTime = LocalDateTime.of(2097, 1, 1, 0, 0, 0)
     }
 }
 
