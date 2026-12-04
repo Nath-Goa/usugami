@@ -7,6 +7,7 @@ import java.io.OutputStream
 import java.math.BigDecimal
 import java.math.RoundingMode
 import java.time.LocalDateTime
+import java.time.ZoneId
 import java.time.ZoneOffset
 import java.util.Locale
 import java.util.zip.CRC32
@@ -382,6 +383,13 @@ internal class FlowZip(out: OutputStream, modified: Long, private val check: () 
     private val entryTime: LocalDateTime = LocalDateTime.ofEpochSecond(Math.floorDiv(modified, 1000L), 0, ZoneOffset.UTC)
         .coerceIn(FIRST_TIME, LAST_TIME)
 
+    /**
+     * [entryTime] as ZipEntry.setTime takes it: the moment the phone's time zone shows it at, which
+     * it writes back as that local time. Not ZipEntry.setTimeLocal, which Android has only from 15
+     * on. A time the clocks skip when they go forward would come out an hour later.
+     */
+    private val entryMillis: Long = entryTime.atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
+
     private val buffer = ByteArray(BUFFER)
 
     /** Adds [bytes] as the entry [name], not compressed (an EPUB's mimetype). */
@@ -393,7 +401,7 @@ internal class FlowZip(out: OutputStream, modified: Long, private val check: () 
                 size = bytes.size.toLong()
                 compressedSize = bytes.size.toLong()
                 this.crc = crc.value
-                setTimeLocal(entryTime)
+                time = entryMillis
             },
         )
         zip.write(bytes)
@@ -403,7 +411,7 @@ internal class FlowZip(out: OutputStream, modified: Long, private val check: () 
     /** Starts the compressed entry [name]: [write] its bytes, then [end] it. */
     fun begin(name: String) {
         zip.setLevel(Deflater.DEFAULT_COMPRESSION)
-        zip.putNextEntry(ZipEntry(name).apply { setTimeLocal(entryTime) })
+        zip.putNextEntry(ZipEntry(name).apply { time = entryMillis })
     }
 
     fun write(bytes: ByteArray) = zip.write(bytes)
@@ -423,7 +431,7 @@ internal class FlowZip(out: OutputStream, modified: Long, private val check: () 
      */
     fun copy(name: String, file: File): Long {
         zip.setLevel(Deflater.BEST_SPEED)
-        zip.putNextEntry(ZipEntry(name).apply { setTimeLocal(entryTime) })
+        zip.putNextEntry(ZipEntry(name).apply { time = entryMillis })
         val crc = CRC32()
         file.inputStream().use { input ->
             while (true) {
