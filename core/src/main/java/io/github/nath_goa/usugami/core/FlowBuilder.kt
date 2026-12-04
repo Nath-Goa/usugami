@@ -1,0 +1,701 @@
+package io.github.nath_goa.usugami.core
+
+import kotlin.math.abs
+import kotlin.math.max
+import kotlin.math.min
+
+// PDF to EPUB and PDF to Word: the pages read from a PDF, made into one document whose text flows.
+
+/**
+ * A picture a page shows, as PDF to EPUB and PDF to Word take it out of the PDF: [file], its name
+ * in the folder of pictures (see [FlowPicture.file]); [key], the same for every showing of one image
+ * of the PDF, so that one shown at the same place on many pages (a logo in the header) is known; and
+ * its box on the page as shown ([left], [top], [right], [bottom]: points from its top-left corner, y
+ * down).
+ */
+class PagePicture(val file: String, val key: String, val left: Float, val top: Float, val right: Float, val bottom: Float)
+
+/**
+ * Lines of a page that run up it, down it or upside down, each a [SourceLine] on the page turned so
+ * that they run left to right across it, which is then [width] × [height] points big.
+ */
+class TurnedLines(val lines: List<SourceLine>, val width: Float, val height: Float)
+
+/**
+ * One page as [FlowBuilder] takes it: its zero-based [page] in the PDF; its size as shown ([width] ×
+ * [height] points: its crop box, turned by its /Rotate); its [lines] running left to right across it
+ * (see [SourceLine]), read from the PDF's text or by text recognition; its [turned] lines; the
+ * [pictures] it shows; and [wholePage], the file of the page drawn as a picture of itself, when it
+ * had no text that could be read (it then has nothing else).
+ */
+class FlowPageInput(
+    val page: Int,
+    val width: Float,
+    val height: Float,
+    val lines: List<SourceLine> = emptyList(),
+    val turned: List<TurnedLines> = emptyList(),
+    val pictures: List<PagePicture> = emptyList(),
+    val wholePage: String? = null,
+)
+
+/** A bookmark of the PDF: its [title], its [level] (1 for the top ones, 2 under them...) and the zero-based [page] it leads to. */
+class FlowBookmark(val title: String, val level: Int, val page: Int)
+
+/**
+ * What [FlowBuilder.build] made: the [document], null when the pages had nothing to put in one (no
+ * text, no picture); and whether running headers, footers or page numbers were left out of it
+ * ([withoutRunning]).
+ */
+class FlowBuilt(val document: FlowDocument?, val withoutRunning: Boolean)
+
+/**
+ * Makes the pages read from a PDF into one [FlowDocument]: their text as paragraphs, headings, list
+ * items and tables, with their pictures, in reading order.
+ *
+ * - A page's lines are grouped into blocks by [TextBlocks.group], which says what a paragraph is.
+ *   A bullet or an item's number standing apart just before a block in its row ("•", "3.", a
+ *   footnote's number set smaller) is that list item's [FlowParagraph.marker], as is one that starts
+ *   a paragraph ("1. Apples"); in a heading it stays in its text ("2 Methods").
+ * - Rows of blocks side by side that follow each other, with the same number of blocks at about the
+ *   same places, each of a few lines, are a [FlowTable]; anything less certain stays paragraphs, a
+ *   row's cells one after the other.
+ * - A page is read in its reading order: its columns one after the other, each top to bottom (a
+ *   recursive cut at the widest gap, see [ReadingOrder]; right to left on a page of mostly
+ *   right-to-left text), its pictures where they stand among its lines; then its [TurnedLines], each
+ *   group grouped and read the same way, turned.
+ * - Running headers, footers and page numbers are left out: in a document of [RUNNING_MIN_PAGES]
+ *   pages or more, a line in the top or bottom tenth of its page whose text, its digits taken as one
+ *   sign ("Page 3 of 12" is "Page # of #"), comes again at about the same place on half the pages or
+ *   more, or on half the odd pages or half the even pages (books put other headers on each).
+ * - Pictures are left out that are smaller than [MIN_PICTURE] points on a side, that cover nearly
+ *   the whole of a page with text (the scan under its text layer, a background), and that are shown
+ *   at the same place on half the pages or more (a logo in a header), in a document of
+ *   [RUNNING_MIN_PAGES] pages or more.
+ * - The body size is the size most of the document's letters have, its family theirs. A heading is a
+ *   block of at most [HEADING_LINES] lines, with a letter, at least [HEADING_SCALE] times the body
+ *   size; its level (1 to 3) is its size's rank among the headings' sizes. A short line in bold at
+ *   the body size is a paragraph in bold, unless a bookmark names it.
+ * - A paragraph cut by a page's end, or by its column's, is joined with its rest only when certain:
+ *   the rest is the next paragraph after it (on the next page of the PDF, or starting higher in
+ *   another column of its page), with only pictures, smaller text (footnotes) and turned text
+ *   between; both are body text of one size, typeface and boldness; the first doesn't end a
+ *   sentence (or ends with a hyphen that only broke a word), and the rest starts with a small letter.
+ *   What stood between them then follows the paragraph.
+ * - The outline is the PDF's bookmarks of the pages there are, each leading to the paragraph on its
+ *   page that says its title (which becomes a heading if it wasn't), else to the page's first block;
+ *   without such bookmarks, the headings. Levels are kept well nested (see [FlowOutlineEntry]).
+ */
+object FlowBuilder {
+    /** A document with fewer pages than this has no running headers to leave out. */
+    const val RUNNING_MIN_PAGES = 4
+
+    /** Running headers and footers lie in this share of the page at its top or bottom. */
+    const val RUNNING_SHARE = 0.1f
+
+    /** Places this close, as shares of the page's height (up and down) and width (across), are one. */
+    const val SAME_PLACE_Y = 0.02f
+    const val SAME_PLACE_X = 0.05f
+
+    /** A heading is at least this many times the body size… */
+    const val HEADING_SCALE = 1.15f
+
+    /** …and has at most this many lines. */
+    const val HEADING_LINES = 3
+
+    /** Headings' sizes within this ratio are one level. */
+    const val SAME_LEVEL = 1.05f
+
+    /** A picture smaller than this many points on a side is left out. */
+    const val MIN_PICTURE = 8f
+
+    /** A picture covering this share of a page's width and height covers nearly all of it. */
+    const val COVERING = 0.85f
+
+    /** A page with more lines than this has each as a paragraph, ungrouped: grouping compares each line with the others. */
+    const val MAX_PAGE_LINES = 5_000
+
+    /** A table's cell has at most this many lines. */
+    const val MAX_CELL_LINES = 6
+
+    /** A table's next row starts at most this many font sizes below the one before it ends. */
+    const val ROW_GAP_EM = 2f
+
+    /** A list's bullet or number stands at most this many font sizes before its item. */
+    const val MARKER_GAP_EM = 6f
+
+    /** Text set smaller than this share of a paragraph's size, between it and its rest, is a footnote. */
+    const val FOOTNOTE_SIZE = 0.9f
+
+    /** Two blocks side by side, each at least this share of the page wide, are two columns of text, not a table's row. */
+    const val COLUMN_SHARE = 0.3f
+
+    private const val DEFAULT_SIZE = 11f
+    private val DIGITS = Regex("\\d+")
+    private val SPACES = Regex("\\s+")
+
+    /**
+     * The [pages] chosen (in order, each once) as one document (see [FlowBuilder]), with the PDF's
+     * [title], [author] and [language] (a BCP 47 tag, or null), [name] the file's name without its
+     * ending, and the PDF's [bookmarks] in their order. [check] is called often and may throw to stop.
+     */
+    fun build(
+        pages: List<FlowPageInput>,
+        title: String?,
+        author: String?,
+        language: String?,
+        name: String,
+        bookmarks: List<FlowBookmark>,
+        check: () -> Unit = {},
+    ): FlowBuilt {
+        val running = runningLines(pages)
+        val body = body(pages, running)
+        val repeated = repeatedPictures(pages)
+        val items = ArrayList<Item>()
+        for (page in pages) {
+            check()
+            items += pageItems(page, running, repeated)
+        }
+        check()
+        headings(items, body.size)
+        bookmarkHeadings(items, bookmarks)
+        markers(items)
+        join(items)
+        val blocks = items.mapNotNull { it.block() }
+        if (blocks.isEmpty()) return FlowBuilt(null, running.isNotEmpty())
+        val first = pages.first()
+        val document = FlowDocument(
+            title = title?.trim()?.takeIf { it.isNotEmpty() },
+            author = author?.trim()?.takeIf { it.isNotEmpty() },
+            language = language,
+            name = name,
+            pageWidth = first.width,
+            pageHeight = first.height,
+            bodySize = body.size,
+            bodyFamily = body.family,
+            blocks = blocks,
+            outline = outline(blocks, bookmarks),
+        )
+        return FlowBuilt(document, running.isNotEmpty())
+    }
+
+    // The document's pieces while it is being made.
+
+    private sealed class Item {
+        abstract val page: Int
+
+        /** What it is in the document; null for a paragraph left with no text. */
+        abstract fun block(): FlowBlock?
+    }
+
+    /** A paragraph being made: its runs grow when its rest on the next page or column joins it. */
+    private class Para(
+        var runs: MutableList<FlowRun>,
+        val size: Float,
+        override val page: Int,
+        val family: FlowFamily,
+        val align: BlockAlign,
+        val rtl: Boolean,
+        var marker: String?,
+        val lineCount: Int,
+        val bold: Boolean,
+        val turned: Boolean,
+        /** The box of its last part, and the page it is on. */
+        var lastPage: Int,
+        var left: Float,
+        var top: Float,
+        var right: Float,
+        var bottom: Float,
+    ) : Item() {
+        var heading = 0
+        val text: String get() = runs.joinToString("") { it.text }
+
+        override fun block(): FlowBlock? {
+            val merged = merged(runs)
+            if (merged.isEmpty()) return null
+            return FlowParagraph(merged, size, page, heading, family, align, rtl, marker)
+        }
+    }
+
+    private class Table(val rows: List<List<Para>>, override val page: Int, val rtl: Boolean) : Item() {
+        override fun block(): FlowBlock = FlowTable(rows.map { row -> row.map { cell -> listOfNotNull(cell.block() as FlowParagraph?) } }, page, rtl)
+    }
+
+    private class Picture(val picture: FlowPicture) : Item() {
+        override val page: Int get() = picture.page
+        override fun block(): FlowBlock = picture
+    }
+
+    /** An item of a page with the lines it was made of, which place it in the page's reading order. */
+    private class Piece(val item: Item, val lines: List<SourceLine>)
+
+    // Running headers and footers.
+
+    private class Seen(val page: Int, val line: SourceLine, val y: Float, val left: Float, val right: Float)
+
+    /** The lines of [pages] that are running headers, footers or page numbers (see [FlowBuilder]). */
+    private fun runningLines(pages: List<FlowPageInput>): Set<SourceLine> {
+        if (pages.size < RUNNING_MIN_PAGES) return emptySet()
+        val byText = HashMap<String, MutableList<Seen>>()
+        for (page in pages) {
+            if (page.wholePage != null || !(page.width > 0f && page.height > 0f)) continue
+            for (line in page.lines) {
+                val middle = (line.top + line.bottom) / 2
+                if (middle > RUNNING_SHARE * page.height && middle < (1 - RUNNING_SHARE) * page.height) continue
+                val key = line.text.trim().lowercase().replace(DIGITS, "#").replace(SPACES, " ")
+                if (key.isEmpty()) continue
+                byText.getOrPut(key) { ArrayList() } += Seen(page.page, line, middle / page.height, line.left / page.width, line.right / page.width)
+            }
+        }
+        return repeated(byText.values, pages, { it.page }, { it.line }) { a, b ->
+            abs(a.y - b.y) <= SAME_PLACE_Y && (
+                abs(a.left - b.left) <= SAME_PLACE_X || abs(a.right - b.right) <= SAME_PLACE_X ||
+                    abs((a.left + a.right) - (b.left + b.right)) / 2 <= SAME_PLACE_X
+                )
+        }
+    }
+
+    /** The pictures of [pages] shown at the same place on half the pages or more (see [FlowBuilder]). */
+    private fun repeatedPictures(pages: List<FlowPageInput>): Set<PagePicture> {
+        if (pages.size < RUNNING_MIN_PAGES) return emptySet()
+        class Shown(val page: Int, val picture: PagePicture, val box: FloatArray)
+        val byKey = HashMap<String, MutableList<Shown>>()
+        for (page in pages) {
+            if (!(page.width > 0f && page.height > 0f)) continue
+            for (picture in page.pictures) {
+                val box = floatArrayOf(picture.left / page.width, picture.top / page.height, picture.right / page.width, picture.bottom / page.height)
+                byKey.getOrPut(picture.key) { ArrayList() } += Shown(page.page, picture, box)
+            }
+        }
+        return repeated(byKey.values, pages, { it.page }, { it.picture }) { a, b ->
+            abs(a.box[0] - b.box[0]) <= SAME_PLACE_Y && abs(a.box[1] - b.box[1]) <= SAME_PLACE_Y &&
+                abs(a.box[2] - b.box[2]) <= SAME_PLACE_Y && abs(a.box[3] - b.box[3]) <= SAME_PLACE_Y
+        }
+    }
+
+    /**
+     * What of [groups] (each the showings of one text, or one picture) comes again at the same place
+     * ([samePlace]) on half of [pages] or more, or on half the odd or half the even ones (two at least).
+     */
+    private fun <S, T> repeated(groups: Collection<List<S>>, pages: List<FlowPageInput>, pageOf: (S) -> Int, what: (S) -> T, samePlace: (S, S) -> Boolean): Set<T> {
+        val ofParity = IntArray(2)
+        for (page in pages) ofParity[page.page % 2]++
+        val found = java.util.Collections.newSetFromMap(java.util.IdentityHashMap<T, Boolean>())
+        for (seen in groups) {
+            if (seen.size < 2) continue
+            for (anchor in seen) {
+                if (what(anchor) in found) continue
+                val near = seen.filter { samePlace(anchor, it) }
+                val onPages = near.mapTo(HashSet(), pageOf)
+                val parity = pageOf(anchor) % 2
+                val onParity = onPages.count { it % 2 == parity }
+                if (onPages.size >= 2 && onPages.size * 2 >= pages.size || onParity >= 2 && onParity * 2 >= ofParity[parity]) {
+                    for (s in near) found += what(s)
+                }
+            }
+        }
+        return found
+    }
+
+    // The body text.
+
+    private class Body(val size: Float, val family: FlowFamily)
+
+    /** The size and family most of the letters of [pages] have, leaving out [running] lines and turned text. */
+    private fun body(pages: List<FlowPageInput>, running: Set<SourceLine>): Body {
+        val bySize = HashMap<Int, Long>()
+        val byFamily = HashMap<FlowFamily, Long>()
+        for (page in pages) {
+            for (line in page.lines) {
+                if (line in running || !(line.size.isFinite() && line.size > 0f)) continue
+                val letters = line.text.count { it.isLetterOrDigit() }.toLong()
+                if (letters == 0L) continue
+                bySize.merge(Math.round(line.size * 2), letters, Long::plus)
+                byFamily.merge(line.family, letters, Long::plus)
+            }
+        }
+        // The smaller of two sizes as common: headings are bigger.
+        val size = bySize.entries.maxWithOrNull(compareBy<Map.Entry<Int, Long>> { it.value }.thenByDescending { it.key })?.key?.let { it / 2f } ?: DEFAULT_SIZE
+        val family = byFamily.entries.maxWithOrNull(compareBy<Map.Entry<FlowFamily, Long>> { it.value }.thenBy { it.key.ordinal })?.key ?: FlowFamily.SERIF
+        return Body(size, family)
+    }
+
+    // A page.
+
+    private fun pageItems(page: FlowPageInput, running: Set<SourceLine>, repeated: Set<PagePicture>): List<Item> {
+        page.wholePage?.let { return listOf(Picture(FlowPicture(it, page.width, page.height, page.page, wholePage = true))) }
+        val lines = page.lines.filter { it !in running }
+        val hasText = page.lines.isNotEmpty() || page.turned.any { it.lines.isNotEmpty() }
+        val pictures = page.pictures.filter { picture ->
+            val width = picture.right - picture.left
+            val height = picture.bottom - picture.top
+            val covering = width >= COVERING * page.width && height >= COVERING * page.height
+            width >= MIN_PICTURE && height >= MIN_PICTURE && !(hasText && covering) && picture !in repeated
+        }
+        val items = ArrayList<Item>()
+        items += ordered(units(lines, page.width, page.height, page.page, turned = false), pictures, page.page, page.width)
+        for (turned in page.turned) items += ordered(units(turned.lines, turned.width, turned.height, page.page, turned = true), emptyList(), page.page, turned.width)
+        return items
+    }
+
+    /** [lines] of a page [width] × [height] points big grouped into the paragraphs, list items and tables they are, in the order [TextBlocks.group] gives. */
+    private fun units(lines: List<SourceLine>, width: Float, height: Float, page: Int, turned: Boolean): List<Piece> {
+        if (lines.isEmpty()) return emptyList()
+        if (lines.size > MAX_PAGE_LINES) {
+            return lines.sortedWith(compareBy({ it.top }, { it.left })).mapNotNull { line ->
+                TextBlocks.group(listOf(line), width, height).firstOrNull()?.let { Piece(para(it, page, turned), it.lines) }
+            }
+        }
+        val blocks = TextBlocks.group(lines, width, height)
+        val units = ArrayList<Piece>()
+        var i = 0
+        while (i < blocks.size) {
+            val table = if (turned) null else tableAt(blocks, i, page, width)
+            if (table != null) {
+                units += table.first
+                i = table.second
+                continue
+            }
+            val block = blocks[i]
+            val next = blocks.getOrNull(i + 1)
+            if (next != null && marks(block, next)) {
+                units += Piece(para(next, page, turned, marker = block.text.trim()), block.lines + next.lines)
+                i += 2
+                continue
+            }
+            units += Piece(para(block, page, turned), block.lines)
+            i++
+        }
+        return units
+    }
+
+    /** Whether [block], one line, is the bullet or number of the list item [next] beside it in its row, or a footnote's number set smaller. */
+    private fun marks(block: SourceBlock, next: SourceBlock): Boolean {
+        if (block.row != next.row || block.lines.size != 1) return false
+        val text = block.text.trim()
+        val marker = TextBlocks.isMarkerOnly(text) || TextBlocks.isNoteMark(text) && block.size < TextBlocks.NOTE_SIZE * next.size
+        if (!marker) return false
+        val gap = if (next.rtl) block.left - next.right else next.left - block.right
+        return gap >= -0.5f * next.size && gap <= MARKER_GAP_EM * next.size
+    }
+
+    /** The table starting at [blocks]' [start], with the index of the block after it; null when none starts there (see [FlowBuilder]). */
+    private fun tableAt(blocks: List<SourceBlock>, start: Int, page: Int, width: Float): Pair<Piece, Int>? {
+        if (start > 0 && blocks[start - 1].row == blocks[start].row) return null
+        val rows = ArrayList<List<SourceBlock>>()
+        var j = start
+        while (j < blocks.size) {
+            var end = j + 1
+            while (end < blocks.size && blocks[end].row == blocks[j].row) end++
+            val row = blocks.subList(j, end)
+            if (!isRow(row, width)) break
+            val previous = rows.lastOrNull()
+            if (previous != null && !(previous.size == row.size && follows(previous, row))) break
+            rows += row
+            j = end
+        }
+        if (rows.size < 2) return null
+        val cells = rows.map { row -> row.map { para(it, page, turned = false) } }
+        val rtl = rows.sumOf { row -> row.count { it.rtl } } * 2 > rows.sumOf { it.size }
+        return Piece(Table(cells, page, rtl), rows.flatMap { row -> row.flatMap { it.lines } }) to j
+    }
+
+    /** Whether [row], blocks starting side by side, can be a table's row: two or more, each of a few lines, apart from each other, not a list's item nor two columns of text. */
+    private fun isRow(row: List<SourceBlock>, width: Float): Boolean {
+        if (row.size < 2) return false
+        if (row.size == 2 && (marks(row[0], row[1]) || row.all { it.right - it.left >= COLUMN_SHARE * width })) return false
+        if (row.any { it.lines.size > MAX_CELL_LINES }) return false
+        return row.zipWithNext().all { (a, b) -> if (b.rtl && a.rtl) b.right <= a.left + 0.5f * a.size else b.left >= a.right - 0.5f * a.size }
+    }
+
+    /** Whether [row] follows [previous] as a table's next row: just below it, each cell under the one before it. */
+    private fun follows(previous: List<SourceBlock>, row: List<SourceBlock>): Boolean {
+        val size = max(previous.maxOf { it.size }, row.maxOf { it.size })
+        val gap = row.minOf { it.top } - previous.maxOf { it.bottom }
+        if (gap < -0.5f * size || gap > ROW_GAP_EM * size) return false
+        return previous.zip(row).all { (above, below) ->
+            min(above.right, below.right) > max(above.left, below.left) || abs(above.left - below.left) <= 1.5f * size || abs(above.right - below.right) <= 1.5f * size
+        }
+    }
+
+    /** [block] as a paragraph of [page] being made, with [marker]. */
+    private fun para(block: SourceBlock, page: Int, turned: Boolean, marker: String? = null): Para {
+        var letters = 0
+        var boldLetters = 0
+        val families = IntArray(FlowFamily.entries.size)
+        for (line in block.lines) {
+            val count = line.text.count { it.isLetterOrDigit() }
+            families[line.family.ordinal] += count
+            if (line.runs.isEmpty()) {
+                letters += count
+                if (line.bold) boldLetters += count
+            } else {
+                for (run in line.runs) {
+                    val inRun = run.text.count { it.isLetterOrDigit() }
+                    letters += inRun
+                    if (run.bold) boldLetters += inRun
+                }
+            }
+        }
+        val family = FlowFamily.entries.maxWith(compareBy<FlowFamily> { families[it.ordinal] }.thenByDescending { it.ordinal })
+        return Para(
+            runsOf(block), block.size, page, family, block.align, block.rtl, marker, block.lines.size, boldLetters * 2 > letters, turned,
+            page, block.left, block.top, block.right, block.bottom,
+        )
+    }
+
+    /** [block]'s text as runs: its lines' runs, each line joined on to the one before as [TextBlocks.joint] says. */
+    private fun runsOf(block: SourceBlock): MutableList<FlowRun> {
+        val runs = ArrayList<FlowRun>()
+        val text = StringBuilder()
+        for (line in block.lines) {
+            val pieces = line.runs.ifEmpty { listOf(FlowRun(line.text.trim(), bold = line.bold)) }.filter { it.text.isNotEmpty() }
+            if (pieces.isEmpty()) continue
+            if (text.isNotEmpty()) joinOn(runs, text, pieces.joinToString("") { it.text })
+            for (piece in pieces) {
+                add(runs, piece)
+                text.append(piece.text)
+            }
+        }
+        return runs
+    }
+
+    /** Joins [next] on to [runs], whose text is [text], as a paragraph's next line: takes off what [TextBlocks.joint] drops and adds what goes between. */
+    private fun joinOn(runs: MutableList<FlowRun>, text: StringBuilder, next: String) {
+        val joint = TextBlocks.joint(text, next)
+        var drop = joint.drop
+        text.setLength(text.length - drop)
+        while (drop > 0 && runs.isNotEmpty()) {
+            val last = runs.last()
+            if (last.text.length <= drop) {
+                drop -= last.text.length
+                runs.removeAt(runs.size - 1)
+            } else {
+                runs[runs.size - 1] = last.copy(text = last.text.substring(0, last.text.length - drop))
+                drop = 0
+            }
+        }
+        if (joint.between.isNotEmpty() && runs.isNotEmpty()) {
+            val last = runs.last()
+            // A space between two lines is in no superscript.
+            if (last.raised) runs += FlowRun(joint.between, last.bold, last.italic) else runs[runs.size - 1] = last.copy(text = last.text + joint.between)
+            text.append(joint.between)
+        }
+    }
+
+    /** Adds [run] to [runs], into the last one when it has the same style. */
+    private fun add(runs: MutableList<FlowRun>, run: FlowRun) {
+        val last = runs.lastOrNull()
+        if (last != null && last.bold == run.bold && last.italic == run.italic && last.raised == run.raised) {
+            runs[runs.size - 1] = last.copy(text = last.text + run.text)
+        } else {
+            runs += run
+        }
+    }
+
+    /** [runs] with no empty run, and runs of one style one run. */
+    private fun merged(runs: List<FlowRun>): List<FlowRun> {
+        val out = ArrayList<FlowRun>(runs.size)
+        for (run in runs) if (run.text.isNotEmpty()) add(out, run)
+        return out
+    }
+
+    /**
+     * [units] and [pictures] of a page [width] points wide in reading order: columns one after the
+     * other, by [ReadingOrder] over their lines and the pictures' boxes (mirrored on a page of mostly
+     * right-to-left text); each unit where its first line comes.
+     */
+    private fun ordered(units: List<Piece>, pictures: List<PagePicture>, page: Int, width: Float): List<Item> {
+        val items = units.map { it.item } + pictures.map { Picture(FlowPicture(it.file, it.right - it.left, it.bottom - it.top, page)) }
+        if (items.size < 2) return items
+        var rtlLetters = 0
+        var letters = 0
+        for (unit in units) for (line in unit.lines) {
+            val count = line.text.count { it.isLetter() }
+            letters += count
+            if (line.rtl) rtlLetters += count
+        }
+        val mirrored = rtlLetters * 2 > letters
+        val quads = ArrayList<OcrQuad>()
+        val owners = ArrayList<Int>()
+        fun place(left: Float, top: Float, right: Float, bottom: Float, owner: Int) {
+            val l = if (mirrored) width - right else left
+            val r = if (mirrored) width - left else right
+            if (!(l.isFinite() && r.isFinite() && top.isFinite() && bottom.isFinite())) return
+            quads += OcrQuad(listOf(OcrPoint(l, top), OcrPoint(r, top), OcrPoint(r, bottom), OcrPoint(l, bottom)))
+            owners += owner
+        }
+        units.forEachIndexed { u, unit -> for (line in unit.lines) place(line.left, line.top, line.right, line.bottom, u) }
+        pictures.forEachIndexed { p, picture -> place(picture.left, picture.top, picture.right, picture.bottom, units.size + p) }
+        val first = IntArray(items.size) { Int.MAX_VALUE }
+        for ((rank, quad) in ReadingOrder.of(quads).withIndex()) {
+            val owner = owners[quad]
+            if (rank < first[owner]) first[owner] = rank
+        }
+        // Stable: what has no place keeps the order it came in, after the rest.
+        return items.indices.sortedWith(compareBy({ first[it] }, { it })).map { items[it] }
+    }
+
+    // Across the document.
+
+    /** Makes headings of the short big paragraphs of [items] (see [FlowBuilder]). */
+    private fun headings(items: List<Item>, bodySize: Float) {
+        val candidates = items.filterIsInstance<Para>().filter {
+            !it.turned && it.lineCount <= HEADING_LINES && it.size >= HEADING_SCALE * bodySize && it.text.any(Char::isLetter)
+        }
+        if (candidates.isEmpty()) return
+        val levels = HashMap<Float, Int>()
+        var level = 0
+        var anchor = Float.MAX_VALUE
+        for (size in candidates.map { it.size }.distinct().sortedDescending()) {
+            if (size * SAME_LEVEL < anchor) {
+                level = min(level + 1, 3)
+                anchor = size
+            }
+            levels[size] = level
+        }
+        for (para in candidates) para.heading = levels.getValue(para.size)
+    }
+
+    /** Makes a heading of each short paragraph a bookmark names on its page, at the bookmark's level (3 at most). */
+    private fun bookmarkHeadings(items: List<Item>, bookmarks: List<FlowBookmark>) {
+        if (bookmarks.isEmpty()) return
+        val byPage = items.filterIsInstance<Para>().filter { !it.turned }.groupBy { it.page }
+        for (bookmark in bookmarks) {
+            val title = comparable(bookmark.title)
+            if (title.isEmpty()) continue
+            val named = byPage[bookmark.page]?.firstOrNull { it.lineCount <= HEADING_LINES && comparable(it.text) == title } ?: continue
+            if (named.heading == 0) named.heading = bookmark.level.coerceIn(1, 3)
+        }
+    }
+
+    /** [text] lowercased with only its letters and digits, to compare a bookmark's title with a paragraph's. */
+    private fun comparable(text: String): String = buildString { for (c in text) if (c.isLetterOrDigit()) append(c.lowercaseChar()) }
+
+    /**
+     * A body paragraph that starts with a list's bullet or number gets it as its marker; a heading
+     * keeps the number it was given back in its text ("2" "Methods" is "2 Methods").
+     */
+    private fun markers(items: List<Item>) {
+        for (para in items.filterIsInstance<Para>()) {
+            val marker = para.marker
+            if (para.heading > 0) {
+                if (marker != null && para.runs.isNotEmpty()) {
+                    val first = para.runs.first()
+                    para.runs.add(0, FlowRun("$marker ", first.bold, first.italic))
+                    para.marker = null
+                }
+                continue
+            }
+            if (marker != null || para.turned) continue
+            val found = TextBlocks.markerOf(para.text) ?: continue
+            // Taken off the runs, with the spaces after it.
+            var drop = found.length
+            while (drop < para.text.length && para.text[drop].isWhitespace()) drop++
+            val runs = para.runs
+            while (drop > 0 && runs.isNotEmpty()) {
+                val run = runs.first()
+                if (run.text.length <= drop) {
+                    drop -= run.text.length
+                    runs.removeAt(0)
+                } else {
+                    runs[0] = run.copy(text = run.text.substring(drop))
+                    drop = 0
+                }
+            }
+            para.marker = found
+        }
+    }
+
+    /** Joins each paragraph cut by a page's or a column's end with its rest (see [FlowBuilder]). */
+    private fun join(items: MutableList<Item>) {
+        var i = 0
+        while (i < items.size) {
+            val first = items[i] as? Para
+            if (first == null || first.heading != 0 || first.turned) {
+                i++
+                continue
+            }
+            var j = i + 1
+            while (j < items.size) {
+                val between = items[j]
+                val skipped = between is Picture && !between.picture.wholePage ||
+                    between is Para && (between.turned || between.page == first.lastPage && between.size < FOOTNOTE_SIZE * first.size)
+                if (!skipped) break
+                j++
+            }
+            val rest = items.getOrNull(j) as? Para
+            if (rest != null && joins(first, rest)) {
+                val text = StringBuilder(first.text)
+                joinOn(first.runs, text, rest.text)
+                for (run in rest.runs) add(first.runs, run)
+                first.lastPage = rest.page
+                first.left = rest.left
+                first.top = rest.top
+                first.right = rest.right
+                first.bottom = rest.bottom
+                items.removeAt(j)
+                // It may go on further still.
+                continue
+            }
+            i++
+        }
+    }
+
+    /** Whether [rest] is the rest of [first], cut by a page's or a column's end (see [FlowBuilder]). */
+    private fun joins(first: Para, rest: Para): Boolean {
+        if (rest.heading != 0 || rest.marker != null || rest.turned) return false
+        if (max(first.size, rest.size) > min(first.size, rest.size) * (1 + TextBlocks.SIZE_TOLERANCE)) return false
+        if (first.family != rest.family || first.rtl != rest.rtl || first.bold != rest.bold) return false
+        val elsewhere = rest.page == first.lastPage + 1 || rest.page == first.lastPage && rest.top < first.top &&
+            min(first.right, rest.right) - max(first.left, rest.left) < 0.5f * min(first.right - first.left, rest.right - rest.left)
+        if (!elsewhere) return false
+        val text = first.text.trimEnd()
+        val next = rest.text.trimStart()
+        if (text.isEmpty() || next.isEmpty()) return false
+        val brokenWord = text.length >= 2 && (text.last() == '-' || text.last() == '‐') && text[text.length - 2].isLetter()
+        if (TextBlocks.endsSentence(text) && !brokenWord) return false
+        val start = next.codePointAt(0)
+        return Character.isLetter(start) && Character.isLowerCase(start)
+    }
+
+    /**
+     * The outline: [bookmarks] of the pages there are, each leading to the paragraph on its page that
+     * says its title, else to the page's first block; without any, the headings. Levels well nested.
+     */
+    private fun outline(blocks: List<FlowBlock>, bookmarks: List<FlowBookmark>): List<FlowOutlineEntry> {
+        val firstOfPage = HashMap<Int, Int>()
+        blocks.forEachIndexed { i, block -> firstOfPage.putIfAbsent(block.page, i) }
+        val entries = ArrayList<FlowOutlineEntry>()
+        for (bookmark in bookmarks) {
+            val title = bookmark.title.replace(SPACES, " ").trim()
+            if (title.isEmpty()) continue
+            val start = firstOfPage[bookmark.page] ?: continue
+            val wanted = comparable(title)
+            var target = start
+            var i = start
+            while (i < blocks.size && blocks[i].page == bookmark.page) {
+                val block = blocks[i]
+                if (block is FlowParagraph && wanted.isNotEmpty() && comparable(block.text) == wanted) {
+                    target = i
+                    break
+                }
+                i++
+            }
+            entries += FlowOutlineEntry(title, bookmark.level, target)
+        }
+        if (entries.isEmpty()) {
+            blocks.forEachIndexed { i, block ->
+                if (block is FlowParagraph && block.heading > 0) {
+                    val title = block.text.replace(SPACES, " ").trim()
+                    if (title.isNotEmpty()) entries += FlowOutlineEntry(title, block.heading, i)
+                }
+            }
+        }
+        var previous = 0
+        return entries.map { entry ->
+            val level = entry.level.coerceIn(1, previous + 1)
+            previous = level
+            if (level == entry.level) entry else entry.copy(level = level)
+        }
+    }
+}

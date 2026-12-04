@@ -9,6 +9,11 @@ import kotlin.math.min
  * recognition: its [text] in reading order; its box in points from the page's top-left corner, y
  * down ([left], [top], [right], [bottom]); its font [size] in points; whether it is [bold]; and
  * whether it is written right to left ([rtl]: mostly Hebrew, Arabic, Syriac or Thaana letters).
+ *
+ * As PDF to EPUB and PDF to Word read it, a line read from the PDF's text also has its [runs]: its
+ * text in pieces of one style each (bold, italic, a note's number raised), which together are
+ * [text]; and the [family] of typeface most of its letters are set in. Empty [runs] (text recognition
+ * knows no styles, Translate PDF needs none) stand for one run of [text], bold as the line is.
  */
 data class SourceLine(
     val text: String,
@@ -19,6 +24,8 @@ data class SourceLine(
     val size: Float,
     val bold: Boolean = false,
     val rtl: Boolean = false,
+    val runs: List<FlowRun> = emptyList(),
+    val family: FlowFamily = FlowFamily.SERIF,
 )
 
 /** How a block's lines line up, in the direction it is written: [START] is the left of left-to-right text and the right of right-to-left text. */
@@ -29,7 +36,10 @@ enum class BlockAlign { START, CENTER, END }
  * the [text] to translate, which joins them (see [TextBlocks.group]); its box, the union of its
  * lines' ([left], [top], [right], [bottom]: points on the page as shown, y down); its [size] (the
  * median of its lines'), whether it is [bold] and written right to left ([rtl]), and how its lines
- * line up ([align]).
+ * line up ([align]). [row] is the row of the page its first line is in, counted from 0 at the top
+ * (lines whose tops are within half a font size are one row, see [TextBlocks.group]): blocks that
+ * follow each other with the same row start side by side, as a table's cells and a list's bullet
+ * and its item do.
  */
 data class SourceBlock(
     val lines: List<SourceLine>,
@@ -42,6 +52,7 @@ data class SourceBlock(
     val bold: Boolean,
     val rtl: Boolean,
     val align: BlockAlign,
+    val row: Int = 0,
 )
 
 /**
@@ -256,7 +267,7 @@ object TextBlocks {
         val spacing = spacing(usable, tableRows)
         val columns = Columns(usable, spacing)
         val blocks = ArrayList<Block>()
-        for (row in rows) {
+        for ((rowIndex, row) in rows.withIndex()) {
             var afterMarker = false
             var previous: Line? = null
             for (line in row) {
@@ -267,7 +278,7 @@ object TextBlocks {
                         compareBy<Block>({ line.bottom - it.last.bottom }, { abs(line.start(it.rtl) - it.last.start(it.rtl)) }),
                     )
                 }
-                val block = target?.also { it.add(line) } ?: Block(line).also { blocks += it }
+                val block = target?.also { it.add(line) } ?: Block(line, rowIndex).also { blocks += it }
                 // A block doesn't go on past a line under it.
                 for (other in blocks) if (other !== block && other.open && under(line, other)) other.open = false
                 afterMarker = MARKER_ONLY.matches(line.text)
@@ -341,8 +352,8 @@ object TextBlocks {
         return Line(line, text, left, top, right, bottom, size)
     }
 
-    /** A block being grouped. */
-    private class Block(first: Line) {
+    /** A block being grouped, from its first line, in [row] of the page. */
+    private class Block(first: Line, val row: Int) {
         val lines = arrayListOf(first)
         var open = true
         val bold = first.bold
@@ -615,7 +626,7 @@ object TextBlocks {
         return blocks.map { block ->
             SourceBlock(
                 block.lines.map { it.source }, text(block.lines), block.left, block.top, block.right, block.bottom,
-                block.size, block.bold, block.rtl, align.getValue(block),
+                block.size, block.bold, block.rtl, align.getValue(block), block.row,
             )
         }
     }
@@ -708,24 +719,60 @@ object TextBlocks {
         for (line in lines) {
             val text = line.text
             if (out.isNotEmpty()) {
-                val last = out.codePointBefore(out.length)
-                val next = text.codePointAt(0)
-                val hyphen = (last == '-'.code || last == '‐'.code) && out.length >= 2 && Character.isLetterOrDigit(out.codePointBefore(out.length - 1))
-                when {
-                    // A word broken at a soft hyphen.
-                    last == SOFT_HYPHEN -> out.setLength(out.length - 1)
-                    // "Vor-" "und Nachname", "short-" "and long-term": the hyphen stands for the end of the word after "und".
-                    hyphen && SUSPENDED.containsMatchIn(text) -> out.append(' ')
-                    // "exam-" "ple": a word broken at the line's end; "Jean-" "Pierre" and "COVID-" "19" keep their hyphen,
-                    // as does an address broken at its own ("www.reparons-" "lyon.fr", "dpo@library-" "exeter.org.uk").
-                    hyphen -> if (Character.isLowerCase(next) && Character.isLetter(out.codePointBefore(out.length - 1)) && !endsInAddress(out)) out.setLength(out.length - 1)
-                    else -> out.append(WordSpacing.between(last, next))
-                }
+                val joint = joint(out, text)
+                out.setLength(out.length - joint.drop)
+                out.append(joint.between)
             }
             out.append(text)
         }
         return out.toString()
     }
+
+    /**
+     * How a block's next line is joined on to the text before it: [drop] characters taken off the
+     * end of that text (a hyphen or a soft hyphen that only broke a word), then [between] put
+     * between the two (a space, or nothing).
+     */
+    class Joint(val drop: Int, val between: String)
+
+    /**
+     * How [next], a block's next line (trimmed, not empty), is joined on to [before], the block's
+     * text so far (not empty), as [group] joins a block's lines (see [Joint]).
+     */
+    fun joint(before: CharSequence, next: String): Joint {
+        val last = Character.codePointBefore(before, before.length)
+        val first = next.codePointAt(0)
+        val hyphen = (last == '-'.code || last == '‐'.code) && before.length >= 2 && Character.isLetterOrDigit(Character.codePointBefore(before, before.length - 1))
+        return when {
+            // A word broken at a soft hyphen.
+            last == SOFT_HYPHEN -> Joint(1, "")
+            // "Vor-" "und Nachname", "short-" "and long-term": the hyphen stands for the end of the word after "und".
+            hyphen && SUSPENDED.containsMatchIn(next) -> Joint(0, " ")
+            // "exam-" "ple": a word broken at the line's end; "Jean-" "Pierre" and "COVID-" "19" keep their hyphen,
+            // as does an address broken at its own ("www.reparons-" "lyon.fr", "dpo@library-" "exeter.org.uk").
+            hyphen -> if (Character.isLowerCase(first) && Character.isLetter(Character.codePointBefore(before, before.length - 1)) && !endsInAddress(before)) Joint(1, "") else Joint(0, "")
+            else -> Joint(0, WordSpacing.between(last, first))
+        }
+    }
+
+    /** Whether [text] ends a sentence: a full stop, a question or exclamation mark, a colon or an ellipsis, before any closing quote or bracket. */
+    internal fun endsSentence(text: String): Boolean = endsASentence(text)
+
+    /**
+     * The bullet or number [text] starts with as a list's item does ("•", "1.", "(iv)", "a)"; see
+     * [group]), without the space after it; null when it starts with none, or is nothing else.
+     */
+    internal fun markerOf(text: String): String? {
+        val match = MARKER.find(text) ?: return null
+        val marker = match.value.trimEnd()
+        return if (marker.length < text.trimEnd().length) marker else null
+    }
+
+    /** Whether [text] is a bullet or an item's or clause's number alone ("•", "2.", "3.1"), which [group] starts the block beside it after. */
+    internal fun isMarkerOnly(text: String): Boolean = MARKER_ONLY.matches(text.trim())
+
+    /** Whether [text] is a note's number or sign alone ("3", "*", "†"), as a footnote starts with. */
+    internal fun isNoteMark(text: String): Boolean = NOTE_MARK.matches(text.trim())
 
     /** Whether the last word of [text], which ends with a hyphen, is the start of an e-mail or web address: it has an "@", a "." or a "/". */
     private fun endsInAddress(text: CharSequence): Boolean {

@@ -1,0 +1,123 @@
+package io.github.nath_goa.usugami.core
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+/**
+ * Making a document of pages' lines, on pages drawn here 600 × 800 points big: every glyph is half
+ * the type's size wide, a line's box 1.2 sizes tall, a paragraph's lines 1.3 sizes apart.
+ */
+class FlowBuilderTest {
+    private val width = 600f
+    private val height = 800f
+
+    private fun line(text: String, left: Float, top: Float, size: Float = 10f, width: Float = text.length * size / 2, bold: Boolean = false) =
+        SourceLine(text, left, top, left + width, top + 1.2f * size, size, bold)
+
+    /** [texts] as the lines of one paragraph from ([left], [top]): all but its last [width] points wide, as running text is. */
+    private fun paragraph(texts: List<String>, left: Float, top: Float, width: Float = 400f, size: Float = 10f): List<SourceLine> =
+        texts.mapIndexed { i, text -> line(text, left, top + i * 1.3f * size, size, if (i < texts.size - 1) width else text.length * size / 2) }
+
+    private fun page(index: Int, lines: List<SourceLine>, pictures: List<PagePicture> = emptyList()) =
+        FlowPageInput(index, width, height, lines, pictures = pictures)
+
+    private fun build(vararg pages: FlowPageInput): FlowBuilt = FlowBuilder.build(pages.toList(), null, null, null, "Test", emptyList())
+
+    private fun texts(document: FlowDocument): List<String> = document.blocks.map { block ->
+        when (block) {
+            is FlowParagraph -> block.text
+            is FlowPicture -> "[${block.file}]"
+            is FlowTable -> "[table]"
+        }
+    }
+
+    private val river = listOf(
+        "The river runs past the old mill and under the stone bridge where the",
+        "children used to fish in the long summer evenings after their school",
+        "was over for the day.",
+    )
+
+    @Test
+    fun headingsByTheirSizeAndABoldLineAtTheBodySizeIsNone() {
+        val lines = listOf(line("Introduction", 50f, 50f, size = 20f)) +
+            paragraph(river, 50f, 90f) +
+            line("Background", 50f, 160f, size = 14f) +
+            paragraph(river, 50f, 185f) +
+            line("Note on sources", 50f, 250f, bold = true) +
+            paragraph(river, 50f, 270f)
+        val document = build(page(0, lines)).document!!
+        val paragraphs = document.blocks.map { it as FlowParagraph }
+        assertEquals(listOf(1, 0, 2, 0, 0, 0), paragraphs.map { it.heading })
+        assertEquals("Introduction", paragraphs[0].text)
+        assertEquals("Background", paragraphs[2].text)
+        assertEquals("Note on sources", paragraphs[4].text)
+        assertTrue(paragraphs[4].runs.all { it.bold })
+        assertEquals(10f, document.bodySize)
+        assertEquals(listOf("Introduction" to 1, "Background" to 2), document.outline.map { it.title to it.level })
+        assertEquals(listOf(0, 2), document.outline.map { it.block })
+    }
+
+    @Test
+    fun runningHeadersFootersAndPageNumbersAreLeftOut() {
+        val pages = (0 until 4).map { i ->
+            page(i, listOf(line("Annual report 2025", 50f, 20f), line("${i + 1}", 295f, 770f)) + paragraph(listOf("Part ${i + 1} of the story is told on this page, and how the") + river.drop(1), 50f, 100f))
+        }
+        val built = build(*pages.toTypedArray())
+        val texts = texts(built.document!!)
+        assertTrue(built.withoutRunning)
+        assertEquals(4, texts.size)
+        assertTrue(texts.none { "Annual report" in it })
+        assertTrue(texts.all { it.startsWith("Part ") })
+    }
+
+    @Test
+    fun aParagraphCutByThePageEndIsJoinedWithItsRestAndAFootnoteFollowsIt() {
+        // Its last line full, as a line the page's end cuts is.
+        val first = page(0, listOf(line(river[0], 50f, 650f, width = 400f), line(river[1], 50f, 663f, width = 400f), line("A note at the foot of the page.", 50f, 760f, size = 8f)))
+        val second = page(1, paragraph(listOf("was over for the day. They went home when the bells rang out across", "the valley."), 50f, 50f))
+        val third = page(2, paragraph(listOf("The next morning the mill was quiet."), 50f, 50f))
+        val texts = texts(build(first, second, third).document!!)
+        assertEquals(
+            listOf(
+                "${river[0]} ${river[1]} was over for the day. They went home when the bells rang out across the valley.",
+                "A note at the foot of the page.",
+                "The next morning the mill was quiet.",
+            ),
+            texts,
+        )
+    }
+
+    @Test
+    fun rowsOfCellsThatFollowEachOtherAreATable() {
+        val cells = listOf(listOf("Name", "Age", "City"), listOf("Ann", "31", "Oslo"), listOf("Bob", "45", "Rome"))
+        val table = cells.flatMapIndexed { row, texts -> texts.mapIndexed { column, text -> line(text, 50f + 150f * column, 300f + 15f * row) } }
+        val lines = paragraph(river, 50f, 200f) + table + paragraph(river, 50f, 400f)
+        val document = build(page(0, lines)).document!!
+        assertEquals(listOf(river.joinToString(" "), "[table]", river.joinToString(" ")), texts(document))
+        val found = document.blocks[1] as FlowTable
+        assertEquals(cells, found.rows.map { row -> row.map { cell -> cell.joinToString(" ") { it.text } } })
+    }
+
+    @Test
+    fun aPictureGoesWhereItStandsInItsColumn() {
+        val left = listOf("The left column starts here and its words run", "on down the page in lines that fill it.")
+        val below = listOf("Below the picture the left column goes on with", "more of its own words until it ends.")
+        val right = (0 until 28).map { if (it % 2 == 0) "the right column has lines of its own that" else "fill it from its top to the bottom of it" }
+        val lines = paragraph(left, 50f, 100f, width = 230f) + paragraph(below, 50f, 420f, width = 230f) +
+            right.mapIndexed { i, text -> line(text, 320f, 100f + 13f * i, width = 230f) }
+        val picture = PagePicture("p0001-1.jpg", "i0", 50f, 300f, 280f, 400f)
+        val document = build(page(0, lines, listOf(picture))).document!!
+        val texts = texts(document)
+        assertEquals(4, texts.size)
+        assertEquals(left.joinToString(" "), texts[0])
+        assertEquals("[p0001-1.jpg]", texts[1])
+        assertEquals(below.joinToString(" "), texts[2])
+        assertTrue(texts[3].startsWith("the right column"))
+        val shown = document.blocks[1] as FlowPicture
+        assertEquals(230f, shown.width)
+        assertEquals(100f, shown.height)
+        assertFalse(shown.wholePage)
+    }
+}
