@@ -109,6 +109,9 @@ internal class PageLineReader(
     /** With [flow]: the page's glyphs that run up or down it or upside down, in the order read. */
     private val turned = ArrayList<Turned>()
 
+    /** With [flow]: the page's lines that are a bullet or a number set apart from its text (see [markEnd]). */
+    private val markerLines: MutableSet<SourceLine> = Collections.newSetFromMap(IdentityHashMap())
+
     /** Reads the wanted pages, in one pass over the page tree. */
     fun read(doc: PDDocument) {
         require(wanted.isNotEmpty())
@@ -139,6 +142,7 @@ internal class PageLineReader(
         line.clear()
         lines.clear()
         outlinedBold.clear()
+        markerLines.clear()
         turned.clear()
         lineLetters = 0
         turnedLetters = 0
@@ -212,6 +216,9 @@ internal class PageLineReader(
         }
         var piece = ArrayList<Placed?>()
         var last: Placed? = null
+        // With [flow], how far across the page the piece reaches so far.
+        var pieceLeft = Float.MAX_VALUE
+        var pieceRight = -Float.MAX_VALUE
         // With [flow], what comes before each turned glyph in this line: a gap, or no turned glyph yet.
         var gapBefore = false
         var lineStart = true
@@ -234,20 +241,29 @@ internal class PageLineReader(
                 addLine(piece)
                 piece = ArrayList()
                 last = null
+                pieceLeft = Float.MAX_VALUE
+                pieceRight = -Float.MAX_VALUE
                 continue
             }
             gapBefore = false
             lineLetters += lettersOf(glyph)
             val placed = Placed(glyph, box, sizeOf(glyph), baselineOf(glyph, frame))
             if (last != null) {
-                val gap = max(box.left - last.box.right, last.box.left - box.right)
-                if (gap > GAP_EM * max(placed.size, last.size)) {
+                val apart = GAP_EM * max(placed.size, last.size)
+                // With [flow], a glyph far from the one before it but beside what the piece reaches still
+                // goes on it: text read in its logical order (numbers in a right-to-left line) jumps across it.
+                val gap = if (flow) max(box.left - pieceRight, pieceLeft - box.right) else max(box.left - last.box.right, last.box.left - box.right)
+                if (gap > apart) {
                     addLine(piece)
                     piece = ArrayList()
+                    pieceLeft = Float.MAX_VALUE
+                    pieceRight = -Float.MAX_VALUE
                 }
             }
             piece += placed
             last = placed
+            pieceLeft = min(pieceLeft, box.left)
+            pieceRight = max(pieceRight, box.right)
         }
         addLine(piece)
         line.clear()
@@ -347,7 +363,9 @@ internal class PageLineReader(
         if (placed.isEmpty()) return
         val mark = markEnd(piece)
         if (mark > 0) {
+            val before = lines.size
             addLine(piece.subList(0, mark))
+            if (flow && lines.size > before) markerLines += lines.last()
             // The text starts at its first letter, not at the space before it.
             var from = mark
             while (from < piece.size && piece[from].let { it == null || it.glyph.unicode.isNullOrBlank() }) from++
@@ -461,9 +479,13 @@ internal class PageLineReader(
         val byFamily = IntArray(FlowFamily.entries.size)
         for (p in placed) byFamily[familyOf(p.glyph.font).ordinal] += max(1, lettersOf(p.glyph))
         val family = FlowFamily.entries.maxWith(compareBy<FlowFamily> { byFamily[it.ordinal] }.thenByDescending { it.ordinal })
+        // Its box is that of its glyphs that show something, without the spaces at its ends, so the
+        // space between two pieces of a line says whether a word ends between them (see [joinedPieces]),
+        // nor a raised number, which would make it taller than its neighbours.
+        val shown = placed.filter { !it.glyph.unicode.isNullOrBlank() && it.glyph !in raised }.ifEmpty { placed }
         return SourceLine(
             text,
-            placed.minOf { it.box.left }, placed.minOf { it.box.top }, placed.maxOf { it.box.right }, placed.maxOf { it.box.bottom },
+            shown.minOf { it.box.left }, shown.minOf { it.box.top }, shown.maxOf { it.box.right }, shown.maxOf { it.box.bottom },
             median(placed.map { it.size }), bold, rightToLeft(text), runs, family,
         )
     }
@@ -615,11 +637,56 @@ internal class PageLineReader(
         return groups
     }
 
+    /**
+     * With [flow]: [lines] with each piece of a line that text extraction gave as a line of its own
+     * (right-to-left text drawn word by word, or a number in it) joined on to the piece before it:
+     * one in its row, of about its size, just after it in its direction (at most [GAP_EM] font sizes
+     * on), unless the piece before is a bullet or a number set apart from its text. A space goes
+     * between them when they are apart by more than [WORD_SPACE] of their size.
+     */
+    private fun joinedPieces(lines: List<SourceLine>): List<SourceLine> {
+        val joined = ArrayList<SourceLine>(lines.size)
+        for (line in lines) {
+            val before = joined.lastOrNull()
+            val gap = before?.let { gapAfter(it, line) }
+            if (before == null || gap == null || before in markerLines) {
+                joined += line
+                continue
+            }
+            val size = max(before.size, line.size)
+            val space = if (gap > WORD_SPACE * size) " " else ""
+            val runs = ArrayList(before.runs.ifEmpty { listOf(FlowRun(before.text, bold = before.bold)) })
+            if (space.isNotEmpty()) {
+                val last = runs.last()
+                if (last.raised) runs += FlowRun(space, last.bold, last.italic) else runs[runs.size - 1] = last.copy(text = last.text + space)
+            }
+            runs += line.runs.ifEmpty { listOf(FlowRun(line.text, bold = line.bold)) }
+            val text = before.text + space + line.text
+            // Size, boldness and family as the longer piece has them.
+            val main = if (before.text.length >= line.text.length) before else line
+            joined[joined.size - 1] = SourceLine(
+                text, min(before.left, line.left), min(before.top, line.top), max(before.right, line.right), max(before.bottom, line.bottom),
+                main.size, main.bold, rightToLeft(text), runs, main.family,
+            )
+        }
+        return joined
+    }
+
+    /** How far [next] starts after [line], in the direction they are written, when it goes on [line] (see [joinedPieces]); else null. */
+    private fun gapAfter(line: SourceLine, next: SourceLine): Float? {
+        val size = max(line.size, next.size)
+        if (!(size > 0f) || max(line.size, next.size) > SAME_LINE_SIZE * min(line.size, next.size)) return null
+        if (abs(line.top - next.top) > ROW_SHARE * size || abs(line.bottom - next.bottom) > ROW_SHARE * size) return null
+        val rtl = if (line.text.any(Char::isLetter)) line.rtl else next.rtl
+        val gap = if (rtl) line.left - next.right else next.left - line.right
+        return gap.takeIf { it >= -ROW_SHARE * size && it <= GAP_EM * size }
+    }
+
     override fun endPage(page: PDPage) {
         endLine()
         val frame = frame
         val turnedText = if (flow && frame != null) turnedLines(frame) else emptyList()
-        read = PageLines(ArrayList(lines), hasText = lineLetters > 0 || turnedLetters >= TURNED_LETTERS, turnedText)
+        read = PageLines(if (flow) joinedPieces(lines) else ArrayList(lines), hasText = lineLetters > 0 || turnedLetters >= TURNED_LETTERS, turnedText)
     }
 
     private object NoWriter : Writer() {
@@ -676,6 +743,15 @@ internal class PageLineReader(
         private const val UP = 1
         private const val UPSIDE_DOWN = 2
         private const val TILTED = -1
+
+        /** Two pieces of one line further apart than this share of their size have a word's end between them. */
+        private const val WORD_SPACE = 0.12f
+
+        /** Pieces of one line are within this ratio of each other's size… */
+        private const val SAME_LINE_SIZE = 1.3f
+
+        /** …and their tops and bottoms within this share of it. */
+        private const val ROW_SHARE = 0.3f
 
         /** A line running this far off straight for each point it runs (about 10 degrees) runs straight still. */
         private const val TURN_SLOPE = 0.18f
