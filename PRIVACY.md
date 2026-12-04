@@ -1,6 +1,6 @@
 # Usugami Privacy Policy
 
-Effective date: 1 December 2026
+Effective date: 4 December 2026
 
 Usugami is an Android app that turns images, Word documents, PowerPoint presentations, Excel
 workbooks and EPUB e-books into PDFs; opens, annotates, prints, splits, merges, reorganizes,
@@ -48,6 +48,15 @@ public, so please don't include personal details. To report a security problem p
   the system file picker. When you tap Share or Open with another app, the file goes to the app you
   pick, and that app's own privacy policy applies. When you tap Print, the PDF goes to Android's
   print screen and then to the printer or print service you choose there.
+- Usugami sometimes asks you to rate it, in a dialog of its own. To know where, it asks Android
+  which app installed it: a copy that Google Play installed asks for a rating on Google Play, and
+  every other copy for a star on GitHub. Usugami uses the answer for that only and doesn't store
+  it, and it stays on your phone. **Rate on Google Play** opens Usugami's page in the Play Store
+  app, and **Star on GitHub** opens its repository in your browser. Usugami sends nothing about
+  you along: Google's Privacy Policy (https://policies.google.com/privacy) or GitHub's
+  (https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement)
+  applies to what you do there. A star on GitHub is public, under your GitHub account, as a rating
+  on Google Play is under your Google account (see "Data collection and sharing" below).
 
 ## What Usugami stores on your phone
 
@@ -63,6 +72,10 @@ public, so please don't include personal details. To report a security problem p
   above. The file you opened is never changed.
 - Settings: your last choices (such as page size, margins and compression level), stored
   privately on your phone.
+- The request to rate Usugami: whether you answered it for good, by opening the page to rate or
+  star Usugami or by choosing "Don't ask again", so that Usugami doesn't ask again. It is one yes
+  or no, stored privately on your phone: not which of the two you chose, and not whether you rated
+  or starred, which Usugami can't see.
 - Recent files: the name, type, size and place of the last 50 files you saved with Usugami, and
   when you saved them, stored privately on your phone so you can open and share them again from
   Home. Usugami can read the files it saved to Downloads without any permission. For a file saved

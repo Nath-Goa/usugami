@@ -19,6 +19,8 @@ All notable changes to Usugami are listed here. The format is based on
   phone. It is Usugami's own dialog and a link handed to another app: Google's in-app review isn't
   used, so Usugami Lite and Usugami OCR still contain no Google code and have no internet
   permission, and Usugami itself still opens no connection.
+- The privacy policy (Settings → About) says what the request to rate Usugami asks Android, where
+  its two buttons lead and the one answer it keeps on your phone.
 
 ### Fixed
 
