@@ -1379,7 +1379,7 @@
          tool does. No word that begins with batch, many, several, multiple or bulk: those find the
          tools that work on several files at once. -->
     <string name="search_keywords_pdf_to_images_or_text">तस्वीर, फ़ोटो, एक्सपोर्ट, निकालें, कन्वर्ट, इमेज में बदलें, शब्द, कॉपी, स्क्रीनशॉट, JPG, JPEG, PNG, picture, photo, image, export, extract, convert, text, txt, copy, words, screenshot</string>
-    <string name="search_keywords_pdf_to_epub">ई-बुक, किताब, पुस्तक, उपन्यास, रीडर, epub, ebook, e-book, Kindle, book, reader, convert</string>
-    <string name="search_keywords_pdf_to_word">वर्ड, डॉक्यूमेंट, दस्तावेज़, एडिट, संपादन, Word, docx, doc, document, edit, editable, Microsoft, Office, convert</string>
+    <string name="search_keywords_pdf_to_epub">ई-बुक, ईबुक, किताब, पुस्तक, उपन्यास, रीडर, किंडल, कन्वर्ट, बदलें, epub, ebook, e-book, Kindle, book, reader, convert</string>
+    <string name="search_keywords_pdf_to_word">वर्ड, डॉक्यूमेंट, दस्तावेज़, एडिट, संपादन, कन्वर्ट, बदलें, Word, docx, doc, document, edit, editable, Microsoft, Office, convert</string>
     <string name="search_keywords_batch">एक साथ, कई, कई सारी, बहुत सारी, सभी, बैच, batch, many, several, multiple, bulk</string>
 </resources>
