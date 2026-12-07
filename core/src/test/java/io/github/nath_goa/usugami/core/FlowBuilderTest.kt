@@ -222,6 +222,26 @@ class FlowBuilderTest {
     }
 
     @Test
+    fun aHyphenEndingALineStaysWhereTheDocumentWritesTheWordWithIt() {
+        val lines = paragraph(
+            listOf(
+                "It is self-evident that the river runs past the old mill, as every map of the",
+                "valley shows and as the children who fished there knew well: it was self-",
+                "evident to them, and the miller's exam-",
+                "ple was followed by all.",
+            ),
+            50f, 50f,
+        )
+        assertEquals(
+            listOf(
+                "It is self-evident that the river runs past the old mill, as every map of the valley shows and as the children " +
+                    "who fished there knew well: it was self-evident to them, and the miller's example was followed by all.",
+            ),
+            texts(build(page(0, lines)).document!!),
+        )
+    }
+
+    @Test
     fun rowsOfCellsThatFollowEachOtherAreATable() {
         val cells = listOf(listOf("Name", "Age", "City"), listOf("Ann", "31", "Oslo"), listOf("Bob", "45", "Rome"))
         val table = cells.flatMapIndexed { row, texts -> texts.mapIndexed { column, text -> line(text, 50f + 150f * column, 300f + 15f * row) } }

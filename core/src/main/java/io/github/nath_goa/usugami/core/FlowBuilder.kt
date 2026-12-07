@@ -55,8 +55,9 @@ class FlowBuilt(val document: FlowDocument?, val withoutRunning: Boolean)
  * Makes the pages read from a PDF into one [FlowDocument]: their text as paragraphs, headings, list
  * items and tables, with their pictures, in reading order.
  *
- * - A page's lines are grouped into blocks by [TextBlocks.group], which says what a paragraph is.
- *   A bullet or an item's number standing apart just before a block in its row ("•", "3.", a
+ * - A page's lines are grouped into blocks by [TextBlocks.group], which says what a paragraph is
+ *   and how its lines join; but a hyphen ending a line stays where the document writes that word
+ *   with it elsewhere and never without it ("self-" "evident", see Compounds). A bullet or an item's number standing apart just before a block in its row ("•", "3.", a
  *   footnote's number set smaller) is that list item's [FlowParagraph.marker], as is one that starts
  *   a paragraph ("1. Apples"); in a heading it stays in its text ("2 Methods").
  * - Rows of blocks side by side that follow each other, with the same number of blocks at about the
@@ -170,6 +171,7 @@ object FlowBuilder {
     private val DIGITS = Regex("\\d+")
     private val SPACES = Regex("\\s+")
     private val WORD = Regex("[a-z]+")
+    private val COMPOUND = Regex("\\p{L}+(?:[-‐]\\p{L}+)*")
     private val ROMAN = Regex("m{0,4}(?:cm|cd|d?c{0,3})(?:xc|xl|l?x{0,3})(?:ix|iv|v?i{0,3})")
 
     /**
@@ -189,17 +191,18 @@ object FlowBuilder {
         val running = runningLines(pages)
         val body = body(pages, running)
         val repeated = repeatedPictures(pages)
+        val compounds = compounds(pages)
         val items = ArrayList<Item>()
         for (page in pages) {
             check()
-            items += pageItems(page, running, repeated)
+            items += pageItems(page, running, repeated, compounds)
         }
         check()
         headings(items, body.size)
         bookmarkHeadings(items, bookmarks)
-        joinHeadings(items)
+        joinHeadings(items, compounds)
         markers(items)
-        join(items)
+        join(items, compounds)
         val blocks = items.mapNotNull { it.block() }
         if (blocks.isEmpty()) return FlowBuilt(null, running.isNotEmpty())
         val first = pages.first()
@@ -561,6 +564,47 @@ object FlowBuilder {
         return found
     }
 
+    // Words a hyphen joins.
+
+    /**
+     * What a document's own words say of a hyphen ending a line: [pairs], each two parts a hyphen
+     * joins inside a word of a line ("self-evident" is "self-evident", "state-of-the-art" is
+     * "state-of", "of-the" and "the-art"), and [words], every word written whole, in lower case.
+     */
+    private class Compounds(val pairs: Set<String>, val words: Set<String>) {
+        /**
+         * Whether the hyphen ending [before] (a paragraph's text so far) is the word's own, kept before
+         * [next], its next line: the document writes the word with it elsewhere and never without it
+         * ("self-" "evident", where "self-evident" is written and "selfevident" isn't). A word a
+         * hyphen only broke is joined as [TextBlocks.joint] says.
+         */
+        fun keepsHyphen(before: CharSequence, next: String): Boolean {
+            if (pairs.isEmpty() || before.length < 2 || before.last() != '-' && before.last() != '‐') return false
+            var start = before.length - 1
+            while (start > 0 && before[start - 1].isLetter()) start--
+            val first = before.substring(start, before.length - 1)
+            val second = next.takeWhile { it.isLetter() }
+            if (first.isEmpty() || second.isEmpty()) return false
+            return "$first-$second".lowercase(Locale.ROOT) in pairs && (first + second).lowercase(Locale.ROOT) !in words
+        }
+    }
+
+    /** The [Compounds] of [pages]' lines. */
+    private fun compounds(pages: List<FlowPageInput>): Compounds {
+        val pairs = HashSet<String>()
+        val words = HashSet<String>()
+        for (page in pages) {
+            for (line in page.lines + page.turned.flatMap { it.lines }) {
+                for (match in COMPOUND.findAll(line.text)) {
+                    val parts = match.value.lowercase(Locale.ROOT).split('-', '‐')
+                    words += parts
+                    for (k in 1 until parts.size) pairs += parts[k - 1] + "-" + parts[k]
+                }
+            }
+        }
+        return Compounds(pairs, words)
+    }
+
     // The body text.
 
     private class Body(val size: Float, val family: FlowFamily)
@@ -586,7 +630,7 @@ object FlowBuilder {
 
     // A page.
 
-    private fun pageItems(page: FlowPageInput, running: Set<SourceLine>, repeated: Set<PagePicture>): List<Item> {
+    private fun pageItems(page: FlowPageInput, running: Set<SourceLine>, repeated: Set<PagePicture>, compounds: Compounds): List<Item> {
         page.wholePage?.let { return listOf(Picture(FlowPicture(it, page.width, page.height, page.page, wholePage = true))) }
         val lines = page.lines.filter { it !in running }
         // Running lines alone leave a covering picture in: a photo under the book's title and the page's number.
@@ -598,8 +642,10 @@ object FlowBuilder {
             width >= MIN_PICTURE && height >= MIN_PICTURE && !(hasText && covering) && picture !in repeated
         }
         val items = ArrayList<Item>()
-        items += ordered(units(withDropCaps(lines), page.width, page.height, page.page, turned = false), pictures, page.page, page.width)
-        for (turned in page.turned) items += ordered(units(turned.lines, turned.width, turned.height, page.page, turned = true), emptyList(), page.page, turned.width)
+        items += ordered(units(withDropCaps(lines), page.width, page.height, page.page, turned = false, compounds), pictures, page.page, page.width)
+        for (turned in page.turned) {
+            items += ordered(units(turned.lines, turned.width, turned.height, page.page, turned = true, compounds), emptyList(), page.page, turned.width)
+        }
         return items
     }
 
@@ -639,11 +685,11 @@ object FlowBuilder {
     }
 
     /** [lines] of a page [width] × [height] points big grouped into the paragraphs, list items and tables they are, in the order [TextBlocks.group] gives. */
-    private fun units(lines: List<SourceLine>, width: Float, height: Float, page: Int, turned: Boolean): List<Piece> {
+    private fun units(lines: List<SourceLine>, width: Float, height: Float, page: Int, turned: Boolean, compounds: Compounds): List<Piece> {
         if (lines.isEmpty()) return emptyList()
         if (lines.size > MAX_PAGE_LINES) {
             return lines.sortedWith(compareBy({ it.top }, { it.left })).mapNotNull { line ->
-                TextBlocks.group(listOf(line), width, height).firstOrNull()?.let { Piece(para(it, page, turned), it.lines) }
+                TextBlocks.group(listOf(line), width, height).firstOrNull()?.let { Piece(para(it, page, turned, compounds), it.lines) }
             }
         }
         val gutters = if (turned) emptyList() else TextBlocks.gutters(lines)
@@ -655,7 +701,7 @@ object FlowBuilder {
         val unitOf = IntArray(blocks.size) { -1 }
         for (i in blocks.indices) {
             if (used[i]) continue
-            val table = if (turned) null else tableAt(blocks, i, page, width, gutters, used)
+            val table = if (turned) null else tableAt(blocks, i, page, width, gutters, used, compounds)
             if (table != null) {
                 units += table
                 continue
@@ -665,13 +711,13 @@ object FlowBuilder {
             val after = (i + 1 until blocks.size).firstOrNull { !used[it] }
             val next = after?.let { blocks[it] }
             if (after != null && next != null && marks(block, next) && !TextBlocks.apart(gutters, block.lines, next.lines)) {
-                units += Piece(para(next, page, turned, marker = block.text.trim()), block.lines + next.lines)
+                units += Piece(para(next, page, turned, compounds, marker = block.text.trim()), block.lines + next.lines)
                 used[after] = true
                 unitOf[i] = units.size - 1
                 unitOf[after] = units.size - 1
                 continue
             }
-            units += Piece(para(block, page, turned), block.lines)
+            units += Piece(para(block, page, turned, compounds), block.lines)
             unitOf[i] = units.size - 1
         }
         if (!turned) raggedTables(blocks, unitOf, units, width, gutters)
@@ -767,7 +813,7 @@ object FlowBuilder {
      * (see [FlowBuilder]). Its rows are the blocks of a row on its side of the page's [gutters]: the
      * lines of the column beside it are no cells of it.
      */
-    private fun tableAt(blocks: List<SourceBlock>, start: Int, page: Int, width: Float, gutters: List<Gutter>, used: BooleanArray): Piece? {
+    private fun tableAt(blocks: List<SourceBlock>, start: Int, page: Int, width: Float, gutters: List<Gutter>, used: BooleanArray, compounds: Compounds): Piece? {
         if (start > 0 && blocks[start - 1].row == blocks[start].row && !TextBlocks.apart(gutters, blocks[start - 1].lines, blocks[start].lines)) return null
         /** [from] until [to], blocks of one row, in the parts that gutters keep apart. */
         fun parts(from: Int, to: Int): List<IntRange> {
@@ -808,7 +854,7 @@ object FlowBuilder {
         }
         if (rows.size < 2) return null
         for (k in taken) used[k] = true
-        val cells = rows.map { row -> row.map { para(it, page, turned = false) } }
+        val cells = rows.map { row -> row.map { para(it, page, turned = false, compounds) } }
         // Read from the right as its rows are (see isRow), however many of its cells are numbers.
         val rtl = leftward(rows.first())
         return Piece(Table(cells, page, rtl), rows.flatMap { row -> row.flatMap { it.lines } })
@@ -841,7 +887,7 @@ object FlowBuilder {
     }
 
     /** [block] as a paragraph of [page] being made, with [marker]. */
-    private fun para(block: SourceBlock, page: Int, turned: Boolean, marker: String? = null): Para {
+    private fun para(block: SourceBlock, page: Int, turned: Boolean, compounds: Compounds, marker: String? = null): Para {
         var letters = 0
         var boldLetters = 0
         val families = IntArray(FlowFamily.entries.size)
@@ -861,19 +907,19 @@ object FlowBuilder {
         }
         val family = FlowFamily.entries.maxWith(compareBy<FlowFamily> { families[it.ordinal] }.thenByDescending { it.ordinal })
         return Para(
-            runsOf(block), block.size, page, family, block.align, block.rtl, marker, block.lines.size, boldLetters * 2 > letters, turned,
+            runsOf(block, compounds), block.size, page, family, block.align, block.rtl, marker, block.lines.size, boldLetters * 2 > letters, turned,
             page, block.left, block.top, block.right, block.bottom,
         )
     }
 
-    /** [block]'s text as runs: its lines' runs, each line joined on to the one before as [TextBlocks.joint] says. */
-    private fun runsOf(block: SourceBlock): MutableList<FlowRun> {
+    /** [block]'s text as runs: its lines' runs, each line joined on to the one before (see [joinOn]). */
+    private fun runsOf(block: SourceBlock, compounds: Compounds): MutableList<FlowRun> {
         val runs = ArrayList<FlowRun>()
         val text = StringBuilder()
         for (line in block.lines) {
             val pieces = line.runs.ifEmpty { listOf(FlowRun(line.text.trim(), bold = line.bold)) }.filter { it.text.isNotEmpty() }
             if (pieces.isEmpty()) continue
-            if (text.isNotEmpty()) joinOn(runs, text, pieces.joinToString("") { it.text })
+            if (text.isNotEmpty()) joinOn(runs, text, pieces.joinToString("") { it.text }, compounds)
             for (piece in pieces) {
                 add(runs, piece)
                 text.append(piece.text)
@@ -882,9 +928,13 @@ object FlowBuilder {
         return runs
     }
 
-    /** Joins [next] on to [runs], whose text is [text], as a paragraph's next line: takes off what [TextBlocks.joint] drops and adds what goes between. */
-    private fun joinOn(runs: MutableList<FlowRun>, text: StringBuilder, next: String) {
-        val joint = TextBlocks.joint(text, next)
+    /**
+     * Joins [next] on to [runs], whose text is [text], as a paragraph's next line: takes off what
+     * [TextBlocks.joint] drops and adds what goes between; but a hyphen ending [text] stays where
+     * [compounds] says it is a word's own ("self-" "evident").
+     */
+    private fun joinOn(runs: MutableList<FlowRun>, text: StringBuilder, next: String, compounds: Compounds) {
+        val joint = TextBlocks.joint(text, next).let { if (it.drop == 1 && compounds.keepsHyphen(text, next)) TextBlocks.Joint(0, "") else it }
         var drop = joint.drop
         text.setLength(text.length - drop)
         while (drop > 0 && runs.isNotEmpty()) {
@@ -1001,7 +1051,7 @@ object FlowBuilder {
      * starts like an address's next line) into one: headings of one level following each other on a
      * page, of one size, lined up alike, the next at most [HEADING_GAP_EM] of their size below the one before.
      */
-    private fun joinHeadings(items: MutableList<Item>) {
+    private fun joinHeadings(items: MutableList<Item>, compounds: Compounds) {
         var i = 0
         while (i < items.size - 1) {
             val first = items[i] as? Para
@@ -1011,7 +1061,7 @@ object FlowBuilder {
                 continue
             }
             val text = StringBuilder(first.text)
-            joinOn(first.runs, text, next.text)
+            joinOn(first.runs, text, next.text, compounds)
             for (run in next.runs) add(first.runs, run)
             first.left = min(first.left, next.left)
             first.right = max(first.right, next.right)
@@ -1085,7 +1135,7 @@ object FlowBuilder {
     }
 
     /** Joins each paragraph cut by a page's or a column's end with its rest (see [FlowBuilder]). */
-    private fun join(items: MutableList<Item>) {
+    private fun join(items: MutableList<Item>, compounds: Compounds) {
         var i = 0
         while (i < items.size) {
             val first = items[i] as? Para
@@ -1104,7 +1154,7 @@ object FlowBuilder {
             val rest = items.getOrNull(j) as? Para
             if (rest != null && joins(first, rest)) {
                 val text = StringBuilder(first.text)
-                joinOn(first.runs, text, rest.text)
+                joinOn(first.runs, text, rest.text, compounds)
                 for (run in rest.runs) add(first.runs, run)
                 first.lastPage = rest.page
                 first.left = rest.left
