@@ -167,6 +167,16 @@ class FlowBuilderTest {
     }
 
     @Test
+    fun capitalLettersAndRomanNumbersStandingBeforeTheirItemsAreTheirMarkers() {
+        val items = listOf("I.", "II.", "III.", "A.", "B.").mapIndexed { i, marker ->
+            listOf(line(marker, 60f, 50f + i * 40f), line("Item ${i + 1} of the list tells of the river and the mill by the old bridge,", 90f, 50f + i * 40f, width = 400f), line("and of the children.", 90f, 63f + i * 40f))
+        }
+        val paragraphs = build(page(0, items.flatten())).document!!.blocks.map { it as FlowParagraph }
+        assertEquals(listOf("I.", "II.", "III.", "A.", "B."), paragraphs.map { it.marker })
+        assertTrue(paragraphs.withIndex().all { (i, p) -> p.text == "Item ${i + 1} of the list tells of the river and the mill by the old bridge, and of the children." })
+    }
+
+    @Test
     fun aLanguageTheTextIsNotWrittenInIsLeftOut() {
         val arabic = listOf(line("يغطي هذا التقرير موسم الربيع في الحقول الشمالية", 50f, 50f, width = 400f))
         fun language(lines: List<SourceLine>, declared: String) = FlowBuilder.build(listOf(page(0, lines)), null, null, declared, "Test", emptyList()).document!!.language

@@ -97,7 +97,7 @@ data class SourceBlock(
  *
  * A line that starts with a bullet or a number ("•", "-", "–", "*", "1.", "1)", "(1)", "a)", "iv.")
  * always starts a new block, as does the line beside a bullet or a number standing alone (a clause's
- * "3.1" too), or just after a note's number set smaller than it (a footnote's), and a table's row: a
+ * "3.1" too, and a capital letter's "A." or "I."), or just after a note's number set smaller than it (a footnote's), and a table's row: a
  * line with a number alone after it in its row, as large as it (an amount, a quantity), which also
  * says nothing of the page's line spacing. An e-mail or web address on a line of its own is a block of its own, which
  * nothing continues: it isn't translated with the lines around it (unless the line above ends
@@ -219,8 +219,12 @@ object TextBlocks {
         "|[a-z]\\)|[a-h]\\.|\\([a-zA-Z]\\)|[A-Z]\\)|$ROMAN[.)]|\\((?:$ROMAN|$CAPITAL_ROMAN)\\)|(?=[IVX]{2})$CAPITAL_ROMAN[.)])"
     private val MARKER = Regex("^$MARKER_PATTERN(?:\\s|$)")
 
-    /** A marker alone on its line, or a clause's number ("3.1", "4.2.1"), which only a line of its own tells from a number starting a sentence. */
-    private val MARKER_ONLY = Regex("^(?:$MARKER_PATTERN|\\d{1,3}(?:\\.\\d{1,3})+\\.?)$")
+    /**
+     * A marker alone on its line, or a clause's number ("3.1", "4.2.1") or a capital letter with a
+     * full stop ("A.", "I."), which only a line of its own tells from a number starting a sentence or
+     * an initial.
+     */
+    private val MARKER_ONLY = Regex("^(?:$MARKER_PATTERN|[A-Z]\\.|\\d{1,3}(?:\\.\\d{1,3})+\\.?)$")
 
     /**
      * Leader dots (". . . .", "....", "····", "・・・・", "………") or a blank to fill in ("____"). Up to
