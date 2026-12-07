@@ -740,23 +740,23 @@
     <string name="msg_no_word_app">No app on this phone can open Word documents.</string>
     <!-- Notes on the result of PDF to EPUB and PDF to Word. %1$d counts the pages (never 0), %2$s lists them, such as 3,5-7. Each such page is in the file as a picture of itself. Usugami Lite is the app's name: keep it as it is. -->
     <plurals name="pdf_to_document_pictures_lite">
-        <item quantity="one">Page %2$s has no text that can be copied, so it is in as a picture. It may be a scan, which Usugami Lite can\'t read.</item>
-        <item quantity="other">%1$d pages have no text that can be copied, so they are in as pictures: %2$s. They may be scans, which Usugami Lite can\'t read.</item>
+        <item quantity="one">Page %2$s has no text that can be copied, so it was added as a picture. It may be a scan, which Usugami Lite can\'t read.</item>
+        <item quantity="other">%1$d pages have no text that can be copied, so they were added as pictures: %2$s. They may be scans, which Usugami Lite can\'t read.</item>
     </plurals>
     <!-- %1$d counts the pages (never 0), %2$s lists them, such as 3,5-7. The switch "Read pages without text" was off. -->
     <plurals name="pdf_to_document_pictures_off">
-        <item quantity="one">Page %2$s has no text that can be copied, so it is in as a picture.</item>
-        <item quantity="other">%1$d pages have no text that can be copied, so they are in as pictures: %2$s.</item>
+        <item quantity="one">Page %2$s has no text that can be copied, so it was added as a picture.</item>
+        <item quantity="other">%1$d pages have no text that can be copied, so they were added as pictures: %2$s.</item>
     </plurals>
     <!-- %1$d counts the pages (never 0), %2$s lists them, such as 3,5-7. Text recognition read them and found no text. -->
     <plurals name="pdf_to_document_pictures_found">
-        <item quantity="one">No text was found on page %2$s, so it is in as a picture.</item>
-        <item quantity="other">No text was found on %1$d pages, so they are in as pictures: %2$s.</item>
+        <item quantity="one">No text was found on page %2$s, so it was added as a picture.</item>
+        <item quantity="other">No text was found on %1$d pages, so they were added as pictures: %2$s.</item>
     </plurals>
     <!-- %1$d counts the pages (never 0), %2$s lists them, such as 3,5-7. -->
     <plurals name="pdf_to_document_ocr_failed">
-        <item quantity="one">Text recognition failed on page %2$s, so it is in as a picture.</item>
-        <item quantity="other">Text recognition failed on %1$d pages, so they are in as pictures: %2$s.</item>
+        <item quantity="one">Text recognition failed on page %2$s, so it was added as a picture.</item>
+        <item quantity="other">Text recognition failed on %1$d pages, so they were added as pictures: %2$s.</item>
     </plurals>
     <!-- %1$d counts the pages (never 0), %2$s lists them, such as 3,5-7. They have no text, and no picture of them could be made either: nothing of them is in the file. -->
     <plurals name="pdf_to_document_pages_left_out">
