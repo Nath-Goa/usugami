@@ -251,16 +251,20 @@ private inline fun <T> PdfToolsViewModel.said(block: () -> T): T =
 
 /**
  * Says how far a run is in the line under the working dialog's bar, in [res] (Usugami's language).
- * Its bar fills as the pages are read; while text recognition downloads with its size not yet known,
- * and while the file of [kind] is written after the pages, it moves on its own.
+ * Its bar fills as the pages are read, then again, each time with words of its own, as the pages
+ * without text are read by text recognition and as those it couldn't read (or all of them, without
+ * it) go in as pictures; while text recognition downloads with its size not yet known, and while the
+ * file of [kind] is written after the pages, it moves on its own.
  */
 private fun PdfToolsViewModel.tell(res: Resources, kind: DocumentKind, progress: ExportProgress) {
     val (stage, done, total) = progress
     when (stage) {
-        // A page is read for its text and its pictures, or drawn as a picture of itself: it is read either way.
-        ExportProgress.Stage.READ_PAGES, ExportProgress.Stage.TEXT, ExportProgress.Stage.IMAGES ->
+        ExportProgress.Stage.READ_PAGES, ExportProgress.Stage.TEXT ->
             reportProgress(done, total, res.getString(R.string.pdf_to_document_progress_page, minOf(done + 1, total), total))
         ExportProgress.Stage.READ_SCANS -> reportProgress(done, total, res.getString(R.string.export_progress_scans, minOf(done + 1, total), total))
+        // Counted apart from the pages read: "Reading page 10 of 24" after "Reading page 80 of 80" would look as if it started over.
+        ExportProgress.Stage.IMAGES ->
+            reportProgress(done, total, res.getString(R.string.pdf_to_document_progress_pictures, minOf(done + 1, total), total))
         ExportProgress.Stage.WRITE_FILE -> reportProgress(
             0,
             0,

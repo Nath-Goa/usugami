@@ -718,6 +718,8 @@
     <string name="pdf_to_document_lite_note">Usugami Lite n\'a pas de reconnaissance de texte : les pages numérisées sont donc ajoutées sous forme d\'images.</string>
     <!-- Under the bar while the pages are read: the page being read (%1$d) and how many there are (%2$d). -->
     <string name="pdf_to_document_progress_page" tools:ignore="PluralsCandidate">Lecture de la page %1$d sur %2$d</string>
+    <!-- Under the bar once the pages are read, while the pages without text, or that text recognition couldn't read, go in as pictures of themselves: the page being added (%1$d) and how many there are (%2$d). -->
+    <string name="pdf_to_document_progress_pictures" tools:ignore="PluralsCandidate">Ajout des pages sous forme d\'images : %1$d sur %2$d</string>
     <!-- Under the bar once the pages are read, while the e-book's file is written. -->
     <string name="pdf_to_epub_progress_writing">Écriture du livre numérique…</string>
     <!-- Under the bar once the pages are read, while the document's file is written. -->

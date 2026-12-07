@@ -709,6 +709,8 @@
     <string name="pdf_to_document_lite_note">Usugami Lite hat keine Texterkennung, daher werden gescannte Seiten als Bilder übernommen.</string>
     <!-- Under the bar while the pages are read: the page being read (%1$d) and how many there are (%2$d). -->
     <string name="pdf_to_document_progress_page" tools:ignore="PluralsCandidate">Seite %1$d von %2$d wird gelesen</string>
+    <!-- Under the bar once the pages are read, while the pages without text, or that text recognition couldn't read, go in as pictures of themselves: the page being added (%1$d) and how many there are (%2$d). -->
+    <string name="pdf_to_document_progress_pictures" tools:ignore="PluralsCandidate">Seiten werden als Bilder übernommen: %1$d von %2$d</string>
     <!-- Under the bar once the pages are read, while the e-book's file is written. -->
     <string name="pdf_to_epub_progress_writing">E-Book wird geschrieben…</string>
     <!-- Under the bar once the pages are read, while the document's file is written. -->
