@@ -331,8 +331,12 @@ object FlowBuilder {
         override fun block(): FlowBlock = picture
     }
 
-    /** An item of a page with the lines it was made of, which place it in the page's reading order. */
-    private class Piece(val item: Item, val lines: List<SourceLine>)
+    /**
+     * An item of a page with the lines it was made of, which place it in the page's reading order;
+     * [table], when it is a cell of a table whose rows have cells missing (see raggedTables), that
+     * table's number among the page's, else -1, and [tableRow] the row of the table it is in.
+     */
+    private class Piece(val item: Item, val lines: List<SourceLine>, var table: Int = -1, var tableRow: Int = 0)
 
     // Running headers and footers.
 
@@ -646,6 +650,8 @@ object FlowBuilder {
         val units = ArrayList<Piece>()
         // The blocks gone into a unit; those of a row beyond a gutter from a table's come after it.
         val used = BooleanArray(blocks.size)
+        // The unit each block went into, unless a table's.
+        val unitOf = IntArray(blocks.size) { -1 }
         for (i in blocks.indices) {
             if (used[i]) continue
             val table = if (turned) null else tableAt(blocks, i, page, width, gutters, used)
@@ -660,11 +666,86 @@ object FlowBuilder {
             if (after != null && next != null && marks(block, next) && !TextBlocks.apart(gutters, block.lines, next.lines)) {
                 units += Piece(para(next, page, turned, marker = block.text.trim()), block.lines + next.lines)
                 used[after] = true
+                unitOf[i] = units.size - 1
+                unitOf[after] = units.size - 1
                 continue
             }
             units += Piece(para(block, page, turned), block.lines)
+            unitOf[i] = units.size - 1
         }
+        if (!turned) raggedTables(blocks, unitOf, units, width, gutters)
         return units
+    }
+
+    /**
+     * Gives the [units] that are the cells of a table no [FlowTable] was made of because its rows
+     * don't all have as many cells (an empty cell, a head over two columns) its number (see
+     * [Piece.table]), so that [ordered] reads it a row after the other, each row's cells one after the
+     * other, where the gaps between its columns would have it read a column at a time. Such a table
+     * is rows of [blocks] side by side (see isRow), on their side of the page's [gutters], each just
+     * under the one before (no more than [ROW_GAP_EM] font sizes, and not into it), a row of one cell
+     * between them too, every cell in a column with a cell of another of its rows; two rows of cells
+     * side by side at least, three rows in all, and not all of them with as many cells. [unitOf] says
+     * which unit each block went into (-1 for a table's).
+     */
+    private fun raggedTables(blocks: List<SourceBlock>, unitOf: IntArray, units: List<Piece>, width: Float, gutters: List<Gutter>) {
+        val rows = ArrayList<MutableList<SourceBlock>>()
+        val rowUnits = ArrayList<MutableList<Int>>()
+        for (i in blocks.indices) {
+            if (unitOf[i] < 0) continue
+            if (rows.isNotEmpty() && rows.last().first().row == blocks[i].row) {
+                rows.last() += blocks[i]
+                rowUnits.last() += unitOf[i]
+            } else {
+                rows += arrayListOf(blocks[i])
+                rowUnits += arrayListOf(unitOf[i])
+            }
+        }
+        fun cells(row: List<SourceBlock>): Boolean =
+            row.size >= 2 && isRow(row, width) && row.zipWithNext().none { (a, b) -> TextBlocks.apart(gutters, a.lines, b.lines) }
+        fun under(above: SourceBlock, below: SourceBlock): Boolean {
+            val size = max(above.size, below.size)
+            return min(above.right, below.right) > max(above.left, below.left) || abs(above.left - below.left) <= 1.5f * size || abs(above.right - below.right) <= 1.5f * size
+        }
+        var number = 0
+        var start = 0
+        while (start < rows.size) {
+            if (!cells(rows[start])) {
+                start++
+                continue
+            }
+            var end = start + 1
+            var left = rows[start].minOf { it.left }
+            var right = rows[start].maxOf { it.right }
+            while (end < rows.size) {
+                val row = rows[end]
+                val above = rows[end - 1]
+                val size = max(above.maxOf { it.size }, row.maxOf { it.size })
+                val gap = row.minOf { it.top } - above.maxOf { it.bottom }
+                if (gap < -0.5f * size || gap > ROW_GAP_EM * size) break
+                val single = row.size == 1 && row[0].lines.size <= MAX_CELL_LINES && row[0].right - row[0].left < COLUMN_SHARE * width &&
+                    row[0].left >= left - 0.5f * size && row[0].right <= right + 0.5f * size
+                if (!cells(row) && !single) break
+                if (row.size >= 2) {
+                    left = min(left, row.minOf { it.left })
+                    right = max(right, row.maxOf { it.right })
+                }
+                end++
+            }
+            // A row of one cell after the last of cells is the text after the table.
+            while (end > start + 1 && rows[end - 1].size == 1) end--
+            val table = start until end
+            val withCells = table.filter { rows[it].size >= 2 }
+            val mated = table.all { r -> rows[r].all { cell -> table.any { other -> other != r && rows[other].any { under(it, cell) } } } }
+            if (table.count() >= 3 && withCells.size >= 2 && withCells.map { rows[it].size }.distinct().size >= 2 && mated) {
+                for (r in table) for (unit in rowUnits[r]) {
+                    units[unit].table = number
+                    units[unit].tableRow = r
+                }
+                number++
+            }
+            start = end
+        }
     }
 
     /**
@@ -872,8 +953,24 @@ object FlowBuilder {
             val owner = owners[quad]
             if (rank < first[owner]) first[owner] = rank
         }
+        // A table whose rows have cells missing is read a row after the other, each row's cells in the
+        // page's direction, where its first cell comes; only where nothing else comes between its cells.
+        val within = IntArray(items.size) { it }
+        for (table in units.mapNotNull { unit -> unit.table.takeIf { it >= 0 } }.distinct()) {
+            val cells = units.indices.filter { units[it].table == table }
+            val from = cells.minOf { first[it] }
+            val to = cells.maxOf { first[it] }
+            if (to == Int.MAX_VALUE || items.indices.any { it !in cells && first[it] in from..to }) continue
+            val read = cells.sortedWith(
+                compareBy<Int>({ units[it].tableRow }, { cell -> units[cell].lines.minOf { if (mirrored) -it.right else it.left } }),
+            )
+            for ((k, cell) in read.withIndex()) {
+                first[cell] = from
+                within[cell] = k
+            }
+        }
         // Stable: what has no place keeps the order it came in, after the rest.
-        return items.indices.sortedWith(compareBy({ first[it] }, { it })).map { items[it] }
+        return items.indices.sortedWith(compareBy({ first[it] }, { within[it] })).map { items[it] }
     }
 
     // Across the document.

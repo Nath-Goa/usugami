@@ -215,6 +215,21 @@ class FlowBuilderTest {
     }
 
     @Test
+    fun aTableWithCellsMissingIsReadARowAfterTheOtherNotAColumnAtATime() {
+        // A head over two columns and empty cells: no row has as many cells as the next.
+        val rows = listOf(
+            listOf("Region" to 60f, "Spring" to 170f, "Notes" to 390f),
+            listOf("Count" to 170f, "Change" to 280f),
+            listOf("North" to 60f, "1,240" to 170f, "+8 %" to 280f, "Counted twice" to 390f),
+            listOf("East" to 60f, "-" to 280f),
+            listOf("South" to 60f, "860" to 170f, "-3 %" to 280f, "A short note." to 390f),
+        )
+        val cells = rows.flatMapIndexed { r, row -> row.map { (text, left) -> line(text, left, 100f + 25f * r) } }
+        val document = build(page(0, paragraph(river, 50f, 40f) + cells + paragraph(river, 50f, 230f))).document!!
+        assertEquals(listOf(river.joinToString(" ")) + rows.flatten().map { it.first } + river.joinToString(" "), texts(document))
+    }
+
+    @Test
     fun anArabicTableWithAmountsKeepsItsHeaderRowAndItsColumns() {
         // From the right: a name, then two amounts; the header row all words.
         val cells = listOf(listOf("الحقل", "الأنواع", "النباتات"), listOf("الشمالي", "12", "1240"), listOf("الشرقي", "17", "2015"))
