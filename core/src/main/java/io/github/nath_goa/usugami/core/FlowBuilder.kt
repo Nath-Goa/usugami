@@ -88,10 +88,11 @@ class FlowBuilt(val document: FlowDocument?, val withoutRunning: Boolean)
  *   header), in a document of [RUNNING_MIN_PAGES] pages or more.
  * - The body size is the size most of the document's letters have, its family theirs. A heading is a
  *   block of at most [HEADING_LINES] lines, with a letter, at least [HEADING_SCALE] times the body
- *   size, not ending with a word a hyphen broke; its level (1 to 3) is its size's rank among the
- *   headings' sizes. Headings of one level just below each other on a page, lined up alike, are one
- *   (a title in capitals, whose lines grouping keeps apart). A short line in bold at the body size
- *   is a paragraph in bold, unless a bookmark names it.
+ *   size, not ending with a word a hyphen broke, nor of two lines or more ending a sentence (a short
+ *   paragraph of a page whose footnotes, set smaller, have more letters than its text); its level (1
+ *   to 3) is its size's rank among the headings' sizes. Headings of one level just below each other
+ *   on a page, lined up alike, are one (a title in capitals, whose lines grouping keeps apart). A
+ *   short line in bold at the body size is a paragraph in bold, unless a bookmark names it.
  * - A paragraph cut by a page's end, or by its column's, is joined with its rest only when certain:
  *   the rest is the next paragraph after it (on the next page of the PDF, or starting higher in
  *   another column of its page), with only pictures, smaller text (footnotes) and turned text
@@ -979,7 +980,7 @@ object FlowBuilder {
     private fun headings(items: List<Item>, bodySize: Float) {
         val candidates = items.filterIsInstance<Para>().filter {
             !it.turned && it.lineCount <= HEADING_LINES && it.size >= HEADING_SCALE * bodySize && it.text.any(Char::isLetter) &&
-                !brokenWord(it.text.trimEnd())
+                !brokenWord(it.text.trimEnd()) && !(it.lineCount > 1 && TextBlocks.endsSentence(it.text.trimEnd()))
         }
         if (candidates.isEmpty()) return
         val levels = HashMap<Float, Int>()

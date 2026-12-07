@@ -60,6 +60,24 @@ class FlowBuilderTest {
     }
 
     @Test
+    fun shortParagraphsOfAPageWhoseFootnotesHaveMoreLettersAreNoHeadings() {
+        // The text at 12 points in paragraphs of two and three lines; its footnotes at 10 have more letters, so the body size is 10.
+        val note = listOf(
+            "See the decision of the court of appeal, which discussed the question at length and",
+            "with care, and the cases it collected, of which the first is the most often cited one",
+            "by the courts that came after it.",
+        )
+        val lines = listOf(line("The Presumption", 50f, 40f, size = 16f)) +
+            paragraph(listOf("The court held that the statute did not reach conduct abroad, and the", "dissent disagreed with that reading."), 50f, 80f, size = 12f) +
+            paragraph(river, 50f, 130f, size = 12f) +
+            (0 until 6).flatMap { paragraph(note, 50f, 300f + 45f * it, width = 430f) }
+        val document = build(page(0, lines)).document!!
+        assertEquals(10f, document.bodySize)
+        assertEquals(listOf(1) + List(8) { 0 }, document.blocks.map { (it as FlowParagraph).heading })
+        assertEquals(listOf("The Presumption"), document.outline.map { it.title })
+    }
+
+    @Test
     fun aTitleInCapitalsOverTwoLinesIsOneHeading() {
         val lines = listOf(line("WE HAVE", 255f, 50f, size = 20f), line("SOME PLANES", 245f, 74f, size = 20f)) + paragraph(river, 50f, 120f)
         val document = build(page(0, lines)).document!!
