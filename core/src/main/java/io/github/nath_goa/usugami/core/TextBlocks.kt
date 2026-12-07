@@ -248,6 +248,9 @@ object TextBlocks {
     private const val SENTENCE_ENDS = ".!?:…。！？؟।"
     private const val CLOSING = ")]}\"'»”’"
 
+    /** A sentence ending inside a line: a full stop, a question or exclamation mark, before any closing quote or bracket and a space. */
+    private val SENTENCE_INSIDE = Regex("[.!?…؟।][)\\]}\"'»”’]*\\s")
+
     /** A note's number or sign, as a footnote starts with… */
     private val NOTE_MARK = Regex("\\d{1,3}|[*†‡§]{1,3}")
 
@@ -557,9 +560,11 @@ object TextBlocks {
      * A line's column: its neighbours, the lines of its size starting where it starts (within
      * [SAME_EDGE_EM] font sizes) above and below it, each the next line down of the one above it, as
      * a paragraph's are (see [Spacing]). [edge] is the furthest their ends reach; [sentenceBelow]
-     * whether one of those below it ends a sentence.
+     * whether one of those below it ends a sentence; [prose] whether one of them, above or below, ends
+     * one at its end or inside it (a full stop, a question or exclamation mark before a space), as
+     * running text does and a table's entries don't.
      */
-    private class Column(val edge: Float, val sentenceBelow: Boolean)
+    private class Column(val edge: Float, val sentenceBelow: Boolean, val prose: Boolean)
 
     /** The columns of a page's [lines] (see [Column]), each line's found once, when it is asked for, in the direction it is asked in. */
     private class Columns(private val lines: List<Line>, private val spacing: Spacing) {
@@ -576,6 +581,7 @@ object TextBlocks {
             val at = column.indexOfFirst { it === line }
             var edge: Float? = null
             var sentenceBelow = false
+            var prose = false
             for (direction in listOf(-1, 1)) {
                 var last = line
                 var i = at + direction
@@ -587,12 +593,13 @@ object TextBlocks {
                     if (step >= MIN_STEP_EM * em) {
                         edge = max(edge ?: next.end(rtl), next.end(rtl))
                         if (direction > 0 && endsASentence(next.text)) sentenceBelow = true
+                        if (endsASentence(next.text) || SENTENCE_INSIDE.containsMatchIn(next.text)) prose = true
                         last = next
                     }
                     i += direction
                 }
             }
-            return edge?.let { Column(it, sentenceBelow) }.also { cache[line] = it }
+            return edge?.let { Column(it, sentenceBelow, prose) }.also { cache[line] = it }
         }
     }
 
@@ -614,6 +621,24 @@ object TextBlocks {
         val end = prev.end(rtl)
         if (end > column.edge + FULL_LINE_EM * em) return false
         return column.edge - end <= max(FULL_LINE_EM * em, firstWordWidth(line))
+    }
+
+    /**
+     * Whether [prev], a block's last line narrower than [MIN_PARAGRAPH_LINE_EM] font sizes, is full
+     * all the same: its column (see [Column]) is narrower than running text but no narrower than that,
+     * and running text ([Column.prose]), [prev] ends no sentence, [line] starts with no capital or
+     * digit (a name's or a label's next entry does), and [prev] ends short of the column's end by less
+     * than [FULL_LINE_EM] font sizes or [line]'s first word (with [FIRST_WORD_SLACK]), which would
+     * have fitted on it had the paragraph ended. A list's or a table's short entries end further short.
+     */
+    private fun fullInNarrowColumn(prev: Line, line: Line, rtl: Boolean, columns: Columns): Boolean {
+        if (endsASentence(prev.text) || startsAnEntry(line.text)) return false
+        val column = columns.of(prev, rtl) ?: return false
+        if (!column.prose) return false
+        val em = prev.size
+        val width = column.edge - prev.start(rtl)
+        if (width < MIN_PARAGRAPH_LINE_EM * em || width >= LONG_LINE_EM * em) return false
+        return column.edge - prev.end(rtl) <= max(FULL_LINE_EM * em, FIRST_WORD_SLACK * firstWordWidth(line))
     }
 
     /** Whether [text] ends with a full stop, a question or exclamation mark, a colon or an ellipsis, before any closing quote or bracket. */
@@ -659,7 +684,9 @@ object TextBlocks {
         val centred = centresAlike && (abs(shift) > SAME_EDGE_EM * em || centredOnPage(prev.left, prev.right, pageWidth) && centredOnPage(line.left, line.right, pageWidth))
         if (startsAlike && !centred) {
             // A short line ends its paragraph: a list's or a table's entry, or a paragraph's last line.
-            if (prevEnd - prevStart < MIN_PARAGRAPH_LINE_EM * em) return false
+            // Not one full to the end of a column too narrow to tell by width alone (a newsletter's three
+            // columns are about 10 font sizes wide), which goes on as running text does.
+            if (prevEnd - prevStart < MIN_PARAGRAPH_LINE_EM * em && !fullInNarrowColumn(prev, line, rtl, columns)) return false
             val reach = max(block.end(rtl), end)
             if (reach - prevEnd > max(SHORT_LINE_EM * em, FIRST_WORD_SLACK * firstWordWidth(line))) return false
         }

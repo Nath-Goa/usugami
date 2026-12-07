@@ -188,6 +188,16 @@ class TextBlocksTest {
         assertEquals(ended.map { it.text }, texts(group(ended)))
     }
 
+    @Test fun aRaggedParagraphInANarrowColumnIsOneBlockWhileShortEntriesAboveItStayApart() {
+        // A newsletter's column 10.5 sizes wide: "the meadows and" is under 8 sizes, but "confirmed" wouldn't have fitted on it.
+        val column = listOf(
+            "A botanist from the", "university visited", "the meadows and", "confirmed the rarest",
+            "of the finds. The", "eastern slope, grazed", "for decades, showed", "the greatest change.",
+        ).mapIndexed { i, text -> line(text, 72f, 100f + 13f * i) }
+        val entries = listOf("flour", "sugar", "salt and pepper").mapIndexed { i, text -> line(text, 72f, 61f + 13f * i) }
+        assertEquals(listOf("flour", "sugar", "salt and pepper", column.joinToString(" ") { it.text }), texts(group(entries + column)))
+    }
+
     @Test fun aCentredTitleOfTwoLinesIsOneCentredBlock() {
         val title = listOf(line("Annual Report", 241.5f, 80f, size = 18f), line("of the Example Company", 201f, 103.4f, size = 18f))
         val block = group(title).single()
