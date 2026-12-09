@@ -415,8 +415,13 @@ class RedactionDeviceTest {
             }
         }
         // Page 1: SECRET, FORMSECRET (drawn inside a form) and the filled-in form field, which the
-        // preview shows too; page 2 and page 4 once each. One line each.
-        assertEquals(listOf(0, 0, 0, 1, 3), matches.map { it.single().page })
+        // preview shows too, one line each, then the smallest box at the corner of the sticky note
+        // that says it (one for all of a page's comments, as the page has boxes over its text);
+        // page 2 and page 4 once each.
+        assertEquals(listOf(0, 0, 0, 0, 1, 3), matches.map { it.single().page })
+        val note = matches[3].single()
+        assertEquals(Redaction.MIN_SIZE, note.width, 1e-6f)
+        assertEquals("At the sticky note", 500f / PDRectangle.A4.width, note.left, 0.01f)
 
         // Redacted with those boxes, not a speck of the red word is left on any page.
         val redacted = save(engine.redact(source, boxes, "find_redacted").file, "find_redacted.pdf")
