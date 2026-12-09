@@ -481,15 +481,15 @@ private fun BoxEditor(
 
 /**
  * A box as the preview shows it: dark but see-through, outlined, and framed with a handle when
- * chosen. With [wholeLines] the dark goes from edge to edge of the page, as the saved box will
- * (see [Redaction.acrossPage]); the outline, the frame and the handle stay where the box was
- * drawn, which is what a finger moves and sizes.
+ * chosen. With [wholeLines] the dark goes along the whole line, from edge to edge of the page, as
+ * the saved box will (see [Redaction.acrossPage]); the outline, the frame and the handle stay
+ * where the box was drawn, which is what a finger moves and sizes.
  */
 private fun DrawScope.drawBox(box: RedactBox, chosen: Boolean, frame: Color, wholeLines: Boolean) {
     val topLeft = Offset(box.left * size.width, box.top * size.height)
     val boxSize = Size(box.width * size.width, box.height * size.height)
-    if (wholeLines) drawRect(Color.Black.copy(alpha = 0.55f), Offset(0f, topLeft.y), Size(size.width, boxSize.height))
-    else drawRect(Color.Black.copy(alpha = 0.55f), topLeft, boxSize)
+    val dark = if (wholeLines) Redaction.acrossPage(box) else box
+    drawRect(Color.Black.copy(alpha = 0.55f), Offset(dark.left * size.width, dark.top * size.height), Size(dark.width * size.width, dark.height * size.height))
     // The outline is drawn inside the box: a line on its edge would cover, on the screen only, a
     // strip beside the box that the saved PDF shows.
     val line = 1.dp.toPx()

@@ -13,6 +13,7 @@ class RedactionTest {
         assertEquals("top", expected.top, actual.top, 1e-5f)
         assertEquals("right", expected.right, actual.right, 1e-5f)
         assertEquals("bottom", expected.bottom, actual.bottom, 1e-5f)
+        assertEquals("down", expected.down, actual.down)
     }
 
     @Test fun shownPointsGoBackToWhereTheyCameFrom() {
@@ -40,6 +41,13 @@ class RedactionTest {
         assertBox(RedactBox(3, 0f, 0.2f, 1f, 0.25f), Redaction.acrossPage(RedactBox(3, 0.4f, 0.2f, 0.55f, 0.25f)))
         // One already across the page stays as it is.
         assertBox(RedactBox(0, 0f, 0f, 1f, 1f), Redaction.acrossPage(RedactBox(0, 0f, 0f, 1f, 1f)))
+        // One on a line that runs down the page goes from its top to its bottom, as wide as it was.
+        assertBox(RedactBox(1, 0.4f, 0f, 0.45f, 1f, down = true), Redaction.acrossPage(RedactBox(1, 0.4f, 0.3f, 0.45f, 0.5f, down = true)))
+        // The smallest box, Find text's mark at a comment's corner, hides no words and stays as it is.
+        val mark = Redaction.clamp(RedactBox(2, 0.3f, 0.4f, 0.3f, 0.4f))
+        assertBox(mark, Redaction.acrossPage(mark))
+        // Moved or sized, a box keeps the way its line runs.
+        assertTrue(Redaction.resized(Redaction.moved(RedactBox(1, 0.4f, 0.3f, 0.45f, 0.5f, down = true), 0.1f, 0f), 0f, 0.1f).down)
     }
 
     @Test fun movingStopsAtTheEdgesAndKeepsTheSize() {
@@ -129,7 +137,7 @@ class RedactionTest {
     }
 
     @Test fun boxesSurviveBeingPackedIntoNumbers() {
-        val boxes = listOf(RedactBox(0, 0.1f, 0.2f, 0.3f, 0.4f), RedactBox(41, 0f, 0.5f, 1f, 0.75f))
+        val boxes = listOf(RedactBox(0, 0.1f, 0.2f, 0.3f, 0.4f), RedactBox(41, 0f, 0.5f, 1f, 0.75f), RedactBox(0, 0.5f, 0.1f, 0.55f, 0.4f, down = true))
         assertEquals(boxes, Redaction.unpack(Redaction.pack(boxes)))
         assertEquals(emptyList<RedactBox>(), Redaction.unpack(FloatArray(0)))
         assertTrue(Redaction.same(boxes[0], boxes[0].copy(left = 0.10001f)))
@@ -400,7 +408,7 @@ class RedactionTest {
         val boxes = Redaction.boxesFor(0, glyphs, 600f, 800f)
         assertEquals(1, boxes.size)
         val pad = Redaction.TEXT_MARGIN * 12f
-        assertBox(RedactBox(0, (300f - pad) / 600f, (200f - pad) / 800f, (312f + pad) / 600f, (240f + pad) / 800f), boxes[0])
+        assertBox(RedactBox(0, (300f - pad) / 600f, (200f - pad) / 800f, (312f + pad) / 600f, (240f + pad) / 800f, down = true), boxes[0])
     }
 
     @Test fun aLineAtASlantGetsABoxForEachFewOfItsGlyphs() {

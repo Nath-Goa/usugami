@@ -14,9 +14,11 @@ import kotlin.math.sqrt
  * A box Redact PDF blacks out, on page [page] (zero-based) as it is shown: its crop box, turned by
  * its /Rotate. Its sides are fractions of that page: [left] and [right] from its left edge, [top]
  * and [bottom] from its top edge, as on a screen. The preview and the saved page both work from
- * these, so they match whatever size each is drawn at.
+ * these, so they match whatever size each is drawn at. [down] marks a box Find text put over a
+ * line that runs down the page as shown (writing in columns, or a page turned on its side): its
+ * line goes from the top edge to the bottom one (see [Redaction.acrossPage]).
  */
-data class RedactBox(val page: Int, val left: Float, val top: Float, val right: Float, val bottom: Float) {
+data class RedactBox(val page: Int, val left: Float, val top: Float, val right: Float, val bottom: Float, val down: Boolean = false) {
     val width: Float get() = right - left
     val height: Float get() = bottom - top
 }
@@ -63,20 +65,27 @@ object Redaction {
         val height = box.height.coerceIn(MIN_SIZE, 1f)
         val left = box.left.coerceIn(0f, 1f - width)
         val top = box.top.coerceIn(0f, 1f - height)
-        return RedactBox(box.page, left, top, left + width, top + height)
+        return RedactBox(box.page, left, top, left + width, top + height, box.down)
     }
 
     /**
-     * [box] from the left edge of its page to the right one, as high as it was: what is saved when
-     * boxes cover whole lines. A box as wide as the words it hides tells how long they were, and
-     * with the font's widths that can be enough to tell a short name; one across the page tells
-     * only which line they were on.
+     * [box] along its whole line, as thick as it was: what is saved when boxes cover whole lines.
+     * That is from the left edge of its page to the right one, or for a box [RedactBox.down] a line
+     * that runs down the page, from the top edge to the bottom one. A box as long as the words it
+     * hides tells how long they were, and with the font's widths that can be enough to tell a short
+     * name; one along the whole line tells only which line they were on. A box of the smallest size
+     * stays as it is: Find text puts one at the corner of a comment, a link or a field that holds
+     * what it looked for, which hides no words, and along the line it would only black out others.
      */
-    fun acrossPage(box: RedactBox): RedactBox = box.copy(left = 0f, right = 1f)
+    fun acrossPage(box: RedactBox): RedactBox = when {
+        box.width <= MIN_SIZE * 1.01f && box.height <= MIN_SIZE * 1.01f -> box
+        box.down -> box.copy(top = 0f, bottom = 1f)
+        else -> box.copy(left = 0f, right = 1f)
+    }
 
     /** [box] moved by [dx] and [dy], the same size, stopping at the edges of the page. */
     fun moved(box: RedactBox, dx: Float, dy: Float): RedactBox =
-        clamp(RedactBox(box.page, box.left + dx, box.top + dy, box.right + dx, box.bottom + dy))
+        clamp(RedactBox(box.page, box.left + dx, box.top + dy, box.right + dx, box.bottom + dy, box.down))
 
     /** [box] made [dw] wider and [dh] taller around its centre, at least [MIN_SIZE], on the page. */
     fun resized(box: RedactBox, dw: Float, dh: Float): RedactBox {
@@ -84,7 +93,7 @@ object Redaction {
         val height = (box.height + dh).coerceIn(MIN_SIZE, 1f)
         val centerX = (box.left + box.right) / 2
         val centerY = (box.top + box.bottom) / 2
-        return clamp(RedactBox(box.page, centerX - width / 2, centerY - height / 2, centerX + width / 2, centerY + height / 2))
+        return clamp(RedactBox(box.page, centerX - width / 2, centerY - height / 2, centerX + width / 2, centerY + height / 2, box.down))
     }
 
     /** [box] with its bottom-right corner dragged to ([right], [bottom]); its top-left corner stays. */
@@ -156,10 +165,13 @@ object Redaction {
     fun same(a: RedactBox, b: RedactBox): Boolean = a.page == b.page &&
         abs(a.left - b.left) < 1e-4f && abs(a.top - b.top) < 1e-4f && abs(a.right - b.right) < 1e-4f && abs(a.bottom - b.bottom) < 1e-4f
 
-    /** [boxes] as numbers, five for each, as the screen's saved state keeps them. */
+    /**
+     * [boxes] as numbers, five for each, as the screen's saved state keeps them. The page of a box
+     * [RedactBox.down] is kept as -1 - page: boxes saved before that mark existed read the same.
+     */
     fun pack(boxes: List<RedactBox>): FloatArray = FloatArray(boxes.size * 5).also { values ->
         boxes.forEachIndexed { i, box ->
-            values[5 * i] = box.page.toFloat()
+            values[5 * i] = if (box.down) -1f - box.page else box.page.toFloat()
             values[5 * i + 1] = box.left
             values[5 * i + 2] = box.top
             values[5 * i + 3] = box.right
@@ -169,7 +181,8 @@ object Redaction {
 
     /** The boxes [pack] made [values] from. */
     fun unpack(values: FloatArray): List<RedactBox> = (0 until values.size / 5).map { i ->
-        RedactBox(values[5 * i].roundToInt(), values[5 * i + 1], values[5 * i + 2], values[5 * i + 3], values[5 * i + 4])
+        val page = values[5 * i].roundToInt()
+        RedactBox(if (page < 0) -1 - page else page, values[5 * i + 1], values[5 * i + 2], values[5 * i + 3], values[5 * i + 4], down = page < 0)
     }
 
     /**
@@ -255,7 +268,7 @@ object Redaction {
             val bottom = line.maxOf { it.bottom }
             val thickness = if (line[0].across) bottom - top else right - left
             val pad = max(0.5f, TEXT_MARGIN * thickness)
-            clamp(between(page, (left - pad) / shownWidth, (top - pad) / shownHeight, (right + pad) / shownWidth, (bottom + pad) / shownHeight))
+            clamp(between(page, (left - pad) / shownWidth, (top - pad) / shownHeight, (right + pad) / shownWidth, (bottom + pad) / shownHeight).copy(down = !line[0].across))
         }
     }
 
