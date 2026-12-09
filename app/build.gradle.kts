@@ -28,8 +28,8 @@ android {
         targetSdk = 36
         // AndroidJUnitRunner, with Usugami's request to be rated off (see UsugamiTestRunner).
         testInstrumentationRunner = "io.github.nath_goa.usugami.UsugamiTestRunner"
-        versionCode = 26
-        versionName = "4.0.3"
+        versionCode = 27
+        versionName = "4.1.0-rc.1"
     }
 
     signingConfigs {

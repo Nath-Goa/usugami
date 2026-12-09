@@ -1,0 +1,4 @@
+• Caviarder un PDF est plus strict : polices, images partagées, noms des calques, mots devant les numéros de page, balises, champs de formulaire invisibles et identifiant du fichier ne révèlent plus le contenu d'une page caviardée
+• Rechercher du texte suit les adresses e-mail et les numéros au-delà d'une fin de ligne
+• Réorganiser, Fusionner, Diviser : polices et images des pages écartées disparaissent vraiment
+• Une invitation à noter Usugami, au plus une fois par lancement, désactivable

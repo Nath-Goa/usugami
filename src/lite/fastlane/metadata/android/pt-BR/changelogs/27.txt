@@ -1,0 +1,4 @@
+• Censurar PDF está mais rigoroso: fontes, imagens compartilhadas, nomes de camadas, palavras antes dos números de página, tags, campos de formulário invisíveis e o ID do arquivo não revelam mais o que havia em uma página censurada
+• Buscar texto acompanha endereços de e-mail e números além do fim da linha
+• Reorganizar, Juntar e Dividir PDF: fontes e imagens das páginas descartadas somem de verdade
+• Um pedido de estrela no GitHub, no máximo uma vez por abertura, que você pode desativar

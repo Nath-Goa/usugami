@@ -6,6 +6,8 @@ All notable changes to Usugami are listed here. The format is based on
 
 ## [Unreleased]
 
+## [4.1.0-rc.1] - 2026-12-09
+
 ### Added
 
 - **A request to rate Usugami**, at most once each time Usugami is started: a moment after you save
@@ -1509,7 +1511,8 @@ Private test build, named PDFer (package `com.nathan.pdfer`), not published.
 - Open, Share, Save to Downloads, or Save as… to any folder.
 - No internet permission: nothing is uploaded.
 
-[Unreleased]: https://github.com/Nath-Goa/usugami/compare/v4.0.3...HEAD
+[Unreleased]: https://github.com/Nath-Goa/usugami/compare/v4.1.0-rc.1...HEAD
+[4.1.0-rc.1]: https://github.com/Nath-Goa/usugami/compare/v4.0.3...v4.1.0-rc.1
 [4.0.3]: https://github.com/Nath-Goa/usugami/compare/v4.0.2...v4.0.3
 [4.0.2]: https://github.com/Nath-Goa/usugami/compare/v4.0.1...v4.0.2
 [4.0.1]: https://github.com/Nath-Goa/usugami/compare/v4.0.0...v4.0.1
