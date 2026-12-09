@@ -2,8 +2,8 @@
 
 **Turn photos, ID cards, Word documents, PowerPoint slides, Excel spreadsheets and EPUB e-books
 into PDFs; read, annotate, print, split, merge, reorganize, rotate, crop, number, watermark, sign,
-compress, flatten, redact and translate PDFs, and turn them into images or text, right on your
-Android phone. No ads, no tracking, no account, no uploads.**
+compress, flatten, redact and translate PDFs, and turn them into images, text, e-books or Word
+documents, right on your Android phone. No ads, no tracking, no account, no uploads.**
 
 *Usugami* (薄紙, oo-soo-GAH-mee) is Japanese for "thin paper": a light app for making light PDFs.
 It was called PDFer before version 1.2.0.
@@ -98,6 +98,16 @@ repository is planned; the builds are
 
 ## What's new in 4.1.0
 
+**Two new tools: PDF to EPUB and PDF to Word**, in all three editions, under Convert from PDF on
+Home. They make an e-book whose text fits any screen, or a Word document (.docx) you can edit, of
+a PDF: its text in reading order, with headings, lists, tables, bold and italic, the pictures the
+pages show, and a table of contents from its bookmarks or headings. Drawings such as charts,
+colours and the exact fonts aren't carried over, and headers, footers and page numbers repeated on
+the pages are left out; notes under the result say what was. Usugami and Usugami OCR read scanned
+pages with text recognition; in Usugami Lite they go in as pictures. See [PDF to EPUB](#pdf-to-epub),
+[PDF to Word](#pdf-to-word) and *What can't PDF to EPUB and PDF to Word do?* under
+[Questions and troubleshooting](#questions-and-troubleshooting).
+
 **Redact PDF leaves less behind.** A page with a box was already saved as a picture, so its text
 was gone from the page. What the rest of the file still said of it goes too now:
 
@@ -129,6 +139,11 @@ for that and the other limits.
 Pages left out in **Reorganize PDF**, **Merge PDF** and **Split PDF** lose their fonts' letters
 and their pictures the same way. Usugami also asks, at most once each time it is started and only
 after you saved or shared a result, whether you would rate it; **Don't ask again** ends that.
+
+Also fixed: a part of **Split PDF** keeps the PDF's layers, so what a hidden layer holds stays
+hidden; **Translate PDF** reads text set in narrow columns, as in a newsletter, in whole
+paragraphs; and after **Start over**, a new PDF in PDF to images or text or Page layout starts
+with its own pages and name. The [changelog](CHANGELOG.md) lists every change.
 
 4.0.3, eight days before, put **Usugami on Google Play:** [get it there](https://play.google.com/store/apps/details?id=io.github.nath_goa.usugami).
 The Usugami on Google Play is Usugami OCR. Google Play signs it with its own key, so it can't be
@@ -732,6 +747,54 @@ old "PDFer".
 - Text in form fields and comments isn't included: Flatten PDF first to include what the pages
   show of it.
 
+<a id="pdf-to-epub"></a>
+**PDF to EPUB**
+
+- Makes an e-book (.epub) of a PDF, whose text fits any screen as an e-reader sets it: the text
+  flows, so it isn't a picture of each page. It is under **Convert from PDF** on Home, and in
+  Choose a tool for a PDF shared to Usugami or opened in the reader.
+- **What comes over:** the text in reading order, a page's columns one after another and
+  right-to-left text in its order; headings, found by their size (up to three levels); bold,
+  italic and raised text such as note numbers; lists with their bullets or numbers as written;
+  tables where the rows line up; and the pictures the pages show, in their place. A paragraph cut
+  by a page's end is joined again where that is certain.
+- The table of contents comes from the PDF's bookmarks, or else from its headings, and a new
+  chapter starts at each top heading or bookmark. The PDF's title and author go into the book (a
+  PDF without a title gives the book the file's name). It is an EPUB 3 book with an EPUB 2 table
+  of contents as well, for older readers.
+- **Left out:** headers, footers and page numbers repeated on the pages (in a PDF of 4 pages or
+  more), drawings made of lines and shapes such as charts, colours, the exact fonts and the page's
+  layout, and text in form fields and comments. Notes under the result say what was left out; see
+  *What can't PDF to EPUB and PDF to Word do?* under
+  [Questions and troubleshooting](#questions-and-troubleshooting).
+- **Read pages without text** (Usugami and Usugami OCR; on at first) reads scanned pages with text
+  recognition, in the text language you choose, and notes name the pages it read (it can make
+  mistakes). A page it finds no text on, or fails on, goes in as a picture of itself, as every
+  such page does with the switch off. Usugami Lite has no text recognition: there scanned pages go in as
+  pictures.
+- Choose the pages as in PDF to images or text, or none for all. The book is named after the PDF
+  (Report.epub), and the working dialog says which page is being read. **Open** offers the e-book
+  apps on your phone (Usugami's own EPUB to PDF isn't among them).
+
+<a id="pdf-to-word"></a>
+**PDF to Word**
+
+- Makes a Word document (.docx) of a PDF, to edit in Word or another app that opens Word
+  documents: the text runs on from page to page, so it isn't a picture of each page. It is beside
+  PDF to EPUB on Home and in Choose a tool.
+- It carries over what PDF to EPUB does: the text in reading order, headings (in Word's Heading 1,
+  2 and 3 styles), bold, italic and raised text, lists under a hanging indent, tables and
+  pictures, and the PDF's title and author. It leaves out the same, and reads scanned pages, or
+  puts them in as pictures, the same way in each edition.
+- **The pages** are the size of the PDF's first page, with margins of 2.54 cm (less on a small
+  page); a page wider than Word allows (22 inches) is narrowed, and one too long is cut shorter.
+  Only a page that went in as a picture stands on a page of its own.
+- Text is set in Times New Roman, Arial or Courier New, by the kind of typeface the PDF used
+  (serif, sans-serif or monospace). Tables have equal columns and thin borders; pictures sit in
+  the text, no wider than it.
+- The document is named after the PDF (Report.docx). **Open** offers the apps on your phone that
+  open Word documents (Usugami's own Word to PDF isn't among them).
+
 <a id="translate-pdf"></a>
 **Translate PDF** (Usugami.apk only)
 
@@ -803,8 +866,9 @@ old "PDFer".
 - **Open**, **Share**, **Save to Downloads** (Android 10 and newer) or **Save as…** to any
   folder. When a PDF tool makes several PDFs, each one also has its own **Open**, **Share** and
   **Save**. **Open** shows a new PDF inside Usugami, with Find text, Go to page and **Open with
-  another app**; Back returns to the result as it was. Images and text files are opened, shared
-  and saved as what they are (galleries list the images saved to Downloads).
+  another app**; Back returns to the result as it was. Images, text files, e-books and Word
+  documents are opened, shared and saved as what they are (galleries list the images saved to
+  Downloads).
 - **Print** every PDF on the result screen (each PDF has its own Print when there are several), in
   Recent files and in the reader, through Android's own print screen, with its preview, printer,
   copies, paper size, pages and "Save as PDF". The PDF is sent as it is, so text stays text and
@@ -827,7 +891,7 @@ old "PDFer".
   remembers the switch and the sliders, so once it's on, every PDF you make gets the mark until you
   turn it off. It goes on every page, also those a tool otherwise leaves as they were, such as the
   original Compress PDF keeps or pages Reorganize PDF only turns. It is offered only for PDFs, not
-  for images or text files. A copy you saved before a change stays as it was; save again to keep the
+  for images, text files, e-books or Word documents. A copy you saved before a change stays as it was; save again to keep the
   new version. With the switch off, nothing is added. The mark is drawn as the shapes of its
   letters, not written as text, so searching, selecting or copying the PDF's text doesn't find it,
   and screen readers don't read it out. On a digitally signed PDF it is added after the signed part,
@@ -843,8 +907,8 @@ old "PDFer".
 - When a tool makes several PDFs (Split PDF in parts, a tool working on several files, or one PDF
   per image), **Share or save as ZIP** puts them all in one ZIP file, named after them, to share
   or save in one go.
-- **Recent files** lists the files you save from any tool (PDFs, images, text files and ZIP files,
-  each with its own icon), newest first: the last three on Home, and all of them (up to 50) under
+- **Recent files** lists the files you save from any tool (PDFs, images, text files, e-books, Word
+  documents and ZIP files, each with its own icon), newest first: the last three on Home, and all of them (up to 50) under
   **See all**. Tap one to open it (a PDF opens in Usugami's reader), or use its menu to **Share**
   it, **Print** it (a PDF) or **Remove from list**; **Clear list** empties the list. The files
   themselves stay where you saved them. A file you delete in another app leaves the list by itself,
@@ -1050,7 +1114,8 @@ For example Huawei phones, or phones running LineageOS or /e/OS without Google a
 Images to PDF and all the PDF tools but Translate PDF work in every edition. Text recognition in
 the main edition (Usugami.apk) needs Google Play services; without it, Usugami tells you that text
 recognition isn't available, and you can still create the PDF with OCR turned off (or, in PDF to
-images or text, get the text the PDF holds with "Read pages without text" turned off). Translate
+images or text, get the text the PDF holds with "Read pages without text" turned off; in PDF to
+EPUB and PDF to Word, turned off, it puts pages without text in as pictures). Translate
 PDF has only been tried on phones with Google Play services; without them, its scanned pages
 can't be read.
 
@@ -1108,8 +1173,8 @@ When you create the PDF, turn on **Make text searchable (OCR)** and choose the t
 the menu: English, French, Spanish, Hindi, German, Portuguese or Indonesian. It starts on the
 language you picked for the app. Accents and umlauts are kept: é, ç and ñ in French and Spanish,
 ä, ö, ü and ß in German, ã, õ and ç in Portuguese. Hindi mode reads Devanagari and also keeps
-English words and numbers, so mixed text works. PDF to images or text reads scanned pages in the
-text language you choose there, in the same way.
+English words and numbers, so mixed text works. PDF to images or text, PDF to EPUB and PDF to
+Word read scanned pages in the text language you choose there, in the same way.
 
 In Usugami (the main edition), English, French, Spanish, German, Portuguese and Indonesian use one
 model and Hindi another, so the first recognition with each of those two needs an internet
@@ -1304,6 +1369,45 @@ text of the rest of that page (it is still there to read, as a picture).
 </details>
 
 <details>
+<summary><b>What can't PDF to EPUB and PDF to Word do?</b></summary>
+
+A PDF says where each letter goes on a page, not which lines make a paragraph, a heading or a
+table. PDF to EPUB and PDF to Word work that out from the page, so the e-book or document holds the
+PDF's text and pictures, not its look, and it has limits:
+
+- **Drawings aren't carried over.** Charts, diagrams and other drawings made of lines and shapes are
+  left out, and their labels may come in as text. Pictures, such as photos and scans, do come over.
+- **Not the page's look:** colours, the exact fonts and the page's layout aren't kept. A Word
+  document gets Times New Roman, Arial or Courier New, by the kind of typeface the PDF used.
+- **Tables:** a table whose rows line up comes over as a table. Where that isn't certain, its rows
+  become paragraphs, each row's cells one after another, so a table may come out as lines of text.
+  In Word, a table of more than 63 columns becomes paragraphs.
+- **Headers, footers and page numbers** repeated on the pages are left out, in a PDF of 4 pages or
+  more, and a note says so. A heading that starts each page at the same place, such as
+  "Question 1", "Question 2", is taken for a header and left out too: check such a document
+  against the PDF.
+- **Headings** are found by their size, at most three levels. A paragraph cut by a page's end is
+  joined again only where that is certain; otherwise it stays two.
+- **Form fields and comments:** their text isn't included, and a note says so; Flatten PDF first
+  to include what the pages show of it. A page that went in as a picture shows them.
+- **Left out with no note:** text tilted on the page, such as a watermark or a stamp (text running
+  up or down the page is kept); blank pages; pictures smaller than 8 points a side; a picture
+  covering nearly the whole of a page that has text, such as the scan under a scanned page's text
+  layer, or a background; the same picture at the same place on half the pages or more, such as a logo
+  in a header; and stencil masks (a shape filled with a colour).
+- **Links** don't work in the e-book or document; their text is kept.
+- **Japanese or Chinese written down the page** comes out across the page, in reading order.
+- **Scanned pages** (Usugami and Usugami OCR) are read with text recognition, whose paragraphs and
+  tables are rougher than those of a PDF's own text. A page it finds no text on, or fails on, goes
+  in as a picture of itself, and a note names it. Usugami Lite puts every scanned page in as a
+  picture.
+- **A very large scan** needs free storage of about its own size plus 256 MB beyond the copy
+  Usugami makes of it when you pick it. Otherwise Usugami stops and says there isn't enough free
+  storage: free up some space, or choose fewer pages.
+
+</details>
+
+<details>
 <summary><b>What can't Translate PDF do?</b></summary>
 
 Translate PDF (in Usugami.apk) keeps each page as a picture and writes the translation over the
@@ -1383,8 +1487,8 @@ Nowhere until you choose. When a PDF is ready you can:
 
 Several PDFs at once (from Split PDF, or one PDF per image) can also go into one **ZIP** file, to
 share or save with **Share or save as ZIP**. The PDFs go in exactly as they are. The images and
-text files PDF to images or text makes are saved and shared the same way, under their own names
-and types.
+text files PDF to images or text makes, and the e-books and Word documents of PDF to EPUB and PDF
+to Word, are saved and shared the same way, under their own names and types.
 
 Until you save or share it, the PDF stays in Usugami's private storage and is cleaned up
 automatically. Every file you save also shows under **Recent files** on Home, to open or share
@@ -1551,7 +1655,10 @@ F-Droid can ship the APKs signed by the developer; see *Reproducible builds and 
 app/                  Android app (Kotlin, Jetpack Compose, Material 3)
   src/main/           shared code: screens, the reader, PDF tools, Word, PowerPoint, Excel and
                       EPUB conversion, OCR text layer, saving, sharing and printing, Recent
-                      files, app shortcuts
+                      files, app shortcuts, and PDF to EPUB and PDF to Word (PdfToDocument.kt,
+                      with DocumentPictures.kt for the pages' pictures, PageLineReader.kt and
+                      ScannedLines.kt for the lines of a page or a scan, which Translate PDF
+                      shares, and PdfToDocumentOptions.kt for the tools' choices)
   src/standard/       Usugami: text recognition with Google ML Kit through Google Play services,
                       and Translate PDF (ML Kit's translation, the pages written again, and
                       NoConnections.kt, which keeps the app's own process off the network)
@@ -1573,9 +1680,14 @@ core/                 plain-Kotlin PDF engine with JVM unit tests: PDF writer, p
                       zoom and text selection, page images and text for PDF to images or
                       text, crop boxes and pages per sheet, where an ID card's sides go,
                       Document info's metadata reader and writer, Black and white's
-                      colour maths, and Translate PDF's helpers (lines grouped into
+                      colour maths, Translate PDF's helpers (lines grouped into
                       paragraphs, what is worth translating, a translation fitted into its
-                      place, the colours of paper and ink, the size of a page's picture)
+                      place, the colours of paper and ink, the size of a page's picture),
+                      and PDF to EPUB and PDF to Word's document whose text flows: a
+                      page's lines made into headings, lists, tables and paragraphs, with
+                      running headers and footers left out (FlowDocument.kt, FlowBuilder.kt),
+                      and its EPUB and Word writers (EpubWriter.kt, DocxWriter.kt,
+                      FlowWriting.kt)
 ocr-native/           Usugami OCR's native library: ncnn built from source with a small JNI
                       bridge (only the ocr edition contains it)
 tools/                validate_pdfs.py (checks output with independent PDF tools),
