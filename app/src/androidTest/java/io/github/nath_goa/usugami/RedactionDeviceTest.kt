@@ -2102,7 +2102,10 @@ class RedactionDeviceTest {
         assertEquals(4, engine.redact(source, boxes, "after-cancel").pageCount)
     }
 
-    /** The boxes, the page showing and the chosen box come back after Android has stopped Usugami. */
+    /**
+     * The boxes, the page showing, the chosen box and the two switches come back after Android has
+     * stopped Usugami; the switches are off again once Redact PDF starts again for another PDF.
+     */
     @Test fun boxesSurviveProcessDeath() {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         val app = context.applicationContext as Application
@@ -2112,7 +2115,7 @@ class RedactionDeviceTest {
         val handle = SavedStateHandle(
             mapOf(
                 "pdf_inputs" to arrayListOf(input), "redact_boxes" to Redaction.pack(boxes), "redact_page" to 3, "redact_selected" to 1,
-                "redact_unread" to intArrayOf(1, 3),
+                "redact_unread" to intArrayOf(1, 3), "redact_every_page" to true, "redact_whole_lines" to true,
             ),
         )
         var vm: PdfToolsViewModel? = null
@@ -2123,6 +2126,8 @@ class RedactionDeviceTest {
             assertEquals(3, restored.redactPage.value)
             assertEquals(1, restored.redactSelected.value)
             assertEquals("The pages Find text couldn't read", listOf(1, 3), restored.redactUnread.value.toList())
+            assertTrue("Save every page as a picture", restored.redactEveryPage.value)
+            assertTrue("Black out the whole line", restored.redactWholeLines.value)
             // The preview's copy is made again, and redacting works from what came back.
             instrumentation.runOnMainSync { restored.preparePreview(input) }
             val deadline = System.currentTimeMillis() + 10_000
@@ -2131,6 +2136,10 @@ class RedactionDeviceTest {
                 Thread.sleep(50)
             }
             assertEquals(input.pageCount, restored.previewView.value!!.pageCount)
+            // Put away for the next PDF, as going back to Home does: neither switch stays on unnoticed.
+            instrumentation.runOnMainSync { restored.reset() }
+            assertFalse("Save every page as a picture", restored.redactEveryPage.value)
+            assertFalse("Black out the whole line", restored.redactWholeLines.value)
         } finally {
             instrumentation.runOnMainSync { restored.reset() }
             // Its cleanup would delete the copies the next test makes.

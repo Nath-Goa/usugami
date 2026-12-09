@@ -220,8 +220,10 @@ class PdfToolsViewModel(private val app: Application, private val handle: SavedS
 
     /**
      * Redact PDF's two ways to hide more than the boxes do: every page saved as a picture, also
-     * those without boxes, and each box saved from the left edge of its page to the right one.
-     * They are choices about how to redact, not about one PDF: they stay when another is opened.
+     * those without boxes, and each box saved along its whole line (see [Redaction.acrossPage]).
+     * Like the boxes they belong to the PDF being redacted, in the saved state too: each is off
+     * again when Redact PDF starts again for another PDF, so neither stays on unnoticed, costing
+     * the next PDF its text or whole lines (see [clearRedaction]).
      */
     val redactEveryPage: StateFlow<Boolean> = handle.getStateFlow(KEY_REDACT_EVERY_PAGE, false)
     val redactWholeLines: StateFlow<Boolean> = handle.getStateFlow(KEY_REDACT_WHOLE_LINES, false)
@@ -1781,7 +1783,7 @@ class PdfToolsViewModel(private val app: Application, private val handle: SavedS
         handle[KEY_REDACT_BOXES] = Redaction.pack(boxes)
     }
 
-    /** Redact PDF starts again: its boxes belong to the PDF they were drawn on. */
+    /** Redact PDF starts again: its boxes and its two switches belong to the PDF they were drawn on or set for. */
     private fun clearRedaction() {
         viewJob?.cancel()
         findJob?.cancel()
@@ -1794,6 +1796,8 @@ class PdfToolsViewModel(private val app: Application, private val handle: SavedS
         handle[KEY_REDACT_UNREAD] = IntArray(0)
         handle[KEY_REDACT_PAGE] = 0
         handle[KEY_REDACT_SELECTED] = -1
+        handle[KEY_REDACT_EVERY_PAGE] = false
+        handle[KEY_REDACT_WHOLE_LINES] = false
     }
 
     /** The work done on the PDF previewed goes with it: Redact PDF's boxes, and what the tools in files of their own keep. */
