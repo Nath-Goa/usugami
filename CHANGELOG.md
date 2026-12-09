@@ -6,10 +6,75 @@ All notable changes to Usugami are listed here. The format is based on
 
 ## [Unreleased]
 
-## [4.1.0-rc.1] - 2026-12-09
+## [4.1.0] - 2026-12-09
 
 ### Added
 
+- **PDF to EPUB** and **PDF to Word**, two new tools in all three editions, under Convert from PDF
+  on Home after PDF to images or text, in Home's search, and in Choose a tool (for a PDF shared to
+  Usugami and from the reader's Tools). PDF to EPUB makes an e-book whose text fits any screen
+  (Report.epub), PDF to Word a document you can edit (Report.docx). The text flows: the result is
+  not a picture of each page.
+  - **What comes over:** the text in reading order, with a page's columns one after another and
+    right-to-left text in its order; headings, found by their size, at most three levels (Word's
+    Heading 1 to 3 styles, the e-book's h1 to h3); bold, italic and raised text such as note
+    numbers; list items with their bullet or number as written, under a hanging indent; tables
+    where the rows line up (rows less certain become paragraphs, a row's cells one after another);
+    and the pictures the pages show, in their place. The table of contents comes from the PDF's
+    bookmarks, or else from the headings. The PDF's title and author go in, and its language only
+    when its text is written in that language's script; an e-book from a PDF without a title takes
+    the file's name. A paragraph cut by a page's end is joined again where that is certain, a drop
+    cap goes back into its paragraph, a list numbered I., II. or lettered A., B. stays a list, a
+    word's own hyphen at a line's end stays where the document writes the word with it elsewhere,
+    a Hebrew or Arabic table is read from the right, and Japanese or Chinese written down the page
+    is read a column at a time (it comes out horizontal).
+  - **The e-book** is EPUB 3.3, with an EPUB 2 table of contents as well. Each top heading or top
+    bookmark starts a new chapter file, and so does a chapter about to pass 200 KB; each picture is
+    stored once.
+  - **The Word document** has pages the size of the PDF's first page (a page wider than Word's 22
+    inches is narrowed, one too long for Word is cut shorter), margins of 2.54 cm (less on a small
+    page), Times New Roman, Arial or Courier New by the kind of typeface the PDF used (serif, sans
+    or mono), tables with equal columns and thin borders (a table of more than 63 columns becomes
+    paragraphs), and pictures inline, no wider than the text. The text runs on from page to page;
+    only a page put in as a picture stands on a page of its own.
+  - **Pages without text**, such as scans: in Usugami and Usugami OCR, **Read pages without text**
+    (on at first) reads them with text recognition in the language chosen, as PDF to images or
+    text does. Pages it finds no text on, or fails on, go in as pictures of themselves, and so do
+    all of them with the switch off. Usugami Lite has no text recognition: there scanned pages go
+    in as pictures, and its options say so. A photo that fills its page with nothing else on it
+    but the running header or page number goes in as a picture of the page too. Pages are drawn at
+    about 150 dpi, and pictures taken from the pages are at most 2000 pixels a side.
+  - The pages are chosen as in PDF to images or text, all of them when none are chosen, and the
+    file is named after the PDF, with .epub or .docx, unless you type a name. The working dialog
+    says which page is being read, then how many pages are being added as pictures, then that the
+    file is being written. The result ("Your e-book is ready", "Your document is ready") opens in
+    another app (Usugami's own EPUB to PDF and Word to PDF aren't offered for it), and once saved
+    it shows in Recent files with an e-book or a Word icon. Saving or sharing it counts toward the
+    request to rate Usugami, as any tool's result does.
+  - **Notes under the result** say which pages went in as pictures and why, which were read with
+    text recognition (it can make mistakes), which couldn't be read or drawn and were left out,
+    that text in form fields and comments isn't included (Flatten PDF first to include what the
+    pages show of it), that headers, footers and page numbers repeated on the pages were left out,
+    and how many pictures couldn't be read. The last note always says that colours, exact fonts and
+    drawings made of lines and shapes, such as charts, aren't carried over, and that a table may
+    come out as lines of text.
+  - **Left out:** drawings made of lines and shapes, such as charts and diagrams (their labels may
+    come in as text); colours, the exact fonts and the page's layout; text in form fields and
+    comments; running headers, footers and page numbers, in a document of 4 pages or more (a
+    heading such as "Question 1", "Question 2" at the same place at the top of each page is taken
+    for one and left out too). With no note: text tilted on the page, such as a watermark or a
+    stamp (text running up or down the page is kept); blank pages; pictures smaller than 8 points a
+    side, a picture covering nearly the whole of a page that has text (the scan under a text layer,
+    a background), the same picture at the same place on half the pages or more (a logo in a
+    header) and stencil masks. Links aren't kept as links; their text is. Text recognition's
+    paragraphs and tables are rougher than a PDF's own text.
+    A very large scan needs free storage of about its own size plus 256 MB beyond Usugami's copy of
+    it, or the tool stops with the storage message. The limits are in the
+    [README](https://github.com/Nath-Goa/usugami#questions-and-troubleshooting) (*What can't PDF to
+    EPUB and PDF to Word do?*).
+  - Nothing new is asked of the phone: no permission and no library. Text recognition is the one
+    PDF to images or text uses. A 585-page book converts in one to two minutes on an emulator, and
+    a 1170-page book and a 207 MB scan converted within a 192 MB memory limit.
 - **Redact PDF: Save every page as a picture.** A switch under the boxes, off to begin with. With
   it the pages without boxes are saved as pictures too, at 200 dpi like the redacted ones, so
   nothing the PDF was made of stays in the file: no font, no text, no shared picture that could
@@ -36,6 +101,17 @@ All notable changes to Usugami are listed here. The format is based on
 - The privacy policy (Settings → About) says what the request to rate Usugami asks Android, where
   **Rate on Google Play** and **Star on GitHub** lead, and the one thing it keeps on your phone:
   whether you answered it for good.
+
+### Changed
+
+- **Translate PDF** (Usugami) groups a page's lines into paragraphs with the same code as PDF to
+  EPUB and PDF to Word, and gains their fixes: text set in narrow columns, as in a newsletter's
+  three, is read in whole paragraphs, where a short line cut a paragraph every few lines; a
+  capital letter with a full stop alone on its line, such as A. or I., is a list item's marker, so
+  the line beside it starts a block of its own; a number alone under another in a narrow column,
+  as the amounts of a bank statement, stays a block of its own; and a table's row takes its
+  reading direction from its lines with letters, and a row of numbers alone that of the page, as
+  in a Hebrew or Arabic table of amounts.
 
 ### Fixed
 
@@ -306,6 +382,8 @@ All notable changes to Usugami are listed here. The format is based on
   emoji, a rare Chinese character such as 𠮷) beside an escaped one (a space written `%20`) is
   found in the book. Its name was read with "??" in that character's place, so the chapter was
   left out of the PDF without a word, or the picture was missing.
+- **PDF to images or text and Page layout, after Start over:** a PDF put in the place of the one
+  before starts with its own pages, name and layout, not those chosen for the PDF before it.
 - **Translate PDF** (Usugami): one very long run of characters that looks nearly like an e-mail
   address (tens of thousands of characters with an @ and dots, as only a PDF made to do so has) no
   longer holds the translation up for minutes while Usugami works out that it isn't one.
@@ -1537,8 +1615,8 @@ Private test build, named PDFer (package `com.nathan.pdfer`), not published.
 - Open, Share, Save to Downloads, or Save as… to any folder.
 - No internet permission: nothing is uploaded.
 
-[Unreleased]: https://github.com/Nath-Goa/usugami/compare/v4.1.0-rc.1...HEAD
-[4.1.0-rc.1]: https://github.com/Nath-Goa/usugami/compare/v4.0.3...v4.1.0-rc.1
+[Unreleased]: https://github.com/Nath-Goa/usugami/compare/v4.1.0...HEAD
+[4.1.0]: https://github.com/Nath-Goa/usugami/compare/v4.0.3...v4.1.0
 [4.0.3]: https://github.com/Nath-Goa/usugami/compare/v4.0.2...v4.0.3
 [4.0.2]: https://github.com/Nath-Goa/usugami/compare/v4.0.1...v4.0.2
 [4.0.1]: https://github.com/Nath-Goa/usugami/compare/v4.0.0...v4.0.1
