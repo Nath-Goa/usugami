@@ -1455,6 +1455,75 @@ class RedactionDeviceTest {
         }
     }
 
+    /** With every page saved as a picture, a page without boxes keeps its look and none of its text. */
+    @Test fun everyPageBecomesAPictureWhenAsked() {
+        val file = File(context.cacheDir, "every.pdf")
+        PDDocument().use { doc ->
+            for (text in listOf("Top SECRET", "Open SECRET")) {
+                val page = PDPage(PDRectangle.A4).also(doc::addPage)
+                PDPageContentStream(doc, page).use { content -> write(content, text, 72f, 700f, 24f) }
+            }
+            doc.save(file)
+        }
+        val source = import(file)
+        val box = Redaction.between(0, 60f / 595f, 1 - 730f / 842f, 400f / 595f, 1 - 690f / 842f)
+        val redacted = save(engine.redact(source, listOf(box), "every_redacted", everyPage = true).file, "every_redacted.pdf")
+        assertEquals("No page has text left", listOf(0, 0), glyphsByPage(redacted).map { it.size })
+        PDDocument.load(redacted).use { doc ->
+            for (page in doc.pages) assertFalse("A picture has no font", page.resources.fontNames.iterator().hasNext())
+        }
+        assertEquals("Red pixels left on the page with the box", 0, pixels(render(redacted, 0, 2f)).count(::red))
+        assertTrue("The page without boxes still shows its word", pixels(render(redacted, 1, 2f)).any(::red))
+        // Without it, that page keeps its text.
+        val usual = save(engine.redact(source, listOf(box), "every_usual").file, "every_usual.pdf")
+        assertTrue(glyphsByPage(usual)[1].isNotEmpty())
+    }
+
+    /**
+     * Scans can share a table of letter shapes (/JBIG2Globals), which holds those of every page that
+     * uses it. A page without boxes whose scan uses the table of a page with boxes becomes a
+     * picture too, so the table goes; a page with no such scan stays as it is.
+     */
+    @Test fun pagesWhoseScansShareATableOfShapesBecomePicturesToo() {
+        val file = File(context.cacheDir, "shapes.pdf")
+        PDDocument().use { doc ->
+            val table = doc.document.createCOSStream().apply { createOutputStream().use { it.write("SHAPES OF EVERY PAGE".toByteArray()) } }
+            // The scans are listed and not drawn: nothing has to read them, and they stay in the file all the same.
+            fun scan() = doc.document.createCOSStream().apply {
+                createRawOutputStream().use { it.write(ByteArray(8)) }
+                setItem(COSName.TYPE, COSName.XOBJECT)
+                setItem(COSName.SUBTYPE, COSName.IMAGE)
+                setInt(COSName.WIDTH, 8)
+                setInt(COSName.HEIGHT, 8)
+                setInt(COSName.BITS_PER_COMPONENT, 1)
+                setItem(COSName.COLORSPACE, COSName.DEVICEGRAY)
+                setItem(COSName.FILTER, COSName.JBIG2_DECODE)
+                setItem(COSName.DECODE_PARMS, COSDictionary().apply { setItem(COSName.JBIG2_GLOBALS, table) })
+            }
+            for ((index, text) in listOf("Top SECRET", "Second page", "Third page").withIndex()) {
+                val page = PDPage(PDRectangle.A4).also(doc::addPage)
+                PDPageContentStream(doc, page).use { content -> write(content, text, 72f, 700f, 24f) }
+                if (index < 2) {
+                    val list = COSDictionary().also { page.resources.cosObject.setItem(COSName.XOBJECT, it) }
+                    list.setItem(COSName.getPDFName("Scan"), scan())
+                }
+            }
+            doc.save(file)
+        }
+        val source = import(file)
+        val box = Redaction.between(0, 60f / 595f, 1 - 730f / 842f, 400f / 595f, 1 - 690f / 842f)
+        val redacted = save(engine.redact(source, listOf(box), "shapes_redacted").file, "shapes_redacted.pdf")
+        val glyphs = glyphsByPage(redacted).map { it.size }
+        assertEquals("The page sharing the table is a picture", 0, glyphs[1])
+        assertTrue("The page without a scan keeps its text", glyphs[2] > 0)
+        PDDocument.load(redacted).use { doc ->
+            val tables = doc.document.objects.mapNotNull { it.`object` as? COSStream }.filter { stream ->
+                (stream.getDictionaryObject(COSName.DECODE_PARMS) as? COSDictionary)?.containsKey(COSName.JBIG2_GLOBALS) == true
+            }
+            assertTrue("No scan with the table is left", tables.isEmpty())
+        }
+    }
+
     /** A name found only in a comment's text gets a box on that comment's page, so the comment goes. */
     @Test fun findTextFindsWhatCommentsSay() {
         val file = File(context.cacheDir, "commented.pdf")

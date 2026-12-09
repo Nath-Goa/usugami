@@ -289,7 +289,7 @@
     <string name="redact_find_failed">Couldn\'t search this PDF.</string>
     <string name="redact_name_changed">The file\'s name held what you searched for, so the redacted PDF is named %1$s.</string>
     <!-- Shown once a redacted PDF is made, when one of its fonts gives its letters numbers in the order the document first used them (PDFs from LibreOffice do). The pages without boxes keep those numbers, which is how they still tell something of the pages with boxes. -->
-    <string name="redact_font_order">A font in this PDF numbers its letters in the order the document first used them. That order is still in the saved PDF and can tell some of the first letters of the pages you redacted. To rule that out, draw a box on every page: each page is then saved as a picture.</string>
+    <string name="redact_font_order">A font in this PDF numbers its letters in the order the document first used them. That order is still in the saved PDF and can tell some of the first letters of the pages you redacted. To rule that out, redact the PDF again with \"Save every page as a picture\" turned on.</string>
     <!-- Under Find text, once a search met text it can't read (a font that doesn't say which letters its shapes stand for). Counts the pages, so never 0; %1$s lists them as page lists are typed, such as "3" or "2, 5-7". -->
     <plurals name="redact_find_unread">
         <item quantity="one">Find text can\'t read some of the text on page %1$s. Check that page yourself and draw boxes where needed.</item>
@@ -333,6 +333,14 @@
     <string name="redact_shorter">Make box shorter</string>
     <string name="redact_taller">Make box taller</string>
     <string name="redact_delete_box">Delete box</string>
+    <!-- Heading over two switches of Redact PDF that hide more than the boxes alone. -->
+    <string name="redact_more">Hide more</string>
+    <!-- A switch: every box is saved from the left edge of its page to the right edge, as high as it was drawn. -->
+    <string name="redact_whole_lines">Widen boxes to the edges of the page</string>
+    <string name="redact_whole_lines_hint">Each box is saved across the whole width of its page. A box only as wide as the words it hides can tell how long they were.</string>
+    <!-- A switch: the pages without boxes are saved as pictures too. Its name is quoted in redact_font_order. -->
+    <string name="redact_every_page">Save every page as a picture</string>
+    <string name="redact_every_page_hint">The pages without boxes become pictures too, so nothing they share with the redacted pages stays in the file. Their text can no longer be selected, and the file gets bigger.</string>
     <!-- Word and PowerPoint to PDF. Word and PowerPoint are the names of Microsoft's apps, kept as they are;
          .docx, .pptx, .doc and .ppt are file extensions. -->
     <!-- A tool's name on Home: the one tile for Word, PowerPoint, Excel and EPUB files, which opens the

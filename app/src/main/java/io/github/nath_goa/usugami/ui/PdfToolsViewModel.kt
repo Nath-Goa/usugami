@@ -216,6 +216,14 @@ class PdfToolsViewModel(private val app: Application, private val handle: SavedS
     val redactSelected: StateFlow<Int> = handle.getStateFlow(KEY_REDACT_SELECTED, -1)
 
     /**
+     * Redact PDF's two ways to hide more than the boxes do: every page saved as a picture, also
+     * those without boxes, and each box saved from the left edge of its page to the right one.
+     * They are choices about how to redact, not about one PDF: they stay when another is opened.
+     */
+    val redactEveryPage: StateFlow<Boolean> = handle.getStateFlow(KEY_REDACT_EVERY_PAGE, false)
+    val redactWholeLines: StateFlow<Boolean> = handle.getStateFlow(KEY_REDACT_WHOLE_LINES, false)
+
+    /**
      * The pages (zero-based) of the PDF being redacted with text Find text couldn't read, as its
      * searches so far found them. Kept until the PDF is put away, in the saved state too.
      */
@@ -1610,6 +1618,14 @@ class PdfToolsViewModel(private val app: Application, private val handle: SavedS
         removeInput(input.id)
     }
 
+    fun setRedactEveryPage(on: Boolean) {
+        handle[KEY_REDACT_EVERY_PAGE] = on
+    }
+
+    fun setRedactWholeLines(on: Boolean) {
+        handle[KEY_REDACT_WHOLE_LINES] = on
+    }
+
     fun showRedactPage(page: Int) {
         handle[KEY_REDACT_PAGE] = page
         handle[KEY_REDACT_SELECTED] = -1
@@ -1733,8 +1749,10 @@ class PdfToolsViewModel(private val app: Application, private val handle: SavedS
 
     fun runRedact(fileName: String) {
         val input = inputs.value.singleOrNull() ?: return
-        val boxes = _redactBoxes.value.filter { it.page in 0 until input.pageCount }
-        if (boxes.isEmpty() || _finding.value) return
+        val drawn = _redactBoxes.value.filter { it.page in 0 until input.pageCount }
+        if (drawn.isEmpty() || _finding.value) return
+        val boxes = if (redactWholeLines.value) drawn.map(Redaction::acrossPage) else drawn
+        val everyPage = redactEveryPage.value
         val view = _previewView.value?.takeIf { it.id == input.id }
         val searched = redactSearched
         // The name the PDF came with may hold the very words Find text was told to take out
@@ -1746,7 +1764,7 @@ class PdfToolsViewModel(private val app: Application, private val handle: SavedS
         // the document first used them still tells something of the redacted pages.
         var fontsTell = false
         process(name, listOf(input), afterResult = { if (fontsTell) message(strings.getString(R.string.redact_font_order)) }) { check ->
-            listOf(engine.redact(input, boxes, name, view, searched, { fontsTell = true }, check))
+            listOf(engine.redact(input, boxes, name, view, searched, everyPage, { fontsTell = true }, check))
         }
     }
 
@@ -2520,6 +2538,8 @@ class PdfToolsViewModel(private val app: Application, private val handle: SavedS
         const val KEY_REDACT_SELECTED = "redact_selected"
         const val KEY_REDACT_SEARCHED = "redact_searched"
         const val KEY_REDACT_UNREAD = "redact_unread"
+        const val KEY_REDACT_EVERY_PAGE = "redact_every_page"
+        const val KEY_REDACT_WHOLE_LINES = "redact_whole_lines"
     }
 }
 

@@ -284,7 +284,7 @@
     <string name="redact_find_failed">Dieses PDF konnte nicht durchsucht werden.</string>
     <string name="redact_name_changed">Der Dateiname enthielt, wonach du gesucht hast. Das geschwärzte PDF heißt deshalb %1$s.</string>
     <!-- Shown once a redacted PDF is made, when one of its fonts gives its letters numbers in the order the document first used them (PDFs from LibreOffice do). The pages without boxes keep those numbers, which is how they still tell something of the pages with boxes. -->
-    <string name="redact_font_order">Eine Schrift in diesem PDF nummeriert ihre Buchstaben in der Reihenfolge, in der das Dokument sie zuerst verwendet hat. Diese Reihenfolge steht weiterhin im gespeicherten PDF und kann einige der ersten Buchstaben der geschwärzten Seiten verraten. Um das auszuschließen, zeichne auf jeder Seite einen Kasten: Dann wird jede Seite als Bild gespeichert.</string>
+    <string name="redact_font_order">Eine Schrift in diesem PDF nummeriert ihre Buchstaben in der Reihenfolge, in der das Dokument sie zuerst verwendet hat. Diese Reihenfolge steht weiterhin im gespeicherten PDF und kann einige der ersten Buchstaben der geschwärzten Seiten verraten. Um das auszuschließen, schwärze das PDF noch einmal und schalte dabei „Jede Seite als Bild speichern“ ein.</string>
     <!-- Under Find text, once a search met text it can't read (a font that doesn't say which letters its shapes stand for). Counts the pages, so never 0; %1$s lists them as page lists are typed, such as "3" or "2, 5-7". -->
     <plurals name="redact_find_unread">
         <item quantity="one">Die Textsuche kann einen Teil des Textes auf Seite %1$s nicht lesen. Prüfe diese Seite selbst und zeichne Kästen, wo nötig.</item>
@@ -328,6 +328,14 @@
     <string name="redact_shorter">Kasten niedriger machen</string>
     <string name="redact_taller">Kasten höher machen</string>
     <string name="redact_delete_box">Kasten löschen</string>
+    <!-- Heading over two switches of Redact PDF that hide more than the boxes alone. -->
+    <string name="redact_more">Mehr verbergen</string>
+    <!-- A switch: every box is saved from the left edge of its page to the right edge, as high as it was drawn. -->
+    <string name="redact_whole_lines">Kästen bis zu den Seitenrändern verbreitern</string>
+    <string name="redact_whole_lines_hint">Jeder Kasten wird über die ganze Breite seiner Seite gespeichert. Ein Kasten, der nur so breit ist wie die verborgenen Wörter, kann verraten, wie lang sie waren.</string>
+    <!-- A switch: the pages without boxes are saved as pictures too. Its name is quoted in redact_font_order. -->
+    <string name="redact_every_page">Jede Seite als Bild speichern</string>
+    <string name="redact_every_page_hint">Auch die Seiten ohne Kästen werden zu Bildern. So bleibt nichts in der Datei, was sie mit den geschwärzten Seiten teilen. Ihr Text lässt sich dann nicht mehr auswählen, und die Datei wird größer.</string>
     <!-- Word and PowerPoint to PDF. Word and PowerPoint are the names of Microsoft's apps, kept as they are;
          .docx, .pptx, .doc and .ppt are file extensions. -->
     <!-- A tool's name on Home: the one tile for Word, PowerPoint, Excel and EPUB files, which opens the

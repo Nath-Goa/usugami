@@ -904,7 +904,8 @@ class PdfToolsEngine(private val context: Context) {
      * Redacts [input]: each page with [boxes] becomes a picture of itself with the boxes solid
      * black, and what else could leak the hidden content is removed (see [Redactor]). [view] is its
      * [previewView], if already made. [searched] is what Find text looked for in it: the form
-     * fields that hold it go, though no page shows them (see [Redactor.redact]). [fontsTell] is
+     * fields that hold it go, though no page shows them (see [Redactor.redact]). With [everyPage]
+     * the pages without boxes become pictures too. [fontsTell] is
      * called once the PDF is made when a font of it numbers its letters in the order the document
      * first showed them, with how many do: that order still tells something of the redacted pages.
      */
@@ -914,13 +915,14 @@ class PdfToolsEngine(private val context: Context) {
         fileName: String,
         view: PdfInput? = null,
         searched: List<String> = emptyList(),
+        everyPage: Boolean = false,
         fontsTell: (Int) -> Unit = {},
         check: () -> Unit = {},
     ): PdfFile {
         require(boxes.isNotEmpty())
         val view = view ?: previewView(input, check)
         var telling = 0
-        return edit(input, fileName, "Redacted", check) { doc -> telling = Redactor.redact(doc, view.file, boxes, searched, check) }
+        return edit(input, fileName, "Redacted", check) { doc -> telling = Redactor.redact(doc, view.file, boxes, searched, everyPage, check) }
             .also { if (telling > 0) fontsTell(telling) }
     }
 

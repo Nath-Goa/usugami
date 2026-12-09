@@ -1,4 +1,4 @@
-• „PDF schwärzen“ ist strenger: Schriften, gemeinsam genutzte Bilder, Ebenennamen, Wörter vor Seitenzahlen, Tags, unsichtbare Formularfelder und die Datei-ID verraten nicht mehr, was auf einer geschwärzten Seite stand
-• „Text suchen“ folgt E-Mail-Adressen und Nummern über das Zeilenende
+• „PDF schwärzen“ ist strenger: Schriften, gemeinsam genutzte Bilder, Ebenennamen, Tags, unsichtbare Formularfelder und die Datei-ID verraten nicht mehr, was auf einer geschwärzten Seite stand
+• Neue Schalter in „PDF schwärzen“: jede Seite als Bild speichern, Kästen bis zu den Seitenrändern verbreitern
 • PDF neu anordnen, zusammenfügen und aufteilen: Schriften und Bilder entfernter Seiten sind wirklich weg
 • Eine Bitte um eine Bewertung, höchstens einmal pro Start, abschaltbar

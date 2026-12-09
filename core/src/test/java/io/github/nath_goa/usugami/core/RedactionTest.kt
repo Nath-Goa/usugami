@@ -36,6 +36,12 @@ class RedactionTest {
         assertBox(RedactBox(0, 0f, 0f, 1f, 0.3f), Redaction.between(0, -0.2f, 0.3f, 1.4f, -1f))
     }
 
+    @Test fun aBoxAcrossThePageKeepsItsHeightAndPage() {
+        assertBox(RedactBox(3, 0f, 0.2f, 1f, 0.25f), Redaction.acrossPage(RedactBox(3, 0.4f, 0.2f, 0.55f, 0.25f)))
+        // One already across the page stays as it is.
+        assertBox(RedactBox(0, 0f, 0f, 1f, 1f), Redaction.acrossPage(RedactBox(0, 0f, 0f, 1f, 1f)))
+    }
+
     @Test fun movingStopsAtTheEdgesAndKeepsTheSize() {
         val box = RedactBox(0, 0.1f, 0.1f, 0.3f, 0.2f)
         assertBox(RedactBox(0, 0.15f, 0.08f, 0.35f, 0.18f), Redaction.moved(box, 0.05f, -0.02f))

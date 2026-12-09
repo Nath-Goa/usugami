@@ -10,6 +10,18 @@ All notable changes to Usugami are listed here. The format is based on
 
 ### Added
 
+- **Redact PDF: Save every page as a picture.** A switch under the boxes, off to begin with. With
+  it the pages without boxes are saved as pictures too, at 200 dpi like the redacted ones, so
+  nothing the PDF was made of stays in the file: no font, no text, no shared picture that could
+  still tell something of a redacted page. No text can be selected or searched in such a PDF, its
+  links and form fields are gone, and it is bigger (a few hundred KB a page).
+- **Redact PDF: Widen boxes to the edges of the page.** A second switch, off to begin with. A box
+  from Find text is as wide as the words it hides, and with the widths of the font's letters that
+  can be enough to tell a short name from a long one, or one name from another (Bland, Iyer and
+  Levchenko, "Story Beyond the Eye: Glyph Positions Break PDF Text Redaction", 2022). With the
+  switch on, every box is saved from the left edge of its page to the right edge, as high as it
+  was drawn; the preview shows it that way, and the box itself stays as it was for moving and
+  sizing.
 - **A request to rate Usugami**, at most once each time Usugami is started: a moment after you save
   the first file a tool made, or open the share screen for it, and never before, a small dialog
   asks. Usugami installed from Google Play asks for a rating there and opens its page in the Play
@@ -116,6 +128,12 @@ All notable changes to Usugami are listed here. The format is based on
     stays as before: it is there to see, and to box.
   - **Files attached to a marked part of a page** (PDF 2.0 lets a page tie files to a part of its
     content) go like every other attached file, also from the pages without boxes.
+  - **Scans that share a table of letter shapes** (JBIG2 compression, as some scanner and archive
+    software writes it, keeps each letter's shape once in a table many pages use): the table
+    holds the shapes of a redacted page among the others, and it stayed in the file as long as
+    one scan used it. A page without boxes whose scan uses the table of a page with boxes is now
+    saved as a picture too, so the table goes. Such a PDF gets bigger: those pages were stored
+    very small.
   - **A form field with no place on any page** (a value worked out from other fields, a copy for
     a barcode) keeps its name and kind and loses what it holds. Nobody sees such a field, so no
     box could cover it.

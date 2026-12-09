@@ -284,7 +284,7 @@
     <string name="redact_find_failed">No se pudo buscar en este PDF.</string>
     <string name="redact_name_changed">El nombre del archivo contenía lo que buscaste, así que el PDF censurado se llama %1$s.</string>
     <!-- Shown once a redacted PDF is made, when one of its fonts gives its letters numbers in the order the document first used them (PDFs from LibreOffice do). The pages without boxes keep those numbers, which is how they still tell something of the pages with boxes. -->
-    <string name="redact_font_order">Una fuente de este PDF numera sus letras en el orden en que el documento las usó por primera vez. Ese orden sigue en el PDF guardado y puede revelar algunas de las primeras letras de las páginas censuradas. Para descartarlo, dibuja un recuadro en cada página: así cada página se guarda como imagen.</string>
+    <string name="redact_font_order">Una fuente de este PDF numera sus letras en el orden en que el documento las usó por primera vez. Ese orden sigue en el PDF guardado y puede revelar algunas de las primeras letras de las páginas censuradas. Para descartarlo, vuelve a censurar el PDF con \"Guardar cada página como imagen\" activado.</string>
     <!-- Under Find text, once a search met text it can't read (a font that doesn't say which letters its shapes stand for). Counts the pages, so never 0; %1$s lists them as page lists are typed, such as "3" or "2, 5-7". -->
     <plurals name="redact_find_unread">
         <item quantity="one">Buscar texto no puede leer parte del texto de la página %1$s. Revisa esa página por tu cuenta y dibuja recuadros donde haga falta.</item>
@@ -329,6 +329,14 @@
     <string name="redact_shorter">Hacer el recuadro más bajo</string>
     <string name="redact_taller">Hacer el recuadro más alto</string>
     <string name="redact_delete_box">Eliminar el recuadro</string>
+    <!-- Heading over two switches of Redact PDF that hide more than the boxes alone. -->
+    <string name="redact_more">Ocultar más</string>
+    <!-- A switch: every box is saved from the left edge of its page to the right edge, as high as it was drawn. -->
+    <string name="redact_whole_lines">Ensanchar los recuadros hasta los bordes de la página</string>
+    <string name="redact_whole_lines_hint">Cada recuadro se guarda a todo lo ancho de su página. Un recuadro tan ancho como las palabras que oculta puede revelar su longitud.</string>
+    <!-- A switch: the pages without boxes are saved as pictures too. Its name is quoted in redact_font_order. -->
+    <string name="redact_every_page">Guardar cada página como imagen</string>
+    <string name="redact_every_page_hint">Las páginas sin recuadros también se convierten en imágenes, así que en el archivo no queda nada de lo que comparten con las páginas censuradas. Su texto ya no se puede seleccionar y el archivo ocupa más.</string>
     <!-- Word and PowerPoint to PDF. Word and PowerPoint are the names of Microsoft's apps, kept as they are;
          .docx, .pptx, .doc and .ppt are file extensions. -->
     <!-- A tool's name on Home: the one tile for Word, PowerPoint, Excel and EPUB files, which opens the

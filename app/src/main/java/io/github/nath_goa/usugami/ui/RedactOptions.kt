@@ -24,6 +24,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.systemGestureExclusion
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -39,6 +40,7 @@ import androidx.compose.material.icons.rounded.South
 import androidx.compose.material.icons.rounded.West
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -71,6 +73,7 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.customActions
@@ -119,6 +122,8 @@ internal fun RedactOptions(input: PdfInput, vm: PdfToolsViewModel) {
     val page by vm.redactPage.collectAsStateWithLifecycle()
     val selected by vm.redactSelected.collectAsStateWithLifecycle()
     val finding by vm.finding.collectAsStateWithLifecycle()
+    val everyPage by vm.redactEveryPage.collectAsStateWithLifecycle()
+    val wholeLines by vm.redactWholeLines.collectAsStateWithLifecycle()
     LaunchedEffect(input.id) { vm.preparePreview(input) }
     val pageIndex = page.coerceIn(0, input.pageCount - 1)
     var query by rememberSaveable(input.id) { mutableStateOf("") }
@@ -179,7 +184,7 @@ internal fun RedactOptions(input: PdfInput, vm: PdfToolsViewModel) {
     // the gap opens and closes with them.
     Column {
         BoxEditor(
-            rendered, ready = current != null, failed = current == null && failedPage == pageIndex, pageIndex, boxes, selected,
+            rendered, ready = current != null, failed = current == null && failedPage == pageIndex, pageIndex, boxes, selected, wholeLines,
             onSelect = vm::selectRedactBox, onAdd = vm::addRedactBox, onChange = vm::changeRedactBox,
         )
         Text(
@@ -231,6 +236,14 @@ internal fun RedactOptions(input: PdfInput, vm: PdfToolsViewModel) {
         }
     }
 
+    // Two ways to hide more than the boxes do. Each says what it costs, so neither is on unasked.
+    SectionHeading(stringResource(R.string.redact_more), top = 8.dp, bottom = 0.dp)
+    Sheet(Modifier.fillMaxWidth()) {
+        RedactSwitch(R.string.redact_whole_lines, R.string.redact_whole_lines_hint, wholeLines, vm::setRedactWholeLines)
+        SheetDivider()
+        RedactSwitch(R.string.redact_every_page, R.string.redact_every_page_hint, everyPage, vm::setRedactEveryPage)
+    }
+
     if (confirmClear) {
         UsugamiDialog(
             onDismissRequest = { confirmClear = false },
@@ -244,6 +257,25 @@ internal fun RedactOptions(input: PdfInput, vm: PdfToolsViewModel) {
             },
             dismissButton = { QuietButton(onClick = { confirmClear = false }) { Text(stringResource(R.string.cancel)) } },
         )
+    }
+}
+
+/** A switch with its name and, under it, what turning it on does and costs: one thing to press, read as one. */
+@Composable
+private fun RedactSwitch(@StringRes title: Int, @StringRes hint: Int, on: Boolean, onChange: (Boolean) -> Unit) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .toggleable(value = on, role = Role.Switch, onValueChange = onChange)
+            .padding(horizontal = 16.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(stringResource(title), style = MaterialTheme.typography.bodyLarge)
+            Text(stringResource(hint), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        Spacer(Modifier.width(16.dp))
+        Switch(checked = on, onCheckedChange = null)
     }
 }
 
@@ -323,6 +355,7 @@ private fun BoxEditor(
     pageIndex: Int,
     boxes: List<RedactBox>,
     selected: Int,
+    wholeLines: Boolean,
     onSelect: (Int) -> Unit,
     onAdd: (RedactBox) -> Unit,
     onChange: (index: Int, was: RedactBox, box: RedactBox) -> Unit,
@@ -427,9 +460,9 @@ private fun BoxEditor(
                 val dragged = editing?.was?.let { Redaction.find(boxes, editing.index, it) } ?: -1
                 for (index in onPage) {
                     val box = if (editing != null && index == dragged) editing.box else boxes[index]
-                    drawBox(box, chosen = index == chosen, frame)
+                    drawBox(box, chosen = index == chosen, frame, wholeLines)
                 }
-                if (editing != null && editing.was == null) drawBox(editing.box, chosen = true, frame)
+                if (editing != null && editing.was == null) drawBox(editing.box, chosen = true, frame, wholeLines)
             }
             if (failed) {
                 Text(
@@ -446,11 +479,17 @@ private fun BoxEditor(
     }
 }
 
-/** A box as the preview shows it: dark but see-through, outlined, and framed with a handle when chosen. */
-private fun DrawScope.drawBox(box: RedactBox, chosen: Boolean, frame: Color) {
+/**
+ * A box as the preview shows it: dark but see-through, outlined, and framed with a handle when
+ * chosen. With [wholeLines] the dark goes from edge to edge of the page, as the saved box will
+ * (see [Redaction.acrossPage]); the outline, the frame and the handle stay where the box was
+ * drawn, which is what a finger moves and sizes.
+ */
+private fun DrawScope.drawBox(box: RedactBox, chosen: Boolean, frame: Color, wholeLines: Boolean) {
     val topLeft = Offset(box.left * size.width, box.top * size.height)
     val boxSize = Size(box.width * size.width, box.height * size.height)
-    drawRect(Color.Black.copy(alpha = 0.55f), topLeft, boxSize)
+    if (wholeLines) drawRect(Color.Black.copy(alpha = 0.55f), Offset(0f, topLeft.y), Size(size.width, boxSize.height))
+    else drawRect(Color.Black.copy(alpha = 0.55f), topLeft, boxSize)
     // The outline is drawn inside the box: a line on its edge would cover, on the screen only, a
     // strip beside the box that the saved PDF shows.
     val line = 1.dp.toPx()

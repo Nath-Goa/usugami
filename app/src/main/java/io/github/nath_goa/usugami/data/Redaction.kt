@@ -1040,7 +1040,9 @@ internal object Redactor {
      * Replaces each page with [boxes] by a picture of it, drawn from [view] (the copy the preview
      * showed), with the boxes black, then removes what could leak the hidden content, the letters
      * only those pages showed in the fonts they share with pages that stay too (see FontCleanup).
-     * Pages that would keep some of it out of sight become pictures too (see [keepingHidden]).
+     * Pages that would keep some of it out of sight become pictures too (see [keepingHidden]), and
+     * with [everyPage] every page does: nothing of what the PDF was made of then stays in the file,
+     * whatever a page without boxes could still have told of the others.
      * [searched] is what Find text looked for: the form fields that hold it go too, once no page
      * that stays shows them (see [dropFieldsHolding]).
      *
@@ -1052,7 +1054,7 @@ internal object Redactor {
      * letters in the order the document first showed them, an order that stays and tells something
      * of the pictures' text (see FontCleanup.tellsOrder): 0 for most PDFs.
      */
-    fun redact(doc: PDDocument, view: File, boxes: List<RedactBox>, searched: List<String>, check: () -> Unit): Int {
+    fun redact(doc: PDDocument, view: File, boxes: List<RedactBox>, searched: List<String>, everyPage: Boolean = false, check: () -> Unit): Int {
         val byPage = HashMap(boxes.groupBy { it.page })
         require(byPage.isNotEmpty() && byPage.keys.all { it in 0 until doc.numberOfPages })
         val listed = IdentityHashMap<COSDictionary, MutableList<Int>>()
@@ -1063,7 +1065,7 @@ internal object Redactor {
             for (index in indices) byPage[index] = all.map { it.copy(page = index) }
         }
         // Pages that would keep out of sight what the boxes hide become pictures too, without boxes.
-        val pictured = (byPage.keys + keepingHidden(doc, byPage, check)).toSortedSet()
+        val pictured = (if (everyPage) (0 until doc.numberOfPages).toSet() else byPage.keys + keepingHidden(doc, byPage, check)).toSortedSet()
         val redactedPages = identitySet<COSBase>()
         val removedAnnotations = identitySet<COSBase>()
         val drawnThere = identitySet<COSBase>()
@@ -1081,7 +1083,9 @@ internal object Redactor {
         // page listed twice becomes a picture wherever it is listed.
         val going = identitySet<COSBase>().apply { pictured.forEach { add(doc.getPage(it).cosObject) } }
         val pages = doc.pages.toList()
-        val fontsTelling = FontCleanup.forget(doc, pages.filter { it.cosObject !in going }, pages.filter { it.cosObject in going }, check = check)
+        val staying = pages.filter { it.cosObject !in going }
+        // With every page a picture no font is left to clean: none stays in the file.
+        val fontsTelling = if (staying.isEmpty()) 0 else FontCleanup.forget(doc, staying, pages.filter { it.cosObject in going }, check = check)
 
         ParcelFileDescriptor.open(view, ParcelFileDescriptor.MODE_READ_ONLY).use { descriptor ->
             PdfRenderer(descriptor).use { renderer ->
@@ -1121,6 +1125,12 @@ internal object Redactor {
      * that has one of those and doesn't show it (a hidden one, or one outside what the page shows)
      * would keep the value in the file with nothing to draw a box on, and becomes a picture too;
      * unless some page without boxes shows the field, where it is the user's to box.
+     *
+     * And so it is with scans that share a table of shapes (JBIG2 keeps each letter's shape once, and
+     * a table of them can serve many pages: /JBIG2Globals). The table holds the shapes of a page
+     * with boxes among those of the others, under the boxes too, and stays as long as one scan
+     * uses it. Which shapes are whose can't be told without reading the scans, so every page
+     * without boxes that can draw a scan with such a table becomes a picture too.
      */
     private fun keepingHidden(doc: PDDocument, byPage: Map<Int, List<RedactBox>>, check: () -> Unit): Set<Int> {
         // What the boxes hide: in the page's own coordinates, for each content stream that drew it…
@@ -1131,6 +1141,8 @@ internal object Redactor {
         val boxedFields = identitySet<COSDictionary>()
         val fieldKeptBy = IdentityHashMap<COSDictionary, MutableSet<Int>>()
         val fieldShown = identitySet<COSDictionary>()
+        // …and the tables of shapes their scans share with other pages' scans.
+        val tables = identitySet<COSBase>()
         // A damaged PDF may list a widget among a field's /Kids without the widget naming the field (/Parent).
         val listedUnder = IdentityHashMap<COSDictionary, COSDictionary>()
         fun list(kids: COSArray?, field: COSDictionary?, depth: Int) {
@@ -1156,6 +1168,7 @@ internal object Redactor {
                 Flattening.pageArea(frame.matrix, box.left * frame.shownWidth, (1 - box.bottom) * frame.shownHeight, box.width * frame.shownWidth, box.height * frame.shownHeight)
             }
             for (stream in contentStreams(page)) inStreams.getOrPut(stream) { ArrayList() } += areas.map(::Hidden)
+            shapeTables(page, tables)
             for (widget in widgetsOf(page)) {
                 if (widget.getInt(COSName.F, 0) and (HIDDEN or NO_VIEW) != 0) continue
                 val rect = rectOf(widget) ?: continue
@@ -1176,10 +1189,12 @@ internal object Redactor {
         val keptBy = HashMap<Int, List<Hidden>>()
         val shown = identitySet<Hidden>()
         val reaches = IdentityHashMap<COSBase, Boolean>()
+        val sharing = HashSet<Int>()
         for (index in 0 until doc.numberOfPages) {
             if (index in byPage) continue
             check()
             val page = doc.getPage(index)
+            if (tables.isNotEmpty() && identitySet<COSBase>().also { shapeTables(page, it) }.any { it in tables }) sharing += index
             val crop = page.cropBox.let { floatArrayOf(it.lowerLeftX, it.lowerLeftY, it.upperRightX, it.upperRightY) }
             fun shows(area: FloatArray, clip: FloatArray?) = shownPart(crop, clip)?.let { Areas.inside(area, it, SLACK) } == true
             val kept = ArrayList<Hidden>()
@@ -1211,7 +1226,40 @@ internal object Redactor {
                 if (showsIt) fieldShown += held else for (field in held) fieldKeptBy.getOrPut(field) { TreeSet() } += index
             }
         }
-        return keptBy.filterValues { parts -> parts.any { it !in shown } }.keys + fieldKeptBy.filterKeys { it !in fieldShown }.values.flatten()
+        return keptBy.filterValues { parts -> parts.any { it !in shown } }.keys + fieldKeptBy.filterKeys { it !in fieldShown }.values.flatten() + sharing
+    }
+
+    /**
+     * Adds to [into] the tables of shapes (/JBIG2Globals) of the scans [page] can draw: those in
+     * its list of resources and in all that list leads to (forms, patterns, fonts, soft masks),
+     * and in the looks of its comments. A scan a page lists and doesn't draw counts too: it stays
+     * in the file for that page, and its table with it.
+     */
+    private fun shapeTables(page: PDPage, into: MutableSet<COSBase>) {
+        val seen = identitySet<COSBase>()
+        val pending = ArrayDeque<COSBase>()
+        page.resources?.cosObject?.let(pending::add)
+        page.cosObject.getCOSArray(COSName.ANNOTS)?.forEach { item ->
+            (item.resolve() as? COSDictionary)?.getDictionaryObject(COSName.AP)?.let(pending::add)
+        }
+        while (pending.isNotEmpty()) {
+            val item = pending.removeLast().resolve() ?: continue
+            when (item) {
+                is COSArray -> if (seen.add(item)) for (i in 0 until item.size()) item.get(i)?.let(pending::add)
+                is COSDictionary -> {
+                    // A page or the tree above it is another page's business (a comment's look can name its page).
+                    if (!seen.add(item) || item.getCOSName(COSName.TYPE).let { it == COSName.PAGE || it == COSName.PAGES || it == COSName.CATALOG }) continue
+                    if (item is COSStream) {
+                        val parms = item.getDictionaryObject(COSName.DECODE_PARMS, COSName.DP)
+                        for (one in if (parms is COSArray) (0 until parms.size()).map(parms::getObject) else listOf(parms)) {
+                            ((one as? COSDictionary)?.getDictionaryObject(COSName.JBIG2_GLOBALS) as? COSStream)?.let(into::add)
+                        }
+                    }
+                    for (value in item.values) pending += value
+                }
+                else -> Unit
+            }
+        }
     }
 
     /** The form fields' boxes among [page]'s annotations. */

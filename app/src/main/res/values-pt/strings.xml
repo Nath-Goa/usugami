@@ -296,7 +296,7 @@
     <string name="redact_find_failed">Não foi possível buscar neste PDF.</string>
     <string name="redact_name_changed">O nome do arquivo continha o que você buscou, então o PDF censurado se chama %1$s.</string>
     <!-- Shown once a redacted PDF is made, when one of its fonts gives its letters numbers in the order the document first used them (PDFs from LibreOffice do). The pages without boxes keep those numbers, which is how they still tell something of the pages with boxes. -->
-    <string name="redact_font_order">Uma fonte deste PDF numera suas letras na ordem em que o documento as usou pela primeira vez. Essa ordem continua no PDF salvo e pode revelar algumas das primeiras letras das páginas censuradas. Para descartar isso, desenhe uma caixa em cada página: assim cada página é salva como imagem.</string>
+    <string name="redact_font_order">Uma fonte deste PDF numera suas letras na ordem em que o documento as usou pela primeira vez. Essa ordem continua no PDF salvo e pode revelar algumas das primeiras letras das páginas censuradas. Para descartar isso, censure o PDF de novo com \"Salvar cada página como imagem\" ativado.</string>
     <!-- Under Find text, once a search met text it can't read (a font that doesn't say which letters its shapes stand for). Counts the pages, so never 0; %1$s lists them as page lists are typed, such as "3" or "2, 5-7". -->
     <plurals name="redact_find_unread" tools:ignore="ImpliedQuantity">
         <item quantity="one">A busca de texto não consegue ler parte do texto da página %1$s. Confira essa página por conta própria e desenhe caixas onde for preciso.</item>
@@ -344,6 +344,14 @@
     <string name="redact_shorter">Deixar a caixa mais baixa</string>
     <string name="redact_taller">Deixar a caixa mais alta</string>
     <string name="redact_delete_box">Excluir caixa</string>
+    <!-- Heading over two switches of Redact PDF that hide more than the boxes alone. -->
+    <string name="redact_more">Ocultar mais</string>
+    <!-- A switch: every box is saved from the left edge of its page to the right edge, as high as it was drawn. -->
+    <string name="redact_whole_lines">Alargar as caixas até as bordas da página</string>
+    <string name="redact_whole_lines_hint">Cada caixa é salva em toda a largura da página. Uma caixa só da largura das palavras que oculta pode revelar o comprimento delas.</string>
+    <!-- A switch: the pages without boxes are saved as pictures too. Its name is quoted in redact_font_order. -->
+    <string name="redact_every_page">Salvar cada página como imagem</string>
+    <string name="redact_every_page_hint">As páginas sem caixas também viram imagens, então não fica no arquivo nada do que elas compartilham com as páginas censuradas. O texto delas não pode mais ser selecionado e o arquivo fica maior.</string>
     <!-- Word and PowerPoint to PDF. Word and PowerPoint are the names of Microsoft's apps, kept as they are;
          .docx, .pptx, .doc and .ppt are file extensions. -->
     <!-- A tool's name on Home: the one tile for Word, PowerPoint, Excel and EPUB files, which opens the

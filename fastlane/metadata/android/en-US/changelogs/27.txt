@@ -1,4 +1,4 @@
-• Redact PDF is stricter: fonts, shared pictures, layer names, words before page numbers, tags, unseen form fields and the file's ID no longer give away what a redacted page held
-• Find text follows e-mail addresses and numbers over line ends
+• Redact PDF is stricter: fonts, shared pictures, layer names, tags, unseen form fields and the file's ID no longer give away what a redacted page held
+• New switches in Redact PDF: save every page as a picture, and widen boxes to the page edges so a box can't tell how long the hidden words were
 • Reorganize, Merge and Split PDF: fonts and pictures of pages left out are really gone
 • A request to rate Usugami, at most once per start; you can turn it off

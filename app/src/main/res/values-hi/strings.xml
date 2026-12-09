@@ -272,7 +272,7 @@
     <string name="redact_find_failed">इस PDF में खोजा नहीं जा सका।</string>
     <string name="redact_name_changed">फ़ाइल के नाम में वही था जो आपने खोजा, इसलिए रिडैक्ट की गई PDF का नाम %1$s रखा गया है।</string>
     <!-- Shown once a redacted PDF is made, when one of its fonts gives its letters numbers in the order the document first used them (PDFs from LibreOffice do). The pages without boxes keep those numbers, which is how they still tell something of the pages with boxes. -->
-    <string name="redact_font_order">इस PDF का एक फ़ॉन्ट अपने अक्षरों को उसी क्रम में नंबर देता है जिस क्रम में दस्तावेज़ ने उन्हें पहली बार इस्तेमाल किया था। यह क्रम सेव की गई PDF में अब भी है और रिडैक्ट किए गए पेजों के कुछ शुरुआती अक्षर बता सकता है। इससे बचने के लिए हर पेज पर एक बॉक्स बनाएँ: तब हर पेज तस्वीर के रूप में सेव होता है।</string>
+    <string name="redact_font_order">इस PDF का एक फ़ॉन्ट अपने अक्षरों को उसी क्रम में नंबर देता है जिस क्रम में दस्तावेज़ ने उन्हें पहली बार इस्तेमाल किया था। यह क्रम सेव की गई PDF में अब भी है और रिडैक्ट किए गए पेजों के कुछ शुरुआती अक्षर बता सकता है। इससे बचने के लिए \"हर पेज को तस्वीर के रूप में सेव करें\" चालू करके PDF को दोबारा रिडैक्ट करें।</string>
     <!-- Under Find text, once a search met text it can't read (a font that doesn't say which letters its shapes stand for). Counts the pages, so never 0; %1$s lists them as page lists are typed, such as "3" or "2, 5-7". -->
     <plurals name="redact_find_unread" tools:ignore="ImpliedQuantity">
         <item quantity="one">\"टेक्स्ट खोजें\" पेज %1$s का कुछ टेक्स्ट नहीं पढ़ पाता। उस पेज को खुद जांचें और जहां ज़रूरत हो, वहां बॉक्स बनाएं।</item>
@@ -313,6 +313,14 @@
     <string name="redact_shorter">बॉक्स की ऊंचाई घटाएं</string>
     <string name="redact_taller">बॉक्स की ऊंचाई बढ़ाएं</string>
     <string name="redact_delete_box">बॉक्स हटाएं</string>
+    <!-- Heading over two switches of Redact PDF that hide more than the boxes alone. -->
+    <string name="redact_more">और ज़्यादा छिपाएं</string>
+    <!-- A switch: every box is saved from the left edge of its page to the right edge, as high as it was drawn. -->
+    <string name="redact_whole_lines">बॉक्स को पेज के किनारों तक चौड़ा करें</string>
+    <string name="redact_whole_lines_hint">हर बॉक्स अपने पेज की पूरी चौड़ाई में सेव होता है। जो बॉक्स सिर्फ़ छिपाए गए शब्दों जितना चौड़ा हो, वह बता सकता है कि वे कितने लंबे थे।</string>
+    <!-- A switch: the pages without boxes are saved as pictures too. Its name is quoted in redact_font_order. -->
+    <string name="redact_every_page">हर पेज को तस्वीर के रूप में सेव करें</string>
+    <string name="redact_every_page_hint">बिना बॉक्स वाले पेज भी तस्वीर बन जाते हैं, इसलिए फ़ाइल में ऐसा कुछ नहीं बचता जो वे रिडैक्ट किए गए पेजों के साथ साझा करते हैं। उनका टेक्स्ट अब चुना नहीं जा सकता और फ़ाइल बड़ी हो जाती है।</string>
     <!-- Word and PowerPoint to PDF. Word and PowerPoint are the names of Microsoft's apps, kept as they are;
          .docx, .pptx, .doc and .ppt are file extensions. -->
     <!-- A tool's name on Home: the one tile for Word, PowerPoint, Excel and EPUB files, which opens the

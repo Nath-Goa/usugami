@@ -66,6 +66,14 @@ object Redaction {
         return RedactBox(box.page, left, top, left + width, top + height)
     }
 
+    /**
+     * [box] from the left edge of its page to the right one, as high as it was: what is saved when
+     * boxes cover whole lines. A box as wide as the words it hides tells how long they were, and
+     * with the font's widths that can be enough to tell a short name; one across the page tells
+     * only which line they were on.
+     */
+    fun acrossPage(box: RedactBox): RedactBox = box.copy(left = 0f, right = 1f)
+
     /** [box] moved by [dx] and [dy], the same size, stopping at the edges of the page. */
     fun moved(box: RedactBox, dx: Float, dy: Float): RedactBox =
         clamp(RedactBox(box.page, box.left + dx, box.top + dy, box.right + dx, box.bottom + dy))

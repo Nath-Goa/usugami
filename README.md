@@ -115,6 +115,10 @@ was gone from the page. What the rest of the file still said of it goes too now:
   the end of a line, and finds Arabic and Hebrew with or without their marks.
 - The redacted PDF isn't named after a file name that holds what you searched for, and the words
   you type into Find text aren't offered to the keyboard for learning.
+- Two new switches hide more than the boxes alone. **Widen boxes to the edges of the page** saves
+  every box across its whole line, so the gap can't tell how long the hidden words were. **Save
+  every page as a picture** turns the pages without boxes into pictures too, so nothing of the
+  PDF's fonts and text is left.
 
 One thing Usugami tells you about and can't remove without changing pages you didn't box: in a
 PDF from LibreOffice a font numbers its letters in the order the document first used them. See
@@ -1242,7 +1246,10 @@ text of the rest of that page (it is still there to read, as a picture).
 - **Pages without boxes** look and copy out as before, with their text, links, form fields and
   the scripts of their buttons. Only a page that keeps, out of sight, part of what a box hides
   becomes a picture too, of what it shows: say, two pages cut from one scanned spread, each still
-  holding the whole scan. A link there still jumps to the page it did (to the page as a whole,
+  holding the whole scan, a page with a hidden copy of a form field you boxed, or a scan that
+  shares its table of letter shapes with a redacted page (JBIG2 compression, as some scanner and
+  archive software writes it). With **Save every page as a picture** turned on, every page becomes
+  one: no text can be selected then, links and form fields are gone, and the file is bigger. A link there still jumps to the page it did (to the page as a whole,
   not to a spot on it, where that page was redacted); only the name of the place it jumps to is
   replaced by a plain one (d0000001), as that name is often the heading itself.
 - **Pages with boxes** become pictures at 200 dpi. Their text can't be selected, searched or read
@@ -1271,12 +1278,11 @@ text of the rest of that page (it is still there to read, as a picture).
   is left.
 - **What a box can't hide:** anything you didn't box, on any page. The length of a black bar from
   Find text is the length of the text under it, so a short name and a long one look different:
-  draw a longer box by hand where that matters. A box from Find text is as tall as the font says
+  turn on **Widen boxes to the edges of the page** where that matters, and every box is saved
+  across its whole line. A box from Find text is as tall as the font says
   its letters are, so in writing with very tall or deep strokes (Urdu in Nastaliq, Khmer,
   Tibetan) a stroke can reach out of the box: check such a box and draw a bigger one where
-  needed. A scan saved with shared JBIG2 compression (some
-  scanner and archive software) keeps the shapes of all its letters in one shared table, also
-  those of a redacted page.
+  needed.
 - **Your original file isn't changed.** Redact PDF saves a new PDF. Share that one, and delete the
   original yourself if nobody should find it.
 - **Find text** finds text the PDF stores as text, and what comments say (a comment that has it
