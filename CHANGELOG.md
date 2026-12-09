@@ -115,7 +115,7 @@ All notable changes to Usugami are listed here. The format is based on
     picture too, and the value goes with it. When a page without boxes shows the field, the value
     stays as before: it is there to see, and to box.
   - **Files attached to a marked part of a page** (PDF 2.0 lets a page tie files to a part of its
-    content) go when only redacted pages named them, like the other named lists of a page.
+    content) go like every other attached file, also from the pages without boxes.
   - **A form field with no place on any page** (a value worked out from other fields, a copy for
     a barcode) keeps its name and kind and loses what it holds. Nobody sees such a field, so no
     box could cover it.

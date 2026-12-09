@@ -1131,6 +1131,23 @@ internal object Redactor {
         val boxedFields = identitySet<COSDictionary>()
         val fieldKeptBy = IdentityHashMap<COSDictionary, MutableSet<Int>>()
         val fieldShown = identitySet<COSDictionary>()
+        // A damaged PDF may list a widget among a field's /Kids without the widget naming the field (/Parent).
+        val listedUnder = IdentityHashMap<COSDictionary, COSDictionary>()
+        fun list(kids: COSArray?, field: COSDictionary?, depth: Int) {
+            if (kids == null || depth > 32) return
+            for (i in 0 until kids.size()) {
+                val kid = kids.getObject(i) as? COSDictionary ?: continue
+                if (field != null) { if (listedUnder.containsKey(kid)) continue; listedUnder[kid] = field }
+                list(kid.getCOSArray(COSName.KIDS), kid, depth + 1)
+            }
+        }
+        list(doc.documentCatalog.cosObject.getCOSDictionary(COSName.ACRO_FORM)?.getCOSArray(COSName.FIELDS), null, 0)
+        fun fieldsOf(widget: COSDictionary): Sequence<COSDictionary> =
+            generateSequence(widget) { it.getDictionaryObject(COSName.PARENT) as? COSDictionary ?: listedUnder[it] }.take(32)
+        // An empty text, or a list of none, is no value: nothing of it would stay out of sight.
+        fun valued(field: COSDictionary) = field !is COSStream && listOf(COSName.V, COSName.getPDFName("RV")).any { key ->
+            field.getDictionaryObject(key).let { it != null && (it as? COSString)?.string != "" && (it as? COSArray)?.size() != 0 }
+        }
         for ((index, boxes) in byPage) {
             check()
             val page = doc.getPage(index)
@@ -1143,7 +1160,7 @@ internal object Redactor {
                 if (widget.getInt(COSName.F, 0) and (HIDDEN or NO_VIEW) != 0) continue
                 val rect = rectOf(widget) ?: continue
                 if (areas.none { Areas.intersection(it, rect) != null }) continue
-                fieldOf(widget).filterTo(boxedFields) { it !is COSStream && (it.containsKey(COSName.V) || it.containsKey(COSName.getPDFName("RV"))) }
+                fieldsOf(widget).filterTo(boxedFields, ::valued)
             }
             for (placement in XObjectCleanup.placements(page).orEmpty()) {
                 val inverse = Areas.inverted(placement.matrix) ?: continue
@@ -1187,7 +1204,7 @@ internal object Redactor {
             if (kept.isNotEmpty()) keptBy[index] = kept
             if (boxedFields.isEmpty()) continue
             for (widget in widgetsOf(page)) {
-                val held = fieldOf(widget).filter { it in boxedFields }.toList()
+                val held = fieldsOf(widget).filter { it in boxedFields }.toList()
                 if (held.isEmpty()) continue
                 val rect = rectOf(widget)
                 val showsIt = widget.getInt(COSName.F, 0) and (HIDDEN or NO_VIEW) == 0 && rect != null && Areas.inside(rect, crop, SLACK)

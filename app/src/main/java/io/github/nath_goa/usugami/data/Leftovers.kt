@@ -25,6 +25,11 @@ internal object Leftovers {
     /** A page an app hid: not in the page tree, and with the content it had. */
     private val TEMPLATE = COSName.getPDFName("Template")
     private val ASSOCIATED_FILES = COSName.getPDFName("AF")
+
+    /** The files a named list of marked content attaches to a part of a page, and what tells a file specification. */
+    private val MARKED_CONTENT_FILES = COSName.getPDFName("MCAF")
+    private val FILE_SPECIFICATION = COSName.getPDFName("Filespec")
+    private val FILE_KEYS = listOf(COSName.F, COSName.getPDFName("UF"), COSName.EF, COSName.getPDFName("RF"))
     private val GO_TO = listOf("GoTo", "GoToR", "GoToE").map(COSName::getPDFName).toSet()
     private val GO_TO_HERE = COSName.getPDFName("GoTo")
     private val THREAD = COSName.getPDFName("Thread")
@@ -203,8 +208,10 @@ internal object Leftovers {
      *   page instead: the name can repeat a heading; so does one to a place on such a page; and
      *   one to a place that stays jumps by its new name;
      * - the files attached to a picture or a form (/AF) go, as those attached to pages and
-     *   comments do, and so do a file kept inside an action that opens or jumps into it, and the
-     *   sound or film an action plays in a comment that went with its page.
+     *   comments do, and so do those attached to a marked part of a page's content (an entry of a
+     *   list of resources' /Properties that is a bare list of files, or a named list's /MCAF), a
+     *   file kept inside an action that opens or jumps into it, and the sound or film an action
+     *   plays in a comment that went with its page.
      * Returns whether a web link that stays gives its address as only a part of one, to be read
      * after the catalog's base address (/URI), which is then still needed.
      */
@@ -242,6 +249,14 @@ internal object Leftovers {
                     if (action in OPENING) (item.getDictionaryObject(COSName.F) as? COSDictionary)?.let { file -> for (key in KEPT_INSIDE) file.removeItem(key) }
                     if (item is COSStream && (item.getCOSName(COSName.SUBTYPE).let { it == COSName.IMAGE || it == COSName.FORM } || item.containsKey(COSName.PATTERN_TYPE))) {
                         item.removeItem(ASSOCIATED_FILES)
+                    }
+                    // Only the files are taken out of such a list: whatever else an entry holds stays as it is.
+                    (item.getDictionaryObject(COSName.PROPERTIES) as? COSDictionary)?.takeIf { it !is COSStream }?.let { lists ->
+                        for (entry in lists.values) when (val list = entry.resolved()) {
+                            is COSArray -> for (i in list.size() - 1 downTo 0) if (isFile(list.getObject(i))) list.remove(i)
+                            is COSDictionary -> if (list !is COSStream) list.removeItem(MARKED_CONTENT_FILES)
+                            else -> Unit
+                        }
                     }
                     for (value in item.values) pending += value
                 }
@@ -301,6 +316,10 @@ internal object Leftovers {
         if (colon <= 0) return true
         return !(address[0].isLetter() && address.substring(0, colon).all { it.isLetterOrDigit() || it == '+' || it == '-' || it == '.' })
     }
+
+    /** Whether [item] is a file specification: it says so, or names a file or holds one. */
+    private fun isFile(item: COSBase?): Boolean =
+        item is COSDictionary && item !is COSStream && (item.getCOSName(COSName.TYPE) == FILE_SPECIFICATION || FILE_KEYS.any(item::containsKey))
 
     private fun COSBase?.resolved(): COSBase? = if (this is COSObject) `object` else this
 
