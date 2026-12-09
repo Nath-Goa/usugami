@@ -586,20 +586,30 @@ internal object FontCleanup {
     }
 
     /**
-     * Whether a font that names its letters (FontRenumbering.named), a code of which a page that
-     * goes showed first, may tell the order where [tells] doesn't see it: cairo writes such a font's
+     * Whether a font that names its letters by a Latin encoding, a code of which a page that goes
+     * showed first, may tell the order where [tells] doesn't see it: cairo writes such a font's
      * glyphs and /ToUnicode map in the order it first used each letter, but a group's letters after
-     * the page's, where the reading meets them at the group, so they don't rise. Taken so where its
-     * map lists no code the pages don't show (cairo's lists those used and no other; a font that
-     * keeps a whole font's map, as Word's, is in an order of its own), or what they show isn't known.
+     * the page's, where the reading meets them at the group, so they don't rise. A TrueType one
+     * (FontRenumbering.named) is taken so where its map lists no code the pages don't show (cairo's
+     * lists those used and no other; a font that keeps a whole font's map, as Word's, is in an
+     * order of its own), or what they show isn't known: numbering it again changes the font alone.
+     * A Type 1 one isn't numbered again, so it is counted: taken so only where its map is also out
+     * of the order of its codes, as cairo's is (other writers list the codes in their order).
      */
     private fun mayTellUnseen(font: COSDictionary, gone: Codes, kept: Codes): Boolean {
-        if (!FontRenumbering.named(font)) return false
-        if (gone.all || kept.all) return true
+        val named = FontRenumbering.named(font)
+        if (!named && !typeOneByName(font)) return false
+        if (named && (gone.all || kept.all)) return true
         val map = font.getDictionaryObject(COSName.TO_UNICODE) as? COSStream ?: return false
-        val entries = FontForgetting.letters(String(bytesOf(map), Charsets.ISO_8859_1), 2) ?: return true
-        return entries.keys.all { gone.set[it] || kept.set[it] }
+        val entries = FontForgetting.letters(String(bytesOf(map), Charsets.ISO_8859_1), 2) ?: return named
+        if (!gone.all && !kept.all && !entries.keys.all { gone.set[it] || kept.set[it] }) return false
+        return named || entries.keys.zipWithNext().any { (a, b) -> b < a }
     }
+
+    /** Whether [font] is a Type 1 font (a Type 1 or CFF program) whose codes are those of a Latin encoding it names, as cairo writes one. */
+    private fun typeOneByName(font: COSDictionary): Boolean =
+        font !is COSStream && font.getCOSName(COSName.SUBTYPE).let { it == COSName.TYPE1 || it == COSName.MM_TYPE1 } &&
+            font.getDictionaryObject(COSName.ENCODING) is COSName
 
     /**
      * Whether the codes of [firsts], each the first time shown, rise when numbered by [number] (a

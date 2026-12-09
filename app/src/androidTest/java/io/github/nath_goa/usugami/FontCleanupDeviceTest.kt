@@ -432,6 +432,31 @@ class FontCleanupDeviceTest {
         }
     }
 
+    @Test fun aType1FontWhoseMapListsAGroupsLettersAfterThePagesIsCounted() {
+        // cairo lists a font's letters in the order it first used them, a group's after the page's:
+        // page 1 shows "ba", a group with "yx", then "dc", so the map lists b a d c y x. The reading
+        // meets the group where it is drawn, so nothing rises, yet the map's order tells. A Type 1
+        // font isn't numbered again, so it is counted. With the map in the codes' order it isn't.
+        fun made(name: String, order: String): File = File(dir, name).also { file ->
+            PDDocument().use { doc ->
+                val entries = order.map { "<%02X> <%04X>".format(it.code, it.code) }
+                val map = "/CIDInit /ProcSet findresource begin\n12 dict begin\nbegincmap\n/CMapName /Adobe-Identity-UCS def\n/CMapType 2 def\n" +
+                    "1 begincodespacerange\n<00> <FF>\nendcodespacerange\n${entries.size} beginbfchar\n${entries.joinToString("\n")}\nendbfchar\n" +
+                    "endcmap\nCMapName currentdict /CMap defineresource pop\nend\nend\n"
+                val fonts = dict("F1" to helvetica().apply { setItem(COSName.TO_UNICODE, stream(doc, map)) })
+                val group = stream(
+                    doc, "BT /F1 12 Tf 72 650 Td (yx) Tj ET", "Type" to COSName.XOBJECT, "Subtype" to COSName.FORM, "BBox" to array(0, 0, 595, 842),
+                    "Group" to dict("S" to name("Transparency")), "Resources" to dict("Font" to fonts),
+                )
+                page(doc, dict("Font" to fonts, "XObject" to dict("G" to group)), "BT /F1 12 Tf 72 700 Td (ba) Tj ET /G Do BT /F1 12 Tf 72 600 Td (dc) Tj ET")
+                page(doc, dict("Font" to fonts), "BT /F1 12 Tf 72 700 Td (yb) Tj ET")
+                doc.save(file)
+            }
+        }
+        assertEquals("The map in the order of first use: counted", 1, forgetCounting(made("first-use-map.pdf", "badcyx"), "first-use-map-forgotten.pdf", going = setOf(0), renumber = true).second)
+        assertEquals("The map in the codes' order: not counted", 0, forgetCounting(made("code-order-map.pdf", "abcdxy"), "code-order-map-forgotten.pdf", going = setOf(0), renumber = true).second)
+    }
+
     @Test fun aFontNoPageThatStaysShowsTextWithIsEmptied() {
         // As ReportLab lists fonts: every page has the same list, also of fonts only one page uses.
         val source = File(dir, "listed-font.pdf")
