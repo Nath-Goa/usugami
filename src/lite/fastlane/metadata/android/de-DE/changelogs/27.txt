@@ -1,4 +1,5 @@
-• „PDF schwärzen“ ist strenger: Schriften, gemeinsam genutzte Bilder, Ebenennamen, Tags, unsichtbare Formularfelder und die Datei-ID verraten nicht mehr, was auf einer geschwärzten Seite stand
+• Neu: PDF in EPUB und PDF in Word; gescannte Seiten werden als Bilder übernommen
+• „PDF schwärzen“ ist strenger: Schriften, Bilder, Ebenennamen, Tags, versteckte Felder und die Datei-ID verraten nichts mehr
 • Neue Schalter in „PDF schwärzen“: jede Seite als Bild speichern, ganze Zeilen schwärzen
 • PDF neu anordnen, zusammenfügen und aufteilen: Schriften und Bilder entfernter Seiten sind wirklich weg
 • Eine Bitte um einen Stern auf GitHub, höchstens einmal pro Start, abschaltbar

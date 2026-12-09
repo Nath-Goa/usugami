@@ -25,6 +25,7 @@
 <li>Censurar de verdad: lo que queda bajo los recuadros negros se elimina, no solo se tapa</li>
 <li>Información del documento: consultar, cambiar o quitar el título, el autor y más</li>
 <li>PDF a imágenes o texto: páginas como JPG o PNG, o su texto</li>
+<li>PDF a EPUB y PDF a Word: un libro electrónico o un documento que puedes editar, con su texto, títulos, tablas e imágenes</li>
 <li>Imprimir y abrir PDF protegidos con contraseña</li>
 </ul>
 

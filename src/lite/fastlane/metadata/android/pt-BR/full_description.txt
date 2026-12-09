@@ -25,6 +25,7 @@ O <i>Usugami Lite</i> transforma fotos, digitalizações pela câmera, documento
 <li>Censure de verdade: o que fica sob as tarjas pretas é removido, e não só coberto</li>
 <li>Informações do documento: veja, altere ou remova título, autor e mais</li>
 <li>PDF para imagens ou texto: páginas em JPG ou PNG, ou o texto delas</li>
+<li>PDF para EPUB e PDF para Word: um e-book ou um documento que você pode editar, com texto, títulos, tabelas e imagens</li>
 <li>Imprima e abra PDFs protegidos por senha</li>
 </ul>
 

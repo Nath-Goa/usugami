@@ -26,6 +26,7 @@
 <li>Wirklich schwärzen: Was unter den schwarzen Kästen liegt, wird entfernt, nicht nur verdeckt</li>
 <li>Dokumentinfo: Titel, Autor und mehr ansehen, ändern oder entfernen</li>
 <li>PDF in Bilder oder Text: Seiten als JPG oder PNG oder als Text, auch aus Scans</li>
+<li>PDF in EPUB und PDF in Word: ein E-Book oder ein bearbeitbares Dokument, mit Text, Überschriften, Tabellen und Bildern</li>
 <li>Drucken und passwortgeschützte PDFs öffnen</li>
 </ul>
 

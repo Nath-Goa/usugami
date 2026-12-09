@@ -25,6 +25,7 @@
 <li>Sensor sungguhan: isi di bawah kotak hitam dihapus, bukan sekadar ditutupi</li>
 <li>Info dokumen: lihat, ubah, atau hapus judul, penulis, dan lainnya</li>
 <li>PDF ke gambar atau teks: halaman sebagai JPG atau PNG, atau teksnya</li>
+<li>PDF ke EPUB dan PDF ke Word: e-book atau dokumen yang dapat diedit, dengan teks, judul, tabel, dan gambarnya</li>
 <li>Cetak, dan buka PDF yang dilindungi sandi</li>
 </ul>
 

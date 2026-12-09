@@ -26,6 +26,7 @@
 <li>Redact for real: what is under the black boxes is removed, not just covered</li>
 <li>Document info: see, change or remove the title, author and more</li>
 <li>PDF to images or text: pages as JPG or PNG, or their text, also of scans</li>
+<li>PDF to EPUB and PDF to Word: an e-book or a document you can edit, with its text, headings, tables and pictures</li>
 <li>Print, and open password-protected PDFs</li>
 </ul>
 

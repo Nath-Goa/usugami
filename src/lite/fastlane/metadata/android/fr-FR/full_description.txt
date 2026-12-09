@@ -1,10 +1,10 @@
-<i>Usugami Lite</i> transforme vos photos, scans à l'appareil photo, cartes d'identité, documents Word, présentations PowerPoint, classeurs Excel et livres EPUB en PDF, ouvre les PDF et les documents dans son propre lecteur, et réunit les outils dont vous avez besoin pour vos PDF existants. Elle a tous les outils d'<i>Usugami</i> (薄紙, « papier fin » en japonais) sauf la reconnaissance de texte, et elle est donc encore plus légère. Tout se passe sur votre téléphone : Usugami Lite n'a pas l'autorisation d'accéder à Internet, rien n'est donc jamais envoyé.
+<i>Usugami Lite</i> transforme vos photos, scans à l'appareil photo, cartes d'identité, documents Word, présentations PowerPoint, classeurs Excel et livres EPUB en PDF, ouvre les PDF et les documents dans son propre lecteur, et réunit les outils utiles à vos PDF existants. Elle a tous les outils d'<i>Usugami</i> (薄紙, « papier fin » en japonais) sauf la reconnaissance de texte, et elle est donc encore plus légère. Tout se passe sur votre téléphone : sans autorisation d'accès à Internet, Usugami Lite n'envoie jamais rien.
 
 <b>Créer des PDF</b>
 <ul>
-<li><b>Numériser un document :</b> prenez des photos avec l'application d'appareil photo de votre téléphone, ou importez des images. Recadrez chaque page bien droite (Usugami Lite peut la trouver, même une page blanche sur un bureau blanc), puis choisissez son aspect : original, éclairci, amélioré, très amélioré, niveaux de gris, noir et blanc ou économie d'encre.</li>
-<li><b>Carte d'identité :</b> le recto et le verso d'une carte sur une même page, à la taille réelle de la carte.</li>
-<li><b>Images en PDF :</b> des images JPG, PNG, HEIC, AVIF, WebP, BMP et GIF, recadrées et améliorées de la même façon si vous le souhaitez, en un seul PDF ou un PDF par image. Les images sont toujours compressées, et leur position et les autres métadonnées cachées sont supprimées.</li>
+<li><b>Numériser un document :</b> prenez des photos avec l'application d'appareil photo de votre téléphone, ou importez des images. Recadrez chaque page bien droite (Usugami Lite la trouve, même blanche sur un bureau blanc), puis choisissez son aspect : original, éclairci, amélioré, très amélioré, niveaux de gris, noir et blanc ou économie d'encre.</li>
+<li><b>Carte d'identité :</b> le recto et le verso d'une carte sur une même page, à sa taille réelle.</li>
+<li><b>Images en PDF :</b> des images JPG, PNG, HEIC, AVIF, WebP, BMP et GIF, recadrées et améliorées de la même façon si vous le souhaitez, en un seul PDF ou un PDF par image. Les images sont toujours compressées, sans leur position ni leurs autres métadonnées cachées.</li>
 <li><b>Documents en PDF :</b> fichiers Word, PowerPoint, Excel et EPUB convertis sur votre téléphone, avec leurs styles, tableaux et images.</li>
 </ul>
 
@@ -25,14 +25,15 @@
 <li>Caviarder pour de vrai : ce qui est sous les cadres noirs est retiré, pas seulement masqué</li>
 <li>Infos du document : voir, modifier ou effacer le titre, l'auteur, etc.</li>
 <li>PDF en images ou texte : les pages en JPG ou PNG, ou leur texte</li>
+<li>PDF en EPUB et PDF en Word : livre numérique ou document modifiable, avec texte, titres, tableaux et images</li>
 <li>Imprimer, et ouvrir les PDF protégés par mot de passe</li>
 </ul>
 
 <b>Traitement par lots :</b> compressez, numérotez, ajoutez un filigrane, aplatissez ou convertissez plusieurs fichiers à la fois, et enregistrez ou partagez les nouveaux PDF dans un seul fichier ZIP.
 
-<b>Partagez vers Usugami Lite</b> depuis toute application : les fichiers s'ouvrent dans le bon outil. La liste <b>Fichiers récents</b> garde à portée de main ce que vous avez enregistré, et un appui prolongé sur l'icône de l'application ouvre directement quatre outils.
+<b>Partagez vers Usugami Lite</b> depuis toute application : les fichiers s'ouvrent dans le bon outil. <b>Fichiers récents</b> garde à portée de main ce que vous avez enregistré, et un appui prolongé sur l'icône de l'application ouvre directement quatre outils.
 
-<b>Filigrane Usugami :</b> pour soutenir l'application, un interrupteur ajoute un petit « Usugami » à vos nouveaux PDF. Il reste désactivé tant que vous ne l'activez pas.
+<b>Filigrane Usugami :</b> pour soutenir l'application, un interrupteur ajoute un petit « Usugami » à vos nouveaux PDF. Il est désactivé par défaut.
 
 <b>Confidentiel par conception</b>
 <ul>
@@ -42,6 +43,6 @@
 <li>Libre et open source (GPL-3.0 ou ultérieure)</li>
 </ul>
 
-En français, anglais, espagnol, hindi, allemand, portugais du Brésil et indonésien, avec thèmes clair et sombre. Nécessite Android 8.0 ou version ultérieure.
+En français, anglais, espagnol, hindi, allemand, portugais du Brésil et indonésien, avec thèmes clair et sombre. Nécessite Android 8.0 ou plus récent.
 
 Envie de scans recherchables ? <i>Usugami</i> a les mêmes outils et, en plus, une reconnaissance de texte (OCR) open source en sept langues. Usugami Lite est une application à part : les deux peuvent être installées côte à côte.

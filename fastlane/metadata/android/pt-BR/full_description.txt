@@ -26,6 +26,7 @@ O <i>Usugami</i> (薄紙, "papel fino" em japonês) transforma fotos, digitaliza
 <li>Censure de verdade: o que fica sob as tarjas pretas é removido, e não só coberto</li>
 <li>Informações do documento: veja, altere ou remova título, autor e mais</li>
 <li>PDF para imagens ou texto: páginas em JPG ou PNG, ou o texto delas, inclusive de digitalizações</li>
+<li>PDF para EPUB e PDF para Word: um e-book ou um documento que você pode editar, com texto, títulos, tabelas e imagens</li>
 <li>Imprima e abra PDFs protegidos por senha</li>
 </ul>
 

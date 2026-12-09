@@ -1,4 +1,5 @@
-• Censurar PDF está mais rigoroso: fontes, imagens compartilhadas, nomes de camadas, tags, campos de formulário invisíveis e o ID do arquivo não revelam mais o que havia em uma página censurada
+• Novo: PDF para EPUB e PDF para Word; digitalizações entram como imagens
+• Censurar PDF está mais rigoroso: fontes, imagens, nomes de camadas, tags, campos ocultos e o ID do arquivo não revelam mais nada
 • Novo em Censurar PDF: salvar cada página como imagem e censurar linhas inteiras
 • Reorganizar, Juntar e Dividir PDF: fontes e imagens das páginas descartadas somem de verdade
 • Um pedido de estrela no GitHub, no máximo uma vez por abertura, que você pode desativar
