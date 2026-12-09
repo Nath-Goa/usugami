@@ -108,6 +108,14 @@ All notable changes to Usugami are listed here. The format is based on
     A link on a page that stays could still lead to one of them (LaTeX writes such links to tags),
     and then all of it was saved again: the tags with their copy of the text, or a whole page
     nobody could draw a box on.
+  - **A form field you drew a box over, with a second box of its own that no page shows**: a form
+    can repeat one field on several pages (a name typed once), and one of those copies can be
+    hidden or lie outside what its page shows. The field then kept its value in the file for that
+    copy, with nothing to draw a box on. The page with the copy nobody sees is now saved as a
+    picture too, and the value goes with it. When a page without boxes shows the field, the value
+    stays as before: it is there to see, and to box.
+  - **Files attached to a marked part of a page** (PDF 2.0 lets a page tie files to a part of its
+    content) go when only redacted pages named them, like the other named lists of a page.
   - **A form field with no place on any page** (a value worked out from other fields, a copy for
     a barcode) keeps its name and kind and loses what it holds. Nobody sees such a field, so no
     box could cover it.

@@ -1115,12 +1115,22 @@ internal object Redactor {
      * Those pages become pictures too, of what they show. When a page without boxes shows that
      * part, as with a logo or a header every page draws, it is there for all to see: it stays in
      * the file through that page anyway, so no page becomes a picture because of it.
+     *
+     * So it is with a form field a box covers where a page shows it: the field keeps its value for
+     * its other boxes too (a name filled in once and repeated on each page). A page without boxes
+     * that has one of those and doesn't show it (a hidden one, or one outside what the page shows)
+     * would keep the value in the file with nothing to draw a box on, and becomes a picture too;
+     * unless some page without boxes shows the field, where it is the user's to box.
      */
     private fun keepingHidden(doc: PDDocument, byPage: Map<Int, List<RedactBox>>, check: () -> Unit): Set<Int> {
         // What the boxes hide: in the page's own coordinates, for each content stream that drew it…
         val inStreams = IdentityHashMap<COSBase, MutableList<Hidden>>()
         // …and in their own space, for the images and forms under them.
         val inXObjects = IdentityHashMap<COSBase, MutableList<Hidden>>()
+        // …and the form fields with a value that a box covers where a page shows them.
+        val boxedFields = identitySet<COSDictionary>()
+        val fieldKeptBy = IdentityHashMap<COSDictionary, MutableSet<Int>>()
+        val fieldShown = identitySet<COSDictionary>()
         for ((index, boxes) in byPage) {
             check()
             val page = doc.getPage(index)
@@ -1129,6 +1139,12 @@ internal object Redactor {
                 Flattening.pageArea(frame.matrix, box.left * frame.shownWidth, (1 - box.bottom) * frame.shownHeight, box.width * frame.shownWidth, box.height * frame.shownHeight)
             }
             for (stream in contentStreams(page)) inStreams.getOrPut(stream) { ArrayList() } += areas.map(::Hidden)
+            for (widget in widgetsOf(page)) {
+                if (widget.getInt(COSName.F, 0) and (HIDDEN or NO_VIEW) != 0) continue
+                val rect = rectOf(widget) ?: continue
+                if (areas.none { Areas.intersection(it, rect) != null }) continue
+                fieldOf(widget).filterTo(boxedFields) { it !is COSStream && (it.containsKey(COSName.V) || it.containsKey(COSName.getPDFName("RV"))) }
+            }
             for (placement in XObjectCleanup.placements(page).orEmpty()) {
                 val inverse = Areas.inverted(placement.matrix) ?: continue
                 val drawn = shownPart(Areas.mapped(placement.matrix, placement.extent), placement.clip) ?: continue
@@ -1169,8 +1185,27 @@ internal object Redactor {
                 }
             }
             if (kept.isNotEmpty()) keptBy[index] = kept
+            if (boxedFields.isEmpty()) continue
+            for (widget in widgetsOf(page)) {
+                val held = fieldOf(widget).filter { it in boxedFields }.toList()
+                if (held.isEmpty()) continue
+                val rect = rectOf(widget)
+                val showsIt = widget.getInt(COSName.F, 0) and (HIDDEN or NO_VIEW) == 0 && rect != null && Areas.inside(rect, crop, SLACK)
+                if (showsIt) fieldShown += held else for (field in held) fieldKeptBy.getOrPut(field) { TreeSet() } += index
+            }
         }
-        return keptBy.filterValues { parts -> parts.any { it !in shown } }.keys
+        return keptBy.filterValues { parts -> parts.any { it !in shown } }.keys + fieldKeptBy.filterKeys { it !in fieldShown }.values.flatten()
+    }
+
+    /** The form fields' boxes among [page]'s annotations. */
+    private fun widgetsOf(page: PDPage): List<COSDictionary> =
+        page.cosObject.getCOSArray(COSName.ANNOTS)?.mapNotNull { item -> (item.resolve() as? COSDictionary)?.takeIf { it.getCOSName(COSName.SUBTYPE) == COSName.WIDGET } }.orEmpty()
+
+    /** Where [widget] is on its page (left, bottom, right, top); null when it says nowhere, or takes no room. */
+    private fun rectOf(widget: COSDictionary): FloatArray? {
+        val r = widget.getCOSArray(COSName.RECT)?.takeIf { it.size() == 4 && (0 until 4).all { i -> it.getObject(i) is COSNumber } }?.toFloatArray() ?: return null
+        val rect = floatArrayOf(minOf(r[0], r[2]), minOf(r[1], r[3]), maxOf(r[0], r[2]), maxOf(r[1], r[3]))
+        return rect.takeIf { it[2] > it[0] && it[3] > it[1] }
     }
 
     /** Part of a content stream, image or form a box hides, as [area]; each is one object, told apart by identity. */

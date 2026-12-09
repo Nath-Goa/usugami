@@ -325,8 +325,14 @@ internal object XObjectCleanup {
         }
         for (xobject in drawn) {
             if (xobject in used) continue
-            // A stream is a picture, a form, a pattern or a shading; a dictionary, a shading or a named list of marked content.
-            if (xobject is COSStream) empty(xobject) else if (xobject is COSDictionary && (xobject.containsKey(COSName.SHADING_TYPE) || isPropertyList(xobject))) xobject.clear()
+            // A stream is a picture, a form, a pattern or a shading; a dictionary, a shading or a named
+            // list of marked content; an array, the files attached to marked content (the list is
+            // emptied, not the files: a list a page that stays names may hold one of them too).
+            when {
+                xobject is COSStream -> empty(xobject)
+                xobject is COSDictionary && (xobject.containsKey(COSName.SHADING_TYPE) || isPropertyList(xobject)) -> xobject.clear()
+                xobject is COSArray -> xobject.clear()
+            }
         }
     }
 
@@ -470,7 +476,12 @@ internal object XObjectCleanup {
                         if (if (up) !names else again) continue
                         val held = value.resolve() ?: continue
                         if (key == COSName.PROPERTIES && !names && held is COSDictionary) {
-                            for (entry in held.values) (entry.resolve() as? COSDictionary)?.let { if (isPropertyList(it)) into += it }
+                            for (entry in held.values) when (val list = entry.resolve()) {
+                                is COSDictionary -> if (isPropertyList(list)) into.add(list)
+                                // The files attached to marked content, as PDF 2.0 first had them: a bare list of them.
+                                is COSArray -> into.add(list)
+                                else -> Unit
+                            }
                         }
                         pending.add(held to (key in NAME_LISTS))
                     }
@@ -503,7 +514,7 @@ internal object XObjectCleanup {
     fun listedBy(page: PDPage, into: MutableSet<COSBase>) {
         val found = identitySet<COSBase>()
         collect(page.resources?.cosObject, found)
-        for (item in found) if (item is COSDictionary && (item !is COSStream || item.containsKey(COSName.SHADING_TYPE))) into += item
+        for (item in found) if (item is COSArray || item is COSDictionary && (item !is COSStream || item.containsKey(COSName.SHADING_TYPE))) into += item
     }
 
     /** Empties an image, form or pattern that only pages which have gone drew: a white pixel, or nothing to draw. */
