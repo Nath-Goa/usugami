@@ -275,6 +275,9 @@ internal object FontRenumbering {
             if (held.isEmpty()) return
             val seen: MutableSet<COSBase> = identitySet()
             for (page in pages) {
+                // A walk notes a page a link leads to as seen without going into it: this page's own
+                // walk must still go into it, or what it shows is never looked at.
+                seen.remove(page)
                 for (start in listOf(page, FontCleanup.resourcesOf(page))) {
                     FontCleanup.walk(start, seen = seen) { item ->
                         if (item is COSStream && item in held) failed += notes.getValue(item).fonts
@@ -320,6 +323,9 @@ internal object FontRenumbering {
         val candidates = IdentityHashMap<COSDictionary, Pair<Wanted, Kind>>()
         for (item in wanted) {
             val kind = kindOf(item.font) ?: continue
+            // LibreOffice's fonts whenever a page that goes showed a code first. The others where they
+            // are found to tell (FontCleanup.tells, or for a named one FontCleanup.mayTellUnseen):
+            // Chrome and Word write fonts of those shapes with the font's own order.
             if (!(if (kind == Kind.SIMPLE) item.first else item.tells) || item.font in whole) continue
             if (kind != Kind.NAMED && (checking.stopped || item.font in checking.failed)) continue
             candidates[item.font] = item to kind
@@ -333,7 +339,9 @@ internal object FontRenumbering {
             check()
             val (item, kind) = value
             val plan = try {
-                prepare(doc, item, kind, survey.users)?.takeIf { verified(it, item) }
+                prepare(doc, item, kind, survey.users)?.takeIf { verified(it, item, check) }
+            } catch (e: FontCleanup.Stopped) {
+                throw e
             } catch (_: Exception) {
                 null
             } catch (_: OutOfMemoryError) {
@@ -564,7 +572,8 @@ internal object FontRenumbering {
                 }
             }
         }
-        val newProgram = FontReordering.write(glyphs, reordering) ?: return null
+        val box = numbers(descriptor.getDictionaryObject(COSName.FONT_BBOX))?.takeIf { it.size == 4 }?.map { it.floatValue().toDouble() }?.toDoubleArray()
+        val newProgram = FontReordering.write(glyphs, reordering, box) ?: return null
         if (!FontReordering.holds(glyphs, reordering, newProgram)) return null
         if (map is COSStream && text != null) {
             val newText = FontForgetting.withLetters(text, 2 * size, newLetters) ?: return null
@@ -597,9 +606,10 @@ internal object FontRenumbering {
      * alike; and each code the pages that stay show, at its new code, as wide, copying out as the
      * same letters (some, for a font whose codes change), drawn with a glyph of the same outline
      * and metrics. Where the map gives no space, code 32's listed width, which viewers size the space
-     * by, is the same too.
+     * by, is the same too. A font whose glyphs have more points to compare than [POINTS] isn't: parts
+     * put together from parts may make one glyph of millions, which PDFBox gives a point at a time.
      */
-    private fun verified(plan: Plan, item: Wanted): Boolean {
+    private fun verified(plan: Plan, item: Wanted, check: () -> Unit): Boolean {
         val font = plan.font
         // The font as it would be: copies of its dictionaries with the new entries.
         val copies = IdentityHashMap<COSDictionary, COSDictionary>()
@@ -625,13 +635,15 @@ internal object FontRenumbering {
         if (fixedPitch(font, plan.descendant) != fixedPitch(after, plan.descendant?.let { copies.getValue(it) })) return false
         val oldProgram = trueTypeOf(before) ?: return false
         val newProgram = trueTypeOf(now) ?: return false
+        val budget = longArrayOf(POINTS)
         for (code in item.kept.codes()) {
+            check()
             val to = plan.codes?.getOrNull(code) ?: code
             if (to < 0) return false
             if (before.getWidth(code) != now.getWidth(to)) return false
             val letter = before.toUnicode(code)
             if (letter != now.toUnicode(to) || (letter == null && plan.kind != Kind.NAMED)) return false
-            if (!sameGlyph(oldProgram, glyphOf(before, code), newProgram, glyphOf(now, to))) return false
+            if (!sameGlyph(oldProgram, glyphOf(before, code), newProgram, glyphOf(now, to), budget)) return false
         }
         if (item.spaces.unmapped && listedWidth(font, plan.descendant) != listedWidth(after, plan.descendant?.let { copies.getValue(it) })) return false
         return true
@@ -649,8 +661,12 @@ internal object FontRenumbering {
         else -> -1
     }
 
-    /** Whether glyph [first] of [a] and glyph [second] of [b] have the same outline (their parts' put together), width and side bearing. */
-    private fun sameGlyph(a: TrueTypeFont, first: Int, b: TrueTypeFont, second: Int): Boolean {
+    /**
+     * Whether glyph [first] of [a] and glyph [second] of [b] have the same outline (their parts' put
+     * together), width and side bearing; false once [budget], the points left to compare, runs out
+     * (a point of a glyph made of parts counts as many: PDFBox looks for its part one by one).
+     */
+    private fun sameGlyph(a: TrueTypeFont, first: Int, b: TrueTypeFont, second: Int, budget: LongArray): Boolean {
         if (first < 0 || second < 0) return false
         if (a.horizontalMetrics.getAdvanceWidth(first) != b.horizontalMetrics.getAdvanceWidth(second)) return false
         if (a.horizontalMetrics.getLeftSideBearing(first) != b.horizontalMetrics.getLeftSideBearing(second)) return false
@@ -658,6 +674,9 @@ internal object FontRenumbering {
         val other = b.glyph.getGlyph(second)?.description
         if (one == null || other == null) return one == null && other == null
         if (one.pointCount != other.pointCount || one.contourCount != other.contourCount) return false
+        if (one.pointCount > 0xFFFF) return false
+        budget[0] -= one.pointCount.toLong() * (if (one.isComposite) 16 else 1)
+        if (budget[0] < 0) return false
         for (i in 0 until one.contourCount) if (one.getEndPtOfContours(i) != other.getEndPtOfContours(i)) return false
         for (i in 0 until one.pointCount) {
             if (one.getFlags(i) != other.getFlags(i) || one.getXCoordinate(i) != other.getXCoordinate(i) || one.getYCoordinate(i) != other.getYCoordinate(i)) return false
@@ -966,6 +985,9 @@ internal object FontRenumbering {
     private fun BitSet.codes(): Sequence<Int> = generateSequence(nextSetBit(0).takeIf { it >= 0 }) { nextSetBit(it + 1).takeIf { next -> next >= 0 } }
 
     private fun <T> identitySet(): MutableSet<T> = Collections.newSetFromMap(IdentityHashMap())
+
+    /** How many points of a font's glyphs [verified] compares at most: a font of 3000 letters of 300 points each is 900,000. */
+    private const val POINTS = 1L shl 21
 
     private val PROGRAM_KEYS = listOf(COSName.FONT_FILE, COSName.FONT_FILE2, COSName.FONT_FILE3)
     private val DW2 = COSName.getPDFName("DW2")

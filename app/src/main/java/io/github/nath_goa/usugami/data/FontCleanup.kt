@@ -102,7 +102,7 @@ internal object FontCleanup {
      *
      * Returns how many fonts still tell something of the pages that go by the order of their codes
      * or glyphs. Without [renumber], those [tellsOrder] finds: nothing here changes that. With it,
-     * those [tells] finds that were not written again. The user is told.
+     * those [tells] or [mayTellUnseen] finds that were not written again. The user is told.
      */
     fun forget(doc: PDDocument, staying: Collection<PDPage>, going: Collection<PDPage>, everyFont: Boolean = false, cache: Cache = Cache.NONE, renumber: Boolean = false, check: () -> Unit = {}): Int {
         var telling = 0
@@ -386,10 +386,26 @@ internal object FontCleanup {
         if (renumbering) {
             for ((font, codes) in hidden.shown) {
                 val kept = shownThere.shown[font] ?: continue
-                if (shownFirstThere(codes, kept)) firsts += font
-                if (tells(font, codes, kept)) tellers += font
-                val size = codeBytes(font)
-                if (size != 0) spacesOf[font] = spaceCodes(font, size, cache)
+                // Font by font: one whose map PDFBox can't read (nested too deep, too big) isn't
+                // numbered again, and counts where it was found to tell before that or would count
+                // without numbering; the others go on.
+                val understood = try {
+                    if (shownFirstThere(codes, kept)) firsts += font
+                    if (tells(font, codes, kept) || font in firsts && mayTellUnseen(font, codes, kept)) tellers += font
+                    val size = codeBytes(font)
+                    if (size != 0) spacesOf[font] = spaceCodes(font, size, cache)
+                    true
+                } catch (_: Exception) {
+                    false
+                } catch (_: OutOfMemoryError) {
+                    false
+                } catch (_: StackOverflowError) {
+                    false
+                }
+                if (!understood) {
+                    spacesOf.remove(font)
+                    if (tellsOrder(codes, kept)) tellers += font
+                }
             }
             telling(tellers.size)
         } else if (placed) {
@@ -567,6 +583,22 @@ internal object FontCleanup {
             if (read != null && rises(firsts) { code -> try { read.codeToGID(code).takeIf { it > 0 } } catch (_: Exception) { null } }) return true
         }
         return false
+    }
+
+    /**
+     * Whether a font that names its letters (FontRenumbering.named), a code of which a page that
+     * goes showed first, may tell the order where [tells] doesn't see it: cairo writes such a font's
+     * glyphs and /ToUnicode map in the order it first used each letter, but a group's letters after
+     * the page's, where the reading meets them at the group, so they don't rise. Taken so where its
+     * map lists no code the pages don't show (cairo's lists those used and no other; a font that
+     * keeps a whole font's map, as Word's, is in an order of its own), or what they show isn't known.
+     */
+    private fun mayTellUnseen(font: COSDictionary, gone: Codes, kept: Codes): Boolean {
+        if (!FontRenumbering.named(font)) return false
+        if (gone.all || kept.all) return true
+        val map = font.getDictionaryObject(COSName.TO_UNICODE) as? COSStream ?: return false
+        val entries = FontForgetting.letters(String(bytesOf(map), Charsets.ISO_8859_1), 2) ?: return true
+        return entries.keys.all { gone.set[it] || kept.set[it] }
     }
 
     /**

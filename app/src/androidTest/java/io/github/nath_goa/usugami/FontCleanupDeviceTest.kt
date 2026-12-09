@@ -401,6 +401,37 @@ class FontCleanupDeviceTest {
         assertSamePage(drawn, result, 2)
     }
 
+    @Test fun aPageALinkLeadsToIsLookedAtThoughItIsntRead() {
+        // Pages 3 and 4 reach no font of page 1's, so neither is read. Page 4 draws page 2's very
+        // content with Helvetica under the names page 2 gives LibreOffice's font, and page 3 links
+        // to it: page 4 must still be looked at, or page 2's strings, written for new codes, would
+        // change what page 4 shows.
+        val source = libreOfficeLetter()
+        val change = { doc: PDDocument ->
+            val page2 = doc.getPage(1).cosObject
+            val fonts = (page2.getDictionaryObject(COSName.RESOURCES) as COSDictionary).getDictionaryObject(COSName.FONT) as COSDictionary
+            page(doc, dict("Font" to dict("FH" to helvetica())), "BT /FH 20 Tf 72 700 Td (Contents) Tj ET")
+            val twin = PDPage(PDRectangle.A4).apply {
+                cosObject.setItem(COSName.RESOURCES, dict("Font" to COSDictionary().apply { for (key in fonts.keySet()) setItem(key, helvetica()) }))
+                cosObject.setItem(COSName.CONTENTS, page2.getItem(COSName.CONTENTS))
+            }
+            doc.getPage(2).cosObject.setItem(COSName.ANNOTS, array(dict("Type" to COSName.ANNOT, "Subtype" to name("Link"), "Rect" to array(72, 690, 300, 720), "Dest" to array(twin.cosObject, "Fit"))))
+            doc.addPage(twin)
+        }
+        val (result, telling) = forgetCounting(source, "linked-twin-renumbered.pdf", going = setOf(0), renumber = true, change = change)
+        assertEquals("The font is still counted", 1, telling)
+        val drawn = File(dir, "linked-twin.pdf")
+        PDDocument.load(source).use { doc ->
+            change(doc)
+            doc.save(drawn)
+        }
+        PDDocument.load(drawn).use { before ->
+            PDDocument.load(result).use { after ->
+                assertArrayEquals("Page 4 draws what it drew", before.getPage(3).contents.use { it.readBytes() }, after.getPage(3).contents.use { it.readBytes() })
+            }
+        }
+    }
+
     @Test fun aFontNoPageThatStaysShowsTextWithIsEmptied() {
         // As ReportLab lists fonts: every page has the same list, also of fonts only one page uses.
         val source = File(dir, "listed-font.pdf")
