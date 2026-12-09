@@ -5,8 +5,8 @@ package io.github.nath_goa.usugami.core
  * reads them, for finding which codes pages show with which font (the app's FontCleanup). It never
  * stops early: anything it can't read is skipped a byte at a time, and what it then gives is
  * checked operator by operator by its caller. PDFBox's own parser is not used for this because
- * it stops quietly at a byte 0xFF and drops what it can't read inside an array, so a page might
- * seem to show less text than a viewer draws.
+ * it stops quietly at a stray control byte and drops what it can't read inside an array, so a page
+ * might seem to show less text than a viewer draws.
  */
 object ContentTokens {
     /** A name operand, such as /F1: its bytes, #xx escapes undone. */
@@ -37,8 +37,15 @@ object ContentTokens {
     /** The operators of [bytes], in order. */
     fun read(bytes: ByteArray): List<Operation> = read(bytes, 0, bytes.size)
 
-    private fun read(bytes: ByteArray, from: Int, n: Int): List<Operation> {
-        val ops = ArrayList<Operation>()
+    /**
+     * Gives [visit] the operators of [bytes], in order, without keeping them: a large drawing's
+     * operators together take many times the room of its content.
+     */
+    fun each(bytes: ByteArray, visit: (Operation) -> Unit) = each(bytes, 0, bytes.size, visit)
+
+    private fun read(bytes: ByteArray, from: Int, n: Int): List<Operation> = ArrayList<Operation>().also { ops -> each(bytes, from, n) { ops += it } }
+
+    private fun each(bytes: ByteArray, from: Int, n: Int, visit: (Operation) -> Unit) {
         var args = ArrayList<Any?>()
         val stack = ArrayList<Open>()
         fun push(value: Any?) {
@@ -59,7 +66,7 @@ object ContentTokens {
                 }
                 c == '('.code -> i = literalString(bytes, i, n, ::push)
                 c == '<'.code && i + 1 < n && at(i + 1) == '<'.code -> {
-                    stack += Open(dict = true)
+                    if (stack.size < MAX_NESTING) stack += Open(dict = true)
                     i += 2
                 }
                 c == '<'.code -> {
@@ -128,10 +135,10 @@ object ContentTokens {
                             stack.clear()
                             if (word == "BI") {
                                 val (dict, next) = inlineImage(bytes, i, n)
-                                ops += Operation("BI", listOfNotNull(dict))
+                                visit(Operation("BI", listOfNotNull(dict)))
                                 i = next
                             } else {
-                                ops += Operation(word, args)
+                                visit(Operation(word, args))
                             }
                             args = ArrayList()
                         }
@@ -139,7 +146,6 @@ object ContentTokens {
                 }
             }
         }
-        return ops
     }
 
     /**

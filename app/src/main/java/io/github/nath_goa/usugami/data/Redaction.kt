@@ -16,6 +16,7 @@ import com.tom_roush.pdfbox.cos.COSArray
 import com.tom_roush.pdfbox.cos.COSBase
 import com.tom_roush.pdfbox.cos.COSDictionary
 import com.tom_roush.pdfbox.cos.COSName
+import com.tom_roush.pdfbox.cos.COSNumber
 import com.tom_roush.pdfbox.cos.COSObject
 import com.tom_roush.pdfbox.cos.COSStream
 import com.tom_roush.pdfbox.cos.COSString
@@ -36,6 +37,7 @@ import com.tom_roush.pdfbox.text.TextPosition
 import com.tom_roush.pdfbox.util.Matrix
 import com.tom_roush.pdfbox.util.Vector
 import io.github.nath_goa.usugami.core.Areas
+import io.github.nath_goa.usugami.core.ContentTokens
 import io.github.nath_goa.usugami.core.GlyphBox
 import io.github.nath_goa.usugami.core.PageFrame
 import io.github.nath_goa.usugami.core.PageText
@@ -102,8 +104,17 @@ internal object Redactor {
     private const val HIDDEN = 1 shl 1
     private const val NO_VIEW = 1 shl 5
 
+    /** How much of a value or a script kept as a stream Find text reads. */
+    private const val MAX_TEXT_STREAM = 256 * 1024
+
+    /** How much of a pattern's cell or a soft mask's group is looked through for text, and how deep the forms in it are followed. */
+    private const val MAX_TEXT_SCAN = 4 * 1024 * 1024
+    private const val MAX_NESTED_TEXT = 16
+    private val TEXT_SHOWING = setOf("Tj", "TJ", "'", "\"")
+
     /** A Launch action's parameters for Windows, and the keys of a file specification that name its file. */
     private val WIN = COSName.getPDFName("Win")
+    private val GO_TO = COSName.getPDFName("GoTo")
     private val FILE_NAMES = listOf(COSName.F, COSName.UF, COSName.DOS, COSName.MAC, COSName.UNIX)
 
     /** The kinds of comment that mark what the page itself shows: text, or a place drawn around. */
@@ -166,8 +177,10 @@ internal object Redactor {
      *
      * A page is listed in [TextSearch.unread] when a glyph on it reads as no letters (see
      * [readable]; a simple font's glyph PDFBox has no name for at a control code is one, also at a
-     * code that reads as a space), when a form placed on it can't be read, or when the page itself
-     * can't be: then none of its matches is given, and the other pages are searched all the same.
+     * code that reads as a space), when a form placed on it can't be read, when it shows text where
+     * text extraction doesn't read (outside a text object, in the cell of a tiling pattern or the
+     * group of a soft mask), or when the page itself can't be read: then none of its matches is
+     * given, and the other pages are searched all the same.
      */
     fun find(doc: PDDocument, query: String, check: () -> Unit): TextSearch = findOnPages(doc, query, 0 until doc.numberOfPages, check)
 
@@ -201,57 +214,76 @@ internal object Redactor {
     }
 
     /**
-     * A box over each comment on [doc]'s pages, but those in [skip], whose text has [query]: what
-     * it says, its author or its subject, which viewers list though the page doesn't show them.
-     * The box covers the comment as the page shows it (its icon, a stamp, a text box), so that page
-     * becomes a picture and the comment goes. A comment that marks the page's own content (a
-     * highlight, a drawing) gets the smallest box, at its corner: the page becomes a picture all
-     * the same, and what it marks, which needn't hold the text, isn't blacked out. The pages in
-     * [skip] have the text on them, so they lose their comments anyway.
+     * A box over each comment on [doc]'s pages whose text has [query]: what it says, its author or
+     * its subject, which viewers list though the page doesn't show them. The box covers the comment
+     * as the page shows it (its icon, a stamp, a text box), so that page becomes a picture and the
+     * comment goes. A comment that marks the page's own content (a highlight, a drawing) gets the
+     * smallest box, at its corner: the page becomes a picture all the same, and what it marks,
+     * which needn't hold the text, isn't blacked out.
      *
-     * So do links and buttons whose web or email address, or the file they open, has [query] (also
-     * where the address has it only as %-escapes, as a name with a space does), and form fields
-     * that hold it where no page shows it (see [fieldsHolding]): its name, tooltip, default value or
-     * one of its choices, or the value of a field hidden on its page. They too get the smallest
-     * box, so their pages become pictures and they go; a field's widgets all do, on every page, so
-     * that the field goes with its value (see [removeLeaks]). The value of a field the page shows
-     * is on the page, where it is found as its text. A field none of whose widgets is on a page
-     * gets no box: [redact] takes it out, told what Find text looked for. Only when nothing else
-     * has [query] is a page boxed for it, the one its widget names or the first, so that there is
-     * something to redact.
+     * So do links and buttons whose web or email address, the file they open, their script or the
+     * name of the place in another PDF they jump to has [query] (also where an address has it only
+     * as %-escapes, as a name with a space does), and form fields that hold it where no page shows it (see
+     * [fieldsHolding]): its name, tooltip, default value or one of its choices, or the value of a
+     * field hidden on its page. They too get the smallest box, so their pages become pictures and
+     * they go; a field's widgets all do, on every page, so that the field goes with its value (see
+     * [removeLeaks]). The value of a field the page shows is on the page, where it is found as its
+     * text ([inText], what Find text found there). Where it isn't (a barcode made of the values of
+     * other fields, a password shown as dots, a look that was never drawn again after the value
+     * changed), the field is boxed whole: its look may say the same in another way.
+     *
+     * A page with the text on it ([inText]) gets one smallest box for all of these it has, however
+     * many: its boxes over the text may be ones the user takes off again (a name found inside
+     * another word), and the comment by that name would then stay, with nothing to show for it.
+     * A field none of whose widgets is on a page gets no box: [redact] takes it out, told what Find
+     * text looked for. Only when nothing else has [query] is a page boxed for it, the one its
+     * widget names or the first, so that there is something to redact.
      */
-    fun findInComments(doc: PDDocument, query: String, skip: Set<Int>, check: () -> Unit): List<List<RedactBox>> {
+    fun findInComments(doc: PDDocument, query: String, inText: List<List<RedactBox>>, check: () -> Unit): List<List<RedactBox>> {
         val wanted = PageText.normalize(query)
         if (wanted.isEmpty()) return emptyList()
         fun has(text: String) = PageText.normalize(text).contains(wanted, ignoreCase = true)
         val holding = fieldsHolding(doc, ::has, check)
+        val textBoxes = inText.flatten().groupBy { it.page }
         val found = ArrayList<List<RedactBox>>()
         doc.pages.forEachIndexed { index, page ->
-            if (index in skip) return@forEachIndexed
             check()
             val annotations = page.cosObject.getCOSArray(COSName.ANNOTS) ?: return@forEachIndexed
             val frame = page.shownFrame()
+            val onText = textBoxes[index]
+            var marked = false
             for (item in annotations) {
                 val annotation = item.resolve() as? COSDictionary ?: continue
                 val subtype = annotation.getCOSName(COSName.SUBTYPE)
                 val widget = subtype == COSName.WIDGET
                 val says = !widget && (listOf(COSName.CONTENTS, COSName.T, COSName.SUBJ).mapNotNull { annotation.getString(it) } + listOfNotNull(richText(annotation))).any(::has)
-                val leads = addresses(annotation).any(::has)
+                val leads = addresses(annotation).any(::has) || widget && captions(annotation).any(::has)
                 val holds = widget && fieldOf(annotation).any { it in holding.fields }
-                if (!says && !leads && !holds) continue
+                val shows = widget && !holds && fieldOf(annotation).any { it in holding.valued }
+                if (!says && !leads && !holds && !shows) continue
                 // A pop-up's window may be anywhere: it is boxed where its comment is.
                 val placed = (annotation.getDictionaryObject(COSName.PARENT) as? COSDictionary)?.takeIf { subtype == COSName.getPDFName("Popup") } ?: annotation
                 val rect = placed.getCOSArray(COSName.RECT)?.toFloatArray()?.takeIf { it.size == 4 } ?: FloatArray(4)
                 val (x0, y0) = frame.toShown(rect[0], rect[1])
                 val (x1, y1) = frame.toShown(rect[2], rect[3])
                 val box = Redaction.between(index, x0 / frame.shownWidth, 1 - y0 / frame.shownHeight, x1 / frame.shownWidth, 1 - y1 / frame.shownHeight)
+                // The value a field shows is boxed whole, but where it was found as the page's text, and is boxed there.
+                val valued = shows && onText.orEmpty().none { it.left < box.right && box.left < it.right && it.top < box.bottom && box.top < it.bottom }
+                if (!says && !leads && !holds && !valued) continue
                 // What the page shows there needn't hold the text: it isn't blacked out.
-                val small = !says || placed.getCOSName(COSName.SUBTYPE) in MARKUP
+                val small = !valued && (!says || placed.getCOSName(COSName.SUBTYPE) in MARKUP)
+                if (onText != null && !valued) {
+                    // One for the page, which has its boxes over the text.
+                    if (marked) continue
+                    marked = true
+                    found += listOf(Redaction.clamp(box.copy(right = box.left, bottom = box.top)))
+                    continue
+                }
                 // Off the page, it is boxed at the nearest edge, so the page is still redacted.
                 found += listOf(Redaction.clamp(if (small) box.copy(right = box.left, bottom = box.top) else box))
             }
         }
-        if (found.isEmpty() && skip.isEmpty()) holding.elsewhere.firstOrNull()?.let { page -> found += listOf(Redaction.clamp(RedactBox(page, 0f, 0f, 0f, 0f))) }
+        if (found.isEmpty() && inText.isEmpty()) holding.elsewhere.firstOrNull()?.let { page -> found += listOf(Redaction.clamp(RedactBox(page, 0f, 0f, 0f, 0f))) }
         return found
     }
 
@@ -262,9 +294,15 @@ internal object Redactor {
      * tooltip (/TU), default value (/DV) and choices (/Opt) never show; its value (/V, also of the
      * fields above it, from which it may inherit) doesn't where its widget is hidden, nor at all
      * when none of its widgets is on a page.
+     *
+     * [Holding.valued] are the fields whose value has it as text and whose widget isn't hidden: the
+     * page shows the value, as a rule, but not always as text that can be found there (see
+     * [findInComments]). A value that is a name (a ticked box, a chosen button) isn't looked at
+     * there: it is no text anyone typed.
      */
     private fun fieldsHolding(doc: PDDocument, has: (String) -> Boolean, check: () -> Unit): Holding {
         val holders = identitySet<COSDictionary>()
+        val valued = identitySet<COSDictionary>()
         val onPages = identitySet<COSDictionary>()
         val pageOf = IdentityHashMap<COSDictionary, Int>()
         doc.pages.forEachIndexed { index, page ->
@@ -277,20 +315,49 @@ internal object Redactor {
                 onPages += widget
                 val hidden = widget.getInt(COSName.F, 0) and (HIDDEN or NO_VIEW) != 0
                 for (field in fieldOf(widget)) {
-                    if (labels(field).any(has) || hidden && texts(field.getDictionaryObject(COSName.V)).any(has)) holders += field
+                    if (labels(field).any(has) || hidden && values(field).any(has)) holders += field
+                    else if (!hidden && typed(field).any(has)) valued += field
                 }
             }
         }
         val elsewhere = ArrayList<Int>()
         val fields = doc.documentCatalog.cosObject.getCOSDictionary(COSName.ACRO_FORM)?.getCOSArray(COSName.FIELDS)
-        walkFields(fields, onPages) { field, page ->
-            if (fieldTexts(field).any(has)) elsewhere += page?.let(pageOf::get) ?: 0
+        val walked = identitySet<COSDictionary>()
+        for (roots in listOfNotNull(fields, fieldRoots(doc, onPages))) {
+            walkFields(roots, onPages, walked) { field, page ->
+                if (fieldTexts(field).any(has)) elsewhere += page?.let(pageOf::get) ?: 0
+            }
         }
-        return Holding(holders, elsewhere)
+        return Holding(holders, valued, elsewhere)
     }
 
     /** What [fieldsHolding] found. */
-    private class Holding(val fields: Set<COSDictionary>, val elsewhere: List<Int>)
+    private class Holding(val fields: Set<COSDictionary>, val valued: Set<COSDictionary>, val elsewhere: List<Int>)
+
+    /**
+     * The top field above each of [widgets] that the form's own list (/AcroForm /Fields) doesn't
+     * lead to: the fields are walked from these as well as from the list. A PDF whose pages were
+     * copied from another often has no list at all, and a field with no place on any page is then
+     * reached only from a widget of a page, up (/Parent) and down again (/Kids).
+     */
+    private fun fieldRoots(doc: PDDocument, widgets: Collection<COSBase>): COSArray {
+        val catalog = doc.documentCatalog.cosObject
+        val roots = COSArray()
+        val reached = identitySet<COSBase>()
+        catalog.getCOSDictionary(COSName.ACRO_FORM)?.getCOSArray(COSName.FIELDS)?.let { collectFields(it, reached, identitySet()) }
+        // The page tree, which a broken widget may name as its field: none of it is one.
+        val tree = Leftovers.pageTree(catalog.getDictionaryObject(COSName.PAGES))
+        for (widget in widgets) {
+            if (widget !is COSDictionary || widget.getCOSName(COSName.SUBTYPE) != COSName.WIDGET) continue
+            val above = fieldOf(widget).drop(1).takeWhile { it !in tree && it !is COSStream }.toList()
+            val top = above.lastOrNull() ?: continue
+            if (above.any { it in reached }) continue
+            roots.add(top)
+            reached += top
+            top.getCOSArray(COSName.KIDS)?.let { collectFields(it, reached, identitySet<COSBase>().apply { add(top) }) }
+        }
+        return roots
+    }
 
     /**
      * Walks the form's fields under [kids] (and their widgets), calling [offPage] for each that has
@@ -326,7 +393,21 @@ internal object Redactor {
             texts(field.getDictionaryObject(COSName.DV)) + options(field.getDictionaryObject(COSName.OPT))
 
     /** All a form field holds as text: its [labels] and its value. */
-    private fun fieldTexts(field: COSDictionary): List<String> = labels(field) + texts(field.getDictionaryObject(COSName.V))
+    private fun fieldTexts(field: COSDictionary): List<String> = labels(field) + values(field)
+
+    /** A field's value (/V) as text, and its value with its formatting (/RV), as plain text. */
+    private fun values(field: COSDictionary): List<String> =
+        texts(field.getDictionaryObject(COSName.V)) + listOfNotNull(richText(field, COSName.getPDFName("RV")))
+
+    /** The text typed into a field as its value: [values] but a name, which says only which box is ticked or which button chosen. */
+    private fun typed(field: COSDictionary): List<String> =
+        texts(field.getDictionaryObject(COSName.V).takeIf { it !is COSName }) + listOfNotNull(richText(field, COSName.getPDFName("RV")))
+
+    /** The words a button shows as it is, when the pointer is over it and when it is pressed (/MK /CA, /RC, /AC): only the first is on the page. */
+    private fun captions(widget: COSDictionary): List<String> {
+        val look = widget.getDictionaryObject(COSName.MK) as? COSDictionary ?: return emptyList()
+        return listOf(COSName.CA, COSName.RC, COSName.AC).mapNotNull { look.getString(it) }
+    }
 
     /** A choice field's choices (/Opt): each a text, or the value it gives and the text it shows. */
     private fun options(choices: COSBase?): List<String> {
@@ -344,12 +425,29 @@ internal object Redactor {
     private fun fieldOf(widget: COSDictionary): Sequence<COSDictionary> =
         generateSequence(widget) { it.getDictionaryObject(COSName.PARENT) as? COSDictionary }.take(32)
 
-    /** A field's value as text: a text, a choice (a name) or the choices of a list. */
+    /** A field's value as text: a text (a long one may be kept as a stream), a choice (a name) or the choices of a list. */
     private fun texts(value: COSBase?): List<String> = when (value) {
         is COSString -> listOf(value.string)
         is COSName -> listOf(value.name)
+        is COSStream -> listOfNotNull(streamText(value))
         is COSArray -> (0 until value.size()).flatMap { texts(value.getObject(it).takeIf { item -> item !is COSArray }) }
         else -> emptyList()
+    }
+
+    /** The text [stream] holds, as a text string of a PDF is read; of a very long one, its start. */
+    private fun streamText(stream: COSStream): String? = try {
+        stream.createInputStream().use { input ->
+            val bytes = ByteArray(MAX_TEXT_STREAM)
+            var count = 0
+            while (count < bytes.size) {
+                val n = input.read(bytes, count, bytes.size - count)
+                if (n < 0) break
+                count += n
+            }
+            COSString(bytes.copyOf(count)).string
+        }
+    } catch (_: IOException) {
+        null
     }
 
     /**
@@ -360,6 +458,7 @@ internal object Redactor {
      * form to or launch (another PDF, a web address, an app with its parameters).
      */
     private fun addresses(annotation: COSDictionary): List<String> {
+        val scripts = ArrayList<String>()
         val pending = ArrayDeque<COSBase?>()
         pending += annotation.getDictionaryObject(COSName.A)
         pending += annotation.getDictionaryObject(COSName.getPDFName("PA"))
@@ -378,12 +477,18 @@ internal object Redactor {
                     fileNames(action.getDictionaryObject(COSName.F), found)
                     // An app launched on Windows: its file, its folder and its parameters.
                     (action.getDictionaryObject(WIN) as? COSDictionary)?.let { win -> listOf(COSName.F, COSName.D, COSName.P).mapNotNullTo(found) { win.getString(it) } }
+                    // A script, which may send the form to an address or hold a list of names.
+                    texts(action.getDictionaryObject(COSName.JS).takeIf { it is COSString || it is COSStream }).let(scripts::addAll)
+                    // The name of a place in another PDF, or the title of an article; an attached file's name.
+                    // (The names of this PDF's own places all go when it is redacted, see NameCleanup.)
+                    if (action.getCOSName(COSName.S) != GO_TO) texts(action.getDictionaryObject(COSName.D).takeIf { it is COSString || it is COSName }).let(found::addAll)
+                    (action.getDictionaryObject(COSName.T) as? COSDictionary)?.let { target -> listOf(COSName.N, COSName.P, COSName.A).mapNotNullTo(found) { target.getString(it) } }
                     pending += action.getDictionaryObject(COSName.NEXT)
                 }
                 else -> Unit
             }
         }
-        return found.flatMap(Redaction::addressForms)
+        return found.flatMap(Redaction::addressForms) + scripts
     }
 
     /** Adds to [into] the names a file specification gives: a string, or a dictionary's /F, /UF and older names for each system. */
@@ -395,9 +500,9 @@ internal object Redactor {
         }
     }
 
-    /** A comment's rich text (/RC, XHTML), as plain text. */
-    private fun richText(annotation: COSDictionary): String? {
-        val xhtml = when (val rich = annotation.getDictionaryObject(COSName.RC)) {
+    /** A comment's rich text (/RC, XHTML; a field's value is under /RV), as plain text. */
+    private fun richText(annotation: COSDictionary, key: COSName = COSName.RC): String? {
+        val xhtml = when (val rich = annotation.getDictionaryObject(key)) {
             is COSString -> rich.string
             is COSStream -> try { rich.createInputStream().use { String(it.readBytes(), Charsets.UTF_8) } } catch (_: IOException) { null }
             else -> null
@@ -410,7 +515,7 @@ internal object Redactor {
      * ends. Text extraction gives a line's glyphs from left to right, as they are drawn; Hebrew and
      * Arabic read the other way, so their glyphs are put in the order they are read (see [readingOrder]).
      * It notes the pages ([unread]) with a glyph that reads as no letters, a form it couldn't read,
-     * or nothing it could read at all.
+     * text shown where it doesn't read (see [processOperator]), or nothing it could read at all.
      *
      * Text extraction takes each letter of a line of vertical writing (a font written down the page)
      * for a line of its own: a letter that carries on such a line follows the one before it with no
@@ -598,6 +703,75 @@ internal object Redactor {
         override fun operatorException(operator: Operator, operands: List<COSBase>, e: IOException) {
             if (operator.name == OperatorName.DRAW_OBJECT && e !is MissingOperandException) unread += currentPageNo - 1
             super.operatorException(operator, operands, e)
+        }
+
+        /** The cells of tiling patterns and the groups of soft masks looked at so far: whether they show text. */
+        private val showsText = IdentityHashMap<COSStream, Boolean>()
+
+        /**
+         * Text a viewer draws and text extraction doesn't read: no match can box it, so its page
+         * is listed with those that couldn't be read. That is text shown outside a text object
+         * (PDFBox passes over a Tj that no BT came before; Chrome's viewer draws it where the last
+         * text ended), and text in the cell of a tiling pattern the page paints with or in the
+         * group of a soft mask it sets, neither of which text extraction opens. (' and " come
+         * through here again as Tj.)
+         */
+        override fun processOperator(operator: Operator, operands: List<COSBase>) {
+            fun named(kind: COSName, name: COSBase?): COSBase? =
+                (name as? COSName)?.let { (resources?.cosObject?.getDictionaryObject(kind) as? COSDictionary)?.getDictionaryObject(it) }
+            val hidden = when (operator.name) {
+                "Tj", "TJ" -> textMatrix == null && operands.firstOrNull().let { shown ->
+                    shown is COSString && shown.bytes.isNotEmpty() || shown is COSArray && shown.any { it is COSString && it.bytes.isNotEmpty() }
+                }
+                "scn", "SCN" -> (named(COSName.PATTERN, operands.lastOrNull()) as? COSStream)?.let { drawsText(it, 0) } == true
+                "gs" -> (((named(COSName.EXT_G_STATE, operands.firstOrNull()) as? COSDictionary)?.getDictionaryObject(COSName.SMASK) as? COSDictionary)
+                    ?.getDictionaryObject(COSName.G) as? COSStream)?.let { drawsText(it, 0) } == true
+                else -> false
+            }
+            if (hidden) unread += currentPageNo - 1
+            super.processOperator(operator, operands)
+        }
+
+        /**
+         * Whether [content] (a pattern's cell, a soft mask's group, a form one of them lists) shows
+         * text, or anything its own resources list does: what is listed counts as drawn, and what
+         * can't be read as showing text. All it costs is a notice.
+         */
+        private fun drawsText(content: COSStream, depth: Int): Boolean {
+            showsText[content]?.let { return it }
+            if (depth > MAX_NESTED_TEXT) return true
+            // Noted before it is read: a stream that leads back to itself ends there.
+            showsText[content] = false
+            val answer = try {
+                val bytes = content.createInputStream().use { input ->
+                    val out = ByteArrayOutputStream()
+                    val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
+                    while (out.size() <= MAX_TEXT_SCAN) {
+                        val count = input.read(buffer)
+                        if (count < 0) break
+                        out.write(buffer, 0, count)
+                    }
+                    out.toByteArray()
+                }
+                var shows = bytes.size > MAX_TEXT_SCAN
+                if (!shows) ContentTokens.each(bytes) { if (it.op in TEXT_SHOWING) shows = true }
+                if (!shows) {
+                    val own = content.getDictionaryObject(COSName.RESOURCES) as? COSDictionary
+                    fun listed(kind: COSName) = (own?.getDictionaryObject(kind) as? COSDictionary)?.let { list -> list.keySet().mapNotNull(list::getDictionaryObject) }.orEmpty()
+                    shows = listed(COSName.XOBJECT).any { it is COSStream && it.getCOSName(COSName.SUBTYPE) == COSName.FORM && drawsText(it, depth + 1) } ||
+                        listed(COSName.PATTERN).any { it is COSStream && drawsText(it, depth + 1) } ||
+                        listed(COSName.EXT_G_STATE).any { state ->
+                            (((state as? COSDictionary)?.getDictionaryObject(COSName.SMASK) as? COSDictionary)?.getDictionaryObject(COSName.G) as? COSStream)?.let { drawsText(it, depth + 1) } == true
+                        }
+                }
+                shows
+            } catch (_: Exception) {
+                true
+            } catch (_: OutOfMemoryError) {
+                true
+            }
+            showsText[content] = answer
+            return answer
         }
 
         override fun writeString(text: String, textPositions: List<TextPosition>) {
@@ -873,8 +1047,12 @@ internal object Redactor {
      * A page tree may list one page object twice: two pages on the screen, one in the file, which
      * becomes one picture. Its boxes are those drawn on it wherever it is listed; otherwise the
      * picture made last would replace the other, and with it the other's boxes.
+     *
+     * Returns how many fonts the pages that stay share with those now pictures number their
+     * letters in the order the document first showed them, an order that stays and tells something
+     * of the pictures' text (see FontCleanup.tellsOrder): 0 for most PDFs.
      */
-    fun redact(doc: PDDocument, view: File, boxes: List<RedactBox>, searched: List<String>, check: () -> Unit) {
+    fun redact(doc: PDDocument, view: File, boxes: List<RedactBox>, searched: List<String>, check: () -> Unit): Int {
         val byPage = HashMap(boxes.groupBy { it.page })
         require(byPage.isNotEmpty() && byPage.keys.all { it in 0 until doc.numberOfPages })
         val listed = IdentityHashMap<COSDictionary, MutableList<Int>>()
@@ -895,6 +1073,7 @@ internal object Redactor {
             if (index in byPage) redactedPages += page.cosObject
             page.cosObject.getCOSArray(COSName.ANNOTS)?.forEach { (it.resolve() as? COSDictionary)?.let(removedAnnotations::add) }
             XObjectCleanup.drawnBy(page, drawnThere)
+            XObjectCleanup.listedBy(page, drawnThere)
         }
 
         // Fonts the pages that become pictures share with pages that stay forget the letters only
@@ -902,7 +1081,7 @@ internal object Redactor {
         // page listed twice becomes a picture wherever it is listed.
         val going = identitySet<COSBase>().apply { pictured.forEach { add(doc.getPage(it).cosObject) } }
         val pages = doc.pages.toList()
-        FontCleanup.forget(doc, pages.filter { it.cosObject !in going }, pages.filter { it.cosObject in going }, check = check)
+        val fontsTelling = FontCleanup.forget(doc, pages.filter { it.cosObject !in going }, pages.filter { it.cosObject in going }, check = check)
 
         ParcelFileDescriptor.open(view, ParcelFileDescriptor.MODE_READ_ONLY).use { descriptor ->
             PdfRenderer(descriptor).use { renderer ->
@@ -919,11 +1098,13 @@ internal object Redactor {
         }
 
         // Images and forms that only the pages now pictures drew must not stay behind, as they
-        // would where pages share one list of resources: they are emptied in place.
+        // would where pages share one list of resources: they are emptied in place. So are the
+        // shadings and the named lists of marked content those pages had and no page that stays names.
         XObjectCleanup.emptyUnused(doc, drawnThere, (0 until doc.numberOfPages).filter { it !in pictured }.map(doc::getPage), check)
 
         check()
         removeLeaks(doc, redactedPages, removedAnnotations, searched)
+        return fontsTelling
     }
 
     /**
@@ -1114,45 +1295,95 @@ internal object Redactor {
      *   form's own list doesn't lead to them (see [withBareFields]), and XFA form data; and those
      *   that hold what was [searched] for and that no page that stays shows;
      * - what digital signatures, which no longer match, say of their signers;
-     * - named destinations that lead to redacted pages, whose names can repeat their headings;
+     * - named destinations that lead to redacted pages, whose names can repeat their headings,
+     *   also where a link on a page that stays jumps to one by its name;
      * - attached files, JavaScript, applications' private data (PieceInfo, where some apps keep a
      *   whole editable copy), article threads, XMP metadata of pages, and page actions;
-     * - the pop-ups of annotations that were removed, and what else on other pages points at them.
+     * - the pop-ups of annotations that were removed, and what else on other pages points at them;
+     * - everything else the catalog and the trailer hold that isn't needed to show the pages (see
+     *   [KEPT_CATALOG_KEYS]), the PDF's own number (/ID) among it, which gets a new, random one;
+     * - the names of layers, of the places links jump to, and the words before page numbers (see NameCleanup);
+     * - what form fields with no place on any page hold: nobody sees them, so no box could cover them;
+     * - pages another app cut out that something still led to, and lists of resources on the page
+     *   tree that no page that stays takes anything from (see [Leftovers]).
      * The annotations and fields that go are emptied where they are, so that nothing that still
-     * refers to one keeps what it held. The pages without boxes otherwise stay as they were, links
-     * and form fields included.
+     * refers to one keeps what it held; so are the tags and the articles, which a link on a page
+     * that stays may lead to. The pages without boxes otherwise stay as they were, links and form
+     * fields included.
      */
     private fun removeLeaks(doc: PDDocument, redactedPages: Set<COSBase>, removedAnnotations: Set<COSBase>, searched: List<String>) {
-        doc.document.trailer.removeItem(COSName.INFO)
+        // Of the trailer only what leads to the PDF itself stays (and how it is locked, which saving
+        // takes off): the document information goes, and so does the PDF's own number (/ID), by
+        // which the redacted PDF could be told to come from the original. It gets a random one.
+        val trailer = doc.document.trailer
+        for (key in trailer.keySet().toList()) if (key != COSName.ROOT && key != COSName.ENCRYPT) trailer.removeItem(key)
+        trailer.setItem(COSName.ID, DocumentInfo.randomId())
         val catalog = doc.documentCatalog.cosObject
-        for (key in REMOVED_CATALOG_KEYS) catalog.removeItem(key)
+        // The tags and the articles are emptied where they are: a link on a page that stays can lead to them still.
+        Leftovers.emptyTags(catalog.getDictionaryObject(COSName.STRUCT_TREE_ROOT))
+        Leftovers.emptyThreads(catalog.getDictionaryObject(COSName.THREADS))
+        for (key in catalog.keySet().toList()) if (key !in KEPT_CATALOG_KEYS) catalog.removeItem(key)
         when (catalog.getCOSName(COSName.PAGE_MODE)) {
             COSName.getPDFName("UseOutlines"), COSName.getPDFName("UseAttachments") -> catalog.removeItem(COSName.PAGE_MODE)
             else -> Unit
         }
-        // A destination stays; an action (perhaps JavaScript) goes.
-        if (catalog.getDictionaryObject(COSName.OPEN_ACTION) is COSDictionary) catalog.removeItem(COSName.OPEN_ACTION)
-
-        fun leadsToRedactedPage(destination: COSBase?): Boolean {
-            val target = when (val d = destination?.resolve()) {
-                is COSArray -> d
-                is COSDictionary -> d.getDictionaryObject(COSName.D) as? COSArray
-                else -> null
+        // A destination stays; an action (perhaps JavaScript) goes, and so does a destination by its name.
+        if (catalog.getDictionaryObject(COSName.OPEN_ACTION) !is COSArray) catalog.removeItem(COSName.OPEN_ACTION)
+        // The pages may hang under a node that isn't the catalog's (another app cut pages out by
+        // pointing the catalog further down): what they take from above (size, turn, resources) is
+        // set on the catalog's node, which then has nothing above it. The rest of the old tree goes.
+        (catalog.getDictionaryObject(COSName.PAGES) as? COSDictionary)?.let { root ->
+            var above = root.getDictionaryObject(COSName.PARENT) as? COSDictionary
+            var depth = 0
+            while (above != null && depth++ < 64) {
+                for (key in INHERITED_PAGE_KEYS) if (!root.containsKey(key)) above.getItem(key)?.let { root.setItem(key, it) }
+                above = above.getDictionaryObject(COSName.PARENT) as? COSDictionary
             }
-            return target != null && target.size() > 0 && target.getObject(0) in redactedPages
+            root.removeItem(COSName.PARENT)
         }
+        NameCleanup.forget(doc)
+
+        // The pages, and the tree that lists them: a destination that names a page as its target
+        // and leads to none of these leads to a page another app cut out, which goes (see [Leftovers.sweep]).
+        val listed = Leftovers.pageTree(catalog.getDictionaryObject(COSName.PAGES))
+        for (page in doc.pages) listed += page.cosObject
+        val inOrder = doc.pages.map { it.cosObject }
+        // The page a destination leads to, where that is one that went: a page now a picture, or one
+        // another app cut out (then null is its page here). A few apps give the page as its number.
+        fun targetOf(destination: COSBase?): COSBase? = when (val d = destination?.resolve()) {
+            is COSArray -> d
+            is COSDictionary -> d.getDictionaryObject(COSName.D) as? COSArray
+            else -> null
+        }?.takeIf { it.size() > 0 }?.getObject(0)?.let { if (it is COSNumber) inOrder.getOrNull(it.intValue()) else it }
+        fun leadsToRedactedPage(destination: COSBase?): Boolean {
+            val page = targetOf(destination) ?: return false
+            return page in redactedPages || page is COSDictionary && page !in listed
+        }
+        // The names of the destinations that go, each with the page it led to, if that is still one:
+        // a link on a page that stays may jump to one by its name, which can repeat a heading of the
+        // redacted page. It then jumps to the page itself (see [Leftovers.sweep]).
+        val renamed = Leftovers.Renamed(redactedPages)
         // Only named destinations stay of the name trees: attached files and scripts go.
         val names = catalog.getCOSDictionary(COSName.NAMES)
         val dests = names?.getDictionaryObject(COSName.DESTS) as? COSDictionary
         if (dests != null) {
-            pruneNameTree(dests, identitySet(), ::leadsToRedactedPage)
+            pruneNameTree(dests, identitySet()) { name, destination ->
+                leadsToRedactedPage(destination).also { goes -> if (goes && name is COSString) renamed.strings[name.string] = targetOf(destination).takeIf { it in redactedPages } }
+            }
             catalog.setItem(COSName.NAMES, COSDictionary().apply { setItem(COSName.DESTS, dests) })
         } else {
             catalog.removeItem(COSName.NAMES)
         }
         (catalog.getDictionaryObject(COSName.DESTS) as? COSDictionary)?.let { old ->
-            for (key in old.keySet().toList()) if (leadsToRedactedPage(old.getItem(key))) old.removeItem(key)
+            for (key in old.keySet().toList()) {
+                val destination = old.getItem(key)
+                if (!leadsToRedactedPage(destination)) continue
+                renamed.names[key.name] = targetOf(destination).takeIf { it in redactedPages }
+                old.removeItem(key)
+            }
         }
+        // Those that stay are named after nothing any more: a name is often the heading's own words.
+        NameCleanup.renameDestinations(catalog, renamed)
 
         // What goes: the annotations of the pages now pictures (but one a page that stays lists too),
         // and the fields left with no place on a page. A field that a widget of a page that stays
@@ -1169,13 +1400,33 @@ internal object Redactor {
         for (page in doc.pages) generateSequence(page.cosObject) { it.getDictionaryObject(COSName.PARENT) as? COSDictionary }.take(64).forEach(tree::add)
         val gone = withBareFields(removedAnnotations.filterIsInstance<COSDictionary>().filter { it !in placed && it !in owners }, placed, owners, tree)
 
-        catalog.getCOSDictionary(COSName.ACRO_FORM)?.let { form ->
-            form.removeItem(COSName.XFA)
-            val fields = form.getCOSArray(COSName.FIELDS)
-            if (fields != null) {
-                pruneFields(fields, gone, identitySet())
-                dropFieldsHolding(doc, fields, searched).filterTo(gone) { it !in placed && it !in owners }
+        // The fields are walked from the form's own list and from the top field above each widget
+        // the list doesn't lead to (see [fieldRoots]): a field with no place on any page may be
+        // reached only through a widget of a page that stays.
+        val unlisted = fieldRoots(doc, placed.toList() + removedAnnotations)
+        val form = catalog.getCOSDictionary(COSName.ACRO_FORM)
+        val fields = form?.getCOSArray(COSName.FIELDS)
+        form?.removeItem(COSName.XFA)
+        if (fields != null) pruneFields(fields, gone, identitySet())
+        val widgets = identitySet<COSDictionary>().apply { placed.filterIsInstanceTo(this) }
+        val walked = identitySet<COSDictionary>()
+        for (roots in listOfNotNull(fields, unlisted)) {
+            dropFieldsHolding(doc, roots, searched).filterTo(gone) { it !in placed && it !in owners }
+            // A field with no place on any page is shown by none, and no box could be drawn over
+            // it: it may hold what a redacted page showed (a value worked out from other fields,
+            // a copy for a barcode). It keeps its name and its kind, and loses what it holds.
+            // What only a widget's /Parent led to must be a field or a widget to be one (see [annotationOrField]).
+            // A damaged list may name what is no field (a font, a stream): that stays as it is.
+            walkFields(roots, widgets, walked) { field, _ ->
+                val fieldLike = field !is COSStream && field.getCOSName(COSName.TYPE).let { it == null || it == COSName.ANNOT }
+                // A field above others may have nothing but them (/Kids): in the form's own list it counts as one.
+                val bareParent = roots === fields && !field.containsKey(COSName.SUBTYPE) && !field.containsKey(COSName.S) && field.getDictionaryObject(COSName.KIDS) is COSArray
+                if (field !in owners && field !in tree && fieldLike && (annotationOrField(field) || bareParent)) {
+                    for (key in field.keySet().toList()) if (key !in BARE_FIELD_KEYS) field.removeItem(key)
+                }
             }
+        }
+        if (form != null) {
             if (fields == null || fields.size() == 0) {
                 catalog.removeItem(COSName.ACRO_FORM)
             } else {
@@ -1192,6 +1443,13 @@ internal object Redactor {
                 }
                 form.removeItem(COSName.SIG_FLAGS)
             }
+        }
+
+        // A signature field the form doesn't list (a PDF may have no form at all, and the field only
+        // as a widget on a page) no longer matches either: what it says of its signer goes as well.
+        for (annotation in placed) {
+            if (annotation !is COSDictionary || annotation.getCOSName(COSName.SUBTYPE) != COSName.WIDGET) continue
+            for (field in fieldOf(annotation)) if (field !in tree && fieldType(field) == COSName.SIG) for (key in SIGNATURE_KEYS) field.removeItem(key)
         }
 
         // Attached files go from the pages that stay too; then nothing there may still lead to an
@@ -1241,6 +1499,14 @@ internal object Redactor {
         for (item in gone.toList() + popups) {
             if (item is COSDictionary && item !in shown && annotationOrField(item)) item.clear()
         }
+
+        // A list of resources on the page tree is for the pages below that have none of their own.
+        // LibreOffice puts the one list of everything there too: with every page a picture, or each
+        // with a list of its own, it would keep in the file what nothing draws any more.
+        Leftovers.dropUnusedTreeResources(listed, kept.map { it.cosObject })
+        // Last, through all that is left: what still leads to something that went (see [Leftovers.sweep]).
+        // The base of the PDF's web links stays only while a link that stays needs it.
+        if (!Leftovers.sweep(catalog, listed, renamed)) catalog.removeItem(COSName.URI)
     }
 
     /**
@@ -1298,19 +1564,22 @@ internal object Redactor {
         generateSequence(field) { it.getDictionaryObject(COSName.PARENT) as? COSDictionary }.take(32).firstNotNullOfOrNull { it.getCOSName(COSName.FT) }
 
     /**
-     * Removes from a name tree the entries [drop] says to, in every node, and the nodes left
+     * Removes from a name tree the entries [drop] says to (given each name and what it names), in every node, and the nodes left
      * empty; the first and last names each node keeps in its /Limits are set again, so those of
      * removed entries don't stay there. Returns whether [node] is left empty.
      */
-    private fun pruneNameTree(node: COSDictionary, seen: MutableSet<COSBase>, drop: (COSBase?) -> Boolean, root: Boolean = true): Boolean {
+    private fun pruneNameTree(node: COSDictionary, seen: MutableSet<COSBase>, root: Boolean = true, drop: (COSBase?, COSBase?) -> Boolean): Boolean {
         if (!seen.add(node)) return false
         var first: COSBase? = null
         var last: COSBase? = null
         val pairs = node.getCOSArray(COSName.NAMES)
         if (pairs != null) {
+            // A name left without what it names, at the end of a damaged list, goes: the pairs are
+            // read from the front, as a viewer reads them.
+            if (pairs.size() % 2 == 1) pairs.remove(pairs.size() - 1)
             var i = pairs.size() - 2
             while (i >= 0) {
-                if (drop(pairs.get(i + 1))) {
+                if (drop(pairs.getObject(i), pairs.get(i + 1))) {
                     pairs.remove(i + 1)
                     pairs.remove(i)
                 }
@@ -1318,14 +1587,14 @@ internal object Redactor {
             }
             if (pairs.size() >= 2) {
                 first = pairs.get(0)
-                last = pairs.get(pairs.size() - 2 - pairs.size() % 2)
+                last = pairs.get(pairs.size() - 2)
             }
         }
         val kids = node.getCOSArray(COSName.KIDS)
         if (kids != null) {
             for (i in kids.size() - 1 downTo 0) {
                 val kid = kids.getObject(i) as? COSDictionary ?: continue
-                if (pruneNameTree(kid, seen, drop, root = false)) kids.remove(i)
+                if (pruneNameTree(kid, seen, root = false, drop = drop)) kids.remove(i)
             }
             val limits = (0 until kids.size()).mapNotNull { (kids.getObject(it) as? COSDictionary)?.getCOSArray(COSName.LIMITS)?.takeIf { l -> l.size() == 2 } }
             if (first == null && limits.isNotEmpty()) {
@@ -1403,13 +1672,23 @@ internal object Redactor {
         COSName.TYPE, COSName.PARENT, COSName.BLEED_BOX, COSName.TRIM_BOX, COSName.ART_BOX, COSName.getPDFName("UserUnit"),
     )
 
-    private val REMOVED_CATALOG_KEYS = listOf(
-        COSName.METADATA, COSName.OUTLINES, COSName.STRUCT_TREE_ROOT, COSName.MARK_INFO, COSName.AA,
-        COSName.PIECE_INFO, COSName.THREADS, COSName.getPDFName("SpiderInfo"), COSName.getPDFName("AF"),
-        COSName.getPDFName("Collection"), COSName.getPDFName("Perms"), COSName.getPDFName("Legal"),
-        // The signers' certificates and what vouches for them.
-        COSName.getPDFName("DSS"),
+    /**
+     * All the catalog keeps: the pages and how a viewer opens and shows them, the named
+     * destinations, the form, the layers and the page labels (both without their words, see
+     * NameCleanup), the language, the colours the PDF is meant for, and the base of its web links
+     * while a link that stays needs it (see [Leftovers.sweep]). Everything else goes, an entry an
+     * app added for itself too: the XMP metadata, the bookmarks, the tags, the articles, attached
+     * files and scripts, applications' private data, what signatures need, and the parts a PDF
+     * for printing is made of, one for each person it is sent to, with what is known of each.
+     */
+    private val KEPT_CATALOG_KEYS = setOf(
+        COSName.TYPE, COSName.VERSION, COSName.getPDFName("Extensions"), COSName.PAGES, COSName.PAGE_LABELS, COSName.NAMES, COSName.DESTS,
+        COSName.VIEWER_PREFERENCES, COSName.PAGE_LAYOUT, COSName.PAGE_MODE, COSName.OPEN_ACTION, COSName.ACRO_FORM, COSName.LANG,
+        COSName.OUTPUT_INTENTS, COSName.OCPROPERTIES, COSName.URI,
     )
+
+    /** What a page takes from the nodes of the page tree above it when it has none of its own. */
+    private val INHERITED_PAGE_KEYS = listOf(COSName.RESOURCES, COSName.MEDIA_BOX, COSName.CROP_BOX, COSName.ROTATE)
 
     /** A signature field's signature and what it locks. */
     private val SIGNATURE_KEYS = listOf(COSName.V, COSName.getPDFName("Lock"), COSName.SV)
@@ -1431,9 +1710,14 @@ internal object Redactor {
         COSName.T, COSName.TU, COSName.getPDFName("TM"), COSName.FT, COSName.V, COSName.DV, COSName.getPDFName("RV"), COSName.OPT, COSName.PARENT,
     )
 
+    /** What a form field with no place on any page keeps: its name, its kind and how it is set, and where it is in the form. */
+    private val BARE_FIELD_KEYS = setOf(
+        COSName.TYPE, COSName.SUBTYPE, COSName.T, COSName.FT, COSName.FF, COSName.PARENT, COSName.KIDS, COSName.DA, COSName.Q, COSName.MAX_LEN, COSName.RECT, COSName.F,
+    )
+
     private val REMOVED_PAGE_KEYS = listOf(
         COSName.METADATA, COSName.PIECE_INFO, COSName.AA, COSName.STRUCT_PARENTS, COSName.getPDFName("B"),
-        COSName.getPDFName("AF"),
+        COSName.getPDFName("AF"), COSName.getPDFName("DPart"),
     )
 }
 

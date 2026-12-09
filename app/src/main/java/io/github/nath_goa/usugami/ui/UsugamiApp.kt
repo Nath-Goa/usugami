@@ -14,6 +14,7 @@ import androidx.compose.animation.EnterExitState
 import androidx.compose.animation.core.updateTransition
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -170,7 +171,12 @@ fun UsugamiApp(
         vm.messages.collect { snackbar.showSnackbar(it) }
     }
     LaunchedEffect(pdfVm) {
-        pdfVm.messages.collect { snackbar.showSnackbar(it) }
+        // A long message (what a redacted PDF's fonts still tell, and what to do about it) stays
+        // until it is closed: nobody reads a paragraph in the four seconds a short one shows.
+        pdfVm.messages.collect {
+            val long = it.length > LONG_MESSAGE
+            snackbar.showSnackbar(it, withDismissAction = long, duration = if (long) SnackbarDuration.Indefinite else SnackbarDuration.Short)
+        }
     }
     // Android closed Usugami while it took in files shared to it, which are gone: said once. Taken in
     // by the reader, it was a file opened, and is said as one (each is asked, so that each is said once).
@@ -1725,6 +1731,9 @@ private fun toolStateKey(opening: Int) = "tool$opening"
 
 /** A scan's screens, in the order of its stages; the crop screen also shows alone, to crop a page again. */
 private val ScanScreens = listOf("images/photos", "images/crop", "images/looks")
+
+/** A message longer than this many characters stays on the screen until it is closed. */
+private const val LONG_MESSAGE = 200
 
 /** The screen of a scan at [stage]. */
 private fun scanScreen(stage: ScanStage): String = when (stage) {

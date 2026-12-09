@@ -23,6 +23,7 @@ import com.tom_roush.pdfbox.pdmodel.graphics.form.PDTransparencyGroup
 import com.tom_roush.pdfbox.pdmodel.interactive.annotation.PDAnnotation
 import com.tom_roush.pdfbox.util.Matrix
 import io.github.nath_goa.usugami.core.Areas
+import io.github.nath_goa.usugami.core.ContentTokens
 import java.io.ByteArrayOutputStream
 import java.io.IOException
 import java.io.InputStream
@@ -57,7 +58,8 @@ internal object XObjectCleanup {
             when (operator.name) {
                 "Do" -> drawnXObject(operands)?.let { drawn += it }
                 // A pattern is named last, after any colour it is painted in.
-                "scn", "SCN" -> follow(resource(COSName.PATTERN, operands.lastOrNull()))
+                // By sc or SC too, as viewers take a name there the same way.
+                "scn", "SCN", "sc", "SC" -> follow(resource(COSName.PATTERN, operands.lastOrNull()))
                 "gs" -> follow(resource(COSName.EXT_G_STATE, operands.firstOrNull()))
                 // What is drawn after an end PDFBox read past (see [passedOver]) isn't seen: the
                 // content counts as unreadable. Not an IOException, which PDFStreamEngine passes
@@ -269,24 +271,40 @@ internal object XObjectCleanup {
     }
 
     /**
-     * Adds to [into] the images, forms, patterns and soft masks [page] draws (see [DrawnXObjects]).
-     * If its content can't be read, everything its resources list counts, so nothing it might have
+     * Adds to [into] the images, forms, patterns and soft masks [page] draws (see [DrawnXObjects]),
+     * and those the glyphs of its Type 3 fonts and its annotations' looks draw (Chrome and Android
+     * write an emoji as a glyph that draws a picture, which the font keeps in its own list): the
+     * page is read a second time for those, as a page that stays is (see [readNames]). Call it
+     * while the fonts still have their glyphs, before FontCleanup. If the content can't be read
+     * with certainty, everything its resources and its looks list counts, so nothing it might have
      * drawn is missed.
      */
     fun drawnBy(page: PDPage, into: MutableSet<COSBase>) {
+        val listed = identitySet<COSBase>()
         val found = identitySet<COSBase>()
         try {
+            collect(page.resources?.cosObject, listed)
+            for (look in pageLooks(page)) collect(look, listed)
             DrawnXObjects(found).processPage(page)
+            val reader = readNames(page) ?: throw IOException("Content not read with certainty")
+            // Only what counts as a picture here: the reader notes the glyphs and the looks themselves too.
+            for (item in reader.drawn) if (item in listed) found += item
             into += found
         } catch (_: Exception) {
-            collect(page.resources?.cosObject, into)
+            into += listed
         }
     }
 
     /**
-     * Empties, in place, each of [drawn] that none of [users] (the pages that stay) nor the form's
-     * default resources might still draw. Only for objects that belong to [doc] alone: a document
-     * still open that shares them would lose them too.
+     * Empties, in place, each of [drawn] that none of [users] (the pages that stay) nor a font of
+     * the form's default resources might still draw. Only for objects that belong to [doc] alone: a
+     * document still open that shares them would lose them too.
+     *
+     * Of the form's default resources (/DR) a viewer takes the font a field is written in, nothing
+     * else: the pictures that list holds aren't drawn through it. LibreOffice gives a PDF with a
+     * form control one list for everything, every page's and the form's, so counting all it holds
+     * kept every picture of the PDF whole, those only redacted pages showed too. Only what the
+     * glyphs of a Type 3 font in that list draw counts (see [formFonts]).
      */
     fun emptyUnused(doc: PDDocument, drawn: Set<COSBase>, users: Iterable<PDPage>, check: () -> Unit) {
         if (drawn.isEmpty()) return
@@ -299,13 +317,39 @@ internal object XObjectCleanup {
             check()
             if (mayDraw(page, drawn, reaches) || pageLooks(page).any { look -> identitySet<COSBase>().also { collect(look, it) }.any { it in drawn } }) usedBy(page, used, reading)
         }
-        collect(doc.documentCatalog.cosObject.getCOSDictionary(COSName.ACRO_FORM)?.getDictionaryObject(COSName.DR), used)
+        formFonts(doc.documentCatalog.cosObject.getCOSDictionary(COSName.ACRO_FORM)?.getDictionaryObject(COSName.DR) as? COSDictionary, used)
         // What an image drawn there needs to look as it does: its soft mask, its mask, its
         // alternates. [drawn] can hold them too, when a page that went couldn't be read.
         for (xobject in used.toList()) {
             if (xobject is COSStream && xobject.getCOSName(COSName.SUBTYPE) == COSName.IMAGE) collect(xobject, used)
         }
-        for (xobject in drawn) if (xobject !in used && xobject is COSStream) empty(xobject)
+        for (xobject in drawn) {
+            if (xobject in used) continue
+            // A stream is a picture, a form, a pattern or a shading; a dictionary, a shading or a named list of marked content.
+            if (xobject is COSStream) empty(xobject) else if (xobject is COSDictionary && (xobject.containsKey(COSName.SHADING_TYPE) || isPropertyList(xobject))) xobject.clear()
+        }
+    }
+
+    /**
+     * Adds to [into] what the glyphs of each Type 3 font in [resources]' list of fonts draw (the
+     * form's default resources: a field may be written in such a font). Each glyph is read, with the
+     * font's own resources before [resources], so that of a list every page shares only what the
+     * glyphs name counts. A font whose glyphs can't be read counts with all it reaches.
+     */
+    private fun formFonts(resources: COSDictionary?, into: MutableSet<COSBase>) {
+        val fonts = resources?.getDictionaryObject(COSName.FONT) as? COSDictionary ?: return
+        for (name in fonts.keySet()) {
+            val font = fonts.getDictionaryObject(name) as? COSDictionary ?: continue
+            if (font.getCOSName(COSName.SUBTYPE) != COSName.TYPE3) continue
+            // A reader of its own for each font: one that failed half way mustn't be trusted for the next.
+            val reader = NamedResources()
+            try {
+                reader.font(font, listOf(resources), 1)
+                into += reader.drawn
+            } catch (_: Exception) {
+                collect(font, into)
+            }
+        }
     }
 
     /**
@@ -397,7 +441,9 @@ internal object XObjectCleanup {
     /**
      * Adds to [into] every image, form and (tiling) pattern stream reachable from [start], not
      * following links up to pages (/Parent, /P). In a list of resources those two are names like
-     * any other (a picture named /P): there they are followed.
+     * any other (a picture named /P): there they are followed. Every shading counts too (a mesh is
+     * a drawing by itself), and every named list of what marked content says of itself (an entry
+     * of /Properties: its text, or the metadata of a placed graphic), but a layer.
      */
     private fun collect(start: COSBase?, into: MutableSet<COSBase>) {
         val seen = identitySet<COSBase>()
@@ -418,10 +464,15 @@ internal object XObjectCleanup {
                         val subtype = item.getCOSName(COSName.SUBTYPE)
                         if (subtype == COSName.IMAGE || subtype == COSName.FORM || item.containsKey(COSName.PATTERN_TYPE)) into += item
                     }
+                    if (!again && item.containsKey(COSName.SHADING_TYPE)) into += item
                     for ((key, value) in item.entrySet()) {
                         val up = key == COSName.PARENT || key == COSName.P
                         if (if (up) !names else again) continue
-                        value.resolve()?.let { pending.add(it to (key in NAME_LISTS)) }
+                        val held = value.resolve() ?: continue
+                        if (key == COSName.PROPERTIES && !names && held is COSDictionary) {
+                            for (entry in held.values) (entry.resolve() as? COSDictionary)?.let { if (isPropertyList(it)) into += it }
+                        }
+                        pending.add(held to (key in NAME_LISTS))
                     }
                 }
                 is COSArray -> if (!again) item.forEach { value -> value.resolve()?.let { pending.add(it to false) } }
@@ -438,8 +489,31 @@ internal object XObjectCleanup {
         COSName.XOBJECT, COSName.PATTERN, COSName.EXT_G_STATE, COSName.FONT, COSName.SHADING, COSName.COLORSPACE, COSName.PROPERTIES, COSName.CHAR_PROCS,
     )
 
+    /** Whether [item], an entry of /Properties, is a list of what marked content says of itself: not a layer, nor what says which layers show. */
+    private fun isPropertyList(item: COSDictionary) = item !is COSStream && item.getCOSName(COSName.TYPE).let { it != COSName.OCG && it != OCMD }
+
+    private val OCMD = COSName.getPDFName("OCMD")
+
+    /**
+     * Adds to [into] the shadings and the named lists of marked content (see [collect]) in the
+     * resources [page] is drawn with, and in those of all they hold: what a page that goes may have
+     * drawn or said with them. Which of them it did isn't read; all count, the more to empty if no
+     * page that stays names it (see [emptyUnused]).
+     */
+    fun listedBy(page: PDPage, into: MutableSet<COSBase>) {
+        val found = identitySet<COSBase>()
+        collect(page.resources?.cosObject, found)
+        for (item in found) if (item is COSDictionary && (item !is COSStream || item.containsKey(COSName.SHADING_TYPE))) into += item
+    }
+
     /** Empties an image, form or pattern that only pages which have gone drew: a white pixel, or nothing to draw. */
     private fun empty(stream: COSStream) {
+        if (stream.containsKey(COSName.SHADING_TYPE)) {
+            // A shading that is a stream (a mesh, or one given by samples): nothing of it stays.
+            stream.clear()
+            stream.createOutputStream().close()
+            return
+        }
         val image = stream.getCOSName(COSName.SUBTYPE) == COSName.IMAGE
         val keep = when {
             image -> setOf(COSName.TYPE, COSName.SUBTYPE)
@@ -552,7 +626,8 @@ internal object XObjectCleanup {
                 val list = resources.getDictionaryObject(kind) as? COSDictionary ?: continue
                 if (list.getItem(name) == null) continue
                 kindsOf(resources).getOrPut(kind) { HashSet() } += name
-                return list.getDictionaryObject(name)?.also { if (it is COSStream) drawn += it }
+                // A shading and a named list of marked content count as drawn whatever they are: neither is read further.
+                return list.getDictionaryObject(name)?.also { if (it is COSStream || kind == COSName.SHADING || kind == COSName.PROPERTIES) drawn += it }
             }
             return null
         }
@@ -562,6 +637,8 @@ internal object XObjectCleanup {
             val parser = PDFStreamParser(bytes)
             val operands = ArrayList<COSBase>()
             var last: Any? = null
+            var count = 0L
+            var met = 0L
             while (true) {
                 val token = parser.parseNextToken() ?: break
                 last = token
@@ -569,15 +646,49 @@ internal object XObjectCleanup {
                     operands += token
                     continue
                 }
+                if (token is Operator) {
+                    count++
+                    met = met * 1000003 + token.name.hashCode()
+                }
                 // What is drawn after an end of an inline image PDFBox read past wasn't seen.
                 if (token is Operator && token.name == "BI" && passedOver(token.imageData)) throw IOException("Content cut short")
+                // PDFBox takes a comment or a stray delimiter right after an operator for part of its name: which one it was isn't known.
+                if (token is Operator && token.name.any { it in GLUED }) throw IOException("Content cut short")
                 // Every name before the operator counts, should there be more than the one it takes.
-                if (token is Operator && token.name in NAMING) for (name in operands) if (name is COSName) named(token.name, name, chain, depth)
-                operands.clear()
+                if (token is Operator && token.name in NAMING) {
+                    for (name in operands) if (name is COSName) named(token.name, name, chain, depth)
+                }
+                // pdf.js keeps what stood before an operator it doesn't know for the one after it
+                // (/S x sh paints with /S there): so are the names kept here.
+                if (token is Operator && token.name !in OPERATORS) operands.retainAll { it is COSName } else operands.clear()
             }
             // An inline image or a list without its end took the rest for its data: what is drawn after its start wasn't seen.
             if (cutShort(last, bytes)) throw IOException("Content cut short")
+            // PDFBox's parser and the app's own reader don't take damaged content the same way: an
+            // operator inside an array or a string without its end, a stray ID. What either sees
+            // named is looked up, which only keeps more; and unless both met the very same
+            // operators in the same order, the content wasn't read with certainty. (A count and a
+            // running sum of them: nothing is kept of a stream that may be long.)
+            var seen = 0L
+            val kept = ArrayList<ContentTokens.Name>()
+            try {
+                ContentTokens.each(bytes) { operation ->
+                    count--
+                    seen = seen * 1000003 + operation.op.hashCode()
+                    if (operation.op in NAMING) {
+                        for (name in kept + operation.args) if (name is ContentTokens.Name) for (spelt in spellings(name.bytes)) named(operation.op, spelt, chain, depth)
+                    }
+                    if (operation.op !in OPERATORS) operation.args.filterIsInstanceTo(kept) else kept.clear()
+                }
+            } catch (_: OutOfMemoryError) {
+                throw IOException("Too much content")
+            }
+            if (count != 0L || seen != met) throw IOException("Content cut short")
         }
+
+        /** The names PDFBox may have made of [bytes] where a list of resources was read: as UTF-8, and byte by byte. */
+        private fun spellings(bytes: ByteArray): Set<COSName> =
+            setOf(String(bytes, Charsets.UTF_8), String(bytes, Charsets.ISO_8859_1), String(bytes, WINDOWS_1252)).mapTo(HashSet()) { COSName.getPDFName(it) }
 
         private fun named(operator: String, name: COSName, chain: List<COSDictionary>, depth: Int) {
             when (operator) {
@@ -585,10 +696,15 @@ internal object XObjectCleanup {
                 "gs" -> state(use(chain, COSName.EXT_G_STATE, name) as? COSDictionary, chain, depth)
                 // Noted too, though a part keeps every font.
                 "Tf" -> font(use(chain, COSName.FONT, name) as? COSDictionary, chain, depth)
-                // A tiling pattern's cell is content; a shading pattern may set a graphics state.
-                else -> when (val pattern = use(chain, COSName.PATTERN, name)) {
-                    is COSStream -> show(pattern, chain, depth + 1)
-                    is COSDictionary -> state(pattern.getDictionaryObject(COSName.EXT_G_STATE) as? COSDictionary, chain, depth)
+                "sh" -> use(chain, COSName.SHADING, name)
+                // The tag of marked content is a name too, and no resource: looked up all the same, it only keeps more.
+                "BDC", "DP" -> use(chain, COSName.PROPERTIES, name)
+                // A tiling pattern's cell is content; a shading pattern paints with its shading and
+                // may set a graphics state, also one that was written as a stream.
+                else -> (use(chain, COSName.PATTERN, name) as? COSDictionary)?.let { pattern ->
+                    pattern.getDictionaryObject(COSName.SHADING)?.let { drawn += it }
+                    state(pattern.getDictionaryObject(COSName.EXT_G_STATE) as? COSDictionary, chain, depth)
+                    if (pattern is COSStream && pattern.getInt(COSName.PATTERN_TYPE) != 2) show(pattern, chain, depth + 1)
                 }
             }
         }
@@ -639,7 +755,17 @@ internal object XObjectCleanup {
         }
 
         private companion object {
-            val NAMING = setOf("Do", "scn", "SCN", "gs", "Tf")
+            val NAMING = setOf("Do", "scn", "SCN", "sc", "SC", "gs", "Tf", "sh", "BDC", "DP")
+            const val GLUED = "()<>[]{}/%"
+
+            /** Every operator of the PDF format. After another one, a viewer may keep what stood before it. */
+            val OPERATORS = setOf(
+                "b", "B", "b*", "B*", "BDC", "BI", "BMC", "BT", "BX", "c", "cm", "CS", "cs", "d", "d0", "d1", "Do", "DP", "EI", "EMC",
+                "ET", "EX", "f", "F", "f*", "G", "g", "gs", "h", "i", "ID", "j", "J", "K", "k", "l", "m", "M", "MP", "n", "q", "Q", "re",
+                "RG", "rg", "ri", "s", "S", "SC", "sc", "SCN", "scn", "sh", "T*", "Tc", "Td", "TD", "Tf", "Tj", "TJ", "TL", "Tm", "Tr",
+                "Ts", "Tw", "Tz", "v", "w", "W", "W*", "y", "'", "\"",
+            )
+            val WINDOWS_1252: java.nio.charset.Charset = java.nio.charset.Charset.forName("windows-1252")
             val WHITE = setOf(0, 9, 10, 12, 13, 32)
         }
     }
@@ -718,6 +844,39 @@ internal object XObjectCleanup {
             copy.setItem(kind, kept)
         }
         return copy
+    }
+
+    /**
+     * What is left for the glyphs of [font], a Type 3 font some of whose glyphs have just gone, of
+     * the resources it holds as its own: a copy that lists, of its pictures, patterns, graphics
+     * states, shadings and named lists of marked content, only those the glyphs it still has name
+     * (all of them read, with the forms and pattern cells they draw). The picture of a glyph that
+     * went, and the name it had there, would stay in the file otherwise. Null when the font has no
+     * resources of its own, when nothing has to go, or when its glyphs can't be read with certainty.
+     * The list itself isn't changed: something else may hold it too.
+     */
+    fun glyphResources(font: COSDictionary): COSDictionary? {
+        val own = (font.getDictionaryObject(COSName.RESOURCES) as? COSDictionary)?.takeIf { it !is COSStream } ?: return null
+        return try {
+            val reader = NamedResources()
+            reader.font(font, listOf(own), 1)
+            val named = reader.named[own]
+            var copy = namedOnly(own, named)
+            for (kind in listOf(COSName.SHADING, COSName.PROPERTIES)) {
+                val list = own.getDictionaryObject(kind) as? COSDictionary ?: continue
+                val kept = keeping(list, named?.get(kind).orEmpty())
+                if (kept === list) continue
+                if (copy === own) copy = COSDictionary(own)
+                copy.setItem(kind, kept)
+            }
+            copy.takeIf { it !== own }
+        } catch (_: Exception) {
+            null
+        } catch (_: StackOverflowError) {
+            null
+        } catch (_: OutOfMemoryError) {
+            null
+        }
     }
 
     /** A copy of [entries] (resources of one kind, by name) keeping those [wanted] names; [entries] itself when nothing has to go. */

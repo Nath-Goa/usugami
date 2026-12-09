@@ -1,5 +1,6 @@
 package io.github.nath_goa.usugami.ui
 
+import android.view.inputmethod.EditorInfo
 import androidx.annotation.StringRes
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.expandVertically
@@ -50,6 +51,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.Offset
@@ -60,9 +62,11 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.InterceptPlatformTextInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.ui.platform.PlatformTextInputMethodRequest
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
@@ -254,6 +258,7 @@ private fun FindText(query: String, onQuery: (String) -> Unit, finding: Boolean,
             onFind()
         }
     }
+    WithoutKeyboardLearning {
     WellField(
         value = query,
         onValueChange = onQuery,
@@ -269,9 +274,32 @@ private fun FindText(query: String, onQuery: (String) -> Unit, finding: Boolean,
             }
         },
         singleLine = true,
-        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+        // What is typed here is what is to be hidden: no corrections, which would send it to the keyboard's dictionary.
+        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search, autoCorrectEnabled = false),
         keyboardActions = KeyboardActions(onSearch = { find() }),
         modifier = Modifier.fillMaxWidth(),
+    )
+    }
+}
+
+/**
+ * Text fields in [content] ask the keyboard not to learn from what is typed into them (its
+ * "incognito" mode): the words typed into Find text are the ones to be hidden, and a keyboard
+ * would otherwise add a name or a number to its suggestions, and some sync those between devices.
+ * A keyboard is free to ignore the request; Gboard and the other common ones honour it.
+ */
+@OptIn(ExperimentalComposeUiApi::class)
+@Composable
+private fun WithoutKeyboardLearning(content: @Composable () -> Unit) {
+    InterceptPlatformTextInput(
+        interceptor = { request, next ->
+            next.startInputMethod(
+                PlatformTextInputMethodRequest { attributes ->
+                    request.createInputConnection(attributes).also { attributes.imeOptions = attributes.imeOptions or EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING }
+                },
+            )
+        },
+        content = content,
     )
 }
 
@@ -423,7 +451,12 @@ private fun DrawScope.drawBox(box: RedactBox, chosen: Boolean, frame: Color) {
     val topLeft = Offset(box.left * size.width, box.top * size.height)
     val boxSize = Size(box.width * size.width, box.height * size.height)
     drawRect(Color.Black.copy(alpha = 0.55f), topLeft, boxSize)
-    drawRect(Color.Black, topLeft, boxSize, style = Stroke(1.dp.toPx()))
+    // The outline is drawn inside the box: a line on its edge would cover, on the screen only, a
+    // strip beside the box that the saved PDF shows.
+    val line = 1.dp.toPx()
+    if (boxSize.width > line && boxSize.height > line) {
+        drawRect(Color.Black, Offset(topLeft.x + line / 2, topLeft.y + line / 2), Size(boxSize.width - line, boxSize.height - line), style = Stroke(line))
+    }
     if (!chosen) return
     val gap = 3.dp.toPx()
     drawRect(

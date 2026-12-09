@@ -140,8 +140,8 @@ class FontForgettingTest {
         return out
     }
 
-    /** A font of [glyphs] and the tables a font has besides, [cmap] among them. */
-    private fun font(glyphs: List<ByteArray>, cmap: ByteArray, longLoca: Boolean = false): ByteArray {
+    /** A font of [glyphs] and the tables a font has besides, [cmap] among them; [more] tables are added, or take the place of those. */
+    private fun font(glyphs: List<ByteArray>, cmap: ByteArray, longLoca: Boolean = false, more: Map<String, ByteArray> = emptyMap()): ByteArray {
         val glyf = ByteArrayOutputStream()
         val offsets = ArrayList<Int>()
         for (g in glyphs) {
@@ -154,7 +154,8 @@ class FontForgettingTest {
         val head = ByteArray(54).also { it[51] = if (longLoca) 1 else 0 }
         val maxp = ByteArray(6).also { it[1] = 0x50; it[4] = (glyphs.size shr 8).toByte(); it[5] = glyphs.size.toByte() }
         val post = ByteArray(60).also { it[1] = 2; for (i in 32 until 60) it[i] = 'n'.code.toByte() }
-        return sfnt(mapOf("head" to head, "maxp" to maxp, "loca" to loca, "glyf" to glyf.toByteArray(), "post" to post, "cmap" to cmap, "hmtx" to ByteArray(24) { 3 }))
+        val tables = mapOf("head" to head, "maxp" to maxp, "loca" to loca, "glyf" to glyf.toByteArray(), "post" to post, "cmap" to cmap, "hmtx" to ByteArray(24) { 3 })
+        return sfnt(tables + more)
     }
 
     /** The font's tables by tag, checking each one's checksum and the whole file's on the way unless [made] elsewhere. */
@@ -206,16 +207,85 @@ class FontForgettingTest {
             assertEquals("Still six glyphs", parts.size, kept.size)
             for (gid in listOf(0, 2, 3)) assertArrayEquals("Glyph $gid stays", parts[gid], kept[gid].copyOf(parts[gid].size))
             for (gid in listOf(1, 4, 5)) assertEquals("Glyph $gid is blank", 0, kept[gid].size)
-            // Without names to drop, the other tables are as they were.
+            // Without characters to drop, the other tables are as they were, but for the glyph names.
             val before = tables(original)
             val after = tables(blanked)
             assertEquals(before.keys, after.keys)
-            for (tag in before.keys - setOf("glyf", "loca", "head")) assertArrayEquals(tag, before.getValue(tag), after.getValue(tag))
+            for (tag in before.keys - setOf("glyf", "loca", "head", "post")) assertArrayEquals(tag, before.getValue(tag), after.getValue(tag))
             assertArrayEquals("head, but for its checksum", before.getValue("head").copyOf(8), after.getValue("head").copyOf(8))
+            assertEquals("The glyph names go, whatever kind of font it is", 32, after.getValue("post").size)
+            assertEquals(0x00030000L, u32(after.getValue("post"), 0))
+            assertArrayEquals("The rest of the post table stays", before.getValue("post").copyOfRange(4, 32), after.getValue("post").copyOfRange(4, 32))
         }
         val original = font(parts, fourTables)
         assertSame("Nothing to blank: the program itself", original, FontForgetting.blankGlyphs(original, setOf(1, 2, 3, 4, 5), { true }))
         assertSame(original, FontForgetting.blankGlyphs(original, emptySet(), { false }))
+        // A post table that names no glyph already stays as it is.
+        val nameless = font(parts, fourTables, more = mapOf("post" to ByteArray(32).also { it[1] = 3; it[9] = 7 }))
+        assertArrayEquals(tables(nameless).getValue("post"), tables(FontForgetting.blankGlyphs(nameless, setOf(3), { true })!!).getValue("post"))
+    }
+
+    /** A hhea or vhea table saying the first [full] glyphs have a width of their own. */
+    private fun metricsHeader(full: Int) = ByteArray(36).also { it[1] = 1; it[34] = (full shr 8).toByte(); it[35] = full.toByte() }
+
+    /** A hmtx or vmtx table for six glyphs, the first [full] with a width (100 + glyph) and a bearing (10 + glyph), the rest with a bearing. */
+    private fun metrics(full: Int) = Writer().apply { for (gid in 0 until 6) if (gid < full) w16(100 + gid, 10 + gid) else w16(10 + gid) }.bytes()
+
+    /** What a table made by [metrics] says of each of the six glyphs: its own width (null past the full entries) and its bearing. */
+    private fun metricsOf(table: ByteArray, full: Int) = (0 until 6).map { gid ->
+        if (gid < full) u16(table, 4 * gid) to u16(table, 4 * gid + 2) else null to u16(table, 4 * full + 2 * (gid - full))
+    }
+
+    @Test fun blankedGlyphsLoseTheirWidthsToo() {
+        // Glyph 3 is needed and made of glyph 2: glyphs 1, 4 and 5 are blanked.
+        fun cut(more: Map<String, ByteArray>) = tables(FontForgetting.blankGlyphs(font(parts, fourTables, more = more), setOf(3), { true })!!)
+        fun kept(gid: Int) = 100 + gid to 10 + gid
+        // Every glyph with a width of its own.
+        assertEquals(
+            listOf(kept(0), 0 to 0, kept(2), kept(3), 0 to 0, 0 to 0),
+            metricsOf(cut(mapOf("hhea" to metricsHeader(6), "hmtx" to metrics(6))).getValue("hmtx"), 6),
+        )
+        // Glyphs 4 and 5 take glyph 3's width, which stays with it: they lose their bearings.
+        assertEquals(
+            listOf(kept(0), 0 to 0, kept(2), kept(3), null to 0, null to 0),
+            metricsOf(cut(mapOf("hhea" to metricsHeader(4), "hmtx" to metrics(4))).getValue("hmtx"), 4),
+        )
+        // Glyph 1's width is also that of glyphs 2 and 3, which stay: only its bearing goes.
+        assertEquals(
+            listOf(kept(0), 101 to 0, null to 12, null to 13, null to 0, null to 0),
+            metricsOf(cut(mapOf("hhea" to metricsHeader(2), "hmtx" to metrics(2))).getValue("hmtx"), 2),
+        )
+        // Glyph 4's width is also glyph 5's, and both are blanked: it goes.
+        assertEquals(
+            listOf(kept(0), 0 to 0, kept(2), kept(3), 0 to 0, null to 0),
+            metricsOf(cut(mapOf("hhea" to metricsHeader(5), "hmtx" to metrics(5))).getValue("hmtx"), 5),
+        )
+        // The same for the heights of a font set top to bottom, counted by its own header.
+        val both = cut(mapOf("hhea" to metricsHeader(6), "hmtx" to metrics(6), "vhea" to metricsHeader(2), "vmtx" to metrics(2)))
+        assertEquals(listOf(kept(0), 0 to 0, kept(2), kept(3), 0 to 0, 0 to 0), metricsOf(both.getValue("hmtx"), 6))
+        assertEquals(listOf(kept(0), 101 to 0, null to 12, null to 13, null to 0, null to 0), metricsOf(both.getValue("vmtx"), 2))
+
+        // The widths at set sizes: two records of eight bytes, a size and the widest width, then a width for each glyph.
+        val hdmx = Writer().apply {
+            w16(0, 2)
+            w32(8)
+            for (size in listOf(9, 12)) for (b in listOf(size, 77, 20, 21, 22, 23, 24, 25)) out.write(b)
+        }.bytes()
+        val ltsh = Writer().apply { w16(0, 6); for (gid in 0 until 6) out.write(50 + gid) }.bytes()
+        val sizes = cut(mapOf("hdmx" to hdmx, "LTSH" to ltsh))
+        assertEquals(listOf(0, 0, 0, 2, 0, 0, 0, 8, 9, 77, 20, 0, 22, 23, 0, 0, 12, 77, 20, 0, 22, 23, 0, 0), sizes.getValue("hdmx").map { it.toInt() })
+        assertEquals(listOf(0, 0, 0, 6, 50, 0, 52, 53, 0, 0), sizes.getValue("LTSH").map { it.toInt() })
+
+        // A table that isn't as long as its header says, or that counts other glyphs, stays: the glyphs are blanked all the same.
+        val odd = mapOf(
+            "hhea" to metricsHeader(6), "hmtx" to metrics(5), "vhea" to metricsHeader(7), "vmtx" to metrics(6),
+            "hdmx" to hdmx.copyOf().also { it[7] = 7 }, "LTSH" to ltsh.copyOf().also { it[3] = 5 },
+        )
+        val left = FontForgetting.blankGlyphs(font(parts, fourTables, more = odd), setOf(3), { true })!!
+        for ((tag, table) in odd) assertArrayEquals(tag, table, tables(left).getValue(tag))
+        assertEquals(listOf(false, true, false, false, true, true), outlines(left).map { it.isEmpty() })
+        // Without the table that counts the widths, they stay.
+        assertArrayEquals(metrics(6), cut(mapOf("hmtx" to metrics(6))).getValue("hmtx"))
     }
 
     @Test fun aCompositeFontsProgramLosesTheBlankedGlyphsCharactersAndNames() {
@@ -298,7 +368,8 @@ class FontForgettingTest {
         assertNotNull(blanked)
         val after = tables(blanked!!)
         assertEquals(before.keys, after.keys)
-        for (tag in before.keys - setOf("glyf", "loca", "head", "cmap", "post")) assertArrayEquals(tag, before.getValue(tag), after.getValue(tag))
+        val perGlyph = setOf("hmtx", "vmtx", "hdmx", "LTSH")
+        for (tag in before.keys - setOf("glyf", "loca", "head", "cmap", "post") - perGlyph) assertArrayEquals(tag, before.getValue(tag), after.getValue(tag))
         val was = outlines(original, made = true)
         val now = outlines(blanked)
         assertEquals(was.size, now.size)
@@ -320,5 +391,20 @@ class FontForgettingTest {
             assertEquals(subtables.map { sub -> sub!!.associate { it[0] to it[1] }.filterValues { it !in gone } }, pairs(after.getValue("cmap")))
         }
         assertEquals(0x00030000L, u32(after.getValue("post"), 0))
+        // The widths: those of the glyphs blanked are 0, every other is as it was.
+        val full = u16(before.getValue("hhea"), 34)
+        val widths = before.getValue("hmtx").copyOf()
+        val shared = (full until was.size).any { it !in gone }
+        for (gid in gone) {
+            if (gid >= full) {
+                widths[4 * full + 2 * (gid - full)] = 0
+                widths[4 * full + 2 * (gid - full) + 1] = 0
+            } else {
+                for (k in (if (gid == full - 1 && shared) 2 else 0) until 4) widths[4 * gid + k] = 0
+            }
+        }
+        assertFalse("Some width goes", widths.contentEquals(before.getValue("hmtx")))
+        assertArrayEquals(widths, after.getValue("hmtx"))
+        for (tag in perGlyph - "hmtx") assertEquals(tag, before[tag]?.size, after[tag]?.size)
     }
 }

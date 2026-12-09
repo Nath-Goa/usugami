@@ -34,21 +34,26 @@ All notable changes to Usugami are listed here. The format is based on
   opened the file as text. Now each font forgets the letters only the removed pages showed (each
   part of a split: every letter its own pages don't show): they leave its list and its widths (but
   for a font without a space of its own, such as TeX's bitmap fonts, whose widths set how wide a
-  copied-out space is), and, in the TrueType fonts where a letter leads to its glyph beyond doubt
-  (as LibreOffice, ReportLab and most PDF libraries embed them) and in Type 3 fonts, their glyphs
-  are emptied; the space stays (in a font whose list gives no space, code 32 keeps the width and
+  copied-out space is), and, in the fonts where a letter leads to its glyph beyond doubt, their glyphs
+  are emptied: TrueType fonts (as LibreOffice, ReportLab, Word and most PDF libraries embed them),
+  CFF fonts (as Adobe's apps, Chrome and LaTeX with OpenType fonts embed them, with the glyph's
+  name or number and the shared pieces of outlines only those glyphs used), Type 1 fonts (as
+  LaTeX and older apps embed them; there the glyph is taken out, name and outline) and Type 3
+  fonts; the space stays (in a font whose list gives no space, code 32 keeps the width and
   glyph PDFBox sizes the space by, but its letter leaves the list where only the removed pages
   showed it). A font only the removed pages showed text with is emptied. Every
   page that stays looks and copies out exactly as before; a font that isn't fully understood is left
-  as it was, and so is every font when a page that stays can't be read with certainty. The fonts a
-  form lists for its fields, and those the look of a field or of a free-text comment is drawn with,
-  are kept whole (a viewer draws the field again with them as a value is typed in); so are a font's
+  as it was, and so are the fonts a page that stays can reach when that page can't be read with
+  certainty. The font a form field or a free-text comment is written in (the one its /DA names, in
+  the form's list, a field's or its look's) is kept whole (a viewer draws the field again with it
+  as a value is typed in); so are a font's
   widths where those left would all be one (a viewer would then draw a font that isn't embedded with
   all letters as wide), the width Firefox's viewer (pdf.js) takes for a Type 1 font's space (it draws
   a letter the font has no name for as wide, so the words of a page that stays would move), and the
   names of a font's letters where without them PDFBox would take it for another kind of font. A
   list of letters none of which would be left keeps one code of the removed letters, giving no
-  letter (a viewer takes an empty list for none, and finds the letters another way). Split PDF
+  letter (a viewer takes an empty list for none, and finds the letters another way). What a font
+  that numbers its letters in the order of first use still tells is under Redact PDF below. Split PDF
   takes longer for it: about a third longer for 300 pages split into single
   pages, and up to ten times as long where a PDF embeds a large font whole (such as a Chinese font
   of 20 MB), whose parts then keep only their own letters of it (156 KB a part instead of 11.7 MB).
@@ -65,7 +70,104 @@ All notable changes to Usugami are listed here. The format is based on
   - **A page the PDF lists twice** (two pages on the screen, one page in the file) is blacked out
     wherever boxes were drawn on either of the two. Only the boxes of the last one were painted, so
     what was boxed on the other showed again, on both.
+  - **A PDF from LibreOffice with a form control or a signature** no longer keeps the pictures of
+    its redacted pages. LibreOffice gives such a PDF one list of everything its pages draw, and
+    names the same list as the form's. Counted as the form's, every picture in it stayed whole in
+    the file, a photo or a scanned ID on a redacted page too, and every font kept all its letters.
+    Of a form's list only the fonts its fields are written in count now.
+  - **Layer names, the names of places links jump to, and the words in front of page numbers** no
+    longer stay in the file. Layers are renamed Layer 1, Layer 2 and so on and switch on and off
+    as before; a page numbered "Smith-3" is numbered 3; a place a link jumps to by name is renamed
+    d0000001, d0000002 and so on, and the links on pages that stay follow. Each could repeat a
+    name or a heading of a redacted page, and pandoc, Chrome and InDesign name such places
+    after the heading itself (LaTeX names a citation's after its key). A link from another document that jumped to a place by its old name
+    opens the PDF at its first page instead, and a script on a page that stays that jumps to a
+    place by its old name does nothing.
+  - **The file's ID** is a new, random one, so the redacted PDF can't be matched to the original
+    by it. Of the PDF's trailer and catalog only what is needed to show the pages is kept: an
+    entry another app added for itself goes, and so do the parts a PDF for printing is made of,
+    one for each person it is sent to, with what is known of each.
+  - **A font that numbers its letters in the order the document first used them** (LibreOffice,
+    and apps that draw with cairo): Redact PDF now says so once the PDF is made. A letter a page
+    without boxes shows too keeps its number there, and from those numbers the order in which a
+    redacted page first used those letters can be worked out (the start of a name, with its
+    repeated letters left out). Usugami can't change the numbers without rewriting the pages
+    without boxes, which it leaves as they are; the message says how to rule it out: a box on
+    every page makes every page a picture.
+  - **An emoji or a bitmap letter only redacted pages showed** goes from a PDF made by Chrome or
+    printed from an Android app. Those write such a glyph as a small picture the font keeps in a
+    list of its own, under the glyph's number in the font it came from. The picture and both of
+    its names stayed in the file whenever a page that stays used another glyph of that font; now
+    they go, and the glyph's code is named like the codes no page uses. What the glyphs of a
+    redacted page's fonts and the looks of its comments draw counts as drawn by that page, and a
+    redacted page whose content can't be read with certainty counts as drawing all it lists. The
+    same holds for pages removed in **Reorganize PDF** and **Merge PDF**.
+  - **Tags, article threads and pages another app cut out of the PDF or hid as a template** are emptied where they are.
+    A link on a page that stays could still lead to one of them (LaTeX writes such links to tags),
+    and then all of it was saved again: the tags with their copy of the text, or a whole page
+    nobody could draw a box on.
+  - **A form field with no place on any page** (a value worked out from other fields, a copy for
+    a barcode) keeps its name and kind and loses what it holds. Nobody sees such a field, so no
+    box could cover it.
+  - **Gradients and notes on marked content** that only redacted pages used are emptied in a list
+    shared with pages that stay: a gradient mesh can be a drawing by itself, and such a note can
+    hold replacement text or the metadata of a placed graphic. A list of resources on the page
+    tree that no page takes anything from goes too.
+  - **A page that stays and can't be read** keeps whole only the fonts it can reach, not every
+    font of the PDF. Content marked as "may hold operators a viewer doesn't know" (BX and EX,
+    which Acrobat 4 and 5 wrote around gradients) counts as read.
+  - **A font from Word and most office apps** (a TrueType font that names its letters) loses the
+    shapes of the letters only redacted pages used, and its own list of characters forgets them.
+    Such a font forgot those letters' widths and what they copy out as, but kept every shape and
+    the list, from which the letters could be told. It is cut only where every viewer finds each
+    letter that stays the same way; otherwise it stays whole, as before.
+  - **A font that forgets letters** also loses the lists of every glyph it has (/CharSet and
+    /CIDSet), and in a TrueType program the widths and names of the glyphs blanked, by which they
+    could be told apart.
+  - **A signature field the form doesn't list** (a PDF may hold one only as a box on a page) loses
+    what it says of its signer too.
+  - **A link that jumps to a redacted page by the name of a place there** jumps to the page
+    instead. The name went from the PDF's list of places, but the link on a page that stays still
+    spelt it. A link to a spot on a redacted page leads to the page as well, and a list of places
+    with a stray entry at its end, or one that gives the page as a number, is cleaned like any
+    other.
+  - **A form with no list of its fields** (as in a PDF whose pages were copied from another) has
+    its fields with no place on any page cleaned too: they were reached only through a field a
+    page that stays shows.
+  - **A film or sound in a comment of a redacted page** no longer stays in the file through a
+    Play button on another page, nor does a file kept inside a link that opens it.
+  - **Saving over a longer file** with a file app that doesn't cut the old file short first: Usugami
+    cuts it short itself where the file app lets it, so the end of the old file no longer stays
+    after the new PDF.
+  - **On the screen a box's outline is drawn inside the box.** The line was half outside, where it
+    covered a thin strip that the saved PDF showed.
+  - **The words typed into Find text** aren't offered to the keyboard for learning: a keyboard
+    that honours the request (Gboard and most others) won't suggest them later or sync them.
+  - **A file name that holds what Find text looked for** (Smith_Jane_report.pdf, searched for
+    "Smith") isn't passed on to the redacted PDF: it is named Redacted_PDF, and a message says
+    so. A name you type yourself is used as it is.
+  - **One font that can't be cleaned** (too big for the phone's memory, or damaged) no longer
+    stops the fonts after it from being cleaned.
+  - **A picture or gradient a page that stays paints after content only some viewers read on
+    from** (a stray inline-image keyword, an operator no viewer knows between a name and its
+    operator) is kept: such a page counts as drawing all it lists. The same holds in
+    **Reorganize PDF**.
 - **Find text in Redact PDF and in the reader:**
+  - **A page that has the word in its text** is also boxed for what else on it holds the word: a
+    comment's author, a link's address or a hidden field. It gets one more box, the smallest, at
+    that comment, link or field. Before, such a page got only the boxes over its text, and taking
+    those off (the name was found inside another word) left the comment by that name in the PDF
+    with nothing to show for it.
+  - **A form field whose value has the word but doesn't show it as text** (a barcode made from
+    other fields, a password shown as dots, a look never drawn again after the value changed) is
+    found and boxed whole, also where the value is kept as rich text or as a stream. The script
+    of a link or a button, the words a button shows only when pressed, and the name of the place
+    in another PDF a link jumps to are found too, and get the smallest box.
+  - **An e-mail address, a web address or a number that runs on over the end of a line** without
+    a hyphen is found, as a narrow table cell breaks one at any character. A word made of letters
+    only still ends at the end of its line.
+  - **Arabic and Hebrew** are found with or without their vowel marks and points, and Arabic
+    without the stroke that stretches a word to fill its line; alef finds alef with a hamza.
   - **The box of a match** covers the whole height of the letters in a font with a matrix of its
     own, as LibreOffice embeds OpenType fonts such as Inter. The box was about half as tall as the
     letters, so the tops of capitals and accents showed above the black. Text selected in the
@@ -79,6 +181,9 @@ All notable changes to Usugami are listed here. The format is based on
     line a few letters at a time, each as a line of its own.
   - **A match on a slanted line** is boxed a few letters at a time. One upright box over the whole
     slant blacked out the page's other text all round it.
+  - **Text a viewer draws where Find text doesn't read** (shown outside a text object, as only a
+    damaged or hand-made PDF does, or painted as a tiling pattern or through a soft mask) puts
+    its page among those the notice under Find text names, so you look through it yourself.
 - **Reorganize PDF and Merge PDF** (pages you remove are really gone):
   - **A static XFA form** goes with the pages left out. It holds every field's value a second
     time, and it stayed in the file, also (and above all) when every form field went with its

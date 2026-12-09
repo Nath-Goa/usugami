@@ -96,15 +96,40 @@ the main edition, with Translate PDF and the internet permission. A listing in t
 repository is planned; the builds are
 [reproducible](https://f-droid.org/docs/Reproducible_Builds/) for that.
 
-## What's new in 4.0.3
+## What's new in 4.1.0
 
-**Usugami is on Google Play:** [get it there](https://play.google.com/store/apps/details?id=io.github.nath_goa.usugami).
+**Redact PDF leaves less behind.** A page with a box was already saved as a picture, so its text
+was gone from the page. What the rest of the file still said of it goes too now:
+
+- The fonts a redacted page shares with pages that stay forget the letters only that page used:
+  their shapes, widths and names, in TrueType, CFF, Type 1 and Type 3 fonts. Before, a font could
+  still list them, in LibreOffice PDFs in the order the text first used them.
+- Pictures, emoji, gradients, films and sounds only redacted pages used are emptied, also in a
+  list every page shares, as LibreOffice writes PDFs with a form or a signature.
+- Form fields and comments of a redacted page leave nothing where a button or a link on another
+  page still named them; fields no page shows lose what they hold.
+- Layer names, the words in front of page numbers and the names of places links jump to are
+  replaced by plain ones, tags and article threads are emptied, and the file gets a new ID.
+- Find text also looks at what a page holds without showing it (a comment's author, a link's
+  address or script, a hidden field or barcode value), follows an e-mail address or a number over
+  the end of a line, and finds Arabic and Hebrew with or without their marks.
+- The redacted PDF isn't named after a file name that holds what you searched for, and the words
+  you type into Find text aren't offered to the keyboard for learning.
+
+One thing Usugami tells you about and can't remove without changing pages you didn't box: in a
+PDF from LibreOffice a font numbers its letters in the order the document first used them. See
+**How does Redact PDF work?** under [Questions and troubleshooting](#questions-and-troubleshooting)
+for that and the other limits.
+
+Pages left out in **Reorganize PDF**, **Merge PDF** and **Split PDF** lose their fonts' letters
+and their pictures the same way. Usugami also asks, at most once each time it is started and only
+after you saved or shared a result, whether you would rate it; **Don't ask again** ends that.
+
+4.0.3, eight days before, put **Usugami on Google Play:** [get it there](https://play.google.com/store/apps/details?id=io.github.nath_goa.usugami).
 The Usugami on Google Play is Usugami OCR. Google Play signs it with its own key, so it can't be
 installed over an APK from here, or the other way round (see **Google Play** under
-[Download](#download)).
-
-Two small things change in the app. In Settings, **Donate** no longer has "Buy Me a Coffee" written
-under it, since its page leads to GitHub Sponsors as well. And the privacy policy says which
+[Download](#download)). In Settings, **Donate** no longer has "Buy Me a Coffee" written
+under it, since its page leads to GitHub Sponsors as well, and the privacy policy says which
 figures and reports Google Play shows the developer when you install Usugami there.
 
 4.0.2, two days before, fixed **Scan document**: after **Start over** on a scan's PDF, the images
@@ -655,8 +680,14 @@ old "PDFer".
   with the boxes painted in, so what was under them is no longer in the file at all. Pages without
   boxes look and copy out exactly as before, unless they keep part of what a box hides out of sight.
 - Also removes what could give the hidden text away elsewhere in the file: the title, author and
-  other document details, bookmarks, accessibility tags, attached files, scripts, and the comments
-  and form fields of the redacted pages.
+  other document details, bookmarks, accessibility tags, attached files, scripts the PDF runs by
+  itself, the comments and form fields of the redacted pages, the names of layers and of the
+  places links jump to, and the words in front of page numbers (a page numbered "Smith-3" is
+  numbered 3). The saved PDF also gets a new file ID, so it can't be matched to the original by
+  it, and it isn't named after the original when that name holds what you searched for.
+- Find text follows an e-mail address, a web address or a number that runs on over the end of a
+  line, and reads Arabic and Hebrew with or without their vowel marks. It also looks where a page
+  doesn't show: in comments, link addresses and scripts, and form field values.
 - Redacted pages are pictures at 200 dpi, sharp enough for small print, so their text can't be
   selected or searched any more. See *How does Redact PDF work?* under
   [Questions and troubleshooting](#questions-and-troubleshooting).
@@ -1208,21 +1239,56 @@ can copy it out. So Usugami saves each page that has a box as a picture of the p
 painted solid black into the picture. What was under a box is gone from the file, and so is the
 text of the rest of that page (it is still there to read, as a picture).
 
-- **Pages without boxes** look and copy out as before, with their text, links and form fields. Only
-  a page that keeps, out of sight, part of what a box hides becomes a picture too, of what it shows:
-  say, two pages cut from one scanned spread, each still holding the whole scan.
+- **Pages without boxes** look and copy out as before, with their text, links, form fields and
+  the scripts of their buttons. Only a page that keeps, out of sight, part of what a box hides
+  becomes a picture too, of what it shows: say, two pages cut from one scanned spread, each still
+  holding the whole scan. A link there still jumps to the page it did (to the page as a whole,
+  not to a spot on it, where that page was redacted); only the name of the place it jumps to is
+  replaced by a plain one (d0000001), as that name is often the heading itself.
 - **Pages with boxes** become pictures at 200 dpi. Their text can't be selected, searched or read
   aloud any more, links on them stop working, and their comments and form fields become part of
   the picture. The PDF usually gets bigger: each redacted page takes a few hundred KB.
 - **Also removed:** the document's title, author and other details (and its XMP metadata),
-  bookmarks, accessibility tags, attached files, JavaScript, application data some apps hide in
-  PDFs, form fields that were only on redacted pages, and images that only redacted pages showed.
+  bookmarks, accessibility tags, article threads, attached files, JavaScript the PDF runs by
+  itself, application data some apps hide in PDFs, form fields that were only on redacted pages,
+  what form fields with no place on any page hold (no box could cover those), and images,
+  gradients, films and hidden notes on content that only redacted pages used. Layers are renamed Layer 1, Layer 2 and so on, the
+  places links jump to by name get plain names, page numbers lose the words in front of them,
+  and the file gets a new ID. Of the PDF's own list of
+  contents (its catalog) only what is needed to show the pages is kept, so an entry some other
+  app added for itself goes too.
+- **Fonts:** a font the redacted pages share with pages that stay forgets the letters only the
+  redacted pages used, so the font can't tell which letters were there. That works for the fonts
+  Usugami understands fully. A font it can't cut safely stays whole (some Chinese, Japanese and
+  Korean fonts in older PDFs, and fonts on a page whose content it can't read): such a font can
+  still say which letters were used somewhere in the document, though not the words or where they
+  stood. In PDFs from LibreOffice (and from apps that draw with cairo) a font numbers its letters
+  in the order the document first used them. A letter that a page without boxes uses too keeps
+  its number there, and from those numbers the order in which a redacted page first used those
+  letters can be worked out: the start of a name, say, with its repeated letters left out. Usugami
+  can't change those numbers without rewriting the pages without boxes, so it tells you when a
+  PDF has such a font. A box on every page rules it out: every page is then a picture and no font
+  is left.
+- **What a box can't hide:** anything you didn't box, on any page. The length of a black bar from
+  Find text is the length of the text under it, so a short name and a long one look different:
+  draw a longer box by hand where that matters. A box from Find text is as tall as the font says
+  its letters are, so in writing with very tall or deep strokes (Urdu in Nastaliq, Khmer,
+  Tibetan) a stroke can reach out of the box: check such a box and draw a bigger one where
+  needed. A scan saved with shared JBIG2 compression (some
+  scanner and archive software) keeps the shapes of all its letters in one shared table, also
+  those of a redacted page.
+- **Your original file isn't changed.** Redact PDF saves a new PDF. Share that one, and delete the
+  original yourself if nobody should find it.
 - **Find text** finds text the PDF stores as text, and what comments say (a comment that has it
   gets a box over it, only a small one at the corner of a highlight or drawing, so it goes with its
-  page). It can't find words in scans or photos (draw boxes over those yourself). When a page has
-  text it can't read as letters, it tells you which pages to look through yourself. It may also
-  miss text in PDFs whose text doesn't copy out correctly, such as some PDFs in Hindi and other
-  scripts with joined letters. Chinese, Japanese and Korean are found as they are written: across
+  page). It also reads what a page holds without showing it: the author of a comment, the address
+  or script of a link or button, and the values of form fields, hidden ones and barcodes too. Each gets a box, so its page is redacted; a page that
+  already has boxes over its text gets one small box more for all of them. It can't find words in
+  scans or photos (draw boxes over those yourself). When a page has text it can't read as letters,
+  it tells you which pages to look through yourself. It may also miss a word whose letters are
+  set wide apart, a word that starts on one page and ends on the next, and text in PDFs whose
+  text doesn't copy out correctly, such as some PDFs in Hindi and other scripts with joined
+  letters. Chinese, Japanese and Korean are found as they are written: across
   the end of a line, down the page, with or without the space in a name, and in full-width or
   half-width letters. Always look through the pages before you save.
 - A digital (certificate) signature in the PDF no longer matches once anything is redacted, so

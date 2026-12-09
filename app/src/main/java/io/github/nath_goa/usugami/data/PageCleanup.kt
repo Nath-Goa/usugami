@@ -41,17 +41,18 @@ internal object PageCleanup {
     fun dropRemovedPages(doc: PDDocument, removed: Collection<PDPage>, check: () -> Unit = {}) {
         val (gone, goneAnnotations, keptAnnotations) = goneObjects(doc, removed) ?: return
         // First, while the pages gone still have their content, annotations and resources (taken out
-        // of the page tree, a page still names the part of it it inherits them from).
-        FontCleanup.forget(doc, doc.pages.toList(), removed.filter { it.cosObject in gone }, check = check)
-        val goneFields = pruneForm(doc, goneAnnotations, keptAnnotations)
-        pruneOutline(doc, gone, check)
-        // Pictures they alone drew go too, though pages that stay may still list them.
+        // of the page tree, a page still names the part of it it inherits them from): what they
+        // drew, the glyphs of their fonts too, which the fonts then lose.
         val drawn = identitySet<COSBase>()
         for (page in removed) {
             if (page.cosObject !in gone) continue
             check()
             XObjectCleanup.drawnBy(page, drawn)
         }
+        FontCleanup.forget(doc, doc.pages.toList(), removed.filter { it.cosObject in gone }, check = check)
+        val goneFields = pruneForm(doc, goneAnnotations, keptAnnotations)
+        pruneOutline(doc, gone, check)
+        // Pictures they alone drew go too, though pages that stay may still list them.
         XObjectCleanup.emptyUnused(doc, drawn, doc.pages, check)
         val goneTags = pruneTags(doc, gone, goneAnnotations)
         val goneThreads = pruneThreads(doc, gone)

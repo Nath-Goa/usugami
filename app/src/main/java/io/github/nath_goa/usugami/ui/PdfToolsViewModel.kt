@@ -1737,7 +1737,17 @@ class PdfToolsViewModel(private val app: Application, private val handle: SavedS
         if (boxes.isEmpty() || _finding.value) return
         val view = _previewView.value?.takeIf { it.id == input.id }
         val searched = redactSearched
-        process(fileName, listOf(input)) { check -> listOf(engine.redact(input, boxes, fileName, view, searched, check)) }
+        // The name the PDF came with may hold the very words Find text was told to take out
+        // (Smith_Jane_report.pdf). Unless the user typed a name of their own, the redacted PDF
+        // isn't named after it then, and a message says so.
+        val unchanged = FileNames.sanitize(fileName, "Usugami") == defaultName(PdfTool.REDACT, input)
+        val name = if (unchanged && searched.any { Redaction.nameHolds(FileNames.baseName(input.name), it) }) REDACTED_NAME.also { message(strings.getString(R.string.redact_name_changed, it)) } else fileName
+        // Said once the PDF shows, and only then: a font whose letters are numbered in the order
+        // the document first used them still tells something of the redacted pages.
+        var fontsTell = false
+        process(name, listOf(input), afterResult = { if (fontsTell) message(strings.getString(R.string.redact_font_order)) }) { check ->
+            listOf(engine.redact(input, boxes, name, view, searched, { fontsTell = true }, check))
+        }
     }
 
     private fun setRedactBoxes(boxes: List<RedactBox>) {
@@ -2472,6 +2482,8 @@ class PdfToolsViewModel(private val app: Application, private val handle: SavedS
     }
 
     private companion object {
+        /** What a redacted PDF is called when its own name held what Find text looked for. */
+        const val REDACTED_NAME = "Redacted_PDF"
         const val KEY_INPUTS = "pdf_inputs"
         const val KEY_PAGE_INPUTS = "pdf_page_inputs"
         const val KEY_PAGE_NUMBERS = "pdf_page_numbers"

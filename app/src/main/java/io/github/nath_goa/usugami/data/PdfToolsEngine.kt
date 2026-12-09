@@ -896,8 +896,7 @@ class PdfToolsEngine(private val context: Context) {
         val view = view ?: previewView(input, check)
         val inText = load(view.file, view.password).use { doc -> Redactor.find(doc, query, check) }
         // The view has the comments drawn into the pages, without what they say: that is in the PDF itself.
-        val pages = inText.matches.mapTo(HashSet()) { it.first().page }
-        val inComments = load(input.file, input.password).use { doc -> Redactor.findInComments(doc, query, pages, check) }
+        val inComments = load(input.file, input.password).use { doc -> Redactor.findInComments(doc, query, inText.matches, check) }
         return TextSearch((inText.matches + inComments).sortedBy { it.first().page }, inText.unread)
     }
 
@@ -905,7 +904,9 @@ class PdfToolsEngine(private val context: Context) {
      * Redacts [input]: each page with [boxes] becomes a picture of itself with the boxes solid
      * black, and what else could leak the hidden content is removed (see [Redactor]). [view] is its
      * [previewView], if already made. [searched] is what Find text looked for in it: the form
-     * fields that hold it go, though no page shows them (see [Redactor.redact]).
+     * fields that hold it go, though no page shows them (see [Redactor.redact]). [fontsTell] is
+     * called once the PDF is made when a font of it numbers its letters in the order the document
+     * first showed them, with how many do: that order still tells something of the redacted pages.
      */
     fun redact(
         input: PdfInput,
@@ -913,11 +914,14 @@ class PdfToolsEngine(private val context: Context) {
         fileName: String,
         view: PdfInput? = null,
         searched: List<String> = emptyList(),
+        fontsTell: (Int) -> Unit = {},
         check: () -> Unit = {},
     ): PdfFile {
         require(boxes.isNotEmpty())
         val view = view ?: previewView(input, check)
-        return edit(input, fileName, "Redacted", check) { doc -> Redactor.redact(doc, view.file, boxes, searched, check) }
+        var telling = 0
+        return edit(input, fileName, "Redacted", check) { doc -> telling = Redactor.redact(doc, view.file, boxes, searched, check) }
+            .also { if (telling > 0) fontsTell(telling) }
     }
 
     /**

@@ -8,9 +8,12 @@ import android.content.Intent
 import android.net.Uri
 import android.os.Build
 import android.os.Environment
+import android.os.ParcelFileDescriptor
 import android.provider.DocumentsContract
 import android.provider.MediaStore
 import android.provider.OpenableColumns
+import android.system.ErrnoException
+import android.system.Os
 import androidx.annotation.RequiresApi
 import androidx.core.content.FileProvider
 import io.github.nath_goa.usugami.MainActivity
@@ -271,17 +274,37 @@ class PdfSaver(private val context: Context) {
 
     /**
      * "wt" truncates, so overwriting a bigger file can't leave its tail behind ("w" doesn't truncate
-     * with some providers). A few providers reject "wt"; they get "w".
+     * with some providers). A few providers reject "wt"; they get "w" and are cut short here where they can be (see [openCutShort]).
      */
     private fun openForWriting(target: Uri): OutputStream {
         val out = try {
             resolver.openOutputStream(target, "wt")
         } catch (_: FileNotFoundException) {
-            resolver.openOutputStream(target, "w")
+            openCutShort(target)
         } catch (_: IllegalArgumentException) {
-            resolver.openOutputStream(target, "w")
+            openCutShort(target)
         }
         return out ?: throw IOException("Could not open $target")
+    }
+
+    /**
+     * [target] opened with "w", for a provider that rejects "wt", and cut to nothing here where it
+     * is a file that can be: saving over a longer file (the PDF before it was redacted, say) would
+     * otherwise leave that file's end after the new one, to be read by whoever looks past the PDF's
+     * end. What can't be cut (a pipe) holds nothing of an old file.
+     */
+    private fun openCutShort(target: Uri): OutputStream? {
+        val descriptor = try {
+            resolver.openFileDescriptor(target, "w")
+        } catch (_: Exception) {
+            null
+        } ?: return resolver.openOutputStream(target, "w")
+        try {
+            Os.ftruncate(descriptor.fileDescriptor, 0)
+        } catch (_: ErrnoException) {
+            // Not a file that can be cut.
+        }
+        return ParcelFileDescriptor.AutoCloseOutputStream(descriptor)
     }
 
     /** The finished PDFs live in the cache, which the system may clear while Usugami is in the background. */

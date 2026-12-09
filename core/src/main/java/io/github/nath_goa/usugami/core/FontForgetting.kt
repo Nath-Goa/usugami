@@ -170,13 +170,18 @@ object FontForgetting {
     /**
      * A TrueType [font] program with the glyphs [blank] says to blank made empty (no outline), or
      * null when the program isn't fully understood. [needed] are the glyphs that must stay as they
-     * are: with them stay the glyphs they are put together from, and glyph 0. Glyph numbers stay,
-     * and everything else in the program is as it was: only the glyph data and where each glyph
-     * starts (glyf, loca) are written again, and the tables' places and checksums with them. With
-     * [names] (a composite font, whose codes don't go through either), the blanked glyphs'
-     * characters and names go too: the cmap table is written without them, and a post table that
-     * names the glyphs is cut to the form that names none (version 3). [font] itself when nothing
-     * is blanked.
+     * are: with them stay the glyphs they are put together from, and glyph 0. Glyph numbers stay.
+     * The glyph data and where each glyph starts (glyf, loca) are written again, and the tables'
+     * places and checksums with them. A blanked glyph's numbers in the tables that list some for
+     * each glyph go too, set to 0 where they stand: its width and side bearing (hmtx, vmtx), its
+     * widths at set sizes (hdmx) and the size it scales evenly from (LTSH). Glyphs past the last
+     * full entry of hmtx or vmtx share that entry's width: it stays while a glyph that isn't
+     * blanked takes it. Such a table that is missing, or whose size isn't what its header says, is
+     * left as it is. A post table that names the glyphs is cut to the form that names none
+     * (version 3) as soon as a glyph is blanked: a name says which letter the blanked glyph was.
+     * With [names] (a composite font, whose codes don't go through it), the blanked glyphs'
+     * characters go too: the cmap table is written without them. Everything else in the program is
+     * as it was. [font] itself when nothing is blanked.
      */
     fun blankGlyphs(font: ByteArray, needed: Collection<Int>, blank: (Int) -> Boolean, names: Boolean = false): ByteArray? = try {
         blanked(font, needed, blank, names)
@@ -185,13 +190,12 @@ object FontForgetting {
         null
     }
 
-    private class Table(val tag: String, val offset: Int, val length: Int)
+    /** A table of a font file: its four-letter [tag], and where its [length] bytes start. */
+    internal class Table(val tag: String, val offset: Int, val length: Int)
 
-    private fun blanked(bytes: ByteArray, needed: Collection<Int>, blank: (Int) -> Boolean, names: Boolean): ByteArray? {
+    /** The tables the font file [bytes] lists, in the order it lists them; null when the list isn't sound (a table past the end, a tag twice). */
+    internal fun tablesOf(bytes: ByteArray): List<Table>? {
         if (bytes.size < 12) return null
-        val version = u32(bytes, 0)
-        // TrueType outlines only: not a collection, not an OpenType font with CFF outlines.
-        if (version != 0x00010000L && version != 0x74727565L) return null
         val count = u16(bytes, 4)
         if (12 + 16 * count > bytes.size) return null
         val tables = ArrayList<Table>()
@@ -203,6 +207,15 @@ object FontForgetting {
             if (offset + length > bytes.size || tables.any { it.tag == tag }) return null
             tables += Table(tag, offset.toInt(), length.toInt())
         }
+        return tables
+    }
+
+    private fun blanked(bytes: ByteArray, needed: Collection<Int>, blank: (Int) -> Boolean, names: Boolean): ByteArray? {
+        if (bytes.size < 12) return null
+        val version = u32(bytes, 0)
+        // TrueType outlines only: not a collection, not an OpenType font with CFF outlines.
+        if (version != 0x00010000L && version != 0x74727565L) return null
+        val tables = tablesOf(bytes) ?: return null
         fun table(tag: String) = tables.firstOrNull { it.tag == tag }
         val head = table("head")
         val maxp = table("maxp")
@@ -271,40 +284,112 @@ object FontForgetting {
         val fresh = HashMap<Table, ByteArray>()
         fresh[glyf] = newGlyf
         fresh[loca] = newLoca
+        val gone = { gid: Int -> gid in 0 until glyphs && lengths[gid] == 0 && starts[gid + 1] > starts[gid] }
+        fresh += metricsWithout(bytes, tables, glyphs, gone)
+        postWithoutNames(bytes, tables)?.let { fresh[table("post")!!] = it }
         if (names) {
-            val gone = { gid: Int -> gid in 0 until glyphs && lengths[gid] == 0 && starts[gid + 1] > starts[gid] }
             table("cmap")?.let { cmap ->
                 // A table in a form this doesn't read stays as it is: the glyphs are blanked all the same.
                 cmapWithout(bytes.copyOfRange(cmap.offset, cmap.offset + cmap.length), gone)?.let { fresh[cmap] = it }
             }
-            val post = table("post")
-            if (post != null && post.length >= 32 && u32(bytes, post.offset) != 0x00030000L) {
-                fresh[post] = bytes.copyOfRange(post.offset, post.offset + 32).also { put32(it, 0, 0x00030000L) }
-            }
         }
+        return withTables(bytes, tables, fresh)
+    }
 
-        // The file again: its tables in the order they were in, each at a multiple of four, then the checksums.
+    /** The post table of the font file [bytes] cut to the form that names no glyph (version 3), or null when it has none or names none already. */
+    internal fun postWithoutNames(bytes: ByteArray, tables: List<Table>): ByteArray? {
+        val post = tables.firstOrNull { it.tag == "post" }
+        if (post == null || post.length < 32 || u32(bytes, post.offset) == 0x00030000L) return null
+        return bytes.copyOfRange(post.offset, post.offset + 32).also { put32(it, 0, 0x00030000L) }
+    }
+
+    /**
+     * The tables of the font file [bytes] that list numbers for each of its [glyphs] glyphs (hmtx,
+     * vmtx, hdmx, LTSH), each with the numbers of the glyphs [gone] set to 0 and as long as it was:
+     * only the tables that change by it. A table whose size isn't what its header says isn't among them.
+     */
+    internal fun metricsWithout(bytes: ByteArray, tables: List<Table>, glyphs: Int, gone: (Int) -> Boolean): Map<Table, ByteArray> {
+        fun table(tag: String) = tables.firstOrNull { it.tag == tag }
+        fun data(t: Table) = bytes.copyOfRange(t.offset, t.offset + t.length)
+        val fresh = HashMap<Table, ByteArray>()
+        // hmtx and vmtx: a width and a side bearing for each of the first glyphs (as many as hhea and vhea say), a bearing alone for the rest.
+        for ((headerTag, tag) in listOf("hhea" to "hmtx", "vhea" to "vmtx")) {
+            val header = table(headerTag)
+            val metrics = table(tag)
+            if (header == null || metrics == null || header.length < 36) continue
+            val full = u16(bytes, header.offset + 34)
+            if (full < 1 || full > glyphs || metrics.length < 4 * full + 2 * (glyphs - full)) continue
+            val out = data(metrics)
+            // The glyphs past the full entries take the last one's width.
+            val shared = (full until glyphs).any { !gone(it) }
+            for (gid in 0 until glyphs) {
+                if (!gone(gid)) continue
+                if (gid >= full) {
+                    put16(out, 4 * full + 2 * (gid - full), 0)
+                } else {
+                    if (gid < full - 1 || !shared) put16(out, 4 * gid, 0)
+                    put16(out, 4 * gid + 2, 0)
+                }
+            }
+            fresh[metrics] = out
+        }
+        // hdmx: records of one size each, a width for each glyph after two bytes of the record's own.
+        table("hdmx")?.let { hdmx ->
+            if (hdmx.length < 8 || u16(bytes, hdmx.offset) != 0) return@let
+            val records = s16(bytes, hdmx.offset + 2)
+            val size = u32(bytes, hdmx.offset + 4)
+            if (records < 0 || size < glyphs + 2 || 8 + records * size > hdmx.length) return@let
+            val out = data(hdmx)
+            for (record in 0 until records) for (gid in 0 until glyphs) if (gone(gid)) out[8 + record * size.toInt() + 2 + gid] = 0
+            fresh[hdmx] = out
+        }
+        // LTSH: one byte for each glyph.
+        table("LTSH")?.let { ltsh ->
+            if (ltsh.length < 4 + glyphs || u16(bytes, ltsh.offset) != 0 || u16(bytes, ltsh.offset + 2) != glyphs) return@let
+            val out = data(ltsh)
+            for (gid in 0 until glyphs) if (gone(gid)) out[4 + gid] = 0
+            fresh[ltsh] = out
+        }
+        return fresh.filter { (t, out) -> !out.contentEquals(data(t)) }
+    }
+
+    /**
+     * The font file [bytes] with the data [fresh] has for some of its [tables] in place of theirs.
+     * When each is as long as it was, it is written where it was and the rest of the file is as it
+     * was, but for the checksums. Otherwise the file is written again: its tables in the order
+     * they were in, each at a multiple of four, then the checksums.
+     */
+    internal fun withTables(bytes: ByteArray, tables: List<Table>, fresh: Map<Table, ByteArray>): ByteArray {
+        val count = tables.size
+        val head = tables.firstOrNull { it.tag == "head" }?.takeIf { it.length >= 12 && it !in fresh }
         fun data(t: Table) = fresh[t] ?: bytes.copyOfRange(t.offset, t.offset + t.length)
         val contents = tables.associateWith(::data)
         val placed = HashMap<Table, Int>()
-        var total = 12 + 16 * count
-        for (t in tables.sortedBy { it.offset }) {
-            placed[t] = total
-            total += (contents.getValue(t).size + 3) and 3.inv()
+        val out: ByteArray
+        val inPlace = fresh.all { (t, data) -> data.size == t.length }
+        if (inPlace) {
+            for (t in tables) placed[t] = t.offset
+            out = bytes.copyOf()
+        } else {
+            var total = 12 + 16 * count
+            for (t in tables.sortedBy { it.offset }) {
+                placed[t] = total
+                total += (contents.getValue(t).size + 3) and 3.inv()
+            }
+            out = ByteArray(total)
+            bytes.copyInto(out, 0, 0, 12 + 16 * count)
         }
-        val out = ByteArray(total)
-        bytes.copyInto(out, 0, 0, 12)
         for (t in tables) contents.getValue(t).copyInto(out, placed.getValue(t))
-        val headAt = placed.getValue(head)
-        put32(out, headAt + 8, 0)
+        head?.let { put32(out, placed.getValue(it) + 8, 0) }
         tables.forEachIndexed { i, t ->
             val entry = 12 + 16 * i
-            bytes.copyInto(out, entry, entry, entry + 4)
+            // Written where it was, a table that didn't change keeps the checksum the file gave it.
+            if (inPlace && t !in fresh) return@forEachIndexed
             put32(out, entry + 4, TrueTypeSubset.checksum(out, placed.getValue(t), contents.getValue(t).size))
             put32(out, entry + 8, placed.getValue(t).toLong())
             put32(out, entry + 12, contents.getValue(t).size.toLong())
         }
-        put32(out, headAt + 8, (0xB1B0AFBAL - TrueTypeSubset.checksum(out, 0, out.size)) and 0xFFFFFFFFL)
+        head?.let { put32(out, placed.getValue(it) + 8, (0xB1B0AFBAL - TrueTypeSubset.checksum(out, 0, out.size)) and 0xFFFFFFFFL) }
         return out
     }
 

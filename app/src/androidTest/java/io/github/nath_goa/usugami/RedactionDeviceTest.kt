@@ -14,6 +14,7 @@ import com.tom_roush.pdfbox.cos.COSBase
 import com.tom_roush.pdfbox.cos.COSDictionary
 import com.tom_roush.pdfbox.cos.COSInteger
 import com.tom_roush.pdfbox.cos.COSName
+import com.tom_roush.pdfbox.cos.COSNull
 import com.tom_roush.pdfbox.cos.COSObject
 import com.tom_roush.pdfbox.cos.COSStream
 import com.tom_roush.pdfbox.cos.COSString
@@ -39,6 +40,7 @@ import com.tom_roush.pdfbox.pdmodel.graphics.color.PDDeviceRGB
 import com.tom_roush.pdfbox.pdmodel.graphics.form.PDFormXObject
 import com.tom_roush.pdfbox.pdmodel.graphics.image.LosslessFactory
 import com.tom_roush.pdfbox.pdmodel.graphics.image.PDImageXObject
+import com.tom_roush.pdfbox.pdmodel.graphics.optionalcontent.PDOptionalContentGroup
 import com.tom_roush.pdfbox.pdmodel.interactive.action.PDActionJavaScript
 import com.tom_roush.pdfbox.pdmodel.interactive.action.PDActionURI
 import com.tom_roush.pdfbox.pdmodel.interactive.annotation.PDAnnotationFileAttachment
@@ -75,6 +77,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
 import org.junit.Assume.assumeTrue
@@ -773,10 +776,497 @@ class RedactionDeviceTest {
             }
             val names = catalog.getDictionaryObject(COSName.NAMES) as COSDictionary
             assertEquals(setOf(COSName.DESTS), names.keySet())
-            // The named destination to the redacted page goes; the one to page 3 stays.
+            // The named destination to the redacted page goes; those to page 3 stay, under names that say nothing.
             val dests = doc.documentCatalog.names.dests
             assertNull(dests.getValue("SECRETDEST"))
-            assertNotNull(dests.getValue("keep"))
+            assertNull(dests.getValue("keep"))
+            for (fresh in listOf("d0000001", "d0000002")) {
+                assertSame("$fresh leads to page 3", doc.getPage(2).cosObject, (dests.getValue(fresh) as PDPageDestination).page.cosObject)
+            }
+        }
+    }
+
+    /**
+     * What a PDF says in words of its layers and page numbers, which no page shows and Find text
+     * doesn't read: a layer's name, who made it and whom it is for, the name of each way of showing
+     * the layers and the headings in its list, and a page label's prefix. Page 1 is redacted; page
+     * 2 stays, drawn on a layer the PDF lists, which starts hidden, and on one it doesn't list. The
+     * PDF also has the parts a print job is made of, with the name of whom each is for, an /ID,
+     * and a trailer entry of its own.
+     */
+    @Test fun layerNamesPageLabelPrefixesAndPrintPartsSayNothing() {
+        fun name(text: String) = COSName.getPDFName(text)
+        fun array(vararg items: COSBase) = COSArray().apply { items.forEach(::add) }
+        fun layer(text: String) = COSDictionary().apply {
+            setItem(COSName.TYPE, COSName.OCG)
+            setString(COSName.NAME, text)
+        }
+        val file = File(context.cacheDir, "secrets_names-source.pdf")
+        val id = COSString("0123456789abcdef")
+        PDDocument().use { doc ->
+            val first = PDPage(PDRectangle.A4).also(doc::addPage)
+            val second = PDPage(PDRectangle.A4).also(doc::addPage)
+            val shown = layer("SECRET shown layer")
+            val hidden = layer("SECRET hidden layer").apply {
+                setItem(name("Intent"), name("Design"))
+                setString(name("Vendor"), "SECRET vendor note")
+                setItem(name("Usage"), COSDictionary().apply {
+                    setItem(name("CreatorInfo"), COSDictionary().apply { setString(name("Creator"), "SECRET maker") })
+                    setItem(name("User"), COSDictionary().apply { setString(COSName.NAME, "SECRET reader") })
+                    setItem(name("Print"), COSDictionary().apply { setItem(name("PrintState"), COSName.OFF) })
+                })
+            }
+            val unlisted = layer("SECRET unlisted layer")
+            doc.documentCatalog.cosObject.setItem(COSName.OCPROPERTIES, COSDictionary().apply {
+                setItem(COSName.OCGS, array(shown, hidden))
+                setString(name("Note"), "SECRET note on the layers")
+                setItem(COSName.D, COSDictionary().apply {
+                    setString(COSName.NAME, "SECRET view")
+                    setString(name("Creator"), "SECRET app")
+                    setItem(name("Order"), array(shown, array(COSString("SECRET heading"), hidden)))
+                    setItem(COSName.OFF, array(hidden))
+                })
+                setItem(name("Configs"), array(COSDictionary().apply {
+                    setString(COSName.NAME, "SECRET other view")
+                    setItem(COSName.ON, array(hidden))
+                }))
+            })
+            PDPageContentStream(doc, first).use { content ->
+                content.beginMarkedContent(COSName.OC, PDOptionalContentGroup(shown))
+                write(content, "The agent SECRET met them.", 72f, 700f)
+                content.endMarkedContent()
+            }
+            PDPageContentStream(doc, second).use { content ->
+                write(content, "Public page text stays.", 72f, 700f)
+                content.beginMarkedContent(COSName.OC, PDOptionalContentGroup(hidden))
+                write(content, "A draft on a hidden layer", 72f, 660f)
+                content.endMarkedContent()
+                content.beginMarkedContent(COSName.OC, PDOptionalContentGroup(unlisted))
+                write(content, "On a layer the PDF does not list", 72f, 620f)
+                content.endMarkedContent()
+            }
+            // Page 1 is "SECRET-1"; page 2 is "SECRET app. iv".
+            doc.documentCatalog.cosObject.setItem(COSName.PAGE_LABELS, COSDictionary().apply {
+                setItem(COSName.KIDS, array(COSDictionary().apply {
+                    setItem(COSName.NUMS, array(
+                        COSInteger.ZERO,
+                        COSDictionary().apply {
+                            setItem(COSName.S, COSName.D)
+                            setString(COSName.P, "SECRET-")
+                        },
+                        COSInteger.ONE,
+                        COSDictionary().apply {
+                            setItem(COSName.S, name("r"))
+                            setString(COSName.P, "SECRET app. ")
+                            setInt(COSName.ST, 4)
+                        },
+                    ))
+                }))
+            })
+            val part = COSDictionary().apply {
+                setItem(name("DPM"), COSDictionary().apply { setString(name("Recipient"), "SECRET recipient") })
+            }
+            doc.documentCatalog.cosObject.setItem(name("DPartRoot"), COSDictionary().apply { setItem(name("DParts"), array(array(part))) })
+            second.cosObject.setItem(name("DPart"), part)
+            doc.document.trailer.setItem(COSName.ID, array(id, id))
+            doc.document.trailer.setString(name("Maker"), "SECRET trailer note")
+            doc.save(file)
+        }
+        // The source has them all: the checks below would find them.
+        PDDocument.load(file).use { doc ->
+            val texts = everything(doc)
+            for (kept in listOf("SECRET hidden layer", "SECRET unlisted layer", "SECRET heading", "SECRET other view", "SECRET app. ", "SECRET recipient", "SECRET trailer note")) {
+                assertTrue("The source has \"$kept\"", kept in texts)
+            }
+        }
+
+        val source = import(file)
+        val boxes = engine.findText(source, "SECRET").flatten()
+        assertEquals("Only the page's own text is found", setOf(0), boxes.map { it.page }.toSet())
+        val redacted = save(engine.redact(source, boxes, "secrets_names").file, "secrets_names.pdf")
+
+        PDDocument.load(redacted).use { doc ->
+            val leaks = everything(doc).filter { it.contains("SECRET", ignoreCase = true) }
+            assertTrue("Still in the file: $leaks", leaks.isEmpty())
+            val catalog = doc.documentCatalog.cosObject
+            assertNull(catalog.getDictionaryObject(name("DPartRoot")))
+            assertNull(doc.getPage(1).cosObject.getDictionaryObject(name("DPart")))
+
+            // The layers still work: the two the PDF lists, the second hidden at first and not printed.
+            val layers = catalog.getDictionaryObject(COSName.OCPROPERTIES) as COSDictionary
+            assertEquals(setOf(COSName.OCGS, COSName.D, name("Configs")), layers.keySet())
+            val listed = layers.getDictionaryObject(COSName.OCGS) as COSArray
+            assertEquals(listOf("Layer 1", "Layer 2"), (0 until listed.size()).map { (listed.getObject(it) as COSDictionary).getString(COSName.NAME) })
+            val hidden = listed.getObject(1) as COSDictionary
+            assertEquals(setOf(COSName.TYPE, COSName.NAME, name("Intent"), name("Usage")), hidden.keySet())
+            assertEquals(name("Design"), hidden.getDictionaryObject(name("Intent")))
+            val usage = hidden.getDictionaryObject(name("Usage")) as COSDictionary
+            assertEquals(setOf(name("Print")), usage.keySet())
+            assertEquals(COSName.OFF, (usage.getDictionaryObject(name("Print")) as COSDictionary).getDictionaryObject(name("PrintState")))
+            val view = layers.getDictionaryObject(COSName.D) as COSDictionary
+            assertEquals(setOf(name("Order"), COSName.OFF), view.keySet())
+            assertSame(hidden, (view.getDictionaryObject(COSName.OFF) as COSArray).getObject(0))
+            val order = view.getDictionaryObject(name("Order")) as COSArray
+            assertSame(listed.getObject(0), order.getObject(0))
+            val group = order.getObject(1) as COSArray
+            assertEquals("Group 1", (group.getObject(0) as COSString).string)
+            assertSame(hidden, group.getObject(1))
+            val other = (layers.getDictionaryObject(name("Configs")) as COSArray).getObject(0) as COSDictionary
+            assertEquals(setOf(COSName.ON), other.keySet())
+            assertSame(hidden, (other.getDictionaryObject(COSName.ON) as COSArray).getObject(0))
+            // Page 2 still draws on its layers, the one the PDF doesn't list too, under a new name.
+            val properties = doc.getPage(1).resources.cosObject.getDictionaryObject(COSName.PROPERTIES) as COSDictionary
+            val drawnOn = properties.keySet().map { properties.getDictionaryObject(it) as COSDictionary }
+            assertEquals(2, drawnOn.size)
+            assertTrue(drawnOn.any { it === hidden })
+            assertEquals(setOf("Layer 2", "Layer 3"), drawnOn.map { it.getString(COSName.NAME) }.toSet())
+
+            // The pages are numbered as they were, without the words before the numbers: 1, then iv.
+            val labels = doc.documentCatalog.pageLabels.labelsByPageIndices
+            assertArrayEquals(arrayOf("1", "iv"), labels)
+
+            // Only what leads to the PDF is left of the trailer, with a number of its own.
+            val trailer = doc.document.trailer
+            assertNull(trailer.getDictionaryObject(name("Maker")))
+            val newId = trailer.getDictionaryObject(COSName.ID) as COSArray
+            assertEquals(2, newId.size())
+            for (i in 0 until 2) assertFalse(id.bytes.contentEquals((newId.getObject(i) as COSString).bytes))
+
+            val text = PDFTextStripper().apply {
+                startPage = 2
+                endPage = 2
+            }.getText(doc)
+            for (line in listOf("Public page text stays.", "A draft on a hidden layer", "On a layer the PDF does not list")) assertTrue("Page 2 reads \"$text\"", line in text)
+        }
+        val rawLeaks = rawTexts(redacted).filter { it.contains("SECRET", ignoreCase = true) }
+        assertTrue("Still in the file's bytes: ${rawLeaks.map { it.take(200) }}", rawLeaks.isEmpty())
+    }
+
+    @Test fun whatStillLedToWhatARedactedPageHeldIsEmptied() {
+        fun name(text: String) = COSName.getPDFName(text)
+        fun array(vararg items: COSBase) = COSArray().apply { items.forEach(::add) }
+        fun dict(vararg entries: Pair<String, COSBase>) = COSDictionary().apply { for ((key, value) in entries) setItem(name(key), value) }
+        fun number(value: Int) = COSInteger.get(value.toLong())
+        val fit = name("Fit")
+        val file = File(context.cacheDir, "secrets_leftovers-source.pdf")
+        PDDocument().use { doc ->
+            fun stream(bytes: ByteArray, vararg entries: Pair<String, COSBase>) = doc.document.createCOSStream().apply {
+                createOutputStream().use { it.write(bytes) }
+                for ((key, value) in entries) setItem(name(key), value)
+            }
+            // One list for every page, the form and the page tree, as LibreOffice writes a PDF with a form control.
+            val shared = dict(
+                "XObject" to dict("ImS" to image(doc, 40, 40, Color.RED).cosObject, "ImP" to image(doc, 40, 40, Color.BLUE).cosObject),
+                "Shading" to dict(
+                    "ShS" to stream("SECRET mesh of a drawing".toByteArray(), "ShadingType" to number(4), "ColorSpace" to COSName.DEVICERGB, "BitsPerCoordinate" to number(8), "BitsPerComponent" to number(8), "BitsPerFlag" to number(8), "Decode" to array(number(0), number(1), number(0), number(1), number(0), number(1), number(0), number(1), number(0), number(1))),
+                    "ShP" to dict("ShadingType" to number(2), "ColorSpace" to COSName.DEVICERGB, "Coords" to array(number(300), number(0), number(400), number(0)), "Function" to dict("FunctionType" to number(2), "Domain" to array(number(0), number(1)), "C0" to array(number(1), number(1), number(1)), "C1" to array(number(0), number(0), number(1)), "N" to number(1))),
+                ),
+                "Properties" to dict("MCs" to dict("ActualText" to COSString("SECRET said by marked content")), "MCp" to dict("ActualText" to COSString("public marked content"))),
+            )
+            val pages = (0 until 3).map { PDPage(PDRectangle.A4).also(doc::addPage).also { page -> page.cosObject.setItem(COSName.RESOURCES, shared) } }
+            val catalog = doc.documentCatalog.cosObject
+            (catalog.getDictionaryObject(COSName.PAGES) as COSDictionary).setItem(COSName.RESOURCES, shared)
+            PDPageContentStream(doc, pages[0]).use { content ->
+                write(content, "The agent SECRET met them.", 72f, 700f)
+                content.appendRawCommands("q 100 0 0 100 72 500 cm /ImS Do Q\nq 300 300 100 100 re W n /ShS sh Q\n/Span /MCs BDC EMC\n")
+            }
+            PDPageContentStream(doc, pages[1]).use { content ->
+                write(content, "Public page text stays.", 72f, 700f)
+                content.appendRawCommands("q 100 0 0 100 72 500 cm /ImP Do Q\nq 300 300 100 100 re W n /ShP sh Q\n/Span /MCp BDC EMC\n")
+            }
+            PDPageContentStream(doc, pages[2]).use { content -> write(content, "A third page.", 72f, 700f) }
+
+            // Tags, and a link on page 2 that leads to one of them (a structure destination).
+            val tags = dict("Type" to name("StructTreeRoot"))
+            val tag = dict("Type" to name("StructElem"), "S" to name("P"), "P" to tags, "Pg" to pages[0].cosObject, "ActualText" to COSString("SECRET in a tag"))
+            tags.setItem(COSName.K, array(tag))
+            catalog.setItem(COSName.STRUCT_TREE_ROOT, tags)
+            // Articles: one the catalog lists, one only an action on page 2 opens.
+            fun article(title: String): COSDictionary {
+                val thread = dict("Type" to name("Thread"), "I" to dict("Title" to COSString(title)))
+                val bead = dict("Type" to name("Bead"), "T" to thread, "P" to pages[0].cosObject, "R" to array(number(0), number(0), number(100), number(100)))
+                bead.setItem(COSName.N, bead)
+                bead.setItem(COSName.V, bead)
+                thread.setItem(COSName.F, bead)
+                return thread
+            }
+            catalog.setItem(COSName.THREADS, array(article("SECRET article")))
+            val opened = article("SECRET article an action opens")
+            // A page another app cut out of the PDF, which a link and a named destination still lead to.
+            val cut = dict("Type" to COSName.PAGE, "MediaBox" to array(number(0), number(0), number(595), number(842)), "Contents" to stream("BT /F1 12 Tf 72 700 Td (SECRET on a page cut out) Tj ET".toByteArray()))
+            catalog.setItem(COSName.NAMES, dict("Dests" to dict("Names" to array(COSString("Cut SECRET heading"), array(cut, fit), COSString("Third"), array(pages[2].cosObject, fit)))))
+            fun link(y: Int, vararg entries: Pair<String, COSBase>) = dict("Type" to COSName.ANNOT, "Subtype" to name("Link"), "Rect" to array(number(72), number(y), number(300), number(y + 20)), *entries)
+            val toTag = link(600, "A" to dict("S" to name("GoTo"), "D" to array(pages[2].cosObject, fit), "SD" to array(tag, fit)))
+            val toArticle = link(570, "A" to dict("S" to name("Thread"), "D" to opened, "B" to opened.getDictionaryObject(COSName.F)))
+            val toCut = link(540, "Dest" to array(cut, fit))
+            val toWeb = link(510, "A" to dict("S" to COSName.URI, "URI" to COSString("https://example.org/terms")))
+            catalog.setItem(COSName.URI, dict("Base" to COSString("https://intranet.example/SECRET/")))
+            catalog.setString(name("SecretNote"), "SECRET entry an app added")
+            catalog.setString(COSName.LANG, "en-GB")
+            // A field with a place on page 2; one with none on any page; and a signature the form doesn't list.
+            val placed = dict("Type" to COSName.ANNOT, "Subtype" to COSName.WIDGET, "FT" to name("Tx"), "T" to COSString("city"), "V" to COSString("Public value"), "DA" to COSString("/Helv 12 Tf 0 g"), "Rect" to array(number(72), number(460), number(300), number(480)))
+            val unplaced = dict("FT" to name("Tx"), "T" to COSString("barcode"), "V" to COSString("SECRET worked out from other fields"), "DV" to COSString("SECRET default"), "TU" to COSString("SECRET tooltip"), "DA" to COSString("/Helv 12 Tf 0 g"))
+            val signed = dict("Type" to COSName.ANNOT, "Subtype" to COSName.WIDGET, "FT" to COSName.SIG, "T" to COSString("signature"), "V" to dict("Type" to COSName.SIG, "Name" to COSString("SECRET signer")), "Rect" to array(number(72), number(420), number(300), number(440)))
+            catalog.setItem(COSName.ACRO_FORM, dict("Fields" to array(placed, unplaced), "DR" to shared, "DA" to COSString("/Helv 12 Tf 0 g")))
+            pages[1].cosObject.setItem(COSName.ANNOTS, array(toTag, toArticle, toCut, toWeb, placed, signed))
+            doc.save(file)
+        }
+        // The source has them all: the checks below would find them.
+        PDDocument.load(file).use { doc ->
+            val texts = everything(doc)
+            for (kept in listOf(
+                "SECRET mesh of a drawing", "SECRET said by marked content", "SECRET in a tag", "SECRET article", "SECRET article an action opens", "Cut SECRET heading",
+                "https://intranet.example/SECRET/", "SECRET entry an app added", "SECRET worked out from other fields", "SECRET tooltip", "SECRET signer",
+            )) assertTrue("The source has \"$kept\"", texts.any { kept in it })
+            assertTrue("And the page cut out", texts.any { "SECRET on a page cut out" in it })
+        }
+
+        val source = import(file)
+        val boxes = engine.findText(source, "SECRET").flatten()
+        assertEquals("Only the page's own text is found", setOf(0), boxes.map { it.page }.toSet())
+        val redacted = save(engine.redact(source, boxes, "secrets_leftovers").file, "secrets_leftovers.pdf")
+
+        PDDocument.load(redacted).use { doc ->
+            val leaks = everything(doc).filter { it.contains("SECRET", ignoreCase = true) }
+            assertTrue("Still in the file: ${leaks.map { it.take(120) }}", leaks.isEmpty())
+            val catalog = doc.documentCatalog.cosObject
+            assertNull("The base of web links, which no link needs", catalog.getDictionaryObject(COSName.URI))
+            assertEquals("en-GB", catalog.getString(COSName.LANG))
+            assertNull("The page tree's own list, which no page takes anything from", (catalog.getDictionaryObject(COSName.PAGES) as COSDictionary).getDictionaryObject(COSName.RESOURCES))
+
+            // Page 2 is as it was: its picture, its shading and its marked content are whole, those of page 1 empty.
+            val second = doc.getPage(1)
+            val list = second.cosObject.getDictionaryObject(COSName.RESOURCES) as COSDictionary
+            fun of(kind: String, key: String) = (list.getDictionaryObject(name(kind)) as COSDictionary).getDictionaryObject(name(key))
+            assertEquals("The picture only the redacted page drew is a single pixel", 1, (of("XObject", "ImS") as COSStream).getInt(COSName.WIDTH))
+            assertEquals("The picture of the page that stays is whole", 40, (of("XObject", "ImP") as COSStream).getInt(COSName.WIDTH))
+            assertEquals("The shading only the redacted page painted with is empty", 0, (of("Shading", "ShS") as COSDictionary).keySet().count { it != COSName.LENGTH && it != COSName.FILTER })
+            assertNotNull("The shading of the page that stays is whole", (of("Shading", "ShP") as COSDictionary).getDictionaryObject(name("Function")))
+            assertEquals("What marked content of the redacted page said is gone", 0, (of("Properties", "MCs") as COSDictionary).size())
+            assertEquals("public marked content", (of("Properties", "MCp") as COSDictionary).getString(name("ActualText")))
+
+            val annotations = second.cosObject.getDictionaryObject(COSName.ANNOTS) as COSArray
+            val (toTag, toArticle, toCut, toWeb) = (0 until 4).map { annotations.getObject(it) as COSDictionary }
+            val jump = toTag.getDictionaryObject(COSName.A) as COSDictionary
+            assertNull("The way to the tag", jump.getDictionaryObject(name("SD")))
+            assertSame("The link still jumps to page 3", doc.getPage(2).cosObject, (jump.getDictionaryObject(COSName.D) as COSArray).getObject(0))
+            val article = (toArticle.getDictionaryObject(COSName.A) as COSDictionary).getDictionaryObject(COSName.D) as COSDictionary
+            assertEquals("The article the action opens is empty", 0, article.size())
+            assertEquals("The page cut out is empty", 0, ((toCut.getDictionaryObject(name("Dest")) as COSArray).getObject(0) as COSDictionary).size())
+            assertEquals("https://example.org/terms", (toWeb.getDictionaryObject(COSName.A) as COSDictionary).getString(COSName.URI))
+            // Of the named destinations, the one to a page of the PDF stays.
+            val names = ((catalog.getDictionaryObject(COSName.NAMES) as COSDictionary).getDictionaryObject(COSName.DESTS) as COSDictionary).getDictionaryObject(COSName.NAMES) as COSArray
+            assertEquals(listOf("d0000001"), (0 until names.size() step 2).map { (names.getObject(it) as COSString).string })
+
+            // The field on page 2 keeps its value; the one with no place keeps its name and kind only; the signature is unsigned.
+            val fields = (catalog.getDictionaryObject(COSName.ACRO_FORM) as COSDictionary).getDictionaryObject(COSName.FIELDS) as COSArray
+            assertEquals(2, fields.size())
+            assertEquals("Public value", (fields.getObject(0) as COSDictionary).getString(COSName.V))
+            assertEquals(setOf(COSName.FT, COSName.T, COSName.DA), (fields.getObject(1) as COSDictionary).keySet())
+            assertNull((annotations.getObject(5) as COSDictionary).getDictionaryObject(COSName.V))
+
+            val text = PDFTextStripper().apply {
+                startPage = 2
+                endPage = 3
+            }.getText(doc)
+            for (line in listOf("Public page text stays.", "A third page.")) assertTrue("Pages 2 and 3 read \"$text\"", line in text)
+        }
+        val rawLeaks = rawTexts(redacted).filter { it.contains("SECRET", ignoreCase = true) }
+        assertTrue("Still in the file's bytes: ${rawLeaks.map { it.take(200) }}", rawLeaks.isEmpty())
+        // Page 2 looks as it did: its picture is still blue, its shading still painted.
+        val before = pixels(render(file, 1))
+        val after = pixels(render(redacted, 1))
+        assertEquals("Page 2 is drawn as before", before.size, after.size)
+        assertTrue("Page 2 is drawn as before", before.indices.count { before[it] != after[it] } == 0)
+    }
+
+    /**
+     * What a page that stays still says of a redacted one, or keeps of it: a link that jumps there
+     * by the name of a place (the name can be the heading under the box), in the name tree, in the
+     * older list, or with the page given as its number; where on that page a link leads; a field
+     * with no place on any page that only a widget of the page that stays leads to (the PDF has no
+     * list of its fields); the film a button plays in a comment of the redacted page; and a file
+     * kept inside an action. The places that stay get names that say nothing, and the links to
+     * them jump by the new names. The page that stays is otherwise as it was.
+     */
+    @Test fun whatAPageThatStaysSaidOrKeptOfARedactedOneGoes() {
+        fun name(text: String) = COSName.getPDFName(text)
+        fun array(vararg items: COSBase) = COSArray().apply { items.forEach(::add) }
+        fun dict(vararg entries: Pair<String, COSBase>) = COSDictionary().apply { for ((key, value) in entries) setItem(name(key), value) }
+        fun number(value: Int) = COSInteger.get(value.toLong())
+        val fit = name("Fit")
+        val file = File(context.cacheDir, "secrets_named-source.pdf")
+        PDDocument().use { doc ->
+            fun stream(text: String) = doc.document.createCOSStream().apply { createOutputStream().use { it.write(text.toByteArray()) } }
+            val pages = (0 until 3).map { PDPage(PDRectangle.A4).also(doc::addPage) }
+            PDPageContentStream(doc, pages[0]).use { content -> write(content, "The agent SECRET met them.", 72f, 700f) }
+            PDPageContentStream(doc, pages[1]).use { content -> write(content, "Public page text stays.", 72f, 700f) }
+            PDPageContentStream(doc, pages[2]).use { content -> write(content, "A third page.", 72f, 700f) }
+            val first = pages[0].cosObject
+            val catalog = doc.documentCatalog.cosObject
+            // The names, in order; the last has lost what it named, as in a damaged list.
+            catalog.setItem(COSName.NAMES, dict("Dests" to dict("Names" to array(
+                COSString("Heading SECRET"), array(first, name("XYZ"), number(72), number(700), number(0)),
+                COSString("Numbered SECRET"), array(number(0), fit),
+                COSString("Third"), array(pages[2].cosObject, fit),
+                COSString("Zz SECRET stray"),
+            ))))
+            catalog.setItem(COSName.DESTS, dict("OldSECRET" to array(first, fit), "OldThird" to dict("D" to array(pages[2].cosObject, fit))))
+            fun link(y: Int, vararg entries: Pair<String, COSBase>) = dict("Type" to COSName.ANNOT, "Subtype" to name("Link"), "Rect" to array(number(72), number(y), number(300), number(y + 20)), *entries)
+            val byName = link(600, "Dest" to COSString("Heading SECRET"))
+            val byOldName = link(570, "A" to dict("S" to name("GoTo"), "D" to name("OldSECRET")))
+            val byNumber = link(540, "Dest" to COSString("Numbered SECRET"))
+            val toPlace = link(510, "Dest" to array(first, name("XYZ"), number(72), number(650), COSNull.NULL))
+            val toThird = link(480, "Dest" to COSString("Third"), "A" to dict("S" to name("GoTo"), "D" to name("OldThird")))
+            val elsewhere = link(450, "A" to dict("S" to name("GoToR"), "F" to COSString("other.pdf"), "D" to COSString("Heading SECRET")))
+            // A film in a comment of page 1, which a button on page 2 plays; and a file kept inside a jump into it.
+            val screen = dict("Type" to COSName.ANNOT, "Subtype" to name("Screen"), "Rect" to array(number(72), number(300), number(300), number(500)), "P" to first)
+            first.setItem(COSName.ANNOTS, array(screen))
+            val film = dict("Type" to name("Rendition"), "S" to name("MR"), "N" to COSString("clip"), "C" to dict(
+                "Type" to name("MediaClip"), "S" to name("MCD"), "CT" to COSString("video/mp4"),
+                "D" to dict("Type" to name("Filespec"), "F" to COSString("clip.mp4"), "EF" to dict("F" to stream("SECRET film"))),
+            ))
+            val plays = link(420, "A" to dict("S" to name("Rendition"), "AN" to screen, "R" to film, "OP" to number(0)))
+            val opens = link(390, "A" to dict("S" to name("GoToE"), "D" to array(number(0), fit), "F" to dict("Type" to name("Filespec"), "F" to COSString("inside.pdf"), "EF" to dict("F" to stream("SECRET file kept inside")))))
+            // A form with no list of its fields: one shown on page 2, and one beside it with no place on any page.
+            val form = dict("T" to COSString("form1"))
+            val shown = dict("Type" to COSName.ANNOT, "Subtype" to COSName.WIDGET, "FT" to name("Tx"), "T" to COSString("city"), "V" to COSString("Public value"), "Parent" to form, "Rect" to array(number(72), number(350), number(300), number(370)))
+            val unseen = dict("FT" to name("Tx"), "T" to COSString("number"), "V" to COSString("SECRET number"), "TU" to COSString("SECRET tooltip"), "Parent" to form)
+            form.setItem(COSName.KIDS, array(shown, unseen))
+            pages[1].cosObject.setItem(COSName.ANNOTS, array(byName, byOldName, byNumber, toPlace, toThird, elsewhere, plays, opens, shown))
+            doc.save(file)
+        }
+        PDDocument.load(file).use { doc ->
+            val texts = everything(doc)
+            for (kept in listOf("Heading SECRET", "Numbered SECRET", "Zz SECRET stray", "OldSECRET", "SECRET film", "SECRET file kept inside", "SECRET number", "SECRET tooltip")) {
+                assertTrue("The source has \"$kept\"", texts.any { kept in it })
+            }
+        }
+
+        val source = import(file)
+        // Find text finds the names the links of page 2 jump by, and boxes that page for them.
+        assertEquals(setOf(0, 1), engine.findText(source, "SECRET").map { it.first().page }.toSet())
+        // A box drawn by hand on page 1 only: page 2 stays.
+        val redacted = save(engine.redact(source, listOf(RedactBox(0, 0.05f, 0.1f, 0.95f, 0.3f)), "secrets_named").file, "secrets_named.pdf")
+
+        PDDocument.load(redacted).use { doc ->
+            val first = doc.getPage(0).cosObject
+            val catalog = doc.documentCatalog.cosObject
+            val annotations = doc.getPage(1).cosObject.getDictionaryObject(COSName.ANNOTS) as COSArray
+            assertEquals(9, annotations.size())
+            val links = (0 until 9).map { annotations.getObject(it) as COSDictionary }
+            fun whole(destination: COSBase?, what: String) {
+                val parts = destination as COSArray
+                assertSame("$what still jumps to page 1", first, parts.getObject(0))
+                assertEquals("$what leads to the page, not to a place on it", name("XYZ"), parts.getObject(1))
+                assertTrue("$what leads to the page, not to a place on it", (2 until parts.size()).all { parts.getObject(it) == null })
+            }
+            whole(links[0].getDictionaryObject(COSName.DEST), "The link by a name")
+            whole((links[1].getDictionaryObject(COSName.A) as COSDictionary).getDictionaryObject(COSName.D), "The jump by an older name")
+            whole(links[2].getDictionaryObject(COSName.DEST), "The link by a name whose page is a number")
+            whole(links[3].getDictionaryObject(COSName.DEST), "The link to a place")
+            // What stays is named after nothing: one name in the tree, one in the older list, and the link jumps by both.
+            val names = ((catalog.getDictionaryObject(COSName.NAMES) as COSDictionary).getDictionaryObject(COSName.DESTS) as COSDictionary).getDictionaryObject(COSName.NAMES) as COSArray
+            assertEquals(2, names.size())
+            assertEquals("d0000001", (names.getObject(0) as COSString).string)
+            assertSame(doc.getPage(2).cosObject, (names.getObject(1) as COSArray).getObject(0))
+            assertEquals("d0000001", links[4].getString(COSName.DEST))
+            assertEquals(setOf(name("d0000002")), (catalog.getDictionaryObject(COSName.DESTS) as COSDictionary).keySet())
+            assertEquals(name("d0000002"), (links[4].getDictionaryObject(COSName.A) as COSDictionary).getDictionaryObject(COSName.D))
+            assertEquals("A jump into another PDF names a place there", "Heading SECRET", (links[5].getDictionaryObject(COSName.A) as COSDictionary).getString(COSName.D))
+            val plays = links[6].getDictionaryObject(COSName.A) as COSDictionary
+            assertNull("The film of a comment that went", plays.getDictionaryObject(COSName.R))
+            val inside = (links[7].getDictionaryObject(COSName.A) as COSDictionary).getDictionaryObject(COSName.F) as COSDictionary
+            assertNull("The file kept inside the action", inside.getDictionaryObject(COSName.EF))
+            assertEquals("inside.pdf", inside.getString(COSName.F))
+
+
+            // The field page 2 shows is whole; the one beside it keeps its name and its kind.
+            val shown = links[8]
+            assertEquals("Public value", shown.getString(COSName.V))
+            val kids = (shown.getDictionaryObject(COSName.PARENT) as COSDictionary).getDictionaryObject(COSName.KIDS) as COSArray
+            assertEquals(2, kids.size())
+            assertEquals(setOf(COSName.FT, COSName.T, COSName.PARENT), (kids.getObject(1) as COSDictionary).keySet())
+
+            // Only the name of the place in the other PDF is left, which this one says nothing of.
+            val leaks = everything(doc).filter { it.contains("SECRET", ignoreCase = true) && it != "Heading SECRET" }
+            assertTrue("Still in the file: ${leaks.map { it.take(120) }}", leaks.isEmpty())
+            assertTrue("The old names of the places that stay", everything(doc).none { "Third" in it })
+            val text = PDFTextStripper().apply {
+                startPage = 2
+                endPage = 3
+            }.getText(doc)
+            for (line in listOf("Public page text stays.", "A third page.")) assertTrue("Pages 2 and 3 read \"$text\"", line in text)
+        }
+        val before = pixels(render(file, 1))
+        val after = pixels(render(redacted, 1))
+        assertEquals("Page 2 is drawn as before", before.size, after.size)
+        assertTrue("Page 2 is drawn as before", before.indices.count { before[it] != after[it] } == 0)
+    }
+
+    /**
+     * Find text looks beyond the text of a page that has the word: such a page gets one more box,
+     * the smallest, when a comment's author, a link's script or a field there holds it too, so
+     * that taking the boxes off its text (the word inside another, "Lee" in "sleeve") doesn't leave
+     * the page as it was with nothing to show for it. A field whose value has the word and whose
+     * look doesn't spell it (a barcode, a look that was never drawn again) is boxed whole; one
+     * whose look does spell it gets the box of its text only.
+     */
+    @Test fun findTextBoxesWhatAPageHoldsBesidesItsText() {
+        fun name(text: String) = COSName.getPDFName(text)
+        fun array(vararg items: COSBase) = COSArray().apply { items.forEach(::add) }
+        fun dict(vararg entries: Pair<String, COSBase>) = COSDictionary().apply { for ((key, value) in entries) setItem(name(key), value) }
+        fun number(value: Int) = COSInteger.get(value.toLong())
+        val file = File(context.cacheDir, "besides.pdf")
+        PDDocument().use { doc ->
+            val pages = (0 until 3).map { PDPage(PDRectangle.A4).also(doc::addPage) }
+            PDPageContentStream(doc, pages[0]).use { content -> write(content, "A mark on the sleeve.", 72f, 700f) }
+            pages[0].annotations.add(PDAnnotationText().apply {
+                rectangle = PDRectangle(500f, 700f, 20f, 20f)
+                contents = "Check this"
+                titlePopup = "Lee Wong"
+            })
+            val script = dict("Type" to COSName.ANNOT, "Subtype" to name("Link"), "Rect" to array(number(72), number(600), number(300), number(620)),
+                "A" to dict("S" to name("JavaScript"), "JS" to COSString("this.mailDoc({cTo: \"lee.wong@example.org\"});")))
+            (pages[0].cosObject.getDictionaryObject(COSName.ANNOTS) as COSArray).add(script)
+
+            val helvetica = PDType1Font.HELVETICA.cosObject
+            val resources = dict("Font" to dict("Helv" to helvetica))
+            fun look(content: String) = doc.document.createCOSStream().apply {
+                createOutputStream().use { it.write(content.toByteArray()) }
+                setItem(COSName.TYPE, COSName.XOBJECT)
+                setItem(COSName.SUBTYPE, COSName.FORM)
+                setItem(COSName.BBOX, array(number(0), number(0), number(228), number(20)))
+                setItem(COSName.RESOURCES, resources)
+            }
+            fun field(title: String, value: String, content: String) = dict(
+                "Type" to COSName.ANNOT, "Subtype" to COSName.WIDGET, "FT" to name("Tx"), "T" to COSString(title), "V" to COSString(value), "DA" to COSString("/Helv 12 Tf 0 g"),
+                "F" to number(4), "Rect" to array(number(72), number(460), number(300), number(480)), "AP" to dict("N" to look(content)),
+            )
+            // Its look is bars, as a barcode's is: the value isn't on the page as text.
+            val bars = field("code", "Lee Wong 1975", "0 g 2 2 6 16 re 12 2 3 16 re 20 2 8 16 re f")
+            val spelt = field("name", "Lee Chang", "BT /Helv 12 Tf 2 5 Td (Lee Chang) Tj ET")
+            pages[1].cosObject.setItem(COSName.ANNOTS, array(bars))
+            pages[2].cosObject.setItem(COSName.ANNOTS, array(spelt))
+            doc.documentCatalog.cosObject.setItem(COSName.ACRO_FORM, dict("Fields" to array(bars, spelt), "DA" to COSString("/Helv 12 Tf 0 g"), "DR" to resources))
+            doc.save(file)
+        }
+        val source = import(file)
+        val found = engine.findText(source, "Lee")
+        assertEquals("The word in the text, one box more for page 1, the barcode, and the name as text: $found", listOf(0, 0, 1, 2), found.map { it.first().page })
+        val more = found[1].single()
+        assertEquals(Redaction.MIN_SIZE, more.width, 1e-6f)
+        assertEquals(Redaction.MIN_SIZE, more.height, 1e-6f)
+        val whole = found[2].single()
+        assertEquals("The field is boxed whole", 228f / 595f, whole.width, 0.01f)
+        assertEquals("The field is boxed whole", 20f / 842f, whole.height, 0.005f)
+        assertTrue("The name is boxed as text, inside its field: ${found[3]}", found[3].single().width < 100f / 595f)
+
+        // The box over "sleeve" is taken off: page 1 is redacted all the same.
+        val redacted = save(engine.redact(source, found.drop(1).flatten(), "besides_redacted").file, "besides_redacted.pdf")
+        PDDocument.load(redacted).use { doc ->
+            val leaks = everything(doc).filter { "Lee Wong" in it || "lee.wong" in it || "Lee Chang" in it }
+            assertTrue("Still in the file: ${leaks.map { it.take(120) }}", leaks.isEmpty())
         }
     }
 

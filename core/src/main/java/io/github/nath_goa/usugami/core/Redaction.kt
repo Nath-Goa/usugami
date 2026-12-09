@@ -165,6 +165,21 @@ object Redaction {
     }
 
     /**
+     * Whether the file name [name] holds [term], a text Find text looked for: all of it, however
+     * its words are joined there (John_Smith, john-smith, JohnSmith), or one of its words of three
+     * letters or more (Smith_J_report for "John Smith"). The redacted PDF is then not named after
+     * the file it was made from. A short word may be found inside another: the worse that does is
+     * a plainer name than needed.
+     */
+    fun nameHolds(name: String, term: String): Boolean {
+        fun words(text: String) = PageText.normalize(text).lowercase().map { if (it.isLetterOrDigit()) it else ' ' }.joinToString("").split(' ').filter { it.isNotEmpty() }
+        val wanted = words(term)
+        if (wanted.isEmpty()) return false
+        val held = words(name).joinToString("")
+        return wanted.joinToString("") in held || wanted.any { it.length >= 3 && it in held }
+    }
+
+    /**
      * [address] (where a link leads, or a file's name) as it is kept and as a person reads it: its
      * %-escapes turned into the letters they stand for, with "+" left as it is and read as a space.
      * A PDF keeps a web address in plain ASCII, so a name in it with a space or an accent is there
@@ -295,7 +310,7 @@ object Redaction {
  * match may cross a line break between two of its letters, not a space. Full-width and half-width
  * forms are the ordinary letters (see [fold]).
  */
-class PageText private constructor(val text: String, private val owners: IntArray, private val inWord: BooleanArray) {
+class PageText private constructor(val text: String, private val owners: IntArray, private val inWord: BooleanArray, private val lines: BooleanArray) {
     class Builder {
         private val text = StringBuilder()
         private var owners = IntArray(256)
@@ -388,7 +403,9 @@ class PageText private constructor(val text: String, private val owners: IntArra
                     else -> false
                 }
             }
-            return PageText(text.toString(), owners, inWord)
+            // A line break with no space before it and no hyphen: a long address or number may run on past it (see [find]).
+            val lines = BooleanArray(length) { k -> text[k] == ' ' && kinds[k] == LINE }
+            return PageText(text.toString(), owners, inWord, lines)
         }
 
         private companion object {
@@ -401,14 +418,29 @@ class PageText private constructor(val text: String, private val owners: IntArra
         }
     }
 
-    /** For each place [query] is found, in order, the glyphs it covers, in reading order. */
+    /**
+     * For each place [query] is found, in order, the glyphs it covers, in reading order.
+     *
+     * A word of [query] that isn't made of letters alone (it has a digit, or one of @ . _ / : = &
+     * ? # % + ~: an email address, a web address, an account number) may run on over a line break
+     * without a hyphen: a table cell too narrow for one breaks it at any character. A plain word
+     * doesn't: "dential end" is two words.
+     */
     fun find(query: String): List<List<Int>> {
         val wanted = normalize(query)
         if (wanted.isEmpty()) return emptyList()
+        // For each letter of the query, whether its word may run on over a line break.
+        val runsOn = BooleanArray(wanted.length)
+        var from = 0
+        while (from < wanted.length) {
+            val to = wanted.indexOf(' ', from).let { if (it < 0) wanted.length else it }
+            if ((from until to).any { wanted[it].isDigit() || wanted[it] in RUNS_ON }) for (k in from until to) runsOn[k] = true
+            from = to + 1
+        }
         val found = ArrayList<List<Int>>()
         var i = 0
         while (i < text.length) {
-            var end = matchAt(i, wanted)
+            var end = matchAt(i, wanted, runsOn)
             if (end < 0) {
                 i++
                 continue
@@ -419,7 +451,7 @@ class PageText private constructor(val text: String, private val owners: IntArra
             var crossed = end - i > wanted.length
             var start = i + 1
             while (crossed && start < end) {
-                val next = matchAt(start, wanted)
+                val next = matchAt(start, wanted, runsOn)
                 if (next > end) {
                     end = next
                     crossed = next - start > wanted.length
@@ -439,12 +471,12 @@ class PageText private constructor(val text: String, private val owners: IntArra
      * gap between two lone letters, a line break after a hyphen and that hyphen, a break beside a
      * Chinese or Japanese character and a line break between two Korean letters (see
      * [Builder.gap], [Builder.lineBreak] and [Builder.build]) may come between two of its letters
-     * where it has none of them.
+     * where it has none of them; so may a line break inside a word of it that [runsOn] says may run on.
      */
-    private fun matchAt(start: Int, wanted: String): Int {
+    private fun matchAt(start: Int, wanted: String, runsOn: BooleanArray): Int {
         var k = start
         for ((j, c) in wanted.withIndex()) {
-            if (j > 0) while (k < text.length && inWord[k] && !text[k].equals(c, ignoreCase = true)) k++
+            if (j > 0) while (k < text.length && (inWord[k] || lines[k] && runsOn[j] && runsOn[j - 1]) && !text[k].equals(c, ignoreCase = true)) k++
             if (k == text.length || !text[k].equals(c, ignoreCase = true)) return -1
             k++
         }
@@ -459,7 +491,10 @@ class PageText private constructor(val text: String, private val owners: IntArra
          * plain ones a phone's keyboard types (Word turns D'Souza into D’Souza, and O´Neill is often
          * written with an acute accent), letters with a stroke the plain letter (Walesa finds
          * Wałęsa, Soren finds Søren), and ß, œ and æ the two letters they are often typed as
-         * (Strasse finds Straße, soeur finds sœur).
+         * (Strasse finds Straße, soeur finds sœur). Arabic and Hebrew are compared without their
+         * vowel marks and points, and Arabic without the stroke that lengthens a word to fill its
+         * line (tatweel): a name is typed plainly, and alef finds alef with a hamza or a madda,
+         * which are marks once the letter is split up.
          */
         fun fold(text: String): String {
             // An acute accent on its own would split into a space and the accent that goes on a letter.
@@ -469,6 +504,7 @@ class PageText private constructor(val text: String, private val owners: IntArra
                 val stroked = STROKED.indexOf(c)
                 when {
                     c in '̀'..'ͯ' -> Unit
+                    c == TATWEEL || semiticMark(c) -> Unit
                     c.isWhitespace() -> out.append(' ')
                     Character.getType(c) == Character.FORMAT.toInt() || Character.isISOControl(c) -> Unit
                     // One character for one, so each still knows its glyph.
@@ -485,6 +521,16 @@ class PageText private constructor(val text: String, private val owners: IntArra
             }
             return out.toString()
         }
+
+        private const val TATWEEL = '\u0640'
+
+        /** What a word that isn't letters alone has besides digits (see [find]). */
+        private const val RUNS_ON = "@._/:=&?#%+~"
+
+        /** Whether [c] is a Hebrew point or accent, or an Arabic vowel mark, hamza or madda above or below, or Quranic mark. */
+        private fun semiticMark(c: Char): Boolean =
+            (c in '\u0591'..'\u05C7' || c in '\u0610'..'\u061A' || c in '\u064B'..'\u065F' || c == '\u0670' || c in '\u06D6'..'\u06ED') &&
+                Character.getType(c) == Character.NON_SPACING_MARK.toInt()
 
         /** ‘ ’ ‚ ‛, the modifier letters apostrophe, prime and turned comma, the prime and the grave accent. */
         private const val APOSTROPHES = "‘’‚‛ʼʹʻ′`"
