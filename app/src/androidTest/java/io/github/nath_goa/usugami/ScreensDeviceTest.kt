@@ -1219,9 +1219,19 @@ class ScreensDeviceTest {
         }
     }
 
-    /** Drags a finger across [node] from ([x0], [y0]) to ([x1], [y1]), as shares of its size. */
-    private fun dragOn(node: AccessibilityNodeInfo, x0: Float, y0: Float, x1: Float, y1: Float) {
-        val bounds = Rect().also(node::getBoundsInScreen)
+    /**
+     * Drags a finger across what [match] finds ([what]) from ([x0], [y0]) to ([x1], [y1]), as shares
+     * of its size. Its bounds are only the part the screen shows, where shares would land elsewhere
+     * on the whole: it is first scrolled onto the screen whole, which its [aspect], width to height,
+     * tells.
+     */
+    private fun dragOn(what: String, aspect: Float, x0: Float, y0: Float, x1: Float, y1: Float, match: (AccessibilityNodeInfo) -> Boolean) {
+        find(what, match).performAction(AccessibilityAction.ACTION_SHOW_ON_SCREEN.id)
+        val bounds = Rect()
+        waitUntil("$what to show whole") {
+            find(what, match).getBoundsInScreen(bounds)
+            kotlin.math.abs(bounds.width() - bounds.height() * aspect) <= 2
+        }
         val start = SystemClock.uptimeMillis()
         val steps = 20
         for (i in 0..steps + 1) {
@@ -1278,8 +1288,8 @@ class ScreensDeviceTest {
         assertTrue(preview.performAction(preview.action(app.getString(R.string.redact_next_box))!!.id))
         waitUntil("the other box to be chosen") { onMain { firstVm.redactSelected.value } == 0 }
 
-        // A box drawn with a finger.
-        dragOn(find("the preview") { it.says(description) }, 0.1f, 0.85f, 0.6f, 0.95f)
+        // A box drawn with a finger, on alpha.pdf's first page (A4).
+        dragOn("the preview", 595f / 842f, 0.1f, 0.85f, 0.6f, 0.95f) { it.says(description) }
         waitUntil("the drawn box") { onMain { firstVm.redactBoxes.value.size } == 5 }
         val drawn = onMain { firstVm.redactBoxes.value[4] }
         assertEquals(0.1f, drawn.left, 0.02f)
