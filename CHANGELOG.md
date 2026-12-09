@@ -73,8 +73,9 @@ All notable changes to Usugami are listed here. The format is based on
     [README](https://github.com/Nath-Goa/usugami#questions-and-troubleshooting) (*What can't PDF to
     EPUB and PDF to Word do?*).
   - Nothing new is asked of the phone: no permission and no library. Text recognition is the one
-    PDF to images or text uses. A 585-page book converts in one to two minutes on an emulator, and
-    a 1170-page book and a 207 MB scan converted within a 192 MB memory limit.
+    PDF to images or text uses, and the privacy policy names the two tools where it says what
+    Usugami makes and when text recognition runs. A 585-page book converts in one to two minutes on
+    an emulator, and a 1170-page book and a 207 MB scan converted within a 192 MB memory limit.
 - **Redact PDF: Save every page as a picture.** A switch under the boxes, off to begin with. With
   it the pages without boxes are saved as pictures too, at 200 dpi like the redacted ones, so
   nothing the PDF was made of stays in the file: no font, no text, no shared picture that could

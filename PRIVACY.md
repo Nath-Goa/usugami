@@ -1,14 +1,15 @@
 # Usugami Privacy Policy
 
-Effective date: 4 December 2026
+Effective date: 9 December 2026
 
 Usugami is an Android app that turns images, Word documents, PowerPoint presentations, Excel
 workbooks and EPUB e-books into PDFs; opens, annotates, prints, splits, merges, reorganizes,
-compresses, signs, redacts and translates PDFs; and turns PDFs into images or text. It works on
-your phone. It has no ads, no analytics of its own, no tracking, no accounts and no in-app
-purchases, and it does not collect, share or sell any data about you. In Usugami (the main
-edition, which is not the one on Google Play), Google's libraries inside the app hand records of
-their use to Google Play services on your phone, which may send them to Google (see below).
+compresses, signs, redacts and translates PDFs; and turns PDFs into images, text, EPUB e-books or
+Word documents. It works on your phone. It has no ads, no analytics of its own, no tracking, no
+accounts and no in-app purchases, and it does not collect, share or sell any data about you. In
+Usugami (the main edition, which is not the one on Google Play), Google's libraries inside the app
+hand records of their use to Google Play services on your phone, which may send them to Google
+(see below).
 
 This policy covers all three editions of Usugami: "Usugami" (the main edition, Usugami.apk, from
 GitHub and Obtainium only), "Usugami Lite" and "Usugami OCR". The app called "Usugami" on Google
@@ -100,8 +101,8 @@ Google's libraries hand it (see "Text recognition" and "Translate PDF" below).
 ## Text recognition (OCR)
 
 Text recognition is optional. It only runs when you turn on "Make text searchable (OCR)" while
-converting images, or "Read pages without text" in PDF to images or text, or, in the main edition,
-when Translate PDF comes to a scanned page. The recognition itself happens on your phone. Your
+converting images, or "Read pages without text" in PDF to images or text, PDF to EPUB or PDF to
+Word, or, in the main edition, when Translate PDF comes to a scanned page. The recognition itself happens on your phone. Your
 images and the recognized text are never sent to Google or anyone else. How it works depends on
 the edition.
 
@@ -135,8 +136,8 @@ the edition.
   models, run on your phone's processor by Tencent's ncnn. It works with no internet connection and
   doesn't need Google Play services.
 - The page images are read in the app's memory and only the recognized text is kept, as the PDF's
-  invisible text layer or in the text file PDF to images or text makes. Nothing is sent anywhere or
-  stored anywhere else.
+  invisible text layer, in the text file PDF to images or text makes, or in the e-book or Word
+  document PDF to EPUB or PDF to Word makes. Nothing is sent anywhere or stored anywhere else.
 - Usugami OCR contains no Google libraries and makes no network connections at all.
 
 ### Usugami Lite
