@@ -326,6 +326,81 @@ class FontCleanupDeviceTest {
         assertEquals("太郎", text(result, 1).filterNot(Char::isWhitespace))
     }
 
+    /** [source] after FontCleanup.forget as Redact calls it, numbering fonts again ([renumber]), saved as [name]; and how many fonts it says still tell. */
+    private fun forgetCounting(source: File, name: String, going: Set<Int>, renumber: Boolean, change: (PDDocument) -> Unit = {}): Pair<File, Int> {
+        val out = File(dir, name)
+        PDDocument.load(source).use { doc ->
+            change(doc)
+            val pages = doc.pages.toList()
+            val telling = FontCleanup.forget(doc, pages.filterIndexed { i, _ -> i !in going }, pages.filterIndexed { i, _ -> i in going }, renumber = renumber)
+            doc.save(out)
+            return out to telling
+        }
+    }
+
+    private fun libreOfficeLetter(): File = File(dir, "libreoffice-letter.pdf").also { source ->
+        instrumentation.context.assets.open("libreoffice-letter.pdf").use { input -> source.outputStream().use(input::copyTo) }
+    }
+
+    @Test fun libreOfficesFontIsNumberedAgainSoThePageThatStaysTellsNothingOfTheOrder() {
+        // LibreOffice numbers 山田太郎 様 1, 2, 3, 4...: page 2's 太郎 keeps 3 and 4, which say that
+        // page 1 showed two letters first. Numbered again, page 2's codes and glyphs follow its own
+        // letters' order, and nothing else is left.
+        val source = libreOfficeLetter()
+        val (_, told) = forgetCounting(source, "libreoffice-letter-told.pdf", going = setOf(0), renumber = false)
+        assertEquals("Without numbering again, the font tells", 1, told)
+        val (result, telling) = forgetCounting(source, "libreoffice-letter-renumbered.pdf", going = setOf(0), renumber = true)
+        assertEquals("Numbered again, it no longer does", 0, telling)
+        PDDocument.load(result).use { doc ->
+            val font = fontsOf(doc).single()
+            assertEquals("The map has the two letters page 2 shows", sorted("太郎"), letters(font))
+            val glyphs = Glyphs(program(font)!!)
+            assertTrue("Only those glyphs are left, and glyph 0 (and one for a space): ${glyphs.count}", glyphs.count <= 4 && glyphs.sound)
+            val last = (font.getDictionaryObject(COSName.LAST_CHAR) as COSNumber).intValue()
+            assertEquals("The codes are 1 to the number of letters left: no slot is empty", glyphs.count - 1, last)
+            assertTrue("The tag before the name is a new one", (font.getDictionaryObject(COSName.BASE_FONT) as COSName).name.let { !it.startsWith("BAAAAA+") && it[6] == '+' })
+        }
+        assertSamePage(source, result, 1)
+        assertEquals("太郎", text(result, 1).filterNot(Char::isWhitespace))
+    }
+
+    @Test fun aFormDrawnUnderTwoFontsByNameLeavesTheFontAsItWas() {
+        // A form without resources of its own shows its text with whatever font its page names FX:
+        // LibreOffice's on page 2, Helvetica on page 3. Its bytes can't be written for one of them.
+        val source = libreOfficeLetter()
+        val change = { doc: PDDocument ->
+            val form = stream(doc, "BT /FX 20 Tf 72 500 Td <0304> Tj ET", "Type" to COSName.XOBJECT, "Subtype" to COSName.FORM, "BBox" to array(0, 0, 595, 842))
+            val page2 = doc.getPage(1)
+            val font = ((page2.cosObject.getDictionaryObject(COSName.RESOURCES) as COSDictionary).getDictionaryObject(COSName.FONT) as COSDictionary).let { fonts -> fonts.getItem(fonts.keySet().first()) }
+            page2.cosObject.setItem(COSName.RESOURCES, COSDictionary(page2.resources.cosObject).apply {
+                setItem(COSName.FONT, COSDictionary(getDictionaryObject(COSName.FONT) as COSDictionary).apply { setItem(name("FX"), font) })
+                setItem(COSName.XOBJECT, dict("Fm" to form))
+            })
+            val contents = page2.cosObject.getDictionaryObject(COSName.CONTENTS) as? COSArray ?: array(page2.cosObject.getItem(COSName.CONTENTS))
+            contents.add(stream(doc, "q /Fm Do Q"))
+            page2.cosObject.setItem(COSName.CONTENTS, contents)
+            page(doc, dict("Font" to dict("FX" to helvetica()), "XObject" to dict("Fm" to form)), "BT /FX 20 Tf 72 700 Td (Page three) Tj ET q /Fm Do Q")
+        }
+        val (alone, _) = forgetCounting(source, "two-fonts-forgotten.pdf", going = setOf(0), renumber = false, change = change)
+        val (result, telling) = forgetCounting(source, "two-fonts-renumbered.pdf", going = setOf(0), renumber = true, change = change)
+        assertEquals("The font is still counted", 1, telling)
+        PDDocument.load(alone).use { a ->
+            PDDocument.load(result).use { b ->
+                val before = fontsOf(a).first { it.getCOSName(COSName.SUBTYPE) == COSName.TRUE_TYPE }
+                val after = fontsOf(b).first { it.getCOSName(COSName.SUBTYPE) == COSName.TRUE_TYPE }
+                assertArrayEquals("Its map is as forgetting alone leaves it", map(before), map(after))
+                assertArrayEquals("And so is its program", program(before), program(after))
+            }
+        }
+        val drawn = File(dir, "two-fonts.pdf")
+        PDDocument.load(source).use { doc ->
+            change(doc)
+            doc.save(drawn)
+        }
+        assertSamePage(drawn, result, 1)
+        assertSamePage(drawn, result, 2)
+    }
+
     @Test fun aFontNoPageThatStaysShowsTextWithIsEmptied() {
         // As ReportLab lists fonts: every page has the same list, also of fonts only one page uses.
         val source = File(dir, "listed-font.pdf")
@@ -982,6 +1057,30 @@ class FontCleanupDeviceTest {
             } catch (e: IllegalStateException) {
                 assertSame(stop, e)
             }
+        }
+    }
+
+    @Test fun numberingAgainStoppedAtAnyPointLeavesNothingHalfDone() {
+        // Stopped at each of its checks in turn, Redact's call leaves every font either numbered
+        // again with the page's strings, or neither: the page that stays still looks as it did.
+        val source = libreOfficeLetter()
+        var checks = 0
+        PDDocument.load(source).use { doc -> FontCleanup.forget(doc, listOf(doc.getPage(1)), listOf(doc.getPage(0)), renumber = true) { checks++ } }
+        assertTrue("It checks more than once: $checks", checks > 1)
+        val stop = IllegalStateException("stopped")
+        for (at in 1..checks) {
+            val out = File(dir, "stopped-$at.pdf")
+            PDDocument.load(source).use { doc ->
+                var count = 0
+                try {
+                    FontCleanup.forget(doc, listOf(doc.getPage(1)), listOf(doc.getPage(0)), renumber = true) { if (++count == at) throw stop }
+                    fail("Not stopped at check $at")
+                } catch (e: IllegalStateException) {
+                    assertSame(stop, e)
+                }
+                doc.save(out)
+            }
+            assertSamePage(source, out, 1)
         }
     }
 
