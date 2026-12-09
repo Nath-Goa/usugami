@@ -342,8 +342,9 @@ object FontReordering {
      * width, extremes and box, the form of loca), the cmap table (with [Plan.byCode], its one
      * subtable leading each new code to its glyph; otherwise each subtable keeping the characters
      * of the glyphs that stay, led to their new numbers), OS/2's range of characters (every one,
-     * as the font's own no longer says which), post without glyph names, and the checksums.
-     * Everything else is as it was.
+     * as the font's own no longer says which), post without glyph names, and the checksums. The
+     * tables are listed and placed in the order of their tags (LibreOffice places them otherwise from
+     * one document to the next). Everything else is as it was.
      */
     fun write(glyphs: Glyphs, plan: Plan): ByteArray? = try {
         writing(glyphs, plan)
@@ -454,7 +455,7 @@ object FontReordering {
             val old = data(cmap)
             fresh[cmap] = (if (plan.byCode != null) codeTable(old, plan.byCode) else glyphTable(old, plan.glyphOf, count)) ?: return null
         }
-        return FontForgetting.withTables(bytes, tables, fresh)
+        return FontForgetting.withTables(bytes, tables, fresh, byTag = true)
     }
 
     /**

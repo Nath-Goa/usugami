@@ -531,11 +531,13 @@ internal object FontCleanup {
      * writes a form's text after the page's); or they rise in the order first shown by one of
      * three numberings: the code itself; the place of its entry in the /ToUnicode map as written
      * (cairo writes a font that names its letters, whose codes are the letters' own, in the order
-     * of first use there); or the glyph it leads to, in a TrueType font (cairo's glyphs come in
-     * that order too).
+     * of first use there); or, in such a font (FontRenumbering.named), the glyph it leads to
+     * (cairo's glyphs come in that order too). A font a page that stays couldn't be read for
+     * counts by what was read before: it is left whole, the letters only the pages that go showed
+     * in it too.
      */
     private fun tells(font: COSDictionary, gone: Codes, kept: Codes): Boolean {
-        if (kept.all || !shownFirstThere(gone, kept)) return false
+        if (!shownFirstThere(gone, kept)) return false
         if (!gone.all) {
             val all = (gone.set.clone() as BitSet).apply { or(kept.set) }
             val first = all.nextSetBit(0)
@@ -556,7 +558,7 @@ internal object FontCleanup {
             for ((i, code) in entries.keys.withIndex()) placeOf[code] = i
             if (rises(firsts) { placeOf[it] }) return true
         }
-        if (font.getCOSName(COSName.SUBTYPE) == COSName.TRUE_TYPE) {
+        if (FontRenumbering.named(font)) {
             val read = try {
                 PDFontFactory.createFont(font) as? PDTrueTypeFont
             } catch (_: Exception) {

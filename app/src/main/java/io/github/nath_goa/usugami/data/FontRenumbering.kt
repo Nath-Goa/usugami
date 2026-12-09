@@ -127,6 +127,9 @@ internal object FontRenumbering {
     /** Whether the strings shown with [font] are to be noted while the pages that stay are read: a font whose codes may be written again. */
     fun watched(font: COSDictionary): Boolean = kindOf(font).let { it == Kind.SIMPLE || it == Kind.COMPOSITE }
 
+    /** Whether [font] is a TrueType font that names its letters by a Latin encoding, as cairo writes one (see the object's description). */
+    fun named(font: COSDictionary): Boolean = kindOf(font) == Kind.NAMED
+
     /** [font]'s kind by the shape of its dictionaries, or null. */
     private fun kindOf(font: COSDictionary): Kind? {
         if (font is COSStream) return null

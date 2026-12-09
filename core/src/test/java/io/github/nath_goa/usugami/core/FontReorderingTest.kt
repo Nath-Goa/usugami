@@ -59,7 +59,7 @@ class FontReorderingTest {
     }.bytes()
 
     /** A font file with [tables], with their checksums. */
-    private fun sfnt(tables: Map<String, ByteArray>): ByteArray {
+    private fun sfnt(tables: Map<String, ByteArray>, placed: List<String>? = null): ByteArray {
         val tags = tables.keys.sorted()
         val out = ByteArray(12 + 16 * tags.size + tags.sumOf { (tables.getValue(it).size + 3) / 4 * 4 })
         fun put32(at: Int, v: Long) {
@@ -67,17 +67,23 @@ class FontReorderingTest {
         }
         put32(0, 0x00010000L)
         out[5] = tags.size.toByte()
+        // Listed by tag, placed in the order [placed] gives, or by tag too.
+        val offsets = HashMap<String, Int>()
         var offset = 12 + 16 * tags.size
+        for (tag in placed ?: tags) {
+            offsets[tag] = offset
+            offset += (tables.getValue(tag).size + 3) / 4 * 4
+        }
         var headAt = -1
         tags.forEachIndexed { i, tag ->
             val data = tables.getValue(tag)
+            val at = offsets.getValue(tag)
             for (k in 0 until 4) out[12 + i * 16 + k] = tag[k].code.toByte()
             put32(12 + i * 16 + 4, TrueTypeSubset.checksum(data, 0, data.size))
-            put32(12 + i * 16 + 8, offset.toLong())
+            put32(12 + i * 16 + 8, at.toLong())
             put32(12 + i * 16 + 12, data.size.toLong())
-            data.copyInto(out, offset)
-            if (tag == "head") headAt = offset
-            offset += (data.size + 3) / 4 * 4
+            data.copyInto(out, at)
+            if (tag == "head") headAt = at
         }
         if (headAt >= 0) put32(headAt + 8, (0xB1B0AFBAL - TrueTypeSubset.checksum(out, 0, out.size)) and 0xFFFFFFFFL)
         return out
@@ -88,7 +94,7 @@ class FontReorderingTest {
      * glyphs have a width of their own in hmtx, the rest take the last of those. [more] tables are
      * added, or take the place of those.
      */
-    private fun program(letters: List<Letter>, cmap: ByteArray, full: Int = letters.size, longLoca: Boolean = false, more: Map<String, ByteArray> = emptyMap()): ByteArray {
+    private fun program(letters: List<Letter>, cmap: ByteArray, full: Int = letters.size, longLoca: Boolean = false, more: Map<String, ByteArray> = emptyMap(), placed: List<String>? = null): ByteArray {
         val glyf = ByteArrayOutputStream()
         val offsets = ArrayList<Int>()
         for (letter in letters) {
@@ -104,7 +110,7 @@ class FontReorderingTest {
         val hmtx = Writer().apply { letters.forEachIndexed { i, l -> if (i < full) w16(l.width, l.bearing) else w16(l.bearing) } }.bytes()
         val post = ByteArray(32).also { it[1] = 3 }
         val os2 = ByteArray(96) { 0x11 }
-        return sfnt(mapOf("head" to head, "hhea" to hhea, "maxp" to maxp, "loca" to loca, "glyf" to glyf.toByteArray(), "hmtx" to hmtx, "post" to post, "cmap" to cmap, "OS/2" to os2) + more)
+        return sfnt(mapOf("head" to head, "hhea" to hhea, "maxp" to maxp, "loca" to loca, "glyf" to glyf.toByteArray(), "hmtx" to hmtx, "post" to post, "cmap" to cmap, "OS/2" to os2) + more, placed)
     }
 
     /** The tables of [font] by tag, checking each one's checksum and the whole file's on the way. */
@@ -171,11 +177,13 @@ class FontReorderingTest {
             cmap(1, 0, format0(mapOf(1 to 1, 2 to 2, 3 to 5, 4 to 7))),
         )
         val firstLetters = mapOf(1 to 'Q', 2 to 'x', 3 to 'Ä', 4 to 'Ö')
-        // "ÖxÄ": another order, other numbers, no Q; and some hmtx entries share a width.
+        // "ÖxÄ": another order, other numbers, no Q; some hmtx entries share a width; and the tables
+        // placed in another order in the file (LibreOffice places them otherwise from one document to the next).
         val second = program(
             listOf(notdef, o, dots, oUmlaut(1, 2), x, a, aUmlaut(5, 2)),
             cmap(1, 0, format0(mapOf(1 to 3, 2 to 4, 3 to 6))),
             full = 6,
+            placed = listOf("cmap", "OS/2", "loca", "head", "hhea", "glyf", "hmtx", "maxp", "post"),
         )
         val secondLetters = mapOf(1 to 'Ö', 2 to 'x', 3 to 'Ä')
         // What stays is x, Ä and Ö in both.

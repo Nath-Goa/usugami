@@ -473,9 +473,11 @@ object FontForgetting {
      * The font file [bytes] with the data [fresh] has for some of its [tables] in place of theirs.
      * When each is as long as it was, it is written where it was and the rest of the file is as it
      * was, but for the checksums. Otherwise the file is written again: its tables in the order
-     * they were in, each at a multiple of four, then the checksums.
+     * they were in, each at a multiple of four, then the checksums. [byTag]: always written again,
+     * the tables listed and placed in the order of their tags, so that nothing of where the old file
+     * had them is left (a writer may place them in an order that says something of their contents).
      */
-    internal fun withTables(bytes: ByteArray, tables: List<Table>, fresh: Map<Table, ByteArray>): ByteArray {
+    internal fun withTables(bytes: ByteArray, tables: List<Table>, fresh: Map<Table, ByteArray>, byTag: Boolean = false): ByteArray {
         val count = tables.size
         // The head table holds the whole file's checksum, written in it as it is or as given anew.
         val head = tables.firstOrNull { it.tag == "head" }?.takeIf { (fresh[it]?.size ?: it.length) >= 12 }
@@ -483,13 +485,13 @@ object FontForgetting {
         val contents = tables.associateWith(::data)
         val placed = HashMap<Table, Int>()
         val out: ByteArray
-        val inPlace = fresh.all { (t, data) -> data.size == t.length }
+        val inPlace = !byTag && fresh.all { (t, data) -> data.size == t.length }
         if (inPlace) {
             for (t in tables) placed[t] = t.offset
             out = bytes.copyOf()
         } else {
             var total = 12 + 16 * count
-            for (t in tables.sortedBy { it.offset }) {
+            for (t in if (byTag) tables.sortedBy { it.tag } else tables.sortedBy { it.offset }) {
                 placed[t] = total
                 total += (contents.getValue(t).size + 3) and 3.inv()
             }
@@ -498,8 +500,9 @@ object FontForgetting {
         }
         for (t in tables) contents.getValue(t).copyInto(out, placed.getValue(t))
         head?.let { put32(out, placed.getValue(it) + 8, 0) }
-        tables.forEachIndexed { i, t ->
+        (if (byTag) tables.sortedBy { it.tag } else tables).forEachIndexed { i, t ->
             val entry = 12 + 16 * i
+            if (byTag) for (k in 0 until 4) out[entry + k] = t.tag[k].code.toByte()
             // Written where it was, a table that didn't change keeps the checksum the file gave it.
             if (inPlace && t !in fresh) return@forEachIndexed
             put32(out, entry + 4, TrueTypeSubset.checksum(out, placed.getValue(t), contents.getValue(t).size))
