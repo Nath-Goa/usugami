@@ -345,14 +345,20 @@ object FontReordering {
      * as the font's own no longer says which), post without glyph names, and the checksums. The
      * tables are listed and placed in the order of their tags (LibreOffice places them otherwise from
      * one document to the next). Everything else is as it was.
+     *
+     * head's box stays as it was where it is [fontBox] (the box the PDF gives the font, in its
+     * thousandths of the em), to the PDF's rounding: it then says nothing the PDF doesn't, as with
+     * LibreOffice 26 and cairo, which give the whole font's, and Poppler, which places glyphs by it,
+     * draws them as before to the pixel. LibreOffice 24 gives the subset's, the letters only
+     * redacted pages showed too: the box is then that of the glyphs written.
      */
-    fun write(glyphs: Glyphs, plan: Plan): ByteArray? = try {
-        writing(glyphs, plan)
+    fun write(glyphs: Glyphs, plan: Plan, fontBox: DoubleArray? = null): ByteArray? = try {
+        writing(glyphs, plan, fontBox)
     } catch (_: RuntimeException) {
         null
     }
 
-    private fun writing(glyphs: Glyphs, plan: Plan): ByteArray? {
+    private fun writing(glyphs: Glyphs, plan: Plan, fontBox: DoubleArray?): ByteArray? {
         val order = plan.order
         if (order.isEmpty() || order[0] != 0 || order.any { it !in 0 until glyphs.count }) return null
         val bytes = glyphs.program
@@ -374,6 +380,7 @@ object FontReordering {
         var leastLeft = Int.MAX_VALUE
         var leastRight = Int.MAX_VALUE
         var furthest = Int.MIN_VALUE
+        val sizes = HashMap<Int, Pair<Int, Int>>()
         for ((at, old) in order.withIndex()) {
             starts[at] = written.size()
             val glyph = glyphs.bytes(old)
@@ -398,7 +405,7 @@ object FontReordering {
             leastLeft = minOf(leastLeft, bearing)
             leastRight = minOf(leastRight, advance - extent)
             furthest = maxOf(furthest, extent)
-            val (p, c) = outlineSize(glyphs, old, 0) ?: return null
+            val (p, c) = outlineSize(glyphs, old, 0, sizes) ?: return null
             if (s16(glyph, 0) > 0) {
                 points = maxOf(points, p)
                 contours = maxOf(contours, c)
@@ -439,8 +446,10 @@ object FontReordering {
             put16(maxp, 12, compositeContours)
         }
         fresh[table("head")!!] = data(table("head")!!).also { head ->
-            val edges = box ?: IntArray(4)
-            for (k in 0 until 4) put16(head, 36 + 2 * k, edges[k])
+            if (!isFontBox(head, fontBox)) {
+                val edges = box ?: IntArray(4)
+                for (k in 0 until 4) put16(head, 36 + 2 * k, edges[k])
+            }
             put16(head, 50, if (short) 0 else 1)
         }
         table("OS/2")?.let { os2 ->
@@ -456,6 +465,19 @@ object FontReordering {
             fresh[cmap] = (if (plan.byCode != null) codeTable(old, plan.byCode) else glyphTable(old, plan.glyphOf, count)) ?: return null
         }
         return FontForgetting.withTables(bytes, tables, fresh, byTag = true)
+    }
+
+    /**
+     * Whether the box of a [head] table is [fontBox], given in thousandths of the em (corners in any
+     * order), to within one of those and a unit of the font's own: writers round or cut it off.
+     */
+    private fun isFontBox(head: ByteArray, fontBox: DoubleArray?): Boolean {
+        if (fontBox == null || fontBox.size != 4 || fontBox.any { it.isNaN() || it.isInfinite() }) return false
+        val em = u16(head, 18)
+        if (em == 0) return false
+        val scale = em / 1000.0
+        val corners = doubleArrayOf(minOf(fontBox[0], fontBox[2]), minOf(fontBox[1], fontBox[3]), maxOf(fontBox[0], fontBox[2]), maxOf(fontBox[1], fontBox[3]))
+        return (0 until 4).all { k -> kotlin.math.abs(s16(head, 36 + 2 * k) - corners[k] * scale) <= scale + 1 }
     }
 
     /**
@@ -506,26 +528,34 @@ object FontReordering {
         }
     }
 
-    /** How many points and contours glyph [glyph] has, its parts' added up; null where they nest too deep. */
-    private fun outlineSize(glyphs: Glyphs, glyph: Int, depth: Int): Pair<Int, Int>? {
+    /**
+     * How many points and contours glyph [glyph] has, its parts' added up; null where they nest too
+     * deep or come to more than maxp can say (16 bits). Each glyph's is found once ([sizes]): parts
+     * put together from parts, a few at each level, would otherwise be counted again and again.
+     */
+    private fun outlineSize(glyphs: Glyphs, glyph: Int, depth: Int, sizes: MutableMap<Int, Pair<Int, Int>>): Pair<Int, Int>? {
         if (depth > MAX_PARTS_DEPTH) return null
+        sizes[glyph]?.let { return it }
         val bytes = glyphs.bytes(glyph)
         if (bytes.isEmpty()) return 0 to 0
         val contours = s16(bytes, 0)
-        if (contours >= 0) return (if (contours == 0) 0 else u16(bytes, 10 + 2 * (contours - 1)) + 1) to contours
+        if (contours >= 0) return ((if (contours == 0) 0 else u16(bytes, 10 + 2 * (contours - 1)) + 1) to contours).also { sizes[glyph] = it }
         var points = 0
         var all = 0
         for (part in glyphs.parts(glyph)) {
-            val (p, c) = outlineSize(glyphs, part, depth + 1) ?: return null
+            val (p, c) = outlineSize(glyphs, part, depth + 1, sizes) ?: return null
             points += p
             all += c
+            if (points > 0xFFFF || all > 0xFFFF) return null
         }
-        return points to all
+        return (points to all).also { sizes[glyph] = it }
     }
 
     /**
-     * A cmap table of one (1, 0) subtable, in the form [old]'s one subtable had (0 or 6), leading
-     * each code to the glyph [byCode] gives; null when [old] isn't that or the codes don't fit it.
+     * A cmap table of one (1, 0) subtable leading each code to the glyph [byCode] gives; null when
+     * [old] isn't one such subtable in form 0 or 6, or the codes don't fit. The form is LibreOffice's
+     * rule over the new codes: 0 where every glyph's number fits in a byte, else 6. The old one's
+     * form would tell whether the whole old subset, redacted pages' letters too, had one that didn't.
      */
     private fun codeTable(old: ByteArray, byCode: IntArray): ByteArray? {
         if (old.size < 12 || u16(old, 0) != 0 || u16(old, 2) != 1 || u16(old, 4) != 1 || u16(old, 6) != 0) return null
@@ -535,7 +565,7 @@ object FontReordering {
         if (format != 0 && format != 6) return null
         val language = u16(old, at.toInt() + 4).toLong()
         val pairs = byCode.indices.filter { byCode[it] > 0 }.map { intArrayOf(it, byCode[it]) }
-        val subtable = FontForgetting.cmapSubtable(format, language, pairs) ?: return null
+        val subtable = FontForgetting.cmapSubtable(if (pairs.all { it[1] < 256 }) 0 else 6, language, pairs) ?: return null
         val again = FontForgetting.cmapPairs(subtable, 0, subtable.size) ?: return null
         if (again.size != pairs.size || again.indices.any { again[it][0] != pairs[it][0] || again[it][1] != pairs[it][1] }) return null
         val out = ByteArray(12 + subtable.size)

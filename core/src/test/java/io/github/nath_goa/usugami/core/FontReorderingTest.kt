@@ -42,6 +42,13 @@ class FontReorderingTest {
         for (c in 0 until 256) out.write(chars[c] ?: 0)
     }.bytes()
 
+    private fun format6(chars: Map<Int, Int>) = Writer().apply {
+        val first = chars.keys.minOrNull() ?: 0
+        val count = (chars.keys.maxOrNull() ?: -1) - first + 1
+        w16(6, 10 + 2 * count, 0, first, count)
+        for (c in first until first + count) w16(chars[c] ?: 0)
+    }.bytes()
+
     private fun format4(chars: Map<Int, Int>) = Writer().apply {
         val segments = chars.entries.map { it.key to it.value }.sortedBy { it.first } + (0xFFFF to 0)
         w16(4, 16 + segments.size * 8, 0, segments.size * 2, 0, 0, 0)
@@ -177,11 +184,13 @@ class FontReorderingTest {
             cmap(1, 0, format0(mapOf(1 to 1, 2 to 2, 3 to 5, 4 to 7))),
         )
         val firstLetters = mapOf(1 to 'Q', 2 to 'x', 3 to 'Ä', 4 to 'Ö')
-        // "ÖxÄ": another order, other numbers, no Q; some hmtx entries share a width; and the tables
-        // placed in another order in the file (LibreOffice places them otherwise from one document to the next).
+        // "ÖxÄ": another order, other numbers, no Q; some hmtx entries share a width; the tables
+        // placed in another order in the file (LibreOffice places them otherwise from one document to
+        // the next); and its codes in form 6, as LibreOffice 24.2 writes them where the whole subset,
+        // the redacted pages' letters too, had a glyph past 255.
         val second = program(
             listOf(notdef, o, dots, oUmlaut(1, 2), x, a, aUmlaut(5, 2)),
-            cmap(1, 0, format0(mapOf(1 to 3, 2 to 4, 3 to 6))),
+            cmap(1, 0, format6(mapOf(1 to 3, 2 to 4, 3 to 6))),
             full = 6,
             placed = listOf("cmap", "OS/2", "loca", "head", "hhea", "glyf", "hmtx", "maxp", "post"),
         )
@@ -235,6 +244,15 @@ class FontReorderingTest {
         assertEquals("The rest of OS/2 as it was", 0x11, os2[2].toInt())
         assertEquals("The short form of loca, as it fits", 0, u16(head, 50))
         assertNotNull(FontReordering.read(written))
+        // A box that is the one the PDF gives the font (LibreOffice 26 and cairo give the whole
+        // font's) says nothing more, and stays as it was: here 0 0 0 0, the em being 99 units.
+        val glyphs0 = FontReordering.read(font)!!
+        val cmap0 = FontForgetting.symbolicGlyphs(font)!!
+        val plan0 = FontReordering.plan(glyphs0, setOf(2, 3), 256, identity = false, glyphOf = { cmap0[it] }) { arrayOf(byteArrayOf(it.toByte()), width(600)) }!!
+        val kept = tables(FontReordering.write(glyphs0, plan0, doubleArrayOf(5.0, 9.0, -5.0, -9.0))!!).getValue("head")
+        assertEquals(listOf(0, 0, 0, 0), (0 until 4).map { s16(kept, 36 + 2 * it) })
+        val other = tables(FontReordering.write(glyphs0, plan0, doubleArrayOf(-900.0, -900.0, 2000.0, 2000.0))!!).getValue("head")
+        assertEquals("Another box is the subset's, the secret too: the box of those left", listOf(10, 0, 400, 700), (0 until 4).map { s16(other, 36 + 2 * it) })
 
         // A program too long for the short form gets the long one.
         val big = Letter(Writer().apply { w16(1, 0, 0, 10, 10, 0, 0); out.write(ByteArray(70_000)) }.bytes(), 600, 0)
@@ -309,6 +327,24 @@ class FontReorderingTest {
             val noise = font.copyOf().also { b -> repeat(20) { b[random.nextInt(b.size)] = random.nextInt(256).toByte() } }
             FontReordering.read(noise)?.let { read -> FontReordering.plan(read, listOf(1, 2))?.let { FontReordering.write(read, it) } }
         }
+    }
+
+    @Test(timeout = 5_000) fun partsMadeOfPartsAreCountedOnceEach() {
+        // Glyph 2 is fourteen copies of a, glyph 3 fourteen of glyph 2, and so on eight deep: counted
+        // part by part, that is 14^8 parts, half a minute's work; the points then pass what maxp can say.
+        fun nested(copies: Int): ByteArray {
+            val letters = ArrayList(listOf(notdef, a))
+            for (k in 0 until 8) letters += Letter(composite(*IntArray(copies) { letters.size - 1 }), 600, 0)
+            return program(letters, cmap(1, 0, format0(mapOf(1 to 9))))
+        }
+        val many = FontReordering.read(nested(14))!!
+        assertNull("More points than maxp can say", FontReordering.write(many, FontReordering.plan(many, listOf(9))!!))
+        // Two copies at each level: 2^8 copies of a's 4 points, written.
+        val few = FontReordering.read(nested(2))!!
+        val written = FontReordering.write(few, FontReordering.plan(few, listOf(9))!!)!!
+        val maxp = tables(written).getValue("maxp")
+        assertEquals("Most points of a glyph made of parts", 4 * 256, u16(maxp, 10))
+        assertEquals("Most contours of a glyph made of parts", 256, u16(maxp, 12))
     }
 
     @Test fun recordsArePlacedByTheirBytesAndCodesWrittenAgain() {

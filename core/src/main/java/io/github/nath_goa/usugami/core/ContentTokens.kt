@@ -17,8 +17,10 @@ object ContentTokens {
      * ( or <, up to [to], just after its last. [sure]: every viewer reads it as these bytes, so it
      * may be written again in another form in its place. So is a string that ends, and that is, in
      * hex, only digits, an even number of them, with spaces between; or, as a literal string, has no
-     * carriage return of its own (the format reads it as a line feed, this as it is) and no octal
-     * escape past \377 (viewers keep different bits of it).
+     * carriage return of its own (the format reads it as a line feed, this as it is), no octal
+     * escape past \377 (viewers keep different bits of it), no backslash at a line's end followed by
+     * another line's end (PDFBox skips them all, the others one), and no ) inside it followed by a
+     * line's end and then / or > (PDFBox ends the string there, taking it for a string not closed).
      */
     class Str(val bytes: ByteArray, val from: Int = -1, val to: Int = -1, val sure: Boolean = false)
 
@@ -242,7 +244,11 @@ object ContentTokens {
                         0x74 -> out.write(9)
                         0x62 -> out.write(8)
                         0x66 -> out.write(12)
-                        0x28, 0x29, 0x5C -> out.write(e)
+                        0x28, 0x5C -> out.write(e)
+                        0x29 -> {
+                            if (endsEarlyInPdfBox(bytes, i, n)) plain = false
+                            out.write(e)
+                        }
                         in 0x30..0x37 -> {
                             var v = e - 0x30
                             var k = 0
@@ -253,8 +259,11 @@ object ContentTokens {
                             if (v > 0xFF) plain = false
                             out.write(v and 0xFF)
                         }
-                        13 -> if (i < n && bytes[i].toInt() == 10) i++
-                        10 -> {}
+                        13, 10 -> {
+                            if (e == 13 && i < n && bytes[i].toInt() == 10) i++
+                            // The format skips one line's end after the backslash, PDFBox every one that follows.
+                            if (i < n && (bytes[i].toInt() == 10 || bytes[i].toInt() == 13)) plain = false
+                        }
                         else -> out.write(e)
                     }
                 }
@@ -264,7 +273,10 @@ object ContentTokens {
                 }
                 0x29 -> {
                     depth--
-                    if (depth > 0) out.write(b)
+                    if (depth > 0) {
+                        if (endsEarlyInPdfBox(bytes, i, n)) plain = false
+                        out.write(b)
+                    }
                 }
                 13 -> {
                     plain = false
@@ -275,6 +287,17 @@ object ContentTokens {
         }
         push(Str(out.toByteArray(), start, i, plain && depth == 0))
         return i
+    }
+
+    /**
+     * Whether PDFBox ends a literal string at a ) that doesn't end it by its count of brackets, the
+     * byte after which is at [at]: it does where a line's end follows and then, within two bytes,
+     * a / or a > (taking the string for one never closed, as a broken file may have it).
+     */
+    private fun endsEarlyInPdfBox(bytes: ByteArray, at: Int, n: Int): Boolean {
+        if (at >= n || (bytes[at].toInt() != 10 && bytes[at].toInt() != 13)) return false
+        for (k in at + 1..minOf(at + 2, n - 1)) if (bytes[k].toInt() == '/'.code || bytes[k].toInt() == '>'.code) return true
+        return false
     }
 
     /**

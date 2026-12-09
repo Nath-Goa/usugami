@@ -50,5 +50,9 @@ class ContentTokensTest {
         assertEquals(listOf("<414> false", "<41x> false", "<41\u0000> false", "(a\rb) false", "(\\777) false"), strings("<414> Tj <41x> Tj <41\u0000> Tj (a\rb) Tj (\\777) Tj"))
         // A string that doesn't end takes the rest of the stream, the operator with it: it is shown by none.
         assertEquals(emptyList<String>(), strings("(open) Tj (open Tj").drop(1))
+        // A backslash at a line's end skips that line's end; PDFBox skips the next ones too, the others don't.
+        assertEquals(listOf("(a\\\nb) true", "(a\\\r\nb) true", "(a\\\n\nb) false", "(a\\\r\n\nb) false"), strings("(a\\\nb) Tj (a\\\r\nb) Tj (a\\\n\nb) Tj (a\\\r\n\nb) Tj"))
+        // PDFBox ends a string at a ) inside it followed by a line's end and / or >; a ) elsewhere is read alike.
+        assertEquals(listOf("(a(b)\n/c) false", "(a\\)\n>c) false", "(a(b)\nc) true", "(a\\) /c) true"), strings("(a(b)\n/c) Tj (a\\)\n>c) Tj (a(b)\nc) Tj (a\\) /c) Tj"))
     }
 }
