@@ -29,7 +29,7 @@ android {
         // AndroidJUnitRunner, with Usugami's request to be rated off (see UsugamiTestRunner).
         testInstrumentationRunner = "io.github.nath_goa.usugami.UsugamiTestRunner"
         versionCode = 27
-        versionName = "4.1.0-rc.1"
+        versionName = "4.1.0"
     }
 
     signingConfigs {
