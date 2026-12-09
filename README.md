@@ -126,15 +126,15 @@ was gone from the page. What the rest of the file still said of it goes too now:
 - The redacted PDF isn't named after a file name that holds what you searched for, and the words
   you type into Find text aren't offered to the keyboard for learning.
 - Two new switches hide more than the boxes alone. **Black out the whole line** stretches every
-  box to both edges of the page, so the other words on its line are hidden too and the size of a
-  box can't give the hidden words away. **Save
-  every page as a picture** turns the pages without boxes into pictures too, so nothing of the
-  PDF's fonts and text is left.
+  box along its line to both edges of the page, so the other words on its line are hidden too and
+  the size of a box can't give the hidden words away. **Save every page as a picture** turns the
+  pages without boxes into pictures too, so nothing of the PDF's fonts and text is left. Both are
+  off again whenever Redact PDF starts for another PDF.
 
-One thing Usugami tells you about and can't remove without changing pages you didn't box: in a
-PDF from LibreOffice a font numbers its letters in the order the document first used them. See
-**How does Redact PDF work?** under [Questions and troubleshooting](#questions-and-troubleshooting)
-for that and the other limits.
+In a PDF from LibreOffice a font numbers its letters in the order the document first used them;
+Redact PDF now numbers them again, so the pages you didn't box no longer tell that order, and they
+look and copy out as before. Where it can't, it tells you. See **How does Redact PDF work?** under
+[Questions and troubleshooting](#questions-and-troubleshooting) for that and the other limits.
 
 Pages left out in **Reorganize PDF**, **Merge PDF** and **Split PDF** lose their fonts' letters
 and their pictures the same way. Usugami also asks, at most once each time it is started and only
@@ -698,7 +698,11 @@ old "PDFer".
   Tap a box to move, resize or delete it, also with buttons, or add one with **Add box**.
 - **True removal, not a black box on top:** each page with a box is saved as a picture of itself
   with the boxes painted in, so what was under them is no longer in the file at all. Pages without
-  boxes look and copy out exactly as before, unless they keep part of what a box hides out of sight.
+  boxes look and copy out exactly as before, unless they keep part of what a box hides out of sight
+  or you turn on **Save every page as a picture**.
+- **Black out the whole line** stretches every box along its line to the edges of the page, so the
+  size of a box can't give the hidden words away; **Save every page as a picture** turns the pages
+  without boxes into pictures too (their text can't be selected then, and the file is bigger).
 - Also removes what could give the hidden text away elsewhere in the file: the title, author and
   other document details, bookmarks, accessibility tags, attached files, scripts the PDF runs by
   itself, the comments and form fields of the redacted pages, the names of layers and of the
@@ -1314,10 +1318,11 @@ text of the rest of that page (it is still there to read, as a picture).
   becomes a picture too, of what it shows: say, two pages cut from one scanned spread, each still
   holding the whole scan, a page with a hidden copy of a form field you boxed, or a scan that
   shares its table of letter shapes with a redacted page (JBIG2 compression, as some scanner and
-  archive software writes it). With **Save every page as a picture** turned on, every page becomes
-  one: no text can be selected then, links and form fields are gone, and the file is bigger. A link there still jumps to the page it did (to the page as a whole,
-  not to a spot on it, where that page was redacted); only the name of the place it jumps to is
-  replaced by a plain one (d0000001), as that name is often the heading itself.
+  archive software writes it). A link there still jumps to the page it did (to the page as a
+  whole, not to a spot on it, where that page was redacted); only the name of the place it jumps
+  to is replaced by a plain one (d0000001), as that name is often the heading itself. With
+  **Save every page as a picture** turned on, every page becomes one: no text can be selected
+  then, links and form fields are gone, and the file is bigger.
 - **Pages with boxes** become pictures at 200 dpi. Their text can't be selected, searched or read
   aloud any more, links on them stop working, and their comments and form fields become part of
   the picture. The PDF usually gets bigger: each redacted page takes a few hundred KB.
@@ -1336,16 +1341,24 @@ text of the rest of that page (it is still there to read, as a picture).
   Korean fonts in older PDFs, and fonts on a page whose content it can't read): such a font can
   still say which letters were used somewhere in the document, though not the words or where they
   stood. In PDFs from LibreOffice (and from apps that draw with cairo) a font numbers its letters
-  in the order the document first used them. A letter that a page without boxes uses too keeps
-  its number there, and from those numbers the order in which a redacted page first used those
-  letters can be worked out: the start of a name, say, with its repeated letters left out. Usugami
-  can't change those numbers without rewriting the pages without boxes, so it tells you when a
-  PDF has such a font. A box on every page rules it out: every page is then a picture and no font
-  is left.
+  in the order the document first used them, and puts its glyphs in that order. Left so, a letter
+  that a page without boxes uses too would keep its number there, and from those numbers the
+  order in which a redacted page first used letters could be worked out: the start of a name,
+  say, with its repeated letters left out. Usugami numbers such a font's letters and glyphs
+  again, in an order that depends only on the letters left, and writes the text of the pages
+  without boxes again to match: they look and copy out exactly as before, only the bytes of their
+  text change. Where it can't do that beyond doubt, it leaves the font as it is and tells you:
+  for fonts in the Type 1, CFF or Type 3 format (OpenType fonts with PostScript outlines such as
+  Inter, older PostScript fonts, colour emoji), a font a form field is written in, some fonts for
+  Indian scripts, and some of cairo's fonts for Chinese, Japanese, Greek or Cyrillic letters.
+  Turning on **Save every page as a picture** rules it out (so does a box on every page): every
+  page is then a picture, and the fonts the pages used are emptied.
 - **What a box can't hide:** anything you didn't box, on any page. The length of a black bar from
   Find text is the length of the text under it, so a short name and a long one look different:
   turn on **Black out the whole line** where that matters, and every box is saved from edge to
-  edge of the page, with the other words on its line hidden too. A box from Find text is as tall as the font says
+  edge of the page, with the other words on its line hidden too (for a box Find text put on
+  writing that runs down the page, from the top edge to the bottom one; a box you draw yourself
+  is always stretched from left to right). A box from Find text is as tall as the font says
   its letters are, so in writing with very tall or deep strokes (Urdu in Nastaliq, Khmer,
   Tibetan) a stroke can reach out of the box: check such a box and draw a bigger one where
   needed.
@@ -1673,7 +1686,8 @@ core/                 plain-Kotlin PDF engine with JVM unit tests: PDF writer, p
                       Word and PowerPoint helpers (units, colors, list numbers), the Excel
                       helpers (number, date and time formats, cell references, pages,
                       headers and footers), the EPUB helpers (links, HTML characters,
-                      simple CSS), font subsetting, the Recent files list,
+                      simple CSS), font subsetting, the letters a font keeps and the order of
+                      its glyphs and codes for Redact PDF, the Recent files list,
                       Usugami OCR's post-processing (text boxes, reading order, decoding),
                       finding a page on a photo and where its corners go to crop it, the
                       page looks with their CCITT G4 and grey JPEG encoders, the reader's

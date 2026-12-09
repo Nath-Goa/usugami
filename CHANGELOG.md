@@ -80,14 +80,22 @@ All notable changes to Usugami are listed here. The format is based on
   it the pages without boxes are saved as pictures too, at 200 dpi like the redacted ones, so
   nothing the PDF was made of stays in the file: no font, no text, no shared picture that could
   still tell something of a redacted page. No text can be selected or searched in such a PDF, its
-  links and form fields are gone, and it is bigger (a few hundred KB a page).
+  links and form fields are gone, and it is bigger (a few hundred KB a page). The fonts the pages
+  showed text with are emptied too, also a font the PDF's form still lists for a form field that
+  no page shows (a LibreOffice form lists every font of the PDF there).
 - **Redact PDF: Black out the whole line.** A second switch, off to begin with. A box from Find
   text is as wide as the words it hides, and with the widths of the font's letters that can be
   enough to tell a short name from a long one, or one name from another (Bland, Iyer and
   Levchenko, "Story Beyond the Eye: Glyph Positions Break PDF Text Redaction", 2022). With the
-  switch on, every box is saved from the left edge of its page to the right edge, as high as it
-  was drawn, so the other words on its line are hidden too; the switch says so. The preview shows
-  the box that way, and the box itself stays as it was for moving and sizing.
+  switch on, every box is saved along its whole line, as thick as it was drawn: from the left
+  edge of its page to the right edge, or, for a box Find text put on writing that runs down the
+  page (Chinese, Japanese or Korean in columns, or a page turned on its side), from the top edge
+  to the bottom edge. So the other words on its line are hidden too; the switch says so. A box you
+  draw yourself is always stretched from left to right, and the small box Find text puts at the
+  corner of a comment, a link or a field stays as it is, as it hides no words. The preview shows
+  the box that way, and the box itself stays as it was for moving and sizing. Both switches are
+  off again whenever Redact PDF starts for another PDF; for the same PDF they stay as you set
+  them, also after you turn the phone or Android closes Usugami in the background.
 - **A request to rate Usugami**, at most once each time Usugami is started: a moment after you save
   the first file a tool made, or open the share screen for it, and never before, a small dialog
   asks. Usugami installed from Google Play asks for a rating there and opens its page in the Play
@@ -179,12 +187,17 @@ All notable changes to Usugami are listed here. The format is based on
     entry another app added for itself goes, and so do the parts a PDF for printing is made of,
     one for each person it is sent to, with what is known of each.
   - **A font that numbers its letters in the order the document first used them** (LibreOffice,
-    and apps that draw with cairo): Redact PDF now says so once the PDF is made. A letter a page
-    without boxes shows too keeps its number there, and from those numbers the order in which a
-    redacted page first used those letters can be worked out (the start of a name, with its
-    repeated letters left out). Usugami can't change the numbers without rewriting the pages
-    without boxes, which it leaves as they are; the message says how to rule it out: a box on
-    every page makes every page a picture.
+    and apps that draw with cairo): a letter a page without boxes shows too kept its number
+    there, and from those numbers the order in which a redacted page first used those letters
+    could be worked out (the start of a name, with its repeated letters left out). Redact PDF
+    now numbers such a font's letters again and puts its glyphs in a new order, both depending
+    only on the letters left, and writes the text of the pages without boxes again to match: they
+    look and copy out exactly as before, only their bytes change. Where that can't be done beyond
+    doubt (fonts in the Type 1, CFF or Type 3 format, such as OpenType fonts with PostScript
+    outlines and colour emoji, a font a form field is written in, and some fonts for Indian
+    scripts or, from cairo, for letters outside the Western European ones), the font stays as it
+    is and Redact PDF says so once the PDF is made; the message says how to rule it out: redact
+    the PDF again with **Save every page as a picture** turned on.
   - **An emoji or a bitmap letter only redacted pages showed** goes from a PDF made by Chrome or
     printed from an Android app. Those write such a glyph as a small picture the font keeps in a
     list of its own, under the glyph's number in the font it came from. The picture and both of
@@ -209,8 +222,9 @@ All notable changes to Usugami are listed here. The format is based on
     software writes it, keeps each letter's shape once in a table many pages use): the table
     holds the shapes of a redacted page among the others, and it stayed in the file as long as
     one scan used it. A page without boxes whose scan uses the table of a page with boxes is now
-    saved as a picture too, so the table goes. Such a PDF gets bigger: those pages were stored
-    very small.
+    saved as a picture too, so the table goes. So is one whose scan has its own copy of that
+    table, as the parts of a split PDF merged again each have. Such a PDF gets bigger: those pages
+    were stored very small.
   - **A form field with no place on any page** (a value worked out from other fields, a copy for
     a barcode) keeps its name and kind and loses what it holds. Nobody sees such a field, so no
     box could cover it.

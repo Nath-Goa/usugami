@@ -467,6 +467,18 @@ which needs python-docx and python-pptx), and check, with PDFBox text extraction
   page without boxes keeps its content, its form field and its look pixel for pixel, an image only
   a redacted page showed is emptied although every page lists it, password-protected PDFs work,
   the boxes come back after the process is stopped, and cancelling leaves nothing behind
+- redact, fonts and the two switches (`FontCleanupDeviceTest`, `RedactionDeviceTest`): a font the
+  redacted pages share with pages that stay forgets the letters only they used (TrueType, CFF,
+  Type 1 and Type 3, checked in the file and with Android's own PDF reader); a font that numbers
+  its letters by first use, as LibreOffice and cairo write it, is numbered again, and the page
+  that stays looks and copies out as before; a font that can't be numbered again stays as it was
+  and is counted for the message; with **Save every page as a picture** or with a box on every
+  page the fonts are emptied, also one a form lists for a field no page shows; **Black out the
+  whole line** stretches a box to both edges of the page, from top to bottom for writing that runs
+  down the page, and leaves the small box at the corner of a comment alone; both switches are off
+  again for another PDF. In the engine's JVM tests (`FontForgettingTest`, `FontReorderingTest`,
+  `ContentTokensTest`) the same rules run on made-up fonts and content, and a font put in a new
+  order has to hold exactly the letters that are left.
 - ZIP of several PDFs: a split into one PDF per page and one PDF per image (two pictures named
   alike) each go into one ZIP file holding exactly those PDFs, byte for byte; it is shared as
   application/zip through Usugami's file provider, named after the run, or written into the document
