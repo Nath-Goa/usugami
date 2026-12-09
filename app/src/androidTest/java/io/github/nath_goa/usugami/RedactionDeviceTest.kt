@@ -1485,6 +1485,40 @@ class RedactionDeviceTest {
     }
 
     /**
+     * With every page a picture, no font keeps the letters of the pages where the form still lists
+     * it: a field no page shows keeps the form, and with it the form's default resources (/DR),
+     * which LibreOffice fills with every font of the PDF. LibreOffice's letter: 山田太郎 様, then 太郎.
+     */
+    @Test fun everyPageAsAPictureLeavesNoLettersInTheFormsFonts() {
+        val file = File(context.cacheDir, "letter-form.pdf")
+        InstrumentationRegistry.getInstrumentation().context.assets.open("libreoffice-letter.pdf").use { input ->
+            PDDocument.load(input).use { doc ->
+                val fonts = doc.getPage(0).resources.cosObject.getDictionaryObject(COSName.FONT)
+                val field = COSDictionary().apply {
+                    setItem(COSName.FT, COSName.getPDFName("Tx"))
+                    setString(COSName.T, "Total")
+                }
+                doc.documentCatalog.cosObject.setItem(
+                    COSName.ACRO_FORM,
+                    COSDictionary().apply {
+                        setItem(COSName.FIELDS, COSArray().apply { add(field) })
+                        setItem(COSName.DR, COSDictionary().apply { setItem(COSName.FONT, fonts) })
+                    },
+                )
+                doc.save(file)
+            }
+        }
+        // 山, 田, 様 and 太 in the font's map, as UTF-16 in hex.
+        val letters = listOf("<5C71>", "<7530>", "<69D8>", "<592A>")
+        assertTrue("The map spells the letters to begin with", letters.all { letter -> rawTexts(file).any { it.contains(letter, ignoreCase = true) } })
+        val box = Redaction.between(0, 0.1f, 0.1f, 0.2f, 0.15f)
+        val redacted = save(engine.redact(import(file), listOf(box), "letter_form_redacted", everyPage = true).file, "letter_form_redacted.pdf")
+        PDDocument.load(redacted).use { doc -> assertNotNull("The form stays for its field", doc.documentCatalog.cosObject.getDictionaryObject(COSName.ACRO_FORM)) }
+        val left = letters.filter { letter -> rawTexts(redacted).any { it.contains(letter, ignoreCase = true) } }
+        assertTrue("Still in a font's map: $left", left.isEmpty())
+    }
+
+    /**
      * Scans can share a table of letter shapes (/JBIG2Globals), which holds those of every page that
      * uses it. A page without boxes whose scan uses the table of a page with boxes becomes a
      * picture too, so the table goes; a page with no such scan stays as it is.

@@ -1083,9 +1083,10 @@ internal object Redactor {
         // page listed twice becomes a picture wherever it is listed.
         val going = identitySet<COSBase>().apply { pictured.forEach { add(doc.getPage(it).cosObject) } }
         val pages = doc.pages.toList()
-        val staying = pages.filter { it.cosObject !in going }
-        // With every page a picture no font is left to clean: none stays in the file.
-        val fontsTelling = if (staying.isEmpty()) 0 else FontCleanup.forget(doc, staying, pages.filter { it.cosObject in going }, check = check)
+        // Also when every page becomes a picture: a font the pages showed text with can stay in the
+        // file through the form's default resources (/AcroForm /DR, kept for a field no page shows),
+        // and is emptied then.
+        val fontsTelling = FontCleanup.forget(doc, pages.filter { it.cosObject !in going }, pages.filter { it.cosObject in going }, check = check)
 
         ParcelFileDescriptor.open(view, ParcelFileDescriptor.MODE_READ_ONLY).use { descriptor ->
             PdfRenderer(descriptor).use { renderer ->
