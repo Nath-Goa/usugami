@@ -1521,14 +1521,16 @@ class RedactionDeviceTest {
     /**
      * Scans can share a table of letter shapes (/JBIG2Globals), which holds those of every page that
      * uses it. A page without boxes whose scan uses the table of a page with boxes becomes a
-     * picture too, so the table goes; a page with no such scan stays as it is.
+     * picture too, so the table goes, also where its scan has a copy of the table of its own (as
+     * parts of a split PDF merged again have); a page with no such scan stays as it is.
      */
     @Test fun pagesWhoseScansShareATableOfShapesBecomePicturesToo() {
         val file = File(context.cacheDir, "shapes.pdf")
         PDDocument().use { doc ->
-            val table = doc.document.createCOSStream().apply { createOutputStream().use { it.write("SHAPES OF EVERY PAGE".toByteArray()) } }
+            fun tableOf(shapes: String) = doc.document.createCOSStream().apply { createOutputStream().use { it.write(shapes.toByteArray()) } }
+            val shared = tableOf("SHAPES OF EVERY PAGE")
             // The scans are listed and not drawn: nothing has to read them, and they stay in the file all the same.
-            fun scan() = doc.document.createCOSStream().apply {
+            fun scan(table: COSStream) = doc.document.createCOSStream().apply {
                 createRawOutputStream().use { it.write(ByteArray(8)) }
                 setItem(COSName.TYPE, COSName.XOBJECT)
                 setItem(COSName.SUBTYPE, COSName.IMAGE)
@@ -1539,13 +1541,15 @@ class RedactionDeviceTest {
                 setItem(COSName.FILTER, COSName.JBIG2_DECODE)
                 setItem(COSName.DECODE_PARMS, COSDictionary().apply { setItem(COSName.JBIG2_GLOBALS, table) })
             }
-            for ((index, text) in listOf("Top SECRET", "Second page", "Third page").withIndex()) {
+            // The page with the box, one sharing its table, one without a scan, one with a copy of the
+            // table, and one with a table of another scan.
+            val tables = listOf(shared, shared, null, tableOf("SHAPES OF EVERY PAGE"), tableOf("SHAPES OF ANOTHER SCAN"))
+            for ((index, text) in listOf("Top SECRET", "Second page", "Third page", "Fourth page", "Fifth page").withIndex()) {
                 val page = PDPage(PDRectangle.A4).also(doc::addPage)
                 PDPageContentStream(doc, page).use { content -> write(content, text, 72f, 700f, 24f) }
-                if (index < 2) {
-                    val list = COSDictionary().also { page.resources.cosObject.setItem(COSName.XOBJECT, it) }
-                    list.setItem(COSName.getPDFName("Scan"), scan())
-                }
+                val table = tables[index] ?: continue
+                val list = COSDictionary().also { page.resources.cosObject.setItem(COSName.XOBJECT, it) }
+                list.setItem(COSName.getPDFName("Scan"), scan(table))
             }
             doc.save(file)
         }
@@ -1555,11 +1559,14 @@ class RedactionDeviceTest {
         val glyphs = glyphsByPage(redacted).map { it.size }
         assertEquals("The page sharing the table is a picture", 0, glyphs[1])
         assertTrue("The page without a scan keeps its text", glyphs[2] > 0)
+        assertEquals("The page with a copy of the table is a picture", 0, glyphs[3])
+        assertTrue("The page with a table of its own keeps its text", glyphs[4] > 0)
         PDDocument.load(redacted).use { doc ->
-            val tables = doc.document.objects.mapNotNull { it.`object` as? COSStream }.filter { stream ->
-                (stream.getDictionaryObject(COSName.DECODE_PARMS) as? COSDictionary)?.containsKey(COSName.JBIG2_GLOBALS) == true
+            val tables = doc.document.objects.mapNotNull { it.`object` as? COSStream }.mapNotNull { stream ->
+                val table = (stream.getDictionaryObject(COSName.DECODE_PARMS) as? COSDictionary)?.getDictionaryObject(COSName.JBIG2_GLOBALS) as? COSStream
+                table?.createInputStream()?.use { String(it.readBytes()) }
             }
-            assertTrue("No scan with the table is left", tables.isEmpty())
+            assertEquals("Only the scan with a table of its own is left", listOf("SHAPES OF ANOTHER SCAN"), tables)
         }
     }
 

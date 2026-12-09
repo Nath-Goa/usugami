@@ -50,6 +50,7 @@ import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.IOException
 import java.io.Writer
+import java.security.MessageDigest
 import java.text.Bidi
 import java.util.Collections
 import java.util.IdentityHashMap
@@ -1131,7 +1132,9 @@ internal object Redactor {
      * a table of them can serve many pages: /JBIG2Globals). The table holds the shapes of a page
      * with boxes among those of the others, under the boxes too, and stays as long as one scan
      * uses it. Which shapes are whose can't be told without reading the scans, so every page
-     * without boxes that can draw a scan with such a table becomes a picture too.
+     * without boxes that can draw a scan with such a table becomes a picture too, also where its
+     * scan has a copy of the table of its own (the same bytes in another object: the parts of a
+     * split PDF merged again each bring theirs).
      */
     private fun keepingHidden(doc: PDDocument, byPage: Map<Int, List<RedactBox>>, check: () -> Unit): Set<Int> {
         // What the boxes hide: in the page's own coordinates, for each content stream that drew it…
@@ -1191,11 +1194,14 @@ internal object Redactor {
         val shown = identitySet<Hidden>()
         val reaches = IdentityHashMap<COSBase, Boolean>()
         val sharing = HashSet<Int>()
+        val tableKeys = IdentityHashMap<COSBase, String?>()
+        val boxedTables = tables.mapNotNullTo(HashSet()) { tableKey(it, tableKeys) }
+        fun boxedTable(table: COSBase) = table in tables || tableKey(table, tableKeys)?.let(boxedTables::contains) == true
         for (index in 0 until doc.numberOfPages) {
             if (index in byPage) continue
             check()
             val page = doc.getPage(index)
-            if (tables.isNotEmpty() && identitySet<COSBase>().also { shapeTables(page, it) }.any { it in tables }) sharing += index
+            if (tables.isNotEmpty() && identitySet<COSBase>().also { shapeTables(page, it) }.any(::boxedTable)) sharing += index
             val crop = page.cropBox.let { floatArrayOf(it.lowerLeftX, it.lowerLeftY, it.upperRightX, it.upperRightY) }
             fun shows(area: FloatArray, clip: FloatArray?) = shownPart(crop, clip)?.let { Areas.inside(area, it, SLACK) } == true
             val kept = ArrayList<Hidden>()
@@ -1261,6 +1267,32 @@ internal object Redactor {
                 else -> Unit
             }
         }
+    }
+
+    /**
+     * What a table of shapes holds, to know a copy of it under another object: its filter and a
+     * hash of its bytes as stored; null where they can't be read. [keys] keeps each answer.
+     */
+    private fun tableKey(table: COSBase, keys: MutableMap<COSBase, String?>): String? {
+        if (keys.containsKey(table)) return keys[table]
+        val key = try {
+            (table as? COSStream)?.let { stream ->
+                val digest = MessageDigest.getInstance("SHA-256")
+                stream.createRawInputStream().use { input ->
+                    val buffer = ByteArray(8192)
+                    while (true) {
+                        val read = input.read(buffer)
+                        if (read < 0) break
+                        digest.update(buffer, 0, read)
+                    }
+                }
+                "${stream.getDictionaryObject(COSName.FILTER)} ${digest.digest().joinToString("") { (it.toInt() and 0xff).toString(16).padStart(2, '0') }}"
+            }
+        } catch (_: Exception) {
+            null
+        }
+        keys[table] = key
+        return key
     }
 
     /** The form fields' boxes among [page]'s annotations. */
