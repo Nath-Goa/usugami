@@ -1376,7 +1376,7 @@ table. PDF to EPUB and PDF to Word work that out from the page, so the e-book or
 PDF's text and pictures, not its look, and it has limits:
 
 - **Drawings aren't carried over.** Charts, diagrams and other drawings made of lines and shapes are
-  left out, and their labels may come in as text. Pictures, such as photos and scans, do come over.
+  left out, and their labels may come in as text. Pictures, such as photos, do come over.
 - **Not the page's look:** colours, the exact fonts and the page's layout aren't kept. A Word
   document gets Times New Roman, Arial or Courier New, by the kind of typeface the PDF used.
 - **Tables:** a table whose rows line up comes over as a table. Where that isn't certain, its rows
