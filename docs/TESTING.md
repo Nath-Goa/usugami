@@ -187,8 +187,9 @@ letter, a byte order mark, control characters, trailing space), what counts as t
 for Chinese and Japanese (full-width punctuation and half-width kana marks written without a
 space), the list of pages a note shows, the preview's cut, and lines read by text recognition put
 in reading order (columns one after the other). For the files a tool makes they cover a file's type
-from its name's ending (PDF unless it ends in .jpg, .jpeg, .png or .txt, any case, only the last
-ending) and from a MIME type (any image as an image, `text/*` as text, everything else as a PDF).
+from its name's ending (PDF unless it ends in .jpg, .jpeg, .png, .txt, .epub or .docx, any case,
+only the last ending) and from a MIME type (any image as an image, `text/*` as text, EPUB's and
+Word's own types as an e-book and a Word document, everything else as a PDF).
 For Documents to PDF they cover how a picked file is sorted: its kind by type, then name (an old .doc
 counts as Word; PDFs, images and text are not taken), which files are worth looking into, the kind
 most files are (Word before PowerPoint before EPUB before Excel on a tie), and what a ZIP file's
@@ -247,8 +248,11 @@ hanging indents, a superscript, double spacing and each block's alignment; and, 
 as letters, invoices and articles are, short paragraphs kept apart, an address's lines and labels
 one block each, an address on a line of its own a block, each row of a table a block, text that
 only looks centred kept left-aligned, labels right-aligned together, each entry of a contents page,
-a price list or a form a block of its own, each footnote starting at its number, and a German
-paragraph in a narrow column one block while the labels beside it stay apart. They cover what is
+a price list or a form a block of its own, each footnote starting at its number, a German
+paragraph in a narrow column one block while the labels beside it stay apart, a ragged paragraph in
+a narrow column one block while the short entries above it stay apart, and amounts set right under
+each other each a block of their own (PDF to EPUB and PDF to Word group lines with the same code).
+They cover what is
 translated and what stays (web and e-mail addresses, file names, numbers, dates, amounts and codes;
 Chinese, Japanese and Thai paragraphs with digits translated, and an address told from the words
 around it); what is held back from the translator inside a sentence and put back (codes,
@@ -265,7 +269,28 @@ colour of its letters (a coloured band, white on dark, a rule through the ring l
 of at least 3:1 measured as WCAG does); and a translated page's picture at 150 dpi, a huge page kept
 in its shape within 12 million pixels. For Usugami OCR they also check that its Latin
 dictionary has every German and Portuguese letter (ä, ö, ü, ß, ã, õ, ç and the accented vowels,
-capitals too). The request to rate Usugami is checked too (`RateRulesTest`): Google Play's page only
+capitals too).
+
+For PDF to EPUB and PDF to Word they cover the document made of a PDF's lines (`FlowBuilderTest`):
+headings by their size, where a bold line at the body size is none, the short paragraphs of a page
+whose smaller footnotes have more letters than its text staying paragraphs, and a title in capitals
+over two lines one heading; running headers, footers and page numbers left out, a book's chapter
+heads and Roman page numbers too, and a chapter's head over each of its pages, with the paragraph
+they cut joined again, while a table's rows at the top and bottom of each page and its header row
+repeated over the pages stay; photos that fill their pages with only a running footer under them
+kept, and those pages found to go in as pictures of themselves; a drop cap going back to the start
+of its paragraph; capital letters and Roman numbers before their items read as list markers; a
+language the text isn't written in left out; a paragraph cut by a page's end joined with its rest,
+with a footnote after it; a hyphen at a line's end kept where the document writes the word with
+it; tables of rows of cells, one with cells missing read a row after the other, an Arabic table
+with amounts keeping its header row and columns, and a table beside the next column keeping that
+column's lines out of its cells; and a picture going where it stands in its column. The writers are
+given every kind of block: the e-book (`EpubWriterTest`) has its mimetype first and stored, every
+part parsing as XML with characters XML can't hold left out, and its mimetype without an extra
+field also when the phone's clock reads before 1980; the Word document (`DocxWriterTest`) has
+well-formed parts with their content types.
+
+The request to rate Usugami is checked too (`RateRulesTest`): Google Play's page only
 for the edition Google Play has, when Google Play installed it, and a star on GitHub for every other
 copy; the question due once a result was saved or shared, not over a result left before it was
 asked nor for a save that ended after its result was left, once while Usugami runs, and never after
@@ -455,7 +480,7 @@ which needs python-docx and python-pptx), and check, with PDFBox text extraction
   a long book share one copy of each font
 - the screens, through the accessibility tree a screen reader uses: Home's six section headings
   (View, Create PDF, Organize, Edit and sign, Optimize and protect, Convert from PDF) with each tool
-  under its own, in order; Home's search finding tools by name, description and hidden
+  under its own, in order (PDF to EPUB and PDF to Word after PDF to images or text); Home's search finding tools by name, description and hidden
   words (any case, accents or word order, tools named by the word first) in one list without the
   headings, saying when nothing matches, the line with the count read out as it changes, the clear
   button, the search surviving the activity being recreated and coming back after a tool opened from
@@ -747,6 +772,18 @@ opening Choose a tool;
   `Poster_images.zip` with the poster noted, kept through the saved state, pages without text with
   "Read pages without text" off giving each edition's message, a page without text noted in
   `Mixed.txt`'s result, and the name example under the field cut exactly as the images are
+- PDF to EPUB and PDF to Word's engine (`DocumentReadingDeviceTest`, on PDFs made in the test,
+  `TestPdfs.flowPdf` among them): two columns, a heading, bold and italic, a list, a picture and a
+  second page read in order; a page without text arriving as a picture of itself, and a blank page
+  not at all; forty pages without text, more than one page renderer draws before it is made again,
+  each arriving as its picture and in order; a stamp with see-through parts drawn over each page's
+  own words a picture of its own on each page; a picture written into the page's content (an inline
+  image) taken; photo pages with only a running footer arriving as pictures of themselves; Japanese
+  written down the page in upright glyphs read a column at a time; a right-to-left line drawn a word
+  at a time from the right read in order; and an e-book and a Word document made of the test PDF,
+  alone in the output folder, every part parsing as XML, the picture in the file once, and read back
+  by Usugami's own EPUB to PDF and Word to PDF with every word once and in order. These pass on
+  Android 15 and on Android 8.0
 - page layout, on PDFs made in the test: Crop giving the chosen pages a crop box that is the chosen
   share of the page as shown (to 0.1 point) and leaving the other pages, the text, five bookmarks,
   two form fields and the links as they were; a page turned 90° and already cropped cropped where it
@@ -1127,7 +1164,7 @@ On a phone or emulator, with the release APKs:
   pages in each language (one upside down); note the time per page. A poster or a sign photographed
   close up, and a postcard, have their very large words read whole.
 - Usugami Lite: no OCR switch when creating a PDF, PDF to images or text says it can't read scanned
-  pages, About shows "Usugami Lite", and searching Home for HEIC finds Images to PDF. Installed next to Usugami OCR, it is a separate app named "Usugami
+  pages, PDF to EPUB and PDF to Word say scanned pages go in as pictures, About shows "Usugami Lite", and searching Home for HEIC finds Images to PDF. Installed next to Usugami OCR, it is a separate app named "Usugami
   Lite" in the launcher; a PDF shared from one opens in the other.
 - The About screen shows the license, privacy policy and notices.
 - Open with: a PDF, a .docx, an .xlsx, a .pptx and an .epub each from the Files app, a browser's
@@ -1222,6 +1259,22 @@ On a phone or emulator, with the release APKs:
   closed before it had finished."; a real landscape PDF with /Rotate 90 and one with sideways labels
   on an upright page are read in lines; with TalkBack, choosing Text makes the button say "Convert
   to text", and a page tapped changes the count line.
+- PDF to EPUB and PDF to Word with a few real PDFs (a long book with bookmarks, a paper in two
+  columns, a scanned book with a text layer, one in Arabic): open each e-book in an e-book app on the
+  phone and each .docx in Word, and compare with the PDF: the text in order, the headings in the
+  table of contents (in Word, in its Heading styles), lists, tables and pictures in their places,
+  no running header left between paragraphs, and the notes under the result true to what is
+  missing. Then a second PDF after the first: Start over, put in another PDF, convert it with other
+  pages chosen: it is named after itself, has only its own pages, and shows only its own notes.
+  Cancel while a long PDF is read, and convert again: the result is whole. Put Usugami in the
+  background during a run and stop it (`adb shell am kill io.github.nath_goa.usugami`): it says it
+  was closed before it had finished. One conversion of each kind on Android 8.
+- Scanned pages in PDF to EPUB and PDF to Word: a PDF of a few scans and pages of text. In
+  Usugami, with Read pages without text on, the scans' text is in the result and a note names the
+  pages read; offline before text recognition was ever downloaded, the dialog ends "To convert now,
+  turn off "Read pages without text" and try again."; with the switch off, the scans are pictures
+  and the note says so. In Usugami Lite, the options say scanned pages go in as pictures, and they
+  do. With no e-book app on the phone, Open says "No app on this phone can open e-books."
 - Page layout with a finger on a real phone: the handles drag without scrolling or going back, and
   Back to editing keeps the box. Turned and cropped real PDFs, checked in two viewers; sheets of real
   PDFs (gradients, patterns, transparency, a scan, a filled form with comments, layers, shared
