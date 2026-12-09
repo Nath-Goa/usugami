@@ -12,8 +12,15 @@ object ContentTokens {
     /** A name operand, such as /F1: its bytes, #xx escapes undone. */
     class Name(val bytes: ByteArray)
 
-    /** A string operand's bytes. */
-    class Str(val bytes: ByteArray)
+    /**
+     * A string operand's bytes, and where it is written in what was read: from its first byte, the
+     * ( or <, up to [to], just after its last. [sure]: every viewer reads it as these bytes, so it
+     * may be written again in another form in its place. So is a string that ends, and that is, in
+     * hex, only digits, an even number of them, with spaces between; or, as a literal string, has no
+     * carriage return of its own (the format reads it as a line feed, this as it is) and no octal
+     * escape past \377 (viewers keep different bits of it).
+     */
+    class Str(val bytes: ByteArray, val from: Int = -1, val to: Int = -1, val sure: Boolean = false)
 
     /**
      * An operator and its operands: numbers (Double), [Name]s, [Str]ings, booleans, null, arrays
@@ -23,6 +30,9 @@ object ContentTokens {
     class Operation(val op: String, val args: List<Any?>)
 
     private val WHITE = BooleanArray(256).also { for (c in intArrayOf(0, 9, 10, 12, 13, 32)) it[c] = true }
+
+    /** What a hex string may hold between its digits for every viewer to skip it: white space but the null byte, which some don't. */
+    private val HEX_SPACE = BooleanArray(256).also { for (c in intArrayOf(9, 10, 12, 13, 32)) it[c] = true }
     private val DELIM = BooleanArray(256).also { for (c in "()<>[]{}/%") it[c.code] = true }
     private val NUMERIC = BooleanArray(256).also { for (c in "+-.0123456789") it[c.code] = true }
 
@@ -76,9 +86,14 @@ object ContentTokens {
                     val out = ByteArray((end - i) / 2 + 1)
                     var size = 0
                     var high = -1
+                    // Only digits and the spaces every viewer skips between them.
+                    var plain = end < n
                     for (j in i + 1 until end) {
                         val digit = hexDigit(at(j))
-                        if (digit < 0) continue
+                        if (digit < 0) {
+                            if (!HEX_SPACE[at(j)]) plain = false
+                            continue
+                        }
                         if (high < 0) {
                             high = digit
                         } else {
@@ -86,8 +101,11 @@ object ContentTokens {
                             high = -1
                         }
                     }
-                    if (high >= 0) out[size++] = (high shl 4).toByte()
-                    push(Str(out.copyOf(size)))
+                    if (high >= 0) {
+                        out[size++] = (high shl 4).toByte()
+                        plain = false
+                    }
+                    push(Str(out.copyOf(size), i, minOf(end + 1, n), plain))
                     i = end + 1
                 }
                 c == '>'.code -> {
@@ -210,6 +228,8 @@ object ContentTokens {
         val out = java.io.ByteArrayOutputStream()
         var depth = 1
         var i = start + 1
+        // Read as every viewer reads it (see Str.sure).
+        var plain = true
         while (i < n && depth > 0) {
             val b = bytes[i++].toInt() and 0xFF
             when (b) {
@@ -230,6 +250,7 @@ object ContentTokens {
                                 v = v * 8 + ((bytes[i++].toInt() and 0xFF) - 0x30)
                                 k++
                             }
+                            if (v > 0xFF) plain = false
                             out.write(v and 0xFF)
                         }
                         13 -> if (i < n && bytes[i].toInt() == 10) i++
@@ -245,10 +266,14 @@ object ContentTokens {
                     depth--
                     if (depth > 0) out.write(b)
                 }
+                13 -> {
+                    plain = false
+                    out.write(b)
+                }
                 else -> out.write(b)
             }
         }
-        push(Str(out.toByteArray()))
+        push(Str(out.toByteArray(), start, i, plain && depth == 0))
         return i
     }
 

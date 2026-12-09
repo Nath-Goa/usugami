@@ -137,6 +137,122 @@ object FontForgetting {
         return Cut(sections.toString(), true)
     }
 
+    /** Every word of a map that starts or ends a part of it: only those [letters] knows may be there. */
+    private val SECTION_WORD = Regex("\\b(?:begin|end)[A-Za-z]+\\b")
+    private val KNOWN_WORDS = setOf("begincmap", "endcmap", "begincodespacerange", "endcodespacerange", "beginbfchar", "endbfchar", "beginbfrange", "endbfrange")
+    private val CODE_SPACE: Pattern = Pattern.compile("(\\d+)\\s+begincodespacerange([\\s\\S]*?)endcodespacerange")
+
+    /**
+     * What a /ToUnicode map's [text] gives each code of [digits] hex digits (2 for a font of one
+     * byte a code, 4 for two): code → the letters, as hex digits in upper case, in the order the map
+     * writes them. Null when the map isn't fully understood: anything but one range of codes that is
+     * every code of that size, and sections of bfchar and bfrange entries (a range that counts its
+     * letters up only within the last byte, as [withoutCodes] reads it, or lists one for each code);
+     * another map built on (usecmap), sections of CIDs or of codes with no glyph, a string of an odd
+     * number of digits, a code of another size, or a code given twice.
+     */
+    fun letters(text: String, digits: Int): Map<Int, String>? = try {
+        lettersOf(text, digits)
+    } catch (_: RuntimeException) {
+        null
+    }
+
+    private fun lettersOf(text: String, digits: Int): Map<Int, String>? {
+        if (digits != 2 && digits != 4) return null
+        if (USECMAP.containsMatchIn(text)) return null
+        if (SECTION_WORD.findAll(text).any { it.value !in KNOWN_WORDS }) return null
+        // One range of codes, every code of the size.
+        val spaces = CODE_SPACE.matcher(text)
+        if (!spaces.find() || spaces.group(1) != "1") return null
+        val bounds = STRING.findAll(spaces.group(2)).map { it.value.filter(::isHexDigit) }.toList()
+        if (bounds.size != 2 || bounds[0] != "0".repeat(digits) || !bounds[1].equals("F".repeat(digits), ignoreCase = true)) return null
+        if (spaces.group(2).replace(STRING, "").any { !isSpace(it) }) return null
+        if (spaces.find() || Regex("begincodespacerange").findAll(text).count() != 1) return null
+        val sections = SECTION.matcher(text)
+        var count = 0
+        val out = LinkedHashMap<Int, String>()
+        fun put(code: Long, letters: String): Boolean {
+            if (letters.isEmpty() || letters.length % 2 != 0 || code > Int.MAX_VALUE) return false
+            return out.put(code.toInt(), letters.uppercase()) == null
+        }
+        while (sections.find()) {
+            count++
+            val ranges = sections.group(3) == "bfrange"
+            val body = sections.group(4)
+            val entry = (if (ranges) RANGE_ENTRY else CHAR_ENTRY).matcher(body)
+            var at = 0
+            while (true) {
+                while (at < body.length && isSpace(body[at])) at++
+                if (at == body.length) break
+                entry.region(at, body.length)
+                if (!entry.lookingAt()) return null
+                at = entry.end()
+                if (STRING.findAll(entry.group()).any { it.value.count(::isHexDigit) % 2 != 0 }) return null
+                val low = entry.group(1).filter(::isHexDigit)
+                if (low.length != digits) return null
+                if (!ranges) {
+                    if (!put(low.toLong(16), entry.group(2).filter(::isHexDigit))) return null
+                    continue
+                }
+                val high = entry.group(2).filter(::isHexDigit)
+                if (high.length != digits) return null
+                val first = low.toLong(16)
+                val last = high.toLong(16)
+                if (last < first) return null
+                val listed = entry.group(4)?.let { listedLetters(it) ?: return null }
+                if (listed != null) {
+                    if (listed.size.toLong() != last - first + 1) return null
+                    for (k in listed.indices) if (!put(first + k, listed[k].filter(::isHexDigit))) return null
+                } else {
+                    // Counted up in its last byte, as withoutCodes reads it: no further than that byte goes.
+                    val start = entry.group(3).filter(::isHexDigit)
+                    if (start.length < 2) return null
+                    val byte = start.takeLast(2).toInt(16)
+                    if (byte + (last - first) > 0xFF) return null
+                    for (k in 0..(last - first)) {
+                        if (!put(first + k, start.dropLast(2) + (byte + k).toString(16).padStart(2, '0'))) return null
+                    }
+                }
+            }
+        }
+        if (BEGIN.findAll(text).count() != count) return null
+        return out
+    }
+
+    /**
+     * A /ToUnicode map's [text] with [letters] (code → hex digits) in place of all its entries:
+     * bfchar sections of at most a hundred, the codes rising, each written with [digits] digits,
+     * standing where the first section of the map began, the rest of the map as it was. Null when
+     * the map has no section, or something other than white space stands between two of its sections.
+     */
+    fun withLetters(text: String, digits: Int, letters: java.util.SortedMap<Int, String>): String? {
+        if (letters.isEmpty()) return null
+        val sections = SECTION.matcher(text)
+        var first = -1
+        var last = -1
+        while (sections.find()) {
+            if (first < 0) first = sections.start() else if (text.substring(last, sections.start()).any { !isSpace(it) }) return null
+            last = sections.end()
+        }
+        if (first < 0) return null
+        val out = StringBuilder(text.length)
+        out.append(text, 0, first)
+        val entries = letters.entries.toList()
+        for (i in entries.indices step 100) {
+            val part = entries.subList(i, minOf(i + 100, entries.size))
+            if (i > 0) out.append('\n')
+            out.append(part.size).append(" beginbfchar\n")
+            for ((code, hex) in part) {
+                val written = code.toString(16).uppercase().padStart(digits, '0')
+                if (written.length != digits || hex.isEmpty() || hex.length % 2 != 0 || hex.any { !isHexDigit(it) }) return null
+                out.append('<').append(written).append("> <").append(hex.uppercase()).append(">\n")
+            }
+            out.append("endbfchar")
+        }
+        out.append(text, last, text.length)
+        return out.toString()
+    }
+
     /** A range's list of letters, `<...>` each as written; null when it is anything else. */
     private fun listedLetters(list: String): List<String>? {
         val out = ArrayList<String>()
@@ -361,7 +477,8 @@ object FontForgetting {
      */
     internal fun withTables(bytes: ByteArray, tables: List<Table>, fresh: Map<Table, ByteArray>): ByteArray {
         val count = tables.size
-        val head = tables.firstOrNull { it.tag == "head" }?.takeIf { it.length >= 12 && it !in fresh }
+        // The head table holds the whole file's checksum, written in it as it is or as given anew.
+        val head = tables.firstOrNull { it.tag == "head" }?.takeIf { (fresh[it]?.size ?: it.length) >= 12 }
         fun data(t: Table) = fresh[t] ?: bytes.copyOfRange(t.offset, t.offset + t.length)
         val contents = tables.associateWith(::data)
         val placed = HashMap<Table, Int>()

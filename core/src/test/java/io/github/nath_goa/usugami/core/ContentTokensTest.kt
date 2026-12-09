@@ -34,4 +34,21 @@ class ContentTokensTest {
         // Stray ) { } are skipped.
         assertEquals(listOf("<41> Tj"), read(") { (A) } Tj"))
     }
+
+    /** Each string of [content]: where it is written, and whether every viewer reads it alike. */
+    private fun strings(content: String): List<String> = ContentTokens.read(content.toByteArray(Charsets.ISO_8859_1)).flatMap { operation ->
+        operation.args.flatMap { if (it is List<*>) it else listOf(it) }.filterIsInstance<ContentTokens.Str>()
+    }.map { "${content.substring(it.from, it.to)} ${it.sure}" }
+
+    @Test fun stringsSayWhereTheyAreWritten() {
+        assertEquals(
+            listOf("(A\\(b\\)) true", "<00 4\n1> true", "() true", "<> true", "(\\101) true"),
+            strings("BT [(A\\(b\\)) -250 <00 4\n1>] TJ () Tj <> Tj (\\101) Tj ET"),
+        )
+        // What viewers read each their own way: an odd digit, a byte that isn't one, a carriage return
+        // of its own (the format reads a line feed), an octal escape past one byte.
+        assertEquals(listOf("<414> false", "<41x> false", "<41\u0000> false", "(a\rb) false", "(\\777) false"), strings("<414> Tj <41x> Tj <41\u0000> Tj (a\rb) Tj (\\777) Tj"))
+        // A string that doesn't end takes the rest of the stream, the operator with it: it is shown by none.
+        assertEquals(emptyList<String>(), strings("(open) Tj (open Tj").drop(1))
+    }
 }

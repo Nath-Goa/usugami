@@ -50,6 +50,39 @@ class FontForgettingTest {
         assertNull("A letter listed with an odd number of digits", cut("${head}1 beginbfrange\n<41> <42> [<0041> <042>]\nendbfrange", 0x41))
     }
 
+    @Test fun aMapsLettersAreReadInTheOrderWrittenAndWrittenAgainInTheOrderOfTheirCodes() {
+        // cairo writes its entries in the order of first use, in lower case.
+        val cairo = "${head}2 beginbfchar\n<44> <0044>\n<65> <0065>\nendbfchar\n\n1 beginbfrange\n<20> <21> <0020>\nendbfrange\n" +
+            "1 beginbfrange\n<30> <31> [<0030> <d83dde00>]\nendbfrange\nendcmap"
+        val letters = FontForgetting.letters(cairo, 2)!!
+        assertEquals(listOf(0x44, 0x65, 0x20, 0x21, 0x30, 0x31), letters.keys.toList())
+        assertEquals(listOf("0044", "0065", "0020", "0021", "0030", "D83DDE00"), letters.values.toList())
+        assertEquals(
+            "One bfchar section in the place of all of them, codes rising",
+            "${head}3 beginbfchar\n<20> <0020>\n<31> <D83DDE00>\n<44> <0044>\nendbfchar\nendcmap",
+            FontForgetting.withLetters(cairo, 2, sortedMapOf(0x44 to "0044", 0x20 to "0020", 0x31 to "D83DDE00")),
+        )
+        // A hundred to a section.
+        val many = FontForgetting.withLetters(cairo, 4, (1..150).associateWith { "0041" }.toSortedMap())!!
+        assertEquals(listOf("100 beginbfchar", "50 beginbfchar"), Regex("\\d+ beginbfchar").findAll(many).map { it.value }.toList())
+        assertTrue(many.contains("<0096> <0041>"))
+        assertEquals(mapOf(0x0102 to "0041"), FontForgetting.letters("1 begincodespacerange <0000> <FFFF> endcodespacerange\n1 beginbfchar <0102> <0041> endbfchar", 4))
+
+        // Not understood: nothing.
+        assertNull("A code space narrower than every code", FontForgetting.letters(cairo.replace("<00> <FF>", "<20> <7E>"), 2))
+        assertNull("A code space of the other size", FontForgetting.letters(cairo, 4))
+        assertNull("CIDs", FontForgetting.letters("${head}1 begincidrange\n<20> <7E> 1\nendcidrange\n$map", 2))
+        assertNull("Codes with no glyph", FontForgetting.letters("${head}1 beginnotdefchar\n<20> 1\nendnotdefchar\n$map", 2))
+        assertNull("usecmap", FontForgetting.letters("/Other usecmap\n$map", 2))
+        assertNull("A code given twice", FontForgetting.letters("${head}2 beginbfchar\n<41> <0041>\n<41> <0042>\nendbfchar", 2))
+        assertNull("A code of another size", FontForgetting.letters("${head}1 beginbfchar\n<0041> <0041>\nendbfchar", 2))
+        assertNull("An odd number of digits", FontForgetting.letters("${head}1 beginbfchar\n<41> <041>\nendbfchar", 2))
+        assertNull("A range counted past its last byte", FontForgetting.letters("${head}1 beginbfrange\n<10> <14> <00FE>\nendbfrange", 2))
+        assertNull("A range listing fewer letters than codes", FontForgetting.letters("${head}1 beginbfrange\n<10> <12> [<0031> <0032>]\nendbfrange", 2))
+        assertNull("Something between two sections", FontForgetting.withLetters("${head}1 beginbfchar\n<41> <0041>\nendbfchar\n/X 1 def\n1 beginbfchar\n<42> <0042>\nendbfchar", 2, sortedMapOf(0x41 to "0041")))
+        assertNull("A code that needs more digits", FontForgetting.withLetters(map, 2, sortedMapOf(0x141 to "0041")))
+    }
+
     // ---- Glyphs ----
 
     private fun u16(b: ByteArray, at: Int) = ((b[at].toInt() and 0xFF) shl 8) or (b[at + 1].toInt() and 0xFF)
