@@ -15,13 +15,13 @@ All notable changes to Usugami are listed here. The format is based on
   nothing the PDF was made of stays in the file: no font, no text, no shared picture that could
   still tell something of a redacted page. No text can be selected or searched in such a PDF, its
   links and form fields are gone, and it is bigger (a few hundred KB a page).
-- **Redact PDF: Widen boxes to the edges of the page.** A second switch, off to begin with. A box
-  from Find text is as wide as the words it hides, and with the widths of the font's letters that
-  can be enough to tell a short name from a long one, or one name from another (Bland, Iyer and
+- **Redact PDF: Black out the whole line.** A second switch, off to begin with. A box from Find
+  text is as wide as the words it hides, and with the widths of the font's letters that can be
+  enough to tell a short name from a long one, or one name from another (Bland, Iyer and
   Levchenko, "Story Beyond the Eye: Glyph Positions Break PDF Text Redaction", 2022). With the
   switch on, every box is saved from the left edge of its page to the right edge, as high as it
-  was drawn; the preview shows it that way, and the box itself stays as it was for moving and
-  sizing.
+  was drawn, so the other words on its line are hidden too; the switch says so. The preview shows
+  the box that way, and the box itself stays as it was for moving and sizing.
 - **A request to rate Usugami**, at most once each time Usugami is started: a moment after you save
   the first file a tool made, or open the share screen for it, and never before, a small dialog
   asks. Usugami installed from Google Play asks for a rating there and opens its page in the Play

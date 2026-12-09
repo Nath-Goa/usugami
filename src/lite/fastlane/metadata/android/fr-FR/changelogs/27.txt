@@ -1,4 +1,4 @@
 • Caviarder un PDF est plus strict : polices, images partagées, noms des calques, balises, champs de formulaire invisibles et identifiant du fichier ne révèlent plus le contenu d'une page caviardée
-• Nouvelles options : enregistrer chaque page comme une image, élargir les cadres jusqu'aux bords de la page
+• Nouvelles options : enregistrer chaque page comme une image, caviarder des lignes entières
 • Réorganiser, Fusionner, Diviser : polices et images des pages écartées disparaissent vraiment
 • Une demande d'étoile sur GitHub, au plus une fois par lancement, désactivable

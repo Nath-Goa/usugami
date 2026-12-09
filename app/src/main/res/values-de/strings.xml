@@ -330,9 +330,9 @@
     <string name="redact_delete_box">Kasten löschen</string>
     <!-- Heading over two switches of Redact PDF that hide more than the boxes alone. -->
     <string name="redact_more">Mehr verbergen</string>
-    <!-- A switch: every box is saved from the left edge of its page to the right edge, as high as it was drawn. -->
-    <string name="redact_whole_lines">Kästen bis zu den Seitenrändern verbreitern</string>
-    <string name="redact_whole_lines_hint">Jeder Kasten wird über die ganze Breite seiner Seite gespeichert. Ein Kasten, der nur so breit ist wie die verborgenen Wörter, kann verraten, wie lang sie waren.</string>
+    <!-- A switch: every box is saved from the left edge of its page to the right edge, as high as it was drawn, so the whole line it is on is blacked out. The hint must say that the other words of the line are hidden too. -->
+    <string name="redact_whole_lines">Ganze Zeile schwärzen</string>
+    <string name="redact_whole_lines_hint">Jeder Kasten wird bis zu beiden Seitenrändern verbreitert, sodass auch die anderen Wörter in seiner Zeile verborgen werden. So lässt sich aus der Größe eines Kastens nicht erraten, welche Wörter darunter stehen.</string>
     <!-- A switch: the pages without boxes are saved as pictures too. Its name is quoted in redact_font_order. -->
     <string name="redact_every_page">Jede Seite als Bild speichern</string>
     <string name="redact_every_page_hint">Auch die Seiten ohne Kästen werden zu Bildern. So bleibt nichts in der Datei, was sie mit den geschwärzten Seiten teilen. Ihr Text lässt sich dann nicht mehr auswählen, und die Datei wird größer.</string>

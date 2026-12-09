@@ -331,9 +331,9 @@
     <string name="redact_delete_box">Supprimer le cadre</string>
     <!-- Heading over two switches of Redact PDF that hide more than the boxes alone. -->
     <string name="redact_more">Masquer davantage</string>
-    <!-- A switch: every box is saved from the left edge of its page to the right edge, as high as it was drawn. -->
-    <string name="redact_whole_lines">Élargir les cadres jusqu\'aux bords de la page</string>
-    <string name="redact_whole_lines_hint">Chaque cadre est enregistré sur toute la largeur de sa page. Un cadre aussi large que les mots qu\'il masque peut révéler leur longueur.</string>
+    <!-- A switch: every box is saved from the left edge of its page to the right edge, as high as it was drawn, so the whole line it is on is blacked out. The hint must say that the other words of the line are hidden too. -->
+    <string name="redact_whole_lines">Caviarder toute la ligne</string>
+    <string name="redact_whole_lines_hint">Chaque cadre est étendu jusqu\'aux deux bords de la page : les autres mots de sa ligne sont donc masqués eux aussi. Ainsi, la taille d\'un cadre ne permet pas de deviner les mots qu\'il masque.</string>
     <!-- A switch: the pages without boxes are saved as pictures too. Its name is quoted in redact_font_order. -->
     <string name="redact_every_page">Enregistrer chaque page comme une image</string>
     <string name="redact_every_page_hint">Les pages sans cadre deviennent elles aussi des images : il ne reste dans le fichier rien de ce qu\'elles partagent avec les pages caviardées. Leur texte ne peut plus être sélectionné et le fichier est plus volumineux.</string>

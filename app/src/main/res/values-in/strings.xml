@@ -314,9 +314,9 @@
     <string name="redact_delete_box">Hapus kotak</string>
     <!-- Heading over two switches of Redact PDF that hide more than the boxes alone. -->
     <string name="redact_more">Sembunyikan lebih banyak</string>
-    <!-- A switch: every box is saved from the left edge of its page to the right edge, as high as it was drawn. -->
-    <string name="redact_whole_lines">Lebarkan kotak hingga tepi halaman</string>
-    <string name="redact_whole_lines_hint">Setiap kotak disimpan selebar halamannya. Kotak yang hanya selebar kata-kata yang disembunyikannya dapat mengungkap panjang kata-kata itu.</string>
+    <!-- A switch: every box is saved from the left edge of its page to the right edge, as high as it was drawn, so the whole line it is on is blacked out. The hint must say that the other words of the line are hidden too. -->
+    <string name="redact_whole_lines">Sensor seluruh baris</string>
+    <string name="redact_whole_lines_hint">Setiap kotak dilebarkan hingga kedua tepi halaman, jadi kata-kata lain di barisnya ikut tersembunyi. Dengan begitu, ukuran kotak tidak bisa dipakai untuk menebak kata-kata di baliknya.</string>
     <!-- A switch: the pages without boxes are saved as pictures too. Its name is quoted in redact_font_order. -->
     <string name="redact_every_page">Simpan setiap halaman sebagai gambar</string>
     <string name="redact_every_page_hint">Halaman tanpa kotak juga menjadi gambar, jadi tidak ada yang tersisa di file dari apa yang dipakainya bersama halaman yang disensor. Teksnya tidak dapat dipilih lagi dan file menjadi lebih besar.</string>

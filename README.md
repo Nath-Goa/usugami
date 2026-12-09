@@ -115,8 +115,9 @@ was gone from the page. What the rest of the file still said of it goes too now:
   the end of a line, and finds Arabic and Hebrew with or without their marks.
 - The redacted PDF isn't named after a file name that holds what you searched for, and the words
   you type into Find text aren't offered to the keyboard for learning.
-- Two new switches hide more than the boxes alone. **Widen boxes to the edges of the page** saves
-  every box across its whole line, so the gap can't tell how long the hidden words were. **Save
+- Two new switches hide more than the boxes alone. **Black out the whole line** stretches every
+  box to both edges of the page, so the other words on its line are hidden too and the size of a
+  box can't give the hidden words away. **Save
   every page as a picture** turns the pages without boxes into pictures too, so nothing of the
   PDF's fonts and text is left.
 
@@ -1278,8 +1279,8 @@ text of the rest of that page (it is still there to read, as a picture).
   is left.
 - **What a box can't hide:** anything you didn't box, on any page. The length of a black bar from
   Find text is the length of the text under it, so a short name and a long one look different:
-  turn on **Widen boxes to the edges of the page** where that matters, and every box is saved
-  across its whole line. A box from Find text is as tall as the font says
+  turn on **Black out the whole line** where that matters, and every box is saved from edge to
+  edge of the page, with the other words on its line hidden too. A box from Find text is as tall as the font says
   its letters are, so in writing with very tall or deep strokes (Urdu in Nastaliq, Khmer,
   Tibetan) a stroke can reach out of the box: check such a box and draw a bigger one where
   needed.

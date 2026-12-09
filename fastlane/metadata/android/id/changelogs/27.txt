@@ -1,4 +1,4 @@
 • Sensor PDF kini lebih ketat: font, gambar bersama, nama lapisan, tag, kolom formulir yang tak terlihat, dan ID file tidak lagi membocorkan isi halaman yang disensor
-• Baru di Sensor PDF: simpan setiap halaman sebagai gambar, lebarkan kotak hingga tepi halaman
+• Baru di Sensor PDF: simpan setiap halaman sebagai gambar, sensor seluruh baris
 • Atur ulang, Gabungkan, dan Pisahkan PDF: font dan gambar dari halaman yang dibuang benar-benar hilang
 • Permintaan untuk menilai Usugami, paling banyak sekali tiap aplikasi dibuka, dan bisa dimatikan

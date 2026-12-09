@@ -315,9 +315,9 @@
     <string name="redact_delete_box">बॉक्स हटाएं</string>
     <!-- Heading over two switches of Redact PDF that hide more than the boxes alone. -->
     <string name="redact_more">और ज़्यादा छिपाएं</string>
-    <!-- A switch: every box is saved from the left edge of its page to the right edge, as high as it was drawn. -->
-    <string name="redact_whole_lines">बॉक्स को पेज के किनारों तक चौड़ा करें</string>
-    <string name="redact_whole_lines_hint">हर बॉक्स अपने पेज की पूरी चौड़ाई में सेव होता है। जो बॉक्स सिर्फ़ छिपाए गए शब्दों जितना चौड़ा हो, वह बता सकता है कि वे कितने लंबे थे।</string>
+    <!-- A switch: every box is saved from the left edge of its page to the right edge, as high as it was drawn, so the whole line it is on is blacked out. The hint must say that the other words of the line are hidden too. -->
+    <string name="redact_whole_lines">पूरी लाइन रिडैक्ट करें</string>
+    <string name="redact_whole_lines_hint">हर बॉक्स पेज के दोनों किनारों तक फैला दिया जाता है, इसलिए उसकी लाइन के बाकी शब्द भी छिप जाते हैं। इससे बॉक्स के आकार से छिपे हुए शब्दों का अंदाज़ा नहीं लगाया जा सकता।</string>
     <!-- A switch: the pages without boxes are saved as pictures too. Its name is quoted in redact_font_order. -->
     <string name="redact_every_page">हर पेज को तस्वीर के रूप में सेव करें</string>
     <string name="redact_every_page_hint">बिना बॉक्स वाले पेज भी तस्वीर बन जाते हैं, इसलिए फ़ाइल में ऐसा कुछ नहीं बचता जो वे रिडैक्ट किए गए पेजों के साथ साझा करते हैं। उनका टेक्स्ट अब चुना नहीं जा सकता और फ़ाइल बड़ी हो जाती है।</string>

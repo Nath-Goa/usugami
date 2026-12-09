@@ -1,4 +1,4 @@
 • Censurar PDF es más estricto: fuentes, imágenes compartidas, nombres de capas, etiquetas, campos de formulario ocultos y el ID del archivo ya no revelan lo que había en una página censurada
-• Nuevo en Censurar PDF: guardar cada página como imagen y ensanchar los recuadros hasta los bordes
+• Nuevo en Censurar PDF: guardar cada página como imagen y censurar líneas enteras
 • Reorganizar, Unir y Dividir PDF: las fuentes e imágenes de páginas descartadas desaparecen de verdad
 • Una petición para valorar Usugami, como mucho una vez por inicio; se puede desactivar

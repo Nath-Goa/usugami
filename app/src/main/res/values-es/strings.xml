@@ -331,9 +331,9 @@
     <string name="redact_delete_box">Eliminar el recuadro</string>
     <!-- Heading over two switches of Redact PDF that hide more than the boxes alone. -->
     <string name="redact_more">Ocultar más</string>
-    <!-- A switch: every box is saved from the left edge of its page to the right edge, as high as it was drawn. -->
-    <string name="redact_whole_lines">Ensanchar los recuadros hasta los bordes de la página</string>
-    <string name="redact_whole_lines_hint">Cada recuadro se guarda a todo lo ancho de su página. Un recuadro tan ancho como las palabras que oculta puede revelar su longitud.</string>
+    <!-- A switch: every box is saved from the left edge of its page to the right edge, as high as it was drawn, so the whole line it is on is blacked out. The hint must say that the other words of the line are hidden too. -->
+    <string name="redact_whole_lines">Censurar toda la línea</string>
+    <string name="redact_whole_lines_hint">Cada recuadro se extiende hasta los dos bordes de la página, así que también se ocultan las demás palabras de su línea. Así nadie puede adivinar las palabras ocultas por el tamaño del recuadro.</string>
     <!-- A switch: the pages without boxes are saved as pictures too. Its name is quoted in redact_font_order. -->
     <string name="redact_every_page">Guardar cada página como imagen</string>
     <string name="redact_every_page_hint">Las páginas sin recuadros también se convierten en imágenes, así que en el archivo no queda nada de lo que comparten con las páginas censuradas. Su texto ya no se puede seleccionar y el archivo ocupa más.</string>

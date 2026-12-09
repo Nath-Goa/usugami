@@ -1,4 +1,4 @@
 • Redact PDF is stricter: fonts, shared pictures, layer names, tags, unseen form fields and the file's ID no longer give away what a redacted page held
-• New switches in Redact PDF: save every page as a picture, and widen boxes to the page edges so a box can't tell how long the hidden words were
+• New switches in Redact PDF: save every page as a picture, and black out whole lines so the size of a box can't give the hidden words away
 • Reorganize, Merge and Split PDF: fonts and pictures of pages left out are really gone
 • A request to star Usugami on GitHub, at most once per start; you can turn it off
