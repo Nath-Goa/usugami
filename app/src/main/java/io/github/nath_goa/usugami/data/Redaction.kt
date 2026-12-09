@@ -1051,9 +1051,10 @@ internal object Redactor {
      * becomes one picture. Its boxes are those drawn on it wherever it is listed; otherwise the
      * picture made last would replace the other, and with it the other's boxes.
      *
-     * Returns how many fonts the pages that stay share with those now pictures number their
-     * letters in the order the document first showed them, an order that stays and tells something
-     * of the pictures' text (see FontCleanup.tellsOrder): 0 for most PDFs.
+     * Returns how many fonts the pages that stay share with those now pictures still number their
+     * letters, or order their glyphs, as the document first showed them, an order that tells
+     * something of the pictures' text: those that couldn't be numbered again beyond doubt (see
+     * FontCleanup.tells and FontRenumbering). 0 for most PDFs.
      */
     fun redact(doc: PDDocument, view: File, boxes: List<RedactBox>, searched: List<String>, everyPage: Boolean = false, check: () -> Unit): Int {
         val byPage = HashMap(boxes.groupBy { it.page })
@@ -1087,7 +1088,7 @@ internal object Redactor {
         // Also when every page becomes a picture: a font the pages showed text with can stay in the
         // file through the form's default resources (/AcroForm /DR, kept for a field no page shows),
         // and is emptied then.
-        val fontsTelling = FontCleanup.forget(doc, pages.filter { it.cosObject !in going }, pages.filter { it.cosObject in going }, check = check)
+        val fontsTelling = FontCleanup.forget(doc, pages.filter { it.cosObject !in going }, pages.filter { it.cosObject in going }, renumber = true, check = check)
 
         ParcelFileDescriptor.open(view, ParcelFileDescriptor.MODE_READ_ONLY).use { descriptor ->
             PdfRenderer(descriptor).use { renderer ->

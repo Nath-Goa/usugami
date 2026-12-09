@@ -457,6 +457,54 @@ object FontReordering {
         return FontForgetting.withTables(bytes, tables, fresh)
     }
 
+    /**
+     * Whether [written] holds the glyphs of [glyphs] as [plan] places them, read back: as many as
+     * planned, each looking as the old one did (the same digest), and a cmap table whose characters
+     * each lead to the glyph that looks as theirs did, those of the glyphs that went left out; with
+     * [Plan.byCode], its one subtable leading each new code to the glyph planned.
+     */
+    fun holds(glyphs: Glyphs, plan: Plan, written: ByteArray): Boolean = try {
+        holding(glyphs, plan, written)
+    } catch (_: RuntimeException) {
+        false
+    }
+
+    private fun holding(glyphs: Glyphs, plan: Plan, written: ByteArray): Boolean {
+        val again = read(written) ?: return false
+        if (again.count != plan.order.size) return false
+        for ((at, old) in plan.order.withIndex()) if (!again.digest(at).contentEquals(glyphs.digest(old))) return false
+        val before = glyphs.table("cmap")
+        val after = again.table("cmap")
+        if (before == null || after == null) return before == null && after == null
+        val oldTable = glyphs.program.copyOfRange(before.offset, before.offset + before.length)
+        val newTable = written.copyOfRange(after.offset, after.offset + after.length)
+        val oldSubtables = subtables(oldTable) ?: return false
+        val newSubtables = subtables(newTable) ?: return false
+        if (plan.byCode != null) {
+            val pairs = newSubtables.singleOrNull() ?: return false
+            return pairs == plan.byCode.indices.filter { plan.byCode[it] > 0 }.associateWith { plan.byCode[it] }
+        }
+        if (oldSubtables.size != newSubtables.size) return false
+        for ((old, new) in oldSubtables.zip(newSubtables)) {
+            val kept = old.mapNotNull { (character, glyph) -> plan.glyphOf.getOrNull(glyph)?.takeIf { it > 0 }?.let { character to glyph } }.toMap()
+            if (new.keys != kept.keys) return false
+            for ((character, glyph) in kept) if (!again.digest(new.getValue(character)).contentEquals(glyphs.digest(glyph))) return false
+        }
+        return true
+    }
+
+    /** Each subtable of a cmap [table], in the order of its records: character → glyph; null where one isn't read. */
+    private fun subtables(table: ByteArray): List<Map<Int, Int>>? {
+        if (table.size < 4) return null
+        val count = u16(table, 2)
+        if (4 + 8 * count > table.size) return null
+        return (0 until count).map { i ->
+            val offset = u32(table, 8 + 8 * i)
+            if (offset > table.size) return null
+            (FontForgetting.cmapPairs(table, offset.toInt(), table.size) ?: return null).associate { it[0] to it[1] }
+        }
+    }
+
     /** How many points and contours glyph [glyph] has, its parts' added up; null where they nest too deep. */
     private fun outlineSize(glyphs: Glyphs, glyph: Int, depth: Int): Pair<Int, Int>? {
         if (depth > MAX_PARTS_DEPTH) return null
