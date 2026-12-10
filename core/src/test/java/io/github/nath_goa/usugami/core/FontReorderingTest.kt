@@ -347,6 +347,36 @@ class FontReorderingTest {
         assertEquals("Most contours of a glyph made of parts", 256, u16(maxp, 12))
     }
 
+    @Test fun aPinnedCodeKeepsItsNumberAndTheOthersAreNumberedAroundIt() {
+        // Four letters, the one at code 3 pinned (code 32 in a real font). Whatever order the others
+        // were first used in, A stays 3 and the others take 1, 2 and 4 by their records.
+        val plain = mapOf('Ö' to o, 'x' to x, 'A' to a, 'Ä' to Letter(simple(0x44, intArrayOf(10, 0, 400, 800)), 600, 11))
+        fun planned(codes: List<Char>, pinned: Int, live: Set<Int> = codes.indices.map { it + 1 }.toSet()): Pair<FontReordering.Plan, ByteArray>? {
+            val font = program(listOf(notdef) + codes.map { plain.getValue(it) }, cmap(1, 0, format0(codes.indices.associate { it + 1 to it + 1 })))
+            val glyphs = FontReordering.read(font)!!
+            val plan = FontReordering.plan(glyphs, live, 256, identity = false, glyphOf = { it }, pinned = pinned) { code -> arrayOf(utf16(codes[code - 1]), width(600)) } ?: return null
+            return plan to FontReordering.write(glyphs, plan)!!
+        }
+        val (one, oneWritten) = planned(listOf('Ö', 'x', 'A', 'Ä'), pinned = 3)!!
+        val (two, twoWritten) = planned(listOf('x', 'Ä', 'A', 'Ö'), pinned = 3)!!
+        assertArrayEquals("The same bytes, whatever the order of the others", oneWritten, twoWritten)
+        assertEquals("A keeps its number", 3, one.codes[3])
+        assertEquals("The others by their records: x (0078), Ä (00C4), Ö (00D6)", listOf(1, 2, 4), listOf(one.codes[2], one.codes[4], one.codes[1]))
+        assertEquals(listOf(1, 2, 4), listOf(two.codes[1], two.codes[2], two.codes[4]))
+        assertEquals("Glyph 0 and a glyph for each code: nothing is left empty", 5, one.order.size)
+        // Without a pinned code the same fonts are numbered by their records alone.
+        val plan = FontReordering.plan(FontReordering.read(program(listOf(notdef, o, x, a, plain.getValue('Ä')), cmap(1, 0, format0(mapOf(1 to 1, 2 to 2, 3 to 3, 4 to 4)))))!!, setOf(1, 2, 3, 4), 256, identity = false, glyphOf = { it }) { code -> arrayOf(utf16("ÖxAÄ"[code - 1]), width(600)) }!!
+        assertEquals("A, x, Ä, Ö by their records", listOf(4, 2, 1, 3), (1..4).map { plan.codes[it] })
+        // Too few others to fill the numbers below the pinned code: none.
+        assertNull(planned(listOf('Ö', 'x', 'A', 'Ä'), pinned = 4, live = setOf(3, 4)))
+        // A pinned letter that is not live, or code 0: none.
+        assertNull(planned(listOf('Ö', 'x', 'A', 'Ä'), pinned = 3, live = setOf(1, 2, 4)))
+        assertNull(planned(listOf('Ö', 'x', 'A', 'Ä'), pinned = 0))
+        // A pinned letter whose record another code has too: none (the two would be one code).
+        val twin = program(listOf(notdef, a, a, x), cmap(1, 0, format0(mapOf(1 to 1, 2 to 2, 3 to 3))))
+        assertNull(FontReordering.plan(FontReordering.read(twin)!!, setOf(1, 2, 3), 256, identity = false, glyphOf = { it }, pinned = 2) { code -> arrayOf(utf16(if (code == 3) 'x' else 'A'), width(600)) })
+    }
+
     @Test fun theBoxOfAProgramsGlyphsAndTheEdgesOfAFontBoxItReaches() {
         // 1000 units to the em: the glyphs' box is the extremes of their headers, the empty glyph none.
         val head = ByteArray(54).also { it[1] = 1; it[18] = 0x03; it[19] = 0xE8.toByte() }

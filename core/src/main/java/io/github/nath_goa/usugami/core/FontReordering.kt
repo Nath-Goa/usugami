@@ -259,22 +259,42 @@ object FontReordering {
      * order of their digests, each led to the first glyph that looks the same. [size] is how many
      * codes there may be (256 or 65536). Null where a code other than 0 leads to glyph 0 or past the
      * program's glyphs, or two live codes would need more than [size] codes.
+     *
+     * With a [pinned] code (live, other than 0), it keeps its number and the others are numbered 1
+     * and up around it, skipping that number: for a font whose space is the letter at one code
+     * (32), which is the same in every version of the document. Null where another code's record is
+     * equal to its own, or there are too few others to fill the numbers below it.
      */
-    fun plan(glyphs: Glyphs, live: Collection<Int>, size: Int, identity: Boolean, glyphOf: (Int) -> Int, records: (Int) -> Array<ByteArray>?): Plan? {
+    fun plan(glyphs: Glyphs, live: Collection<Int>, size: Int, identity: Boolean, glyphOf: (Int) -> Int, pinned: Int = -1, records: (Int) -> Array<ByteArray>?): Plan? {
         val coded = live.filter { it != 0 }.distinct().sorted()
         if (coded.any { it !in 0 until size }) return null
         val glyphs0 = coded.map { glyphOf(it) }
         if (glyphs0.any { it <= 0 || it >= glyphs.count }) return null
         val withDigest = coded.mapIndexed { i, code -> (records(code) ?: return null) + glyphs.digest(glyphs0[i]) }
-        val places = places(withDigest)
+        // Each live code's new number.
+        val newOf = IntArray(coded.size)
+        if (pinned < 0) {
+            val places = places(withDigest)
+            coded.indices.forEach { newOf[it] = places[it] + 1 }
+        } else {
+            val at = coded.indexOf(pinned)
+            if (at < 0 || pinned < 1) return null
+            val others = coded.indices.filter { it != at }
+            if (others.any { compare(withDigest[it], withDigest[at]) == 0 }) return null
+            val places = places(others.map { withDigest[it] })
+            // The numbers below the pinned one must all be taken: none is left empty.
+            if ((places.maxOrNull() ?: -1) + 1 < pinned - 1) return null
+            newOf[at] = pinned
+            others.forEachIndexed { k, i -> newOf[i] = if (places[k] + 1 < pinned) places[k] + 1 else places[k] + 2 }
+        }
         val codes = IntArray(size) { -1 }
         if (0 in live) codes[0] = 0
-        coded.forEachIndexed { i, code -> codes[code] = places[i] + 1 }
-        val newCodes = (places.maxOrNull() ?: -1) + 2
+        coded.forEachIndexed { i, code -> codes[code] = newOf[i] }
+        val newCodes = (newOf.maxOrNull() ?: 0) + 1
         if (newCodes > size) return null
         // The old glyph of each new code, the first code of the equal ones standing for them all.
         val glyphOfNew = IntArray(newCodes)
-        coded.forEachIndexed { i, _ -> glyphOfNew[places[i] + 1] = glyphs0[i] }
+        coded.indices.forEach { glyphOfNew[newOf[it]] = glyphs0[it] }
 
         val order = ArrayList<Int>()
         order += 0
@@ -296,7 +316,7 @@ object FontReordering {
             if (newGlyph[old] < 0) newGlyph[old] = byCode[code]
         }
         // Every old glyph of a live code leads where its code does.
-        coded.forEachIndexed { i, _ -> if (newGlyph[glyphs0[i]] < 0) newGlyph[glyphs0[i]] = byCode[places[i] + 1] }
+        coded.forEachIndexed { i, _ -> if (newGlyph[glyphs0[i]] < 0) newGlyph[glyphs0[i]] = byCode[newOf[i]] }
         addParts(glyphs, order, first, newGlyph)
         return Plan(codes, order.toIntArray(), newGlyph, if (identity) null else byCode)
     }

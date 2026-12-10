@@ -120,10 +120,11 @@ internal object FontRenumbering {
     /**
      * A font the pages that go and those that stay share: the codes those that stay show ([kept]),
      * the codes that give a space, whether a page that goes showed one of its codes first and
-     * whether it tells the order (FontCleanup.tells); and whether its box says something of the
-     * pages that go ([leaks], see [Boxes]).
+     * whether it tells the order (FontCleanup.tells); whether its box says something of the pages
+     * that go ([leaks], see [Boxes]); and how many of its codes, from 1 on, the pages that stay
+     * showed first, one after the other, before any page that goes could show it ([settled]).
      */
-    class Wanted(val font: COSDictionary, val kept: BitSet, val spaces: FontCleanup.Spaces, val first: Boolean, val tells: Boolean, val leaks: Boolean = false)
+    class Wanted(val font: COSDictionary, val kept: BitSet, val spaces: FontCleanup.Spaces, val first: Boolean, val tells: Boolean, val leaks: Boolean = false, val settled: Int = 0)
 
     /**
      * Whether the boxes of fonts say something of the letters only the pages that go showed. A
@@ -403,6 +404,9 @@ internal object FontRenumbering {
             val (item, kind) = value
             val plan = try {
                 prepare(doc, item, kind, survey.users)?.takeIf { verified(it, item, check) }
+                    // Where the map gives no space, code 32 is the one whose width PDFBox sizes it by: a font
+                    // whose first 32 letters the pages that stay explain keeps the letter at code 32.
+                    ?: if (kind != Kind.NAMED && item.spaces.unmapped && item.settled >= PINNED) prepare(doc, item, kind, survey.users, pinned = PINNED)?.takeIf { verified(it, item, check) } else null
             } catch (e: FontCleanup.Stopped) {
                 throw e
             } catch (_: Exception) {
@@ -594,8 +598,10 @@ internal object FontRenumbering {
     }
 
     /** [item]'s font written again in memory, as [kind] has it; null where it isn't understood beyond doubt. */
-    private fun prepare(doc: PDDocument, item: Wanted, kind: Kind, users: Map<COSBase, Int>): Plan? {
+    private fun prepare(doc: PDDocument, item: Wanted, kind: Kind, users: Map<COSBase, Int>, pinned: Int = -1): Plan? {
         val font = item.font
+        // A pinned code must be one the pages that stay show.
+        if (pinned >= 0 && !item.kept[pinned]) return null
         val descendant = if (kind == Kind.COMPOSITE) descendantOf(font) ?: return null else null
         val holder = descendant ?: font
         val descriptor = descriptorOf(holder) ?: return null
@@ -625,7 +631,7 @@ internal object FontRenumbering {
                 if (widths.size != last + 1 || live.length() > last + 1) return null
                 // A code the map gives no letter would copy out by its own number (PDFBox and others), which changes.
                 for (code in live.codes()) if (code != 0 && letters[code] == null) return null
-                reordering = FontReordering.plan(glyphs, live.codes().toList(), 256, identity = false, glyphOf = { glyphOf[it] }) { code ->
+                reordering = FontReordering.plan(glyphs, live.codes().toList(), 256, identity = false, glyphOf = { glyphOf[it] }, pinned = pinned) { code ->
                     arrayOf(letters.getValue(code).toByteArray(Charsets.ISO_8859_1), written(widths[code]))
                 } ?: return null
                 val newCodes = reordering.codes
@@ -649,7 +655,7 @@ internal object FontRenumbering {
                 val widthOf = { cid: Int -> listed[cid] ?: missing as? COSNumber ?: COSInteger.get(1000) }
                 if (live.length() > glyphs.count) return null
                 for (code in live.codes()) if (code != 0 && letters[code] == null) return null
-                reordering = FontReordering.plan(glyphs, live.codes().toList(), 0x10000, identity = true, glyphOf = { it }) { code ->
+                reordering = FontReordering.plan(glyphs, live.codes().toList(), 0x10000, identity = true, glyphOf = { it }, pinned = pinned) { code ->
                     arrayOf(letters.getValue(code).toByteArray(Charsets.ISO_8859_1), written(widthOf(code)))
                 } ?: return null
                 val newCodes = reordering.codes
@@ -1113,6 +1119,9 @@ internal object FontRenumbering {
     private fun BitSet.codes(): Sequence<Int> = generateSequence(nextSetBit(0).takeIf { it >= 0 }) { nextSetBit(it + 1).takeIf { next -> next >= 0 } }
 
     private fun <T> identitySet(): MutableSet<T> = Collections.newSetFromMap(IdentityHashMap())
+
+    /** The code that keeps its number where the map gives no space: PDFBox and the other viewers size a space by it. */
+    private const val PINNED = 32
 
     /** How many points of a font's glyphs [verified] compares at most: a font of 3000 letters of 300 points each is 900,000. */
     private const val POINTS = 1L shl 21

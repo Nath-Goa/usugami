@@ -435,6 +435,31 @@ class FontCleanupDeviceTest {
         }
     }
 
+    @Test fun aCairoFontWithNoSpaceInItsMapKeepsItsThirtySecondLetterSoItIsNumberedAgain() {
+        // cairo's font for the letters beyond Latin-1 has no space in its map, so viewers size a space
+        // by the width of code 32. The pages that stay show 84 of its letters before page 2 (that goes)
+        // shows the rest, so code 32 is the same letter in every version of the document: the font is
+        // numbered again around it, and two versions differing only on page 2 come out the same.
+        fun asset(name: String) = File(dir, name).also { file -> instrumentation.context.assets.open(name).use { input -> file.outputStream().use(input::copyTo) } }
+        val one = asset("cairo-many-v1.pdf")
+        val two = asset("cairo-many-v2.pdf")
+        assertEquals("Without numbering again, the font tells", 1, forgetCounting(one, "cairo-many-told.pdf", going = setOf(1), renumber = false).second)
+        val (first, telling) = forgetCounting(one, "cairo-many-v1-renumbered.pdf", going = setOf(1), renumber = true)
+        val (second, secondTelling) = forgetCounting(two, "cairo-many-v2-renumbered.pdf", going = setOf(1), renumber = true)
+        assertEquals("Numbered again around code 32, it no longer does", 0, telling)
+        assertEquals(0, secondTelling)
+        fun programs(file: File) = PDDocument.load(file).use { doc -> fontsOf(doc).map { font -> program(font)?.toList() } }
+        assertEquals("Two versions that differ on page 2 only have the same fonts", programs(first), programs(second))
+        assertTrue("The programs are there", programs(first).all { it != null })
+        assertSamePage(one, first, 0)
+        assertSamePage(one, first, 2)
+        assertEquals(text(first, 2), text(second, 2))
+        // A second run finds no space it can pin (the codes no longer count up from the first use): the font is counted, and nothing moves.
+        val (again, againTelling) = forgetCounting(first, "cairo-many-v1-again.pdf", going = setOf(1), renumber = true)
+        assertEquals(1, againTelling)
+        assertEquals(programs(first), programs(again))
+    }
+
     @Test fun aPageALinkLeadsToIsLookedAtThoughItIsntRead() {
         // Pages 3 and 4 reach no font of page 1's, so neither is read. Page 4 draws page 2's very
         // content with Helvetica under the names page 2 gives LibreOffice's font, and page 3 links

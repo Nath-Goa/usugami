@@ -383,6 +383,9 @@ internal object FontCleanup {
         val tellers = identitySet<COSDictionary>()
         val firsts = identitySet<COSDictionary>()
         val spacesOf = IdentityHashMap<COSDictionary, Spaces>()
+        val settled = IdentityHashMap<COSDictionary, Int>()
+        // The first place a page that stays may show any font without being read to its end, or a page that is neither.
+        val unreadFrom = (unreadThere.map { places[it] ?: 0 } + places.filter { (page, _) -> page !in stays && page !in goes }.values).minOrNull() ?: Int.MAX_VALUE
         if (renumbering) {
             for ((font, codes) in hidden.shown) {
                 val kept = shownThere.shown[font] ?: continue
@@ -394,6 +397,7 @@ internal object FontCleanup {
                     if (tells(font, codes, kept) || font in firsts && mayTellUnseen(font, codes, kept)) tellers += font
                     val size = codeBytes(font)
                     if (size != 0) spacesOf[font] = spaceCodes(font, size, cache)
+                    settled[font] = settledCodes(codes, kept, unreadFrom)
                     true
                 } catch (_: Exception) {
                     false
@@ -516,7 +520,7 @@ internal object FontCleanup {
             val kept = shownThere.shown[font] ?: return@mapNotNull null
             val spaces = spacesOf[font] ?: return@mapNotNull null
             if (kept.all) return@mapNotNull null
-            FontRenumbering.Wanted(font, kept.set, spaces, first = font in firsts, tells = font in tellers, leaks = leaking == null || font in leaking)
+            FontRenumbering.Wanted(font, kept.set, spaces, first = font in firsts, tells = font in tellers, leaks = leaking == null || font in leaking, settled = settled[font] ?: 0)
         }
         val done = try {
             FontRenumbering.renumber(
@@ -553,6 +557,24 @@ internal object FontCleanup {
             if (going) return true
         }
         return false
+    }
+
+    /**
+     * How many codes, from 1 on, the pages that stay show first one after the other in that order
+     * before any page that goes (or one read only in part, from [unreadFrom] on) may show the font:
+     * the pages in their order, up to the first page that goes and shows it. Where a font numbers its
+     * letters by first use, those letters are a fact of those pages alone: the same whatever the
+     * pages that go show, and so is the letter at any of those codes.
+     */
+    private fun settledCodes(gone: Codes, kept: Codes, unreadFrom: Int): Int {
+        if (gone.all || kept.all) return 0
+        val limit = minOf(unreadFrom.toLong(), gone.firsts.firstOrNull()?.let { it ushr 32 } ?: Long.MAX_VALUE)
+        var settled = 0
+        for (first in kept.firsts) {
+            if ((first ushr 32) >= limit || first.toInt() != settled + 1) break
+            settled++
+        }
+        return settled
     }
 
     /** Each code as the pages show it, in their order: the place of the page and the code; and whether it is a page that goes. */
