@@ -6,6 +6,28 @@ All notable changes to Usugami are listed here. The format is based on
 
 ## [Unreleased]
 
+### Added
+
+- **PDF to EPUB and PDF to Word keep web links.** A PDF's link to a web page, an e-mail address or
+  a phone number (an http, https, mailto or tel address) becomes a real link on the words it
+  covers, in the text, headings, list items and tables: a link in the e-book, and in the Word
+  document a hyperlink, blue and underlined in Word's Hyperlink style, with each address listed
+  once however often it is used. A letter is in a link when its middle is inside the link's box on
+  the page, or just above or below it, on turned and cropped pages too. Spaces at a link's ends, a
+  full stop, comma or other sentence mark right after it, and a bracket or quote around it stay
+  out of it, and a web address shown in full that a line's end breaks in two comes out whole, with
+  no space in it. Where a PDF draws a link's box off its words, the link covers the letters under
+  the box, so it can start or end inside a word, and a box that reaches into the next line can
+  take a letter from it.
+  - **These stay plain text:** links to another place in the PDF, such as a contents page's (the
+    bookmarks still make the table of contents); links to anything else, such as a script, a file,
+    an FTP address, an address with no scheme or one over 2,000 characters; hidden links; links
+    over pictures or empty space (a picture never becomes a link); links on pages read with text
+    recognition; a link whose box covers more than half the page; and a link with no letter or
+    digit under it.
+  - Usugami never opens a link: the app you read the e-book or the document in does, when you tap
+    it. Nothing new is asked of the phone: no permission and no library.
+
 ## [4.1.0] - 2026-12-09
 
 ### Added
