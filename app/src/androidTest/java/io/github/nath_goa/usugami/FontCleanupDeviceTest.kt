@@ -478,6 +478,19 @@ class FontCleanupDeviceTest {
         }
     }
 
+    @Test fun aFontWhoseBoxIsTheBoxOfALetterOnlyThePageThatWentShowedIsCountedNotNumberedAgain() {
+        // pdftocairo copies of LibreOffice's PDFs give every subset of a font the box of every letter the
+        // document set in it. Page 2 (that goes) set the widest letter of the font, so the box still says
+        // that letter was there when the font is numbered again: a font that says that is left as it is, and
+        // counted, as it is by the desktop harness (told 1).
+        val source = File(dir, "cairo-box-leak.pdf").also { file -> instrumentation.context.assets.open("cairo-box-leak.pdf").use { input -> file.outputStream().use(input::copyTo) } }
+        val (_, alone) = forgetCounting(source, "cairo-box-leak-told.pdf", going = setOf(1), renumber = false)
+        val (renumbered, telling) = forgetCounting(source, "cairo-box-leak-renumbered.pdf", going = setOf(1), renumber = true)
+        assertEquals("Forgetting alone finds nothing that tells", 0, alone)
+        assertEquals("The font whose box says too much is counted, not numbered again", 1, telling)
+        assertSamePage(source, renumbered, 0)
+    }
+
     @Test fun aLibreOfficeFontOfEmojiPicturesIsNumberedAgainSoTwoVersionsOfThePageThatGoesComeOutTheSame() {
         // LibreOffice writes colour emoji as a Type 3 font whose glyphs are pictures, and numbers its codes
         // by first use. Page 1 (that goes) shows other emoji in the two versions, so the codes of the

@@ -413,8 +413,8 @@ internal object FontRenumbering {
             // Chrome and Word write fonts of those shapes with the font's own order.
             if (!(if (kind == Kind.SIMPLE || kind == Kind.TYPE3) item.first else item.tells) || item.font in whole) continue
             if (kind != Kind.NAMED && (checking.stopped || item.font in checking.failed)) continue
-            // A font whose box says what only a page that goes showed: only for fonts first reached (no space in the map).
-            if (item.leaks && kind == Kind.COMPOSITE && item.spaces.unmapped) continue
+            // A font whose box says what only a page that goes showed (see [Boxes]).
+            if (item.leaks && holderOf(item.font) != null) continue
             candidates[item.font] = item to kind
         }
         if (candidates.isEmpty()) return emptySet()
