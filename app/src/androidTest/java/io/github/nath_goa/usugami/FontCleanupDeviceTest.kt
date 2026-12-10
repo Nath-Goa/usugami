@@ -460,7 +460,6 @@ class FontCleanupDeviceTest {
         assertEquals(programs(first), programs(again))
     }
 
-    /** What numbers a Type 3 font's codes: its names, widths and map, each procedure's bytes in the order of its codes, the pictures' names and the font's name. */
     /** The CFF program of [font] (its FontFile3), or null. */
     private fun cffProgram(font: COSDictionary): ByteArray? {
         val holder = if (font.getCOSName(COSName.SUBTYPE) == COSName.TYPE0) descendantOf(font) else font
@@ -645,6 +644,7 @@ class FontCleanupDeviceTest {
         assertEquals(fonts, type1Fonts(again))
     }
 
+    /** What numbers a Type 3 font's codes: its names, widths and map, each procedure's bytes in the order of its codes, the pictures' names and the font's name. */
     private fun typeThree(file: File): List<String> = PDDocument.load(file).use { doc ->
         fontsOf(doc).filter { it.getCOSName(COSName.SUBTYPE) == COSName.TYPE3 }.map { font ->
             val encoding = font.getDictionaryObject(COSName.ENCODING) as COSDictionary
