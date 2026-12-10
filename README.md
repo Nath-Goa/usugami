@@ -38,7 +38,7 @@ or 8.1, [add it by hand](#automatic-updates-with-obtainium) instead.
 
 | | **Usugami** (recommended) | **Usugami Lite** | **Usugami OCR** |
 |---|---|---|---|
-| Download | **[Usugami.apk](https://github.com/Nath-Goa/usugami/releases/latest/download/Usugami.apk)**, about 19 MB: the translation engine is inside | **[Usugami-lite.apk](https://github.com/Nath-Goa/usugami/releases/latest/download/Usugami-lite.apk)**, about 4.8 MB | **[Usugami-ocr.apk](https://github.com/Nath-Goa/usugami/releases/latest/download/Usugami-ocr.apk)**, about 16 MB: the recognition engine and models are inside |
+| Download | **[Usugami.apk](https://github.com/Nath-Goa/usugami/releases/latest/download/Usugami.apk)**, about 19 MB: the translation engine is inside | **[Usugami-lite.apk](https://github.com/Nath-Goa/usugami/releases/latest/download/Usugami-lite.apk)**, about 5.0 MB | **[Usugami-ocr.apk](https://github.com/Nath-Goa/usugami/releases/latest/download/Usugami-ocr.apk)**, about 16 MB: the recognition engine and models are inside |
 | On Google Play | No | No | **Yes: [Usugami on Google Play](https://play.google.com/store/apps/details?id=io.github.nath_goa.usugami) is this edition**, under the name Usugami |
 | Downloads | [![Usugami downloads](https://img.shields.io/github/downloads/Nath-Goa/usugami/Usugami.apk?logo=github&label=all%20versions)](https://github.com/Nath-Goa/usugami/releases) | [![Usugami Lite downloads](https://img.shields.io/github/downloads/Nath-Goa/usugami/Usugami-lite.apk?logo=github&label=all%20versions)](https://github.com/Nath-Goa/usugami/releases) | [![Usugami OCR downloads](https://img.shields.io/github/downloads/Nath-Goa/usugami/Usugami-ocr.apk?logo=github&label=all%20versions)](https://github.com/Nath-Goa/usugami/releases) |
 | The reader, images, Word, PowerPoint, Excel and EPUB to PDF, and every other PDF tool | Fully offline | Fully offline | Fully offline |
@@ -1514,7 +1514,7 @@ again.
 
 Usugami takes about 19 MB to download, most of it the translation engine, and about 37 MB on the
 phone, because Android unpacks the engine when it installs the app. Usugami Lite takes about
-4.8 MB, and Usugami OCR about 16 MB, since its recognition engine and models are inside (from
+5.0 MB, and Usugami OCR about 16 MB, since its recognition engine and models are inside (from
 Google Play its download is smaller, as Google Play leaves out what your phone doesn't need). A file
 you open in the reader is copied into Usugami's cache while it is open, so a very large one needs
 that much free storage.
