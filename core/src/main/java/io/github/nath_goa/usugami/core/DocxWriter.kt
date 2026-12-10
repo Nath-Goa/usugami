@@ -9,8 +9,8 @@ import kotlin.math.roundToLong
 
 /**
  * Writes a [FlowDocument] as a Word document (.docx, Office Open XML) to edit: its text flows from
- * page to page, with its headings, lists, tables and pictures, on pages the size of the PDF's
- * first, and its title, author and language in its properties.
+ * page to page, with its headings, lists, tables, pictures and web links, on pages the size of the
+ * PDF's first, and its title, author and language in its properties.
  */
 object DocxWriter {
     /**
@@ -26,7 +26,8 @@ object DocxWriter {
      * hanging indent, a table has equal columns and thin borders (one of more than the 63 columns
      * Word allows is written as its cells' paragraphs), and a picture is as large as it was on the
      * page but never larger than the text area. A page drawn as a picture fills a page of its own. A
-     * picture whose file isn't in [media], or is neither a JPEG nor a PNG, is left out.
+     * picture whose file isn't in [media], or is neither a JPEG nor a PNG, is left out. Words with a
+     * link (see [FlowRun.link]) are a hyperlink there, in Word's Hyperlink style, blue and underlined.
      *
      * The document is finished in [out], which is left open for the caller to close. Throws an
      * IOException when [out] can't be written or a picture's file can't be read.
@@ -57,6 +58,12 @@ private class DocxBuilder(
 
     /** Pictures' relationship ids by their name in the document, in the order they were first shown. */
     private val relationships = LinkedHashMap<String, String>()
+
+    /** Web links' relationship ids by their address, in the order they were first used: one for each address however often it is used. */
+    private val hyperlinks = LinkedHashMap<String, String>()
+
+    /** The next relationship's number: rId1 and rId2 are the styles' and the settings'. */
+    private var nextRelationship = 3
     private var drawings = 0
 
     /** Whether anything is in the document yet: a page break before the first thing would leave a page empty. */
@@ -159,7 +166,10 @@ private class DocxBuilder(
                 "<w:uiPriority w:val=\"1\"/><w:semiHidden/><w:unhideWhenUsed/></w:style>" +
                 "<w:style w:type=\"table\" w:default=\"1\" w:styleId=\"TableNormal\"><w:name w:val=\"Normal Table\"/><w:uiPriority w:val=\"99\"/>" +
                 "<w:semiHidden/><w:unhideWhenUsed/><w:tblPr><w:tblInd w:w=\"0\" w:type=\"dxa\"/><w:tblCellMar><w:top w:w=\"0\" w:type=\"dxa\"/>" +
-                "<w:left w:w=\"108\" w:type=\"dxa\"/><w:bottom w:w=\"0\" w:type=\"dxa\"/><w:right w:w=\"108\" w:type=\"dxa\"/></w:tblCellMar></w:tblPr></w:style>",
+                "<w:left w:w=\"108\" w:type=\"dxa\"/><w:bottom w:w=\"0\" w:type=\"dxa\"/><w:right w:w=\"108\" w:type=\"dxa\"/></w:tblCellMar></w:tblPr></w:style>" +
+                // Word's own style for a link's words: blue and underlined.
+                "<w:style w:type=\"character\" w:styleId=\"$HYPERLINK\"><w:name w:val=\"$HYPERLINK\"/><w:basedOn w:val=\"DefaultParagraphFont\"/>" +
+                "<w:uiPriority w:val=\"99\"/><w:unhideWhenUsed/><w:rPr><w:color w:val=\"0563C1\"/><w:u w:val=\"single\"/></w:rPr></w:style>",
         )
         out.append("</w:styles>\n")
         return out.toString()
@@ -173,6 +183,11 @@ private class DocxBuilder(
         for ((name, id) in relationships) {
             out.append("<Relationship Id=\"").append(id).append("\" Type=\"").append(RELATIONSHIP).append("image\" Target=\"media/")
                 .append(name).append("\"/>")
+        }
+        for ((address, id) in hyperlinks) {
+            out.append("<Relationship Id=\"").append(id).append("\" Type=\"").append(RELATIONSHIP).append("hyperlink\" Target=\"")
+            FlowXml.appendAttribute(out, address)
+            out.append("\" TargetMode=\"External\"/>")
         }
         out.append("</Relationships>\n")
         return out.toString()
@@ -195,8 +210,8 @@ private class DocxBuilder(
     /**
      * [p] as a w:p: Heading 1-3 for a heading (outside a table's cell), its direction, alignment, a
      * list item's marker and tab under a hanging indent, and its runs with the kind of typeface and
-     * size where they aren't its style's. Nothing for a paragraph with no text and no marker,
-     * outside a cell (a cell has a paragraph however empty).
+     * size where they aren't its style's, those with a link in a w:hyperlink leading there. Nothing
+     * for a paragraph with no text and no marker, outside a cell (a cell has a paragraph however empty).
      */
     private fun paragraph(out: StringBuilder, p: FlowParagraph, inCell: Boolean) {
         val marker = p.marker?.let(FlowXml::oneLine)
@@ -237,12 +252,27 @@ private class DocxBuilder(
             }
             out.append("<w:tab/></w:r>")
         }
+        // The link open: runs one after another with the same link are in one w:hyperlink.
+        var open: String? = null
         for (r in p.runs) {
             val text = FlowXml.clean(r.text)
             if (text.isEmpty()) continue
+            val link = r.link?.let(WebLinks::address)
+            if (link != open) {
+                if (open != null) out.append("</w:hyperlink>")
+                if (link != null) {
+                    val id = hyperlinks.getOrPut(link) { "rId${nextRelationship++}" }
+                    out.append("<w:hyperlink r:id=\"").append(id).append("\" w:history=\"1\">")
+                }
+                open = link
+            }
             // A heading is bold by its style.
-            run(out, text, font, bold = r.bold && level == 0, italic = r.italic, size = size, raised = r.raised, rtl = p.rtl && text.hasRightToLeftLetter())
+            run(
+                out, text, font, bold = r.bold && level == 0, italic = r.italic, size = size, raised = r.raised,
+                rtl = p.rtl && text.hasRightToLeftLetter(), link = link != null,
+            )
         }
+        if (open != null) out.append("</w:hyperlink>")
         out.append("</w:p>")
         if (!inCell) wroteAnything = true
     }
@@ -253,12 +283,15 @@ private class DocxBuilder(
         return found
     }
 
-    /** A w:r of [text] (cleaned already): its line breaks as w:br, its tabs as w:tab, the rest in w:t pieces of at most [PIECE] characters. */
-    private fun run(out: StringBuilder, text: String, font: String?, bold: Boolean, italic: Boolean, size: Int?, raised: Boolean, rtl: Boolean) {
+    /**
+     * A w:r of [text] (cleaned already): its line breaks as w:br, its tabs as w:tab, the rest in w:t
+     * pieces of at most [PIECE] characters; in the Hyperlink style when it is a [link]'s.
+     */
+    private fun run(out: StringBuilder, text: String, font: String?, bold: Boolean, italic: Boolean, size: Int?, raised: Boolean, rtl: Boolean, link: Boolean = false) {
         out.append("<w:r>")
-        if (font != null || bold || italic || size != null || raised || rtl) {
+        if (font != null || bold || italic || size != null || raised || rtl || link) {
             out.append("<w:rPr>")
-            runProperties(out, font, bold, italic, size, raised, rtl)
+            runProperties(out, font, bold, italic, size, raised, rtl, link)
             out.append("</w:rPr>")
         }
         val piece = StringBuilder()
@@ -294,8 +327,9 @@ private class DocxBuilder(
         out.append("</w:r>")
     }
 
-    /** A w:rPr's content, in the order Word's schema has it. */
-    private fun runProperties(out: StringBuilder, font: String?, bold: Boolean, italic: Boolean, size: Int?, raised: Boolean, rtl: Boolean) {
+    /** A w:rPr's content, in the order Word's schema has it: the Hyperlink style first when it is a [link]'s. */
+    private fun runProperties(out: StringBuilder, font: String?, bold: Boolean, italic: Boolean, size: Int?, raised: Boolean, rtl: Boolean, link: Boolean = false) {
+        if (link) out.append("<w:rStyle w:val=\"").append(HYPERLINK).append("\"/>")
         if (font != null) out.append("<w:rFonts w:ascii=\"").append(font).append("\" w:hAnsi=\"").append(font).append("\"/>")
         if (bold) out.append("<w:b/><w:bCs/>")
         if (italic) out.append("<w:i/><w:iCs/>")
@@ -336,7 +370,7 @@ private class DocxBuilder(
             // Room for the paragraph's line under a page drawn as a picture.
             roomHeight = if (p.wholePage) page.textHeight * 0.96f else page.textHeight,
         )
-        val id = relationships.getOrPut(found.name) { "rId${relationships.size + 3}" }
+        val id = relationships.getOrPut(found.name) { "rId${nextRelationship++}" }
         drawings++
         beforeBlock(out)
         if (p.wholePage) breakBefore = true
@@ -432,6 +466,9 @@ private class DocxBuilder(
         const val PIECE = 8192
 
         const val QUARTER_INCH = 360
+
+        /** The id and name of the character style of a link's words, as Word names its own. */
+        const val HYPERLINK = "Hyperlink"
 
         const val W = "http://schemas.openxmlformats.org/wordprocessingml/2006/main"
         const val RELATIONSHIP = "http://schemas.openxmlformats.org/officeDocument/2006/relationships/"

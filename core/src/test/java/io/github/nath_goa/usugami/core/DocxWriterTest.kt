@@ -119,6 +119,70 @@ class DocxWriterTest {
         assertArrayEquals(bytes, ByteArrayOutputStream().also { DocxWriter.write(doc, media, it, {}, modified = 1_764_800_000_000L) }.toByteArray())
     }
 
+    @Test
+    fun webLinksAreHyperlinksInTheirStyleWithOneRelationshipForEachAddress() {
+        val media = folder.newFolder("media")
+        File(media, "p0001-1.jpg").writeBytes(TestImages.jpeg(TestImages.pattern(40, 30)))
+        val tricky = "https://example.org/a?b=1&c=\"2\"<3>"
+        val doc = FlowDocument(
+            title = null, author = null, language = "en", name = "Links", pageWidth = 595f, pageHeight = 842f, bodySize = 11f,
+            bodyFamily = FlowFamily.SERIF,
+            blocks = listOf(
+                FlowParagraph(listOf(FlowRun("Visit "), FlowRun("the valley", link = "https://valley.example")), size = 20f, page = 0, heading = 1),
+                FlowPicture("p0001-1.jpg", 200f, 150f, page = 0),
+                FlowParagraph(
+                    listOf(
+                        FlowRun("Read "), FlowRun("the", bold = true, link = tricky), FlowRun(" river", italic = true, link = tricky),
+                        FlowRun("2", raised = true, link = tricky), FlowRun(" and "), FlowRun("write", link = "mailto:ann@example.org"),
+                        FlowRun(" but "), FlowRun("this", link = "javascript:alert(1)"), FlowRun(" stays text, and "), FlowRun("again", link = tricky),
+                    ),
+                    size = 11f, page = 0,
+                ),
+                FlowTable(listOf(listOf(listOf(FlowParagraph(listOf(FlowRun("cell", link = "https://cell.example")), 11f, 0)))), page = 0),
+                FlowParagraph(listOf(FlowRun("שלום "), FlowRun("עולם", link = "https://he.example")), size = 11f, page = 0, rtl = true),
+            ),
+            outline = emptyList(),
+        )
+        val bytes = ByteArrayOutputStream().also { DocxWriter.write(doc, media, it, {}, modified = 1_764_800_000_000L) }.toByteArray()
+        val entries = HashMap<String, ByteArray>()
+        ZipInputStream(ByteArrayInputStream(bytes)).use { zip ->
+            while (true) {
+                val entry = zip.nextEntry ?: break
+                entries[entry.name] = zip.readBytes()
+            }
+        }
+        val relationships = elements(parse(entries.getValue("word/_rels/document.xml.rels")), "Relationship")
+        assertEquals("Ids are each used once", relationships.size, relationships.map { it.getAttribute("Id") }.toSet().size)
+        val hyperlinks = relationships.filter { it.getAttribute("Type").endsWith("/hyperlink") }
+        assertTrue(hyperlinks.all { it.getAttribute("TargetMode") == "External" })
+        val targets = hyperlinks.associate { it.getAttribute("Id") to it.getAttribute("Target") }
+        assertEquals(listOf("https://valley.example", tricky, "mailto:ann@example.org", "https://cell.example", "https://he.example"), targets.values.toList())
+        val image = relationships.single { it.getAttribute("Type").endsWith("/image") }
+        assertEquals("media/image1.jpg", image.getAttribute("Target"))
+
+        val document = parse(entries.getValue("word/document.xml"))
+        val found = elements(document, "hyperlink").map { link ->
+            targets.getValue(link.getAttribute("r:id")) to link.getElementsByTagNameNS("*", "t").let { t -> (0 until t.length).joinToString("") { t.item(it).textContent } }
+        }
+        assertEquals(
+            listOf(
+                "https://valley.example" to "the valley", tricky to "the river2", "mailto:ann@example.org" to "write", tricky to "again",
+                "https://cell.example" to "cell", "https://he.example" to "עולם",
+            ),
+            found,
+        )
+        // Every run of a link is in the Hyperlink style, and keeps its own; no other run is.
+        val styled = elements(document, "rStyle")
+        assertTrue(styled.all { it.getAttribute("w:val") == "Hyperlink" && (it.parentNode.parentNode.parentNode as Element).localName == "hyperlink" })
+        assertEquals(elements(document, "hyperlink").sumOf { it.getElementsByTagNameNS("*", "r").length }, styled.size)
+        val inLinks = { local: String -> elements(document, local).count { it.parentNode.parentNode.parentNode.localName == "hyperlink" } }
+        assertEquals(listOf(1, 1, 1, 1), listOf(inLinks("b"), inLinks("i"), inLinks("vertAlign"), inLinks("rtl")))
+        val style = elements(parse(entries.getValue("word/styles.xml")), "style").single { it.getAttribute("w:styleId") == "Hyperlink" }
+        assertEquals("character", style.getAttribute("w:type"))
+        assertEquals("single", style.getElementsByTagNameNS("*", "u").item(0).attributes.getNamedItem("w:val").nodeValue)
+        assertTrue(style.getElementsByTagNameNS("*", "color").length == 1)
+    }
+
     private fun parse(bytes: ByteArray): Document =
         DocumentBuilderFactory.newInstance().apply { isNamespaceAware = true }.newDocumentBuilder().parse(ByteArrayInputStream(bytes))
 
