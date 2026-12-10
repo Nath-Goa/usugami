@@ -382,6 +382,9 @@ internal object FontCleanup {
         // Whether each font the pages share tells the order, found while the fonts are as they were.
         val tellers = identitySet<COSDictionary>()
         val firsts = identitySet<COSDictionary>()
+        // Fonts that number their letters by first use whose staying pages show a code a page that went showed first
+        // in no way a viewer copies out as typed (see [unspoken]).
+        val unspokenFor = identitySet<COSDictionary>()
         val spacesOf = IdentityHashMap<COSDictionary, Spaces>()
         val settled = IdentityHashMap<COSDictionary, Int>()
         // The first place a page that stays may show any font without being read to its end, or a page that is neither.
@@ -395,6 +398,7 @@ internal object FontCleanup {
                 val understood = try {
                     if (shownFirstThere(codes, kept)) firsts += font
                     if (tells(font, codes, kept) || font in firsts && mayTellUnseen(font, codes, kept)) tellers += font
+                    if (FontRenumbering.byFirstUse(font, font in firsts, font in tellers) && unspoken(codes, kept)) unspokenFor += font
                     val size = codeBytes(font)
                     if (size != 0) spacesOf[font] = spaceCodes(font, size, cache)
                     settled[font] = settledCodes(codes, kept, unreadFrom)
@@ -538,7 +542,27 @@ internal object FontCleanup {
         } catch (_: StackOverflowError) {
             emptySet()
         }
-        telling(tellers.count { it !in done })
+        telling(tellers.count { it !in done || it in unspokenFor } + unspokenFor.count { it !in tellers })
+    }
+
+    /**
+     * Whether a page that goes was the first to show a code that a page that stays shows, and no page
+     * that stays shows it bare ([Codes.bare]): a font may give such a code an entry in its map with the
+     * text of the group of letters that first used its glyph (and a code without an entry copies out as
+     * the character with its own number), so what a page that stays copies out may be what only that page
+     * showed, and numbering the codes again changes neither. Nothing is said where what the pages that go
+     * show isn't known.
+     */
+    private fun unspoken(gone: Codes, kept: Codes): Boolean {
+        if (gone.all || kept.all) return false
+        val seen = BitSet()
+        for ((first, going) in firstsOf(gone, kept)) {
+            val code = first.toInt()
+            if (seen[code]) continue
+            seen.set(code)
+            if (going && kept.set[code] && !kept.bare[code]) return true
+        }
+        return false
     }
 
     /**
@@ -942,6 +966,13 @@ internal object FontCleanup {
         var all = false
         val set = BitSet()
 
+        /**
+         * The codes shown bare: in a page's own content (not a form's or a look's), outside every
+         * marked-content sequence with /ActualText. Text in such a sequence is copied out as that
+         * says, whatever the font's map gives its codes.
+         */
+        val bare = BitSet()
+
         /** Each code once, in the order first shown: the place of the page that showed it, then the code, 32 bits each. */
         val firsts = ArrayList<Long>()
     }
@@ -1052,7 +1083,7 @@ internal object FontCleanup {
             }
         }
 
-        private fun show(font: Any?, bytes: ByteArray) {
+        private fun show(font: Any?, bytes: ByteArray, bare: Boolean) {
             // No font set: nothing is drawn with one of the document's.
             if (font == null) return
             if (font !is COSDictionary) throw NotUnderstood()
@@ -1070,6 +1101,7 @@ internal object FontCleanup {
                     codes.set.set(code)
                     codes.firsts += (place.toLong() shl 32) or code.toLong()
                 }
+                if (bare) codes.bare.set(code)
                 i += size
             }
         }
@@ -1097,6 +1129,10 @@ internal object FontCleanup {
             watch?.began(source)
             var font = source.origin.font
             val saved = ArrayList<Any?>()
+            // The marked-content sequences open, each whether it has an /ActualText; and how many have.
+            val marks = ArrayList<Boolean>()
+            var spans = 0
+            val own = source.origin.kind == FontRenumbering.PAGE
             for (operation in ops) {
                 val args = operation.args
                 if (!wellFormed(operation.op, args)) throw NotUnderstood()
@@ -1128,19 +1164,26 @@ internal object FontCleanup {
                     }
                     // Word spacing widens what code 32 shows, whichever letter it is.
                     "Tw" -> if ((args[0] as Double) != 0.0) watch?.met(FontRenumbering.Met.SPACING)
+                    "BMC" -> marks += false
+                    "BDC" -> {
+                        val span = hasActualText(args[1], resources)
+                        marks += span
+                        if (span) spans++
+                    }
+                    "EMC" -> if (marks.isNotEmpty() && marks.removeAt(marks.lastIndex)) spans--
                     "Tj", "'" -> (args[0] as ContentTokens.Str).let {
                         watch?.shown(font, it)
-                        show(font, it.bytes)
+                        show(font, it.bytes, own && spans == 0)
                     }
                     "\"" -> (args[2] as ContentTokens.Str).let {
                         if ((args[0] as Double) != 0.0) watch?.met(FontRenumbering.Met.SPACING)
                         watch?.shown(font, it)
-                        show(font, it.bytes)
+                        show(font, it.bytes, own && spans == 0)
                     }
                     "TJ" -> for (item in args[0] as List<*>) {
                         if (item is ContentTokens.Str) {
                             watch?.shown(font, item)
-                            show(font, item.bytes)
+                            show(font, item.bytes, own && spans == 0)
                         } else if (item !is Double) {
                             throw NotUnderstood()
                         }
@@ -1222,6 +1265,20 @@ internal object FontCleanup {
                 }
             }
         }
+    }
+
+    /**
+     * Whether the properties of a marked-content sequence ([properties]: an inline dictionary, or the
+     * name of one among the /Properties of [resources]) give it an /ActualText. A name that leads
+     * nowhere is taken to: what it names is not known.
+     */
+    private fun hasActualText(properties: Any?, resources: COSDictionary): Boolean = when (properties) {
+        is Map<*, *> -> properties.containsKey("ActualText")
+        is ContentTokens.Name -> {
+            val named = (resources.getDictionaryObject(COSName.PROPERTIES) as? COSDictionary)?.getDictionaryObject(COSName.getPDFName(nameText(properties.bytes)))
+            named !is COSDictionary || named.containsKey(COSName.ACTUAL_TEXT)
+        }
+        else -> true
     }
 
     /** The resource of the kind [kind] that the name [operand] names among [resources]; throws when there is none. */

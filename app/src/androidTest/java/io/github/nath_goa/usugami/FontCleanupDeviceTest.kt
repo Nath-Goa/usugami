@@ -460,6 +460,30 @@ class FontCleanupDeviceTest {
         assertEquals(programs(first), programs(again))
     }
 
+    @Test fun aCodeAPageThatStaysShowsOnlyInATextReplacementIsCountedThoughTheFontIsNumberedAgain() {
+        // 太郎 on page 2 keeps codes page 1 showed first. A font's map gives a glyph the text of the
+        // group of letters that first used it, so where page 2 shows them under /ActualText, which
+        // a viewer copies out instead, what it copies out may be page 2's own and not that: the font
+        // is still numbered again, but counted. Shown bare, they are page 2's own letters: not counted.
+        val source = libreOfficeLetter()
+        fun wrapped(span: Boolean) = { doc: PDDocument ->
+            val page2 = doc.getPage(1).cosObject
+            val contents = page2.getDictionaryObject(COSName.CONTENTS)
+            val old = if (contents is COSArray) contents.toList() else listOf(page2.getItem(COSName.CONTENTS))
+            val open = if (span) "/Span <</ActualText (x)>> BDC\n" else "/Span <</MCID 0>> BDC\n"
+            page2.setItem(COSName.CONTENTS, array(stream(doc, open), *old.toTypedArray(), stream(doc, "\nEMC\n")))
+        }
+        val (spanned, spannedTelling) = forgetCounting(source, "actual-text-renumbered.pdf", going = setOf(0), renumber = true, change = wrapped(span = true))
+        assertEquals("Shown only under /ActualText: counted", 1, spannedTelling)
+        val (bare, bareTelling) = forgetCounting(source, "marked-renumbered.pdf", going = setOf(0), renumber = true, change = wrapped(span = false))
+        assertEquals("Under marked content without it: not counted", 0, bareTelling)
+        PDDocument.load(spanned).use { a ->
+            PDDocument.load(bare).use { b ->
+                assertTrue("The font is numbered again either way, the same", program(fontsOf(a).single())!!.contentEquals(program(fontsOf(b).single())))
+            }
+        }
+    }
+
     @Test fun aPageALinkLeadsToIsLookedAtThoughItIsntRead() {
         // Pages 3 and 4 reach no font of page 1's, so neither is read. Page 4 draws page 2's very
         // content with Helvetica under the names page 2 gives LibreOffice's font, and page 3 links

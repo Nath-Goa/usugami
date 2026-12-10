@@ -192,6 +192,13 @@ internal object FontRenumbering {
     /** Whether [font] is a TrueType font that names its letters by a Latin encoding, as cairo writes one (see the object's description). */
     fun named(font: COSDictionary): Boolean = kindOf(font) == Kind.NAMED
 
+    /**
+     * Whether [font] is found to number its letters by first use: a LibreOffice font, one with no
+     * encoding of its own, where a page that goes was the first to show a code ([first]); any other
+     * where it was found to tell the order ([tells], see FontCleanup.tells).
+     */
+    fun byFirstUse(font: COSDictionary, first: Boolean, tells: Boolean): Boolean = if (kindOf(font) == Kind.SIMPLE) first else tells
+
     /** [font]'s kind by the shape of its dictionaries, or null. */
     private fun kindOf(font: COSDictionary): Kind? {
         if (font is COSStream) return null
