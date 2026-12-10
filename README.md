@@ -1352,27 +1352,32 @@ text of the rest of that page (it is still there to read, as a picture).
   without boxes again to match: they look and copy out exactly as before, only the bytes of their
   text change. That includes the fonts LibreOffice writes for OpenType files with PostScript
   outlines (David, Inter), cairo's copies of them and its own fonts for such files, LibreOffice's
-  colour emoji, and a font a form only lists. Where it can't do that beyond doubt, it leaves the
-  font as it is and tells you: for older PostScript fonts in the Type 1 format (such as Charter),
-  for fonts with PostScript outlines (the CFF format) other than the ones cairo writes,
-  for Type 3 fonts other than LibreOffice's colour emoji (cairo's, for one), for a font a form
-  field may be written in, for some fonts for Indian scripts, for some of cairo's fonts for
-  Chinese, Japanese, Greek or Cyrillic letters, and for a font whose box still says how big a
-  letter only a redacted page showed was. It also tells you when a letter on a page you didn't box
-  copies out as the text of a group of letters that a redacted page typed first (a letter and its
-  accent typed apart, the letters of a script that joins them), which numbering again can't
-  change. Turning on **Save every page as a picture** rules it out (so does a box on every page): every
-  page is then a picture, and the fonts the pages used are emptied.
+  emoji that are pictures (from a bitmap emoji font such as Noto Color Emoji), and a font a form
+  only lists. Where it can't do that beyond doubt, it leaves the font as it is and tells you: for
+  older PostScript fonts in the Type 1 format (such as Charter), for fonts with PostScript
+  outlines (the CFF format) that aren't of the shape cairo writes, for Type 3 fonts other than
+  those emoji pictures (cairo's, and LibreOffice's emoji from a colour-layer font such as Segoe UI
+  Emoji), for a font a form field may be written in, for some fonts for Indian scripts, for some
+  of cairo's fonts for Chinese, Japanese, Greek or Cyrillic letters, and for a font whose box
+  still says how big a letter only a redacted page showed was. It also tells you when a font still
+  holds the text a redacted page typed for a letter that a page you didn't box shows: a letter set
+  only inside text that stands for other text, or one that copies out as the text of a group of
+  letters that a redacted page typed first (a letter and its accent typed apart, the letters of a
+  script that joins them). Numbering again can't change that. It doesn't change how cairo splits
+  a font with many letters into subsets, by when each letter was first used, and doesn't tell you
+  of it: which letters share a subset can still depend on the letters the redacted pages used
+  first. Turning on **Save every page as a picture** rules these out (so does a box on every
+  page): every page is then a picture, and the fonts the pages used are emptied.
 - **What a box can't hide:** anything you didn't box, on any page. The length of a black bar from
   Find text is the length of the text under it, so a short name and a long one look different:
   turn on **Black out the whole line** where that matters, and every box is saved from edge to
   edge of the page, with the other words on its line hidden too (along writing that runs down the
   page, from the top edge to the bottom one, for a box you drew as for one Find text made; a box
   on writing that runs both ways is saved both ways; where Usugami can't tell which way the
-  writing runs, as in a scan with no text, from left to right). A box from Find text is as tall as the font says
-  its letters are, so in writing with very tall or deep strokes (Urdu in Nastaliq, Khmer,
-  Tibetan) a stroke can reach out of the box: check such a box and draw a bigger one where
-  needed.
+  writing runs, as in a scan with no text, from left to right). A box from Find text is as tall
+  as the font says its letters are, so in writing with very tall or deep strokes (Urdu in
+  Nastaliq, Khmer, Tibetan) a stroke can reach out of the box: check such a box and draw a bigger
+  one where needed.
 - **Your original file isn't changed.** Redact PDF saves a new PDF. Share that one, and delete the
   original yourself if nobody should find it.
 - **Find text** finds text the PDF stores as text, and what comments say (a comment that has it
