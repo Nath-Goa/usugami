@@ -37,8 +37,8 @@ internal object PageAnnotations {
 
     /**
      * Takes out of [page]'s /Annots the entries PDFBox's own readers (flattening a form goes over
-     * the annotations of every page, joining PDFs over those of the one joined on) fail on: those
-     * that are not dictionaries. Nothing else changes: a list without such an entry stays as it is,
+     * the annotations of every page, joining PDFs over those of the one joined on, and over those of
+     * the one joined to when only the one joined on is tagged) fail on: those that are not dictionaries. Nothing else changes: a list without such an entry stays as it is,
      * the same entries in the same order. Returns whether anything went.
      */
     fun dropUnreadable(page: PDPage): Boolean {

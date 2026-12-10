@@ -2035,4 +2035,27 @@ class PageToolsDeviceTest {
             assertEquals("The link stays", 1, doc.getPage(3).annotations.size)
         }
     }
+
+    /**
+     * The same for the main PDF in Reorganize when a PDF added to it is tagged and it isn't: PDFBox
+     * then reads the annotations of the main PDF's own pages too, and failed on the number.
+     */
+    @Test fun aMainPdfWhosePageHoldsANumberAmongItsAnnotationsIsReorganizedWithATaggedPdf() {
+        val file = made("odd_main.pdf")
+        PDDocument().use { doc ->
+            val first = page(doc, "ODD MAIN")
+            val link = dict("Type" to COSName.ANNOT, "Subtype" to name("Link"), "Rect" to numbers(72, 600, 272, 620), "A" to dict("S" to COSName.URI, "URI" to COSString("https://example.org/")))
+            first.cosObject.setItem(COSName.ANNOTS, array(COSInteger.get(5), link))
+            doc.save(file)
+        }
+        val main = import(file)
+        val tagged = import(taggedPages(made("tagged_extra.pdf")))
+        val pages = listOf(PdfPageRef(tagged.id, 1), PdfPageRef(main.id, 0))
+        val result = save(engine.reorganize(main, listOf(tagged), pages, "odd_main_reorganized").file, "odd_main_reorganized.pdf")
+        assertEquals(listOf("PAGE TWO", "ODD MAIN"), pageTexts(result))
+        PDDocument.load(result).use { doc ->
+            assertEquals("The link stays", 1, doc.getPage(1).annotations.size)
+            assertTrue("The tags came along", doc.documentCatalog.structureTreeRoot != null)
+        }
+    }
 }
