@@ -702,17 +702,17 @@ internal object FontCleanup {
         forgetCodes(doc, font, before, kept.set, spaces.codes, dropped, unmapping, usersOnce, cache)
     }
 
-    /**
-     * The names of the fonts that [styles] set (each a /DA: a few operators that end with the
-     * font's name and size before Tf); null if one of them can't be read, or is no text.
-     */
     /** Whether [font], or the font a composite one is made of, comes with its program. */
     private fun embedded(font: COSDictionary): Boolean =
         (listOf(font) + items(font.getDictionaryObject(COSName.DESCENDANT_FONTS)).filterIsInstance<COSDictionary>()).any { part ->
             (part.getDictionaryObject(COSName.FONT_DESC) as? COSDictionary)?.let { descriptor -> PROGRAM_KEYS.any(descriptor::containsKey) } == true
         }
 
-    private fun fontsNamed(styles: List<COSBase?>): Set<COSName>? {
+    /**
+     * The names of the fonts that [styles] set (each a /DA: a few operators that end with the
+     * font's name and size before Tf); null if one of them can't be read, or is no text.
+     */
+    internal fun fontsNamed(styles: List<COSBase?>): Set<COSName>? {
         val names = HashSet<COSName>()
         for (style in styles) {
             if (style == null) continue

@@ -380,12 +380,14 @@ internal object FontRenumbering {
 
     /**
      * One walk over everything the document's catalog leads to, the pages too. A font fails that a
-     * form's list of fonts (/DR) names (the viewer draws a field's text with it), that a graphics
-     * state sets (/Font: PDFium reads it otherwise), or that a list of resources names which no
-     * reading started a run with, or which lists a form, a pattern, a soft mask or a Type 3 font
-     * no reading came to; so does one a stream's own resources name, the stream not read. Each of
-     * those could show the font's codes, and wasn't read. Null when pages may be drawn from outside
-     * the page tree (/Names /Pages or /Templates): nothing is done then.
+     * form's list of fonts (/DR) holds and a field may be written in ([FieldFonts]: the viewer draws
+     * a field's text with it), that a graphics state sets (/Font: PDFium reads it otherwise), or
+     * that a list of resources names which no reading started a run with, or which lists a form, a
+     * pattern, a soft mask or a Type 3 font no reading came to; so does one a stream's own
+     * resources name, the stream not read. Each of those could show the font's codes, and wasn't
+     * read. A list of resources that only a /DR leads to is no resources of any run of content, so
+     * the last rule isn't asked of it. Null when pages may be drawn from outside the page tree
+     * (/Names /Pages or /Templates): nothing is done then.
      */
     private fun survey(doc: PDDocument, fonts: Set<COSDictionary>, checking: Checking, starts: Set<COSDictionary>, came: Set<COSDictionary>): Survey? {
         val catalog = doc.documentCatalog.cosObject
@@ -400,6 +402,14 @@ internal object FontRenumbering {
             if (item != null) users[item] = (users[item] ?: 0) + 1
         }
         fun planned(list: COSDictionary): List<COSDictionary> = list.values.mapNotNull { (it.resolved() as? COSDictionary)?.takeIf { font -> font in fonts } }
+        val fields = FieldFonts()
+        // The dictionaries an edge other than a /DR entry led to (an item of an array counts as one).
+        val reached: MutableSet<COSBase> = identitySet()
+        // Each dictionary with a list of fonts that holds planned fonts, and those; the planned fonts a /DR lists.
+        val resourceLists = ArrayList<Pair<COSDictionary, List<COSDictionary>>>()
+        val formFonts: MutableSet<COSDictionary> = identitySet()
+        // Each planned font and the names any list of fonts holds it under.
+        val namesOf = IdentityHashMap<COSDictionary, MutableSet<COSName>>()
         val seen: MutableSet<COSBase> = identitySet()
         val pending = ArrayDeque<COSBase>()
         pending += catalog
@@ -411,19 +421,24 @@ internal object FontRenumbering {
                     for ((key, value) in item.entrySet()) {
                         val v = value.resolved()
                         if (v is COSStream && v in noted) holders.getOrPut(v) { ArrayList() } += Holder(item, key, -1)
-                        if (v is COSDictionary || v is COSArray) pending += v
+                        if (v is COSDictionary || v is COSArray) {
+                            if (key != COSName.DR) reached += v
+                            pending += v
+                        }
                     }
                     if (item !is COSStream) {
                         items(item.getDictionaryObject(COSName.DESCENDANT_FONTS)).forEach(::use)
                         (item.getDictionaryObject(COSName.FONT_DESC) as? COSDictionary)?.let(::use)
                         for (key in PROGRAM_KEYS) use(item.getDictionaryObject(key))
                     }
-                    ((item.getDictionaryObject(COSName.DR) as? COSDictionary)?.getDictionaryObject(COSName.FONT) as? COSDictionary)?.let { failed += planned(it) }
+                    fields.note(item)
+                    ((item.getDictionaryObject(COSName.DR) as? COSDictionary)?.getDictionaryObject(COSName.FONT) as? COSDictionary)?.let { formFonts += planned(it) }
                     when (val list = item.getDictionaryObject(COSName.FONT)) {
                         is COSArray -> (list.takeIf { it.size() > 0 }?.getObject(0) as? COSDictionary)?.let { if (it in fonts) failed += it }
                         is COSDictionary -> {
+                            for ((name, value) in list.entrySet()) (value.resolved() as? COSDictionary)?.takeIf { it in fonts }?.let { namesOf.getOrPut(it) { HashSet() } += name }
                             val listed = planned(list)
-                            if (listed.isNotEmpty() && !(item in starts && everyDrawingRead(item, came))) failed += listed
+                            if (listed.isNotEmpty()) resourceLists += item to listed
                         }
                     }
                     // A stream or a Type 3 font with resources of its own that name one: it must have been read.
@@ -436,11 +451,49 @@ internal object FontRenumbering {
                 is COSArray -> for (i in 0 until item.size()) {
                     val v = item.get(i).resolved()
                     if (v is COSStream && v in noted) holders.getOrPut(v) { ArrayList() } += Holder(item, null, i)
-                    if (v is COSDictionary || v is COSArray) pending += v
+                    if (v is COSDictionary || v is COSArray) {
+                        reached += v
+                        pending += v
+                    }
                 }
             }
         }
+        // Resources only a /DR leads to are no run's: a list of fonts there is judged by the fonts below.
+        for ((holder, listed) in resourceLists) if (holder in reached && !(holder in starts && everyDrawingRead(holder, came))) failed += listed
+        for (font in formFonts) if (fields.anyWay || namesOf[font].orEmpty().any { it in fields.names }) failed += font
         return Survey(failed, users, holders)
+    }
+
+    /**
+     * What the document says of the fonts a field (or a comment that says how its text is set) may
+     * be written in, noted dictionary by dictionary: the names its /DA strings set with Tf (and
+     * Helv and ZaDb, which PDFBox and Acrobat take where a field has no /DA), and whether a font
+     * may be chosen another way ([anyWay]): a /DA that is no plain text, can't be read or sets no
+     * font, rich text (/DS, /RV, /RC, the flag in /Ff), XFA, or a script (/JS). A font a /DR lists
+     * under one of the [names], under whatever list, may be written in; with [anyWay], every font
+     * a /DR lists may.
+     */
+    private class FieldFonts {
+        val names: MutableSet<COSName> = hashSetOf(COSName.getPDFName("Helv"), COSName.getPDFName("ZaDb"))
+        var anyWay = false
+        private val known = HashMap<String, Set<COSName>?>()
+
+        fun note(item: COSDictionary) {
+            if (anyWay) return
+            if (RICH_KEYS.any { item.containsKey(it) } || (((item.getDictionaryObject(COSName.FF) as? COSInteger)?.longValue() ?: 0L) and RICH_TEXT) != 0L) {
+                anyWay = true
+                return
+            }
+            if (!item.containsKey(COSName.DA)) return
+            val style = item.getDictionaryObject(COSName.DA) ?: return
+            val bytes = (style as? COSString)?.bytes
+            if (bytes == null || bytes.any { it <= 0 } || bytes.take(2) in BYTE_ORDER_MARKS || bytes.take(3) == UTF_8_MARK) {
+                anyWay = true
+                return
+            }
+            val named = known.getOrPut(String(bytes, Charsets.ISO_8859_1)) { FontCleanup.fontsNamed(listOf(style))?.takeIf { it.isNotEmpty() } }
+            if (named == null) anyWay = true else names += named
+        }
     }
 
     /** Whether every form, pattern, soft mask and Type 3 font [resources] lists was come to by a reading. */
@@ -997,6 +1050,14 @@ internal object FontRenumbering {
     private val WRITTEN = setOf(COSName.LENGTH, COSName.FILTER, COSName.DECODE_PARMS, COSName.F, COSName.F_FILTER, COSName.F_DECODE_PARMS, DL, COSName.LENGTH1)
     private val TEMPLATES = COSName.getPDFName("Templates")
     private val USE_CMAP = COSName.getPDFName("UseCMap")
+
+    /** What lets a field's font be another than its /DA's: rich text's own styles and values, a form made of XFA, a script. */
+    private val RICH_KEYS = listOf("DS", "RV", "RC", "XFA", "JS").map { COSName.getPDFName(it) }
+
+    /** The bit of a field's flags (/Ff) that says its text is rich text (bit 26). */
+    private const val RICH_TEXT = 1L shl 25
+    private val BYTE_ORDER_MARKS = listOf(listOf(0xFE.toByte(), 0xFF.toByte()), listOf(0xFF.toByte(), 0xFE.toByte()))
+    private val UTF_8_MARK = listOf(0xEF.toByte(), 0xBB.toByte(), 0xBF.toByte())
     private val TAG = Regex("[A-Z]{6}\\+")
     private const val HEX = "0123456789ABCDEF"
 }

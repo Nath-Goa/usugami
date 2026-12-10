@@ -401,6 +401,40 @@ class FontCleanupDeviceTest {
         assertSamePage(drawn, result, 2)
     }
 
+    @Test fun aFormThatOnlyListsAFontIsNotWrittenInItSoTheFontIsNumberedAgain() {
+        // LibreOffice lists every font of the PDF in the form's /DR. The text field of page 2 is set in
+        // Helvetica (its /DA), so the page's LibreOffice font is no field's: it is numbered again. Where
+        // the field's /DA names that font instead, a viewer may write in it, and it stays as it was.
+        val source = libreOfficeLetter()
+        fun withForm(field: String) = { doc: PDDocument ->
+            val page2 = doc.getPage(1)
+            val fonts = (page2.cosObject.getDictionaryObject(COSName.RESOURCES) as COSDictionary).getDictionaryObject(COSName.FONT) as COSDictionary
+            val own = fonts.getItem(fonts.keySet().first())
+            val list = dict("Fb" to own, "He" to helvetica())
+            val widget = dict(
+                "Type" to COSName.ANNOT, "Subtype" to name("Widget"), "FT" to name("Tx"), "F" to COSInteger.get(4L),
+                "Rect" to array(72, 600, 200, 620), "T" to COSString("who"), "DA" to COSString("0 g /$field 10 Tf"),
+            )
+            page2.cosObject.setItem(COSName.ANNOTS, array(widget))
+            doc.documentCatalog.cosObject.setItem(COSName.ACRO_FORM, dict("Fields" to array(widget), "DR" to dict("Font" to list)))
+        }
+        val (alone, _) = forgetCounting(source, "form-forgotten.pdf", going = setOf(0), renumber = false, change = withForm("He"))
+        val (written, telling) = forgetCounting(source, "form-helvetica-renumbered.pdf", going = setOf(0), renumber = true, change = withForm("He"))
+        assertEquals("The font no field is written in is numbered again", 0, telling)
+        PDDocument.load(alone).use { a ->
+            PDDocument.load(written).use { b ->
+                assertFalse("Its program is another", program(fontsOf(a).first { it.getCOSName(COSName.SUBTYPE) == COSName.TRUE_TYPE })!!.contentEquals(program(fontsOf(b).first { it.getCOSName(COSName.SUBTYPE) == COSName.TRUE_TYPE })))
+            }
+        }
+        val (named, namedTelling) = forgetCounting(source, "form-font-renumbered.pdf", going = setOf(0), renumber = true, change = withForm("Fb"))
+        assertEquals("The font a field is written in is counted", 1, namedTelling)
+        PDDocument.load(source).use { a ->
+            PDDocument.load(named).use { b ->
+                assertTrue("And it is left whole, as it was", program(fontsOf(a).first { it.getCOSName(COSName.SUBTYPE) == COSName.TRUE_TYPE })!!.contentEquals(program(fontsOf(b).first { it.getCOSName(COSName.SUBTYPE) == COSName.TRUE_TYPE })))
+            }
+        }
+    }
+
     @Test fun aPageALinkLeadsToIsLookedAtThoughItIsntRead() {
         // Pages 3 and 4 reach no font of page 1's, so neither is read. Page 4 draws page 2's very
         // content with Helvetica under the names page 2 gives LibreOffice's font, and page 3 links
