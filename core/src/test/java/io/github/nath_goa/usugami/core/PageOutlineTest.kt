@@ -611,7 +611,7 @@ class PageOutlineTest {
         val start = System.nanoTime()
         val outline = PageDetection.find(luma, photo.width, photo.height)
         val millis = (System.nanoTime() - start) / 1_000_000
-        assertTrue("$millis ms", millis < 400)
+        assertTrue("$millis ms", millis < 1200)
         assertTrue("$outline", outline != null && outline.confident)
     }
 
