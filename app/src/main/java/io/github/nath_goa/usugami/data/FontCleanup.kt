@@ -467,6 +467,18 @@ internal object FontCleanup {
             }
         }
 
+        // The boxes of the fonts that may be numbered again, before they forget and after: see FontRenumbering.Boxes.
+        val boxes = if (renumbering) {
+            try {
+                FontRenumbering.Boxes(hidden.shown.keys.filter { font -> font !in whole && shownThere.shown[font]?.all == false })
+            } catch (_: Exception) {
+                null
+            } catch (_: OutOfMemoryError) {
+                null
+            }
+        } else {
+            null
+        }
         var users: Map<COSBase, Int>? = null
         val usersOnce = { users ?: usersOf(doc).also { users = it } }
         // First what can't fail: a font no page that stays shows text with is emptied. Then each of
@@ -492,11 +504,19 @@ internal object FontCleanup {
         // Then the fonts that number their letters by first use are numbered again, where that is
         // understood beyond doubt; the others still tell, and the user is told of those.
         if (!renumbering) return
+        // Where the boxes can't be known, every font counts as one whose box says too much.
+        val leaking = try {
+            boxes?.leaking()
+        } catch (_: Exception) {
+            null
+        } catch (_: OutOfMemoryError) {
+            null
+        }
         val wanted = hidden.shown.mapNotNull { (font, _) ->
             val kept = shownThere.shown[font] ?: return@mapNotNull null
             val spaces = spacesOf[font] ?: return@mapNotNull null
             if (kept.all) return@mapNotNull null
-            FontRenumbering.Wanted(font, kept.set, spaces, first = font in firsts, tells = font in tellers)
+            FontRenumbering.Wanted(font, kept.set, spaces, first = font in firsts, tells = font in tellers, leaks = leaking == null || font in leaking)
         }
         val done = try {
             FontRenumbering.renumber(

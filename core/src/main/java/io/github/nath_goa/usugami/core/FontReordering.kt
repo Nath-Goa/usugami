@@ -80,6 +80,25 @@ object FontReordering {
             return sha.digest().also { digests[glyph] = it }
         }
 
+        /** The program's design units to the em (head), 0 where it says none. */
+        val unitsPerEm: Int get() = table("head")?.let { u16(program, it.offset + 18) } ?: 0
+
+        /**
+         * The box of all the glyphs' outlines (xMin, yMin, xMax, yMax) as their headers give it, in
+         * design units; null where no glyph has an outline.
+         */
+        fun box(): IntArray? {
+            var out: IntArray? = null
+            for (glyph in 0 until count) {
+                if (starts[glyph + 1] - starts[glyph] < 10) continue
+                val at = table("glyf")!!.offset + starts[glyph]
+                if (s16(program, at) == 0) continue
+                val next = intArrayOf(s16(program, at + 2), s16(program, at + 4), s16(program, at + 6), s16(program, at + 8))
+                out = out?.let { intArrayOf(minOf(it[0], next[0]), minOf(it[1], next[1]), maxOf(it[2], next[2]), maxOf(it[3], next[3])) } ?: next
+            }
+            return out
+        }
+
         /** Whether the program's name table holds [text], in the one-byte form of a Mac name or in UTF-16 as Windows has it. */
         fun names(text: String): Boolean {
             val name = table("name") ?: return false
@@ -472,12 +491,22 @@ object FontReordering {
      * order), to within one of those and a unit of the font's own: writers round or cut it off.
      */
     private fun isFontBox(head: ByteArray, fontBox: DoubleArray?): Boolean {
-        if (fontBox == null || fontBox.size != 4 || fontBox.any { it.isNaN() || it.isInfinite() }) return false
-        val em = u16(head, 18)
-        if (em == 0) return false
-        val scale = em / 1000.0
+        if (fontBox == null) return false
+        val edges = IntArray(4) { s16(head, 36 + 2 * it) }
+        return touched(edges, u16(head, 18), fontBox).all { it }
+    }
+
+    /**
+     * Which edges (left, bottom, right, top) of [fontBox], the box a PDF gives a font in thousandths
+     * of the em (corners in any order), the box [box] of glyphs, in [unitsPerEm] units to the em, reaches:
+     * to within one of those thousandths and a unit of the font's own, as writers round or cut it off.
+     * None where either is missing or isn't a number.
+     */
+    fun touched(box: IntArray?, unitsPerEm: Int, fontBox: DoubleArray?): BooleanArray {
+        if (box == null || box.size != 4 || fontBox == null || fontBox.size != 4 || fontBox.any { it.isNaN() || it.isInfinite() } || unitsPerEm == 0) return BooleanArray(4)
+        val scale = unitsPerEm / 1000.0
         val corners = doubleArrayOf(minOf(fontBox[0], fontBox[2]), minOf(fontBox[1], fontBox[3]), maxOf(fontBox[0], fontBox[2]), maxOf(fontBox[1], fontBox[3]))
-        return (0 until 4).all { k -> kotlin.math.abs(s16(head, 36 + 2 * k) - corners[k] * scale) <= scale + 1 }
+        return BooleanArray(4) { k -> kotlin.math.abs(box[k] - corners[k] * scale) <= scale + 1 }
     }
 
     /**

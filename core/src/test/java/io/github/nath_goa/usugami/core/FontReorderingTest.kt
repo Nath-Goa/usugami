@@ -347,6 +347,29 @@ class FontReorderingTest {
         assertEquals("Most contours of a glyph made of parts", 256, u16(maxp, 12))
     }
 
+    @Test fun theBoxOfAProgramsGlyphsAndTheEdgesOfAFontBoxItReaches() {
+        // 1000 units to the em: the glyphs' box is the extremes of their headers, the empty glyph none.
+        val head = ByteArray(54).also { it[1] = 1; it[18] = 0x03; it[19] = 0xE8.toByte() }
+        val mac = cmap(1, 0, format0(mapOf(1 to 1, 2 to 2)))
+        val both = FontReordering.read(program(listOf(notdef, secret, x), mac, more = mapOf("head" to head)))!!
+        assertEquals(1000, both.unitsPerEm)
+        assertArrayEquals(intArrayOf(-900, -900, 2000, 2000), both.box())
+        val without = FontReordering.read(program(listOf(notdef, x), mac, more = mapOf("head" to head)))!!
+        assertArrayEquals(intArrayOf(10, 0, 400, 700), without.box())
+        assertNull("No glyph has an outline", FontReordering.read(program(listOf(Letter(ByteArray(0), 500, 0)), mac, more = mapOf("head" to head)))!!.box())
+
+        val fontBox = doubleArrayOf(-900.0, -900.0, 2000.0, 2000.0)
+        assertTrue("Every edge is reached by the glyph the writer took the box from", FontReordering.touched(both.box(), 1000, fontBox).all { it })
+        assertEquals("Once that glyph is gone, only the edges of x are not", listOf(false, false, false, false), FontReordering.touched(without.box(), 1000, fontBox).toList())
+        // Writers round the box: a unit of the font's own and a thousandth of the em still count; corners in any order.
+        assertTrue(FontReordering.touched(intArrayOf(-901, -900, 2001, 2000), 1000, doubleArrayOf(2000.0, 2000.0, -900.0, -900.0)).all { it })
+        assertEquals(listOf(true, false, false, false), FontReordering.touched(intArrayOf(10, 5, 5, 5), 1000, doubleArrayOf(10.0, 50.0, 400.0, 700.0)).toList())
+        // In a font of 2048 units to the em, the box is in thousandths of that.
+        assertTrue(FontReordering.touched(intArrayOf(-2048, 0, 4096, 4096), 2048, doubleArrayOf(-1000.0, 0.0, 2000.0, 2000.0)).all { it })
+        assertEquals("Nothing without a box or a size", listOf(false, false, false, false), FontReordering.touched(null, 1000, fontBox).toList())
+        assertEquals(listOf(false, false, false, false), FontReordering.touched(intArrayOf(0, 0, 1, 1), 0, fontBox).toList())
+    }
+
     @Test fun recordsArePlacedByTheirBytesAndCodesWrittenAgain() {
         fun record(vararg fields: String) = fields.map { it.toByteArray() }.toTypedArray()
         assertArrayEquals(

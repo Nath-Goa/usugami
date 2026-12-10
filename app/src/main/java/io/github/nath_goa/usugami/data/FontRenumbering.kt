@@ -120,9 +120,70 @@ internal object FontRenumbering {
     /**
      * A font the pages that go and those that stay share: the codes those that stay show ([kept]),
      * the codes that give a space, whether a page that goes showed one of its codes first and
-     * whether it tells the order (FontCleanup.tells).
+     * whether it tells the order (FontCleanup.tells); and whether its box says something of the
+     * pages that go ([leaks], see [Boxes]).
      */
-    class Wanted(val font: COSDictionary, val kept: BitSet, val spaces: FontCleanup.Spaces, val first: Boolean, val tells: Boolean)
+    class Wanted(val font: COSDictionary, val kept: BitSet, val spaces: FontCleanup.Spaces, val first: Boolean, val tells: Boolean, val leaks: Boolean = false)
+
+    /**
+     * Whether the boxes of fonts say something of the letters only the pages that go showed. A
+     * font's /FontBBox, which numbering again leaves as it is (and head's box where it is the same),
+     * is, with some writers, the box of every letter the document set in the font, the redacted
+     * pages' too; cairo splits one font into several subsets that share it, none of which has the
+     * glyphs for all four of its edges. So the TrueType fonts of one /FontBBox value are taken
+     * together: noted when made, for each of the [fonts], which edges of the box the glyphs of the
+     * programs reach; [leaking] then says which of them reached an edge before they forgot what
+     * only the pages that go showed and no longer do (only a letter that went explains that edge),
+     * or can't be read, or share their box with one that can't.
+     */
+    class Boxes(fonts: Collection<COSDictionary>) {
+        private class Noted(val key: String, val box: DoubleArray, val before: BooleanArray?)
+
+        private val noted = IdentityHashMap<COSDictionary, Noted>()
+
+        init {
+            for (font in fonts) {
+                val box = boxOf(font) ?: continue
+                noted[font] = Noted(box.joinToString(" "), box, reach(font, box))
+            }
+        }
+
+        /** The fonts that say too much, now that the fonts have forgotten. */
+        fun leaking(): Set<COSDictionary> {
+            val out = identitySet<COSDictionary>()
+            for (group in noted.entries.groupBy { it.value.key }.values) {
+                val after = group.map { reach(it.key, it.value.box) }
+                val unread = group.any { it.value.before == null } || after.any { it == null }
+                if (unread || (0 until 4).any { edge -> group.any { it.value.before!![edge] } && after.none { it!![edge] } }) group.forEach { out += it.key }
+            }
+            return out
+        }
+
+        /** Which edges of [box] the glyphs of [font]'s program reach; null where it can't be read. */
+        private fun reach(font: COSDictionary, box: DoubleArray): BooleanArray? = try {
+            val file = descriptorOf(holderOf(font) ?: return null)?.getDictionaryObject(COSName.FONT_FILE2) as? COSStream ?: return null
+            FontReordering.read(FontCleanup.bytesOf(file))?.let { FontReordering.touched(it.box(), it.unitsPerEm, box) }
+        } catch (_: Exception) {
+            null
+        } catch (_: OutOfMemoryError) {
+            null
+        } catch (_: StackOverflowError) {
+            null
+        }
+
+        private fun boxOf(font: COSDictionary): DoubleArray? {
+            val holder = holderOf(font) ?: return null
+            val numbers = numbers(descriptorOf(holder)?.getDictionaryObject(COSName.FONT_BBOX)) ?: return null
+            return numbers.takeIf { it.size == 4 }?.map { it.floatValue().toDouble() }?.toDoubleArray()
+        }
+    }
+
+    /** The dictionary that holds [font]'s descriptor: its descendant for a composite font; null for a font not of a known kind. */
+    private fun holderOf(font: COSDictionary): COSDictionary? = when (kindOf(font)) {
+        null -> null
+        Kind.COMPOSITE -> descendantOf(font)
+        else -> font
+    }
 
     /** Whether the strings shown with [font] are to be noted while the pages that stay are read: a font whose codes may be written again. */
     fun watched(font: COSDictionary): Boolean = kindOf(font).let { it == Kind.SIMPLE || it == Kind.COMPOSITE }
@@ -328,6 +389,8 @@ internal object FontRenumbering {
             // Chrome and Word write fonts of those shapes with the font's own order.
             if (!(if (kind == Kind.SIMPLE) item.first else item.tells) || item.font in whole) continue
             if (kind != Kind.NAMED && (checking.stopped || item.font in checking.failed)) continue
+            // A font whose box says what only a page that goes showed: only for fonts first reached (no space in the map).
+            if (item.leaks && kind == Kind.COMPOSITE && item.spaces.unmapped) continue
             candidates[item.font] = item to kind
         }
         if (candidates.isEmpty()) return emptySet()
