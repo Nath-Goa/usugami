@@ -501,7 +501,7 @@ which needs python-docx and python-pptx), and check, with PDFBox text extraction
   Type 1 and Type 3, checked in the file and with Android's own PDF reader); a font that numbers
   its letters by first use, as LibreOffice and cairo write it, is numbered again, and the page
   that stays looks and copies out as before; the same holds for a font a form only lists, cairo's
-  fonts without a space in their list, LibreOffice's colour emoji, cairo's CFF fonts and
+  fonts without a space in their list, LibreOffice's emoji pictures, cairo's CFF fonts and
   LibreOffice's and cairo's Type 1 fonts, with two versions of the page that went coming out with
   the same font; a font that can't be numbered again stays as it was and is counted for the
   message, and so are a font whose box still says what only a redacted page showed, and one a page
@@ -1147,13 +1147,13 @@ On a phone or emulator, with the release APKs:
   heading set in spaced capitals, a name or email address broken onto the next line after a
   hyphen (all of it boxed, also Bob after a line ending in Bo-), and a word hyphenated at the end of
   a line.
-- Redact PDF's fonts on real documents written by LibreOffice: one with a colour emoji, and one
-  with Hebrew or Greek set in a font with PostScript outlines (David, Inter). Make each into three
-  versions that differ only on the page to redact, redact that page of each, and check that the
-  fonts of the pages that stay come out the same in the three results and that those pages look
-  and copy out in another PDF viewer as in the original. The emoji versions checked so far were
-  made by rewriting the numbering of a real LibreOffice PDF, not written by LibreOffice, as the
-  bitmap emoji font (Noto Color Emoji) wasn't on the machine.
+- Redact PDF's fonts on real documents written by LibreOffice: one with an emoji from a bitmap
+  emoji font, and one with Hebrew or Greek set in a font with PostScript outlines (David, Inter).
+  Make each into three versions that differ only on the page to redact, redact that page of each,
+  and check that the fonts of the pages that stay come out the same in the three results and that
+  those pages look and copy out in another PDF viewer as in the original. The emoji versions
+  checked so far were made by rewriting the numbering of a real LibreOffice PDF, not written by
+  LibreOffice, as the bitmap emoji font (Noto Color Emoji) wasn't on the machine.
 - Sign PDF in landscape and in the dark theme: the pad fills the screen, drawing feels smooth, and
   dragging the signature doesn't scroll the screen (a swipe off it does).
 - Annotate, from the reader, on a page turned sideways: add text in Hindi, a photo and a PNG with
