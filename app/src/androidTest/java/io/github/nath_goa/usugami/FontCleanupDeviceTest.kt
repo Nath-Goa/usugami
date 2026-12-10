@@ -461,6 +461,55 @@ class FontCleanupDeviceTest {
     }
 
     /** What numbers a Type 3 font's codes: its names, widths and map, each procedure's bytes in the order of its codes, the pictures' names and the font's name. */
+    /** The CFF program of [font] (its FontFile3), or null. */
+    private fun cffProgram(font: COSDictionary): ByteArray? {
+        val holder = if (font.getCOSName(COSName.SUBTYPE) == COSName.TYPE0) descendantOf(font) else font
+        val descriptor = holder.getDictionaryObject(COSName.FONT_DESC) as? COSDictionary ?: return null
+        return (descriptor.getDictionaryObject(COSName.FONT_FILE3) as? COSStream)?.let(::bytes)
+    }
+
+    /** What a cairo font of a CFF program holds that could tell of the order: its program, name, widths and map, whole. */
+    private fun cffFonts(file: File): List<String> = PDDocument.load(file).use { doc ->
+        fontsOf(doc).filter { cffProgram(it) != null }.map { font ->
+            listOf(
+                cffProgram(font)!!.joinToString(","),
+                (font.getDictionaryObject(COSName.BASE_FONT) as COSName).name,
+                font.getDictionaryObject(COSName.FIRST_CHAR).toString(),
+                font.getDictionaryObject(COSName.WIDTHS).toString(),
+                String(bytes(font.getDictionaryObject(COSName.TO_UNICODE) as COSStream), Charsets.ISO_8859_1),
+            ).joinToString("\n")
+        }
+    }
+
+    @Test fun aCairoFontOfACffProgramIsNumberedAgainSoTwoVersionsOfThePageThatGoesComeOutTheSame() {
+        // cairo writes a Type 1 font of a CFF program (Latin letters by name) with its glyphs, its charset, its
+        // names and its map in the order the document first used its letters. Page 2 (that goes) shows other
+        // letters in the two versions, so the glyphs the pages that stay need come in other orders and the
+        // font's tag differs. Numbered again, the glyphs come in the order of their codes, the map lists the
+        // codes in order and the program holds no gap: the two versions come out the same, down to the tag.
+        fun asset(name: String) = File(dir, name).also { file -> instrumentation.context.assets.open(name).use { input -> file.outputStream().use(input::copyTo) } }
+        val one = asset("cairo-cff-v1.pdf")
+        val two = asset("cairo-cff-v2.pdf")
+        val (aloneOne, _) = forgetCounting(one, "cff-v1-forgotten.pdf", going = setOf(1), renumber = false)
+        val (aloneTwo, _) = forgetCounting(two, "cff-v2-forgotten.pdf", going = setOf(1), renumber = false)
+        assertTrue("Forgetting alone leaves the two versions different", cffFonts(aloneOne) != cffFonts(aloneTwo))
+        val (first, telling) = forgetCounting(one, "cff-v1-renumbered.pdf", going = setOf(1), renumber = true)
+        val (second, secondTelling) = forgetCounting(two, "cff-v2-renumbered.pdf", going = setOf(1), renumber = true)
+        assertEquals("Numbered again, it doesn't tell", 0, telling)
+        assertEquals(0, secondTelling)
+        val fonts = cffFonts(first)
+        assertEquals("The font is there, whole", 1, fonts.size)
+        assertEquals("Two versions that differ on page 2 only have the same font", fonts, cffFonts(second))
+        assertSamePage(one, first, 0)
+        assertSamePage(one, first, 2)
+        assertSamePage(two, second, 2)
+        assertEquals(text(first, 2), text(second, 2))
+        // A second run changes nothing.
+        val (again, againTelling) = forgetCounting(first, "cff-v1-again.pdf", going = setOf(1), renumber = true)
+        assertEquals(0, againTelling)
+        assertEquals(fonts, cffFonts(again))
+    }
+
     private fun typeThree(file: File): List<String> = PDDocument.load(file).use { doc ->
         fontsOf(doc).filter { it.getCOSName(COSName.SUBTYPE) == COSName.TYPE3 }.map { font ->
             val encoding = font.getDictionaryObject(COSName.ENCODING) as COSDictionary

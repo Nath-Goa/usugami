@@ -1585,7 +1585,7 @@ internal object FontCleanup {
      * font's program is missing or can't be read, the code's glyph has no name in the encoding (as
      * code 128 in the standard encoding) and its own width is 0. PDFBox and Android don't use it.
      */
-    private val PDFJS_SPACE_CODES = intArrayOf(0x20, 0x2212, 0x31, 0x69, 0x49)
+    internal val PDFJS_SPACE_CODES = intArrayOf(0x20, 0x2212, 0x31, 0x69, 0x49)
 
     /**
      * Sets the widths of the dropped codes to 0 (a new array: the old one may be another font's too).

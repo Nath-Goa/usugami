@@ -272,21 +272,7 @@ object FontReordering {
         if (glyphs0.any { it <= 0 || it >= glyphs.count }) return null
         val withDigest = coded.mapIndexed { i, code -> (records(code) ?: return null) + glyphs.digest(glyphs0[i]) }
         // Each live code's new number.
-        val newOf = IntArray(coded.size)
-        if (pinned < 0) {
-            val places = places(withDigest)
-            coded.indices.forEach { newOf[it] = places[it] + 1 }
-        } else {
-            val at = coded.indexOf(pinned)
-            if (at < 0 || pinned < 1) return null
-            val others = coded.indices.filter { it != at }
-            if (others.any { compare(withDigest[it], withDigest[at]) == 0 }) return null
-            val places = places(others.map { withDigest[it] })
-            // The numbers below the pinned one must all be taken: none is left empty.
-            if ((places.maxOrNull() ?: -1) + 1 < pinned - 1) return null
-            newOf[at] = pinned
-            others.forEachIndexed { k, i -> newOf[i] = if (places[k] + 1 < pinned) places[k] + 1 else places[k] + 2 }
-        }
+        val newOf = newNumbers(withDigest, coded, pinned) ?: return null
         val codes = IntArray(size) { -1 }
         if (0 in live) codes[0] = 0
         coded.forEachIndexed { i, code -> codes[code] = newOf[i] }
@@ -319,6 +305,32 @@ object FontReordering {
         coded.forEachIndexed { i, _ -> if (newGlyph[glyphs0[i]] < 0) newGlyph[glyphs0[i]] = byCode[newOf[i]] }
         addParts(glyphs, order, first, newGlyph)
         return Plan(codes, order.toIntArray(), newGlyph, if (identity) null else byCode)
+    }
+
+    /**
+     * The new number of each of the live codes [coded] (sorted, none of them 0) whose records are
+     * [records]: 1 and up in the order of the records, equal ones as one. With a [pinned] code (one of
+     * [coded], 1 or more) it keeps its number and the others are numbered around it, skipping that
+     * number; null where another code's record is equal to its own, or there are too few others to
+     * fill the numbers below it.
+     */
+    internal fun newNumbers(records: List<Array<ByteArray>>, coded: List<Int>, pinned: Int): IntArray? {
+        val newOf = IntArray(coded.size)
+        if (pinned < 0) {
+            val places = places(records)
+            coded.indices.forEach { newOf[it] = places[it] + 1 }
+        } else {
+            val at = coded.indexOf(pinned)
+            if (at < 0 || pinned < 1) return null
+            val others = coded.indices.filter { it != at }
+            if (others.any { compare(records[it], records[at]) == 0 }) return null
+            val places = places(others.map { records[it] })
+            // The numbers below the pinned one must all be taken: none is left empty.
+            if ((places.maxOrNull() ?: -1) + 1 < pinned - 1) return null
+            newOf[at] = pinned
+            others.forEachIndexed { k, i -> newOf[i] = if (places[k] + 1 < pinned) places[k] + 1 else places[k] + 2 }
+        }
+        return newOf
     }
 
     /**

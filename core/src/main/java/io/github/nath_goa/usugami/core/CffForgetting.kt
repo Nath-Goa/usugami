@@ -125,12 +125,12 @@ object CffForgetting {
     // ---- Reading ----
 
     /** An INDEX: a list of pieces of data. [starts] has where each begins, and after the last one where it ends. */
-    private class Index(val at: Int, val starts: IntArray) {
+    internal class Index(val at: Int, val starts: IntArray) {
         val count get() = starts.size - 1
         val end get() = starts[count]
     }
 
-    private fun index(b: ByteArray, at: Int): Index? {
+    internal fun index(b: ByteArray, at: Int): Index? {
         if (at < 0 || at + 2 > b.size) return null
         val count = u16(b, at)
         if (count == 0) return Index(at, intArrayOf(at + 2))
@@ -153,16 +153,16 @@ object CffForgetting {
     }
 
     /** A number of a dictionary, in the bytes from [at] to [end]; [whole] when it is written as a whole number. */
-    private class Number(val at: Int, val end: Int, val value: Double, val whole: Boolean)
+    internal class Number(val at: Int, val end: Int, val value: Double, val whole: Boolean)
 
     /** An entry of a dictionary: its [numbers], then its operator [op] (a two-byte operator 12 x is [ESCAPE] + x). */
-    private class Entry(val op: Int, val at: Int, val end: Int, val numbers: List<Number>) {
+    internal class Entry(val op: Int, val at: Int, val end: Int, val numbers: List<Number>) {
         /** Its number [i] when that is a whole number, else null. */
         fun whole(i: Int = 0): Int? = numbers.getOrNull(i)?.takeIf { it.whole }?.value?.toInt()
     }
 
     /** The entries of the dictionary in the bytes [from] to [to], or null when it isn't sound or has an operator twice. */
-    private fun dict(b: ByteArray, from: Int, to: Int): List<Entry>? {
+    internal fun dict(b: ByteArray, from: Int, to: Int): List<Entry>? {
         if (from < 0 || to > b.size || from > to) return null
         val entries = ArrayList<Entry>()
         var numbers = ArrayList<Number>()
@@ -231,7 +231,7 @@ object CffForgetting {
     }
 
     /** The subroutines of an INDEX: which of them a glyph read so far calls, and what is added to the number they are called by. */
-    private class Routines(val index: Index) {
+    internal class Routines(val index: Index) {
         val used = BooleanArray(index.count)
         val bias = if (index.count < 1240) 107 else if (index.count < 33900) 1131 else 32768
     }
@@ -242,7 +242,7 @@ object CffForgetting {
      * from [at] to [end], [count] codes ([format] 0) or runs of codes (1), and its added entries
      * from [more] on (their count first), -1 when it has none.
      */
-    private class Encoding(val at: Int, val end: Int, val format: Int, val count: Int, val more: Int, val codes: IntArray)
+    internal class Encoding(val at: Int, val end: Int, val format: Int, val count: Int, val more: Int, val codes: IntArray)
 
     /**
      * A CFF font, read: its data [b], the INDEX with its first dictionary ([top]) and that
@@ -250,7 +250,7 @@ object CffForgetting {
      * its name's string or its CID ([ids], written from [charsetAt] to [charsetEnd] in
      * [charsetFormat] unless [charsetAt] is one of the predefined 0 to 2).
      */
-    private class Font(
+    internal class Font(
         val b: ByteArray, val top: Index, val entries: List<Entry>, val strings: Index, val global: Routines, val glyphs: Index,
         val cid: Boolean, val charsetAt: Int, val charsetEnd: Int, val charsetFormat: Int, val ids: IntArray, val encoding: Encoding?,
         /** The subroutines of each font dictionary's own (one dictionary in a font keyed by name), and for each glyph its dictionary. */
@@ -275,7 +275,7 @@ object CffForgetting {
         return FontForgetting.tablesOf(program)?.firstOrNull { it.tag == "CFF " }
     }
 
-    private fun parse(b: ByteArray): Font? {
+    internal fun parse(b: ByteArray): Font? {
         // The header: version 1 (CFF2, the version of variable fonts, is another format), then its own size.
         if (b.size < 4 || b[0].toInt() != 1) return null
         val header = b[2].toInt() and 0xFF
@@ -493,7 +493,7 @@ object CffForgetting {
      * hintmask and cntrmask are one bit for each). Anything it doesn't know for sure (an operator
      * of no meaning, a number that isn't there, a call too deep) makes the glyph not understood.
      */
-    private class Reader(private val font: Font) {
+    internal class Reader(private val font: Font, private val limit: Long = STEPS) {
         private val b = font.b
         private val stack = DoubleArray(STACK)
         private val store = DoubleArray(32)
@@ -501,7 +501,9 @@ object CffForgetting {
         private var hints = 0
         private var ended = false
         private var local: Routines? = null
-        private var steps = 0L
+        /** How many bytes of outlines and subroutines have been run, for a font's budget. */
+        var steps = 0L
+            private set
 
         /** The StandardEncoding codes of the two glyphs the glyph last read is put together from, -1 when it is a glyph of its own. */
         var letter = -1
@@ -523,7 +525,7 @@ object CffForgetting {
             var at = from
             while (at < to) {
                 // A font made to take forever: given up on.
-                if (++steps > STEPS) return false
+                if (++steps > limit) return false
                 val b0 = b[at].toInt() and 0xFF
                 if (b0 >= 32 || b0 == 28) {
                     val length = if (b0 == 28) 3 else if (b0 <= 246) 1 else if (b0 <= 254) 2 else 5
@@ -936,7 +938,7 @@ object CffForgetting {
     }
 
     /** A charset for the glyphs' [ids], in the form [format]: each one (0), or runs that count up, of at most 256 (1) or of any length (2). */
-    private fun charset(format: Int, ids: IntArray): ByteArray {
+    internal fun charset(format: Int, ids: IntArray): ByteArray {
         val out = ByteArrayOutputStream()
         out.write(format)
         fun w16(value: Int) {
@@ -955,7 +957,7 @@ object CffForgetting {
     }
 
     /** A whole number as a dictionary writes it, in the fewest bytes. */
-    private fun number(value: Int): ByteArray = when (value) {
+    internal fun number(value: Int): ByteArray = when (value) {
         in -107..107 -> byteArrayOf((value + 139).toByte())
         in 108..1131 -> byteArrayOf((((value - 108) shr 8) + 247).toByte(), (value - 108).toByte())
         in -1131..-108 -> byteArrayOf((((-value - 108) shr 8) + 251).toByte(), (-value - 108).toByte())
@@ -1064,7 +1066,7 @@ object CffForgetting {
     }
 
     /** The whole number [value] in [size] bytes: three (if it fits sixteen bits) or five. */
-    private fun wide(value: Int, size: Int): ByteArray =
+    internal fun wide(value: Int, size: Int): ByteArray =
         if (size == 3) byteArrayOf(28, (value shr 8).toByte(), value.toByte()) else byteArrayOf(29, (value shr 24).toByte(), (value shr 16).toByte(), (value shr 8).toByte(), value.toByte())
 
     private fun u16(b: ByteArray, at: Int) = ((b[at].toInt() and 0xFF) shl 8) or (b[at + 1].toInt() and 0xFF)
@@ -1075,7 +1077,7 @@ object CffForgetting {
     }
 
     /** How many strings every font has without holding them: a font's own are numbered from here on. */
-    private const val STANDARD = 391
+    internal const val STANDARD = 391
 
     /** What a name is written over with: the first that gives no name a glyph has. */
     private const val FILLERS = "-~^|"
@@ -1089,17 +1091,18 @@ object CffForgetting {
     private const val STEPS = 200_000_000L
 
     // Dictionary operators.
-    private const val ESCAPE = 0x0C00
-    private const val CHARSET = 15
-    private const val ENCODING = 16
-    private const val CHARSTRINGS = 17
-    private const val PRIVATE = 18
-    private const val SUBRS = 19
-    private const val CHARSTRING_TYPE = ESCAPE + 6
-    private const val SYNTHETIC_BASE = ESCAPE + 20
-    private const val ROS = ESCAPE + 30
-    private const val FD_ARRAY = ESCAPE + 36
-    private const val FD_SELECT = ESCAPE + 37
+    internal const val ESCAPE = 0x0C00
+    internal const val CHARSET = 15
+    internal const val ENCODING = 16
+    internal const val CHARSTRINGS = 17
+    internal const val PRIVATE = 18
+    internal const val SUBRS = 19
+    internal const val CHARSTRING_TYPE = ESCAPE + 6
+    internal const val SYNTHETIC_BASE = ESCAPE + 20
+    internal const val ROS = ESCAPE + 30
+    internal const val CID_COUNT = ESCAPE + 34
+    internal const val FD_ARRAY = ESCAPE + 36
+    internal const val FD_SELECT = ESCAPE + 37
 
     /** The entries whose number is a string's: version, Notice, FullName, FamilyName, Weight, Copyright, PostScript, BaseFontName, FontName. */
     private val NAMING = setOf(0, 1, 2, 3, 4, ESCAPE, ESCAPE + 21, ESCAPE + 22, ESCAPE + 38)
