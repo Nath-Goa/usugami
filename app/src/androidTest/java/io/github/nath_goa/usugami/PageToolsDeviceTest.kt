@@ -31,8 +31,11 @@ import com.tom_roush.pdfbox.pdmodel.common.PDStream
 import com.tom_roush.pdfbox.pdmodel.documentinterchange.logicalstructure.PDStructureElement
 import com.tom_roush.pdfbox.pdmodel.font.PDType0Font
 import com.tom_roush.pdfbox.pdmodel.font.PDType1Font
+import com.tom_roush.pdfbox.pdmodel.graphics.color.PDColor
+import com.tom_roush.pdfbox.pdmodel.graphics.color.PDDeviceRGB
 import com.tom_roush.pdfbox.pdmodel.interactive.action.PDActionURI
 import com.tom_roush.pdfbox.pdmodel.interactive.annotation.PDAnnotationLink
+import com.tom_roush.pdfbox.pdmodel.interactive.annotation.PDAnnotationSquareCircle
 import com.tom_roush.pdfbox.pdmodel.interactive.annotation.PDAnnotationWidget
 import com.tom_roush.pdfbox.pdmodel.interactive.documentnavigation.destination.PDNamedDestination
 import com.tom_roush.pdfbox.pdmodel.interactive.documentnavigation.destination.PDPageDestination
@@ -948,6 +951,40 @@ class PageToolsDeviceTest {
         val bitmap = render(flat, 0)
         assertTrue("The red square", count(bitmap, 360, 410, 490, 490, ::red) > 5000)
         assertTrue("The ticked box", count(bitmap, 72, 520, 86, 534, ::blue) > 50)
+    }
+
+    /**
+     * A PDF whose page lists a number and a name among its annotations (viewers pass over them;
+     * PDFBox's own list of the page's annotations fails on them) flattens like any other, with a
+     * form and without one: fields and comments are baked into the page, links stay, and the two
+     * entries are gone.
+     */
+    @Test fun flattenIsNotStoppedByEntriesOfTheListOfAnnotationsThatAreNoAnnotations() {
+        val withForm = import(withEntriesThatAreNoAnnotations(formPdf(made("damaged_form.pdf"))))
+        val flat = save(engine.flatten(withForm, "damaged_form_flattened").file.file, "damaged_form_flattened.pdf")
+        val content = text(flat)
+        assertTrue("The filled-in name and the field that had no look are part of the page: $content", content.contains("Jane Doe") && content.contains("Lisbon"))
+        // PDFBox's own list of the annotations would fail here if an entry that is none was left.
+        PDDocument.load(flat).use { doc -> assertTrue("Only the link stays", doc.getPage(0).annotations.single() is PDAnnotationLink) }
+        val bitmap = render(flat, 0)
+        assertTrue("The red square", count(bitmap, 360, 410, 490, 490, ::red) > 5000)
+        assertTrue("The ticked box", count(bitmap, 72, 520, 86, 534, ::blue) > 50)
+
+        val commentFile = made("damaged_comment.pdf")
+        PDDocument().use { doc ->
+            val page = PDPage(PDRectangle.A4).also(doc::addPage)
+            writeText(doc, page, "COMMENT PAGE", y = 760f)
+            page.annotations = listOf(PDAnnotationSquareCircle(PDAnnotationSquareCircle.SUB_TYPE_SQUARE).apply {
+                rectangle = PDRectangle(350f, 400f, 150f, 100f)
+                color = PDColor(floatArrayOf(1f, 0f, 0f), PDDeviceRGB.INSTANCE)
+                interiorColor = PDColor(floatArrayOf(1f, 0f, 0f), PDDeviceRGB.INSTANCE)
+                isPrinted = true
+            })
+            doc.save(commentFile)
+        }
+        val flatComment = save(engine.flatten(import(withEntriesThatAreNoAnnotations(commentFile)), "damaged_comment_flattened").file.file, "damaged_comment_flattened.pdf")
+        PDDocument.load(flatComment).use { doc -> assertTrue("No annotation is left", doc.getPage(0).annotations.isEmpty()) }
+        assertTrue("The red square", count(render(flatComment, 0), 360, 410, 490, 490, ::red) > 5000)
     }
 
     /**

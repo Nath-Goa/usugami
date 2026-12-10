@@ -417,6 +417,13 @@ class PageEditsDeviceTest {
             assertTrue("The square comment, then the boxes over it: $square, $boxes", square >= 0 && boxes.size == 2 && square < boxes.first())
             assertTrue(PDFTextStripper().getText(doc).contains("Jane Doe"))
         }
+        // The same on a PDF whose list of annotations also holds a number and a name (viewers pass over them): the same come out, and those two are gone.
+        val damaged = import(withEntriesThatAreNoAnnotations(formPdf(File(context.cacheDir, "edit_form_damaged.pdf"))))
+        val editedDamaged = save(engine.editPages(damaged, items, "form_edited_damaged").file, "edited_form_damaged.pdf")
+        PDDocument.load(editedDamaged).use { doc ->
+            assertEquals(listOf("city", "agree"), doc.documentCatalog.acroForm.fields.map { it.partialName })
+            assertEquals(listOf("Widget", "Widget", "Text", "Popup", "Link"), doc.getPage(0).annotations.map { it.subtype })
+        }
         // A signature over the ticked box: the box becomes part of the page, under the signature.
         val signature = Signature(listOf(floatArrayOf(100f, 100f, 300f, 160f, 500f, 100f)), SignatureInk.BLACK)
         val placement = SignaturePlacement(79f / sizes(source)[0].first, (height - 527f) / height, 0.12f)

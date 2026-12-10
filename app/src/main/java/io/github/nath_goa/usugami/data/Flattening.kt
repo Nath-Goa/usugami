@@ -58,7 +58,7 @@ internal object Flattening {
         val hasXfa = form?.hasXFA() == true
         // A dynamic XFA form draws the pages itself; its AcroForm part, if it has one, is a stand-in.
         val dynamicXfa = hasXfa && (catalog.cosObject.getBoolean(NEEDS_RENDERING, false) || fields.isEmpty())
-        val annotated = doc.pages.any { page -> page.annotations.any { it !is PDAnnotationLink } }
+        val annotated = doc.pages.any { page -> PageAnnotations.of(page).any { it !is PDAnnotationLink } }
         if (fields.isEmpty() && !annotated) throw NothingToFlatten(dynamicXfa)
 
         // The widgets of the fields left as they are, which stay on their pages.
@@ -82,6 +82,10 @@ internal object Flattening {
                     field.widgets.forEach { keptWidgets += it.cosObject }
                 }
                 check()
+                // PDFBox goes over the annotations of every page to flatten, and fails for the whole PDF
+                // on a list that holds an entry that isn't one (a number, say), which viewers pass over:
+                // such an entry, which has nothing to draw, is taken out.
+                for (page in doc.pages) PageAnnotations.dropUnreadable(page)
                 // When a widget of the fields it flattens doesn't say which page it is on (its /P,
                 // which is optional), PDFBox flattens every widget on every page, the kept fields'
                 // too: they are off their pages meanwhile.
@@ -253,7 +257,7 @@ internal object Flattening {
 
     /** Draws [page]'s annotations, except links and the widgets in [keep], into its content, then takes them off the page. */
     private fun flattenAnnotations(doc: PDDocument, page: PDPage, keep: Set<COSDictionary>) {
-        val annotations = page.annotations
+        val annotations = PageAnnotations.of(page)
         if (annotations.all { it is PDAnnotationLink || it.cosObject in keep }) return
         val kept = ArrayList<PDAnnotation>()
         var content: PDPageContentStream? = null
@@ -286,8 +290,7 @@ internal object Flattening {
      * pages are left as they are, and so are fields whose text can't be drawn.
      */
     fun bakeUnder(doc: PDDocument, page: PDPage, areas: List<FloatArray>, check: () -> Unit) {
-        // A page whose annotations PDFBox can't read keeps them as they are, as before.
-        val annotations = try { page.annotations } catch (_: IOException) { return }
+        val annotations = PageAnnotations.of(page)
         val under = annotations.filter { annotation ->
             annotation !is PDAnnotationLink && annotation !is PDAnnotationPopup && shown(annotation) &&
                 annotation.rectangle?.let { rect -> areas.any { overlaps(rect, it) } } == true

@@ -36,19 +36,13 @@ internal object PageAnnotations {
     }
 
     /**
-     * Takes out of [page]'s /Annots what PDFBox's own readers (flattening a form goes over the
-     * annotations of every page, joining PDFs over those of the one joined on) fail on: an entry that
-     * is not a dictionary, and a /Annots that is not a list at all. Nothing else changes: a list
-     * without such an entry stays as it is, the same entries in the same order. Returns whether
-     * anything went.
+     * Takes out of [page]'s /Annots the entries PDFBox's own readers (flattening a form goes over
+     * the annotations of every page, joining PDFs over those of the one joined on) fail on: those
+     * that are not dictionaries. Nothing else changes: a list without such an entry stays as it is,
+     * the same entries in the same order. Returns whether anything went.
      */
     fun dropUnreadable(page: PDPage): Boolean {
-        val cos = page.cosObject
-        val list = cos.getDictionaryObject(COSName.ANNOTS) ?: return false
-        if (list !is COSArray) {
-            cos.removeItem(COSName.ANNOTS)
-            return true
-        }
+        val list = page.cosObject.getDictionaryObject(COSName.ANNOTS) as? COSArray ?: return false
         var dropped = false
         for (index in list.size() - 1 downTo 0) {
             // A reference to an object the PDF doesn't have reads as nothing, which PDFBox skips.
