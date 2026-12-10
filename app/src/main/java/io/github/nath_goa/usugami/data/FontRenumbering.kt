@@ -721,8 +721,8 @@ internal object FontRenumbering {
      * the same space, average width and kind ([FontCleanup.seen]), the same box, fixed pitch or not
      * alike; and each code the pages that stay show, at its new code, as wide, copying out as the
      * same letters (some, for a font whose codes change), drawn with a glyph of the same outline
-     * and metrics. Where the map gives no space, code 32's listed width, which viewers size the space
-     * by, is the same too. A font whose glyphs have more points to compare than [POINTS] isn't: parts
+     * and metrics. Where the map gives no space, what viewers size the space by is the same too
+     * ([spaceWidths]). A font whose glyphs have more points to compare than [POINTS] isn't: parts
      * put together from parts may make one glyph of millions, which PDFBox gives a point at a time.
      */
     private fun verified(plan: Plan, item: Wanted, check: () -> Unit): Boolean {
@@ -761,7 +761,7 @@ internal object FontRenumbering {
             if (letter != now.toUnicode(to) || (letter == null && plan.kind != Kind.NAMED)) return false
             if (!sameGlyph(oldProgram, glyphOf(before, code), newProgram, glyphOf(now, to), budget)) return false
         }
-        if (item.spaces.unmapped && listedWidth(font, plan.descendant) != listedWidth(after, plan.descendant?.let { copies.getValue(it) })) return false
+        if (item.spaces.unmapped && spaceWidths(font, plan.descendant) != spaceWidths(after, plan.descendant?.let { copies.getValue(it) })) return false
         return true
     }
 
@@ -812,11 +812,23 @@ internal object FontRenumbering {
         return FontCleanup.fixedPitch(widths.map { it.floatValue() }, missing)
     }
 
-    /** The width [font] lists for code 32, which viewers size a space by where the map gives none; null where it lists none. */
-    private fun listedWidth(font: COSDictionary, descendant: COSDictionary?): Float? {
-        if (descendant != null) return cidWidths(descendant.getDictionaryObject(COSName.W))?.get(32)?.floatValue()
-        val first = integer(font.getDictionaryObject(COSName.FIRST_CHAR)) ?: return null
-        return numbers(font.getDictionaryObject(COSName.WIDTHS))?.getOrNull(32 - first)?.floatValue()
+    /**
+     * What viewers size a space by where the map gives none. A one-byte font: the width it lists for
+     * code 32 (null where it lists none). A composite font: the width of code 32 as PDFBox and others
+     * find it (its /W entry, else /DW, else 1000), and the width pdf.js takes (the first /W entry
+     * that isn't 0 among CIDs 32, 0x2212, 49, 105 and 73, else the same). A width listed or left to
+     * /DW is one: a font whose codes are all as wide, and so is its space, may be listed in another
+     * form afterwards.
+     */
+    private fun spaceWidths(font: COSDictionary, descendant: COSDictionary?): List<Float?>? {
+        if (descendant == null) {
+            val first = integer(font.getDictionaryObject(COSName.FIRST_CHAR)) ?: return null
+            return listOf(numbers(font.getDictionaryObject(COSName.WIDTHS))?.getOrNull(32 - first)?.floatValue())
+        }
+        val listed = cidWidths(descendant.getDictionaryObject(COSName.W)) ?: return null
+        val missing = (descendant.getDictionaryObject(COSName.DW) as? COSNumber)?.floatValue() ?: 1000f
+        val pdfjs = intArrayOf(32, 0x2212, 49, 105, 73).asSequence().mapNotNull { listed[it]?.floatValue()?.takeIf { width -> width != 0f } }.firstOrNull() ?: missing
+        return listOf(listed[32]?.floatValue() ?: missing, pdfjs)
     }
 
     // ---- The strings of the pages that stay ----
