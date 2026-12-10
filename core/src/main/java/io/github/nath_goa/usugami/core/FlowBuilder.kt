@@ -109,7 +109,8 @@ class FlowBuilt(val document: FlowDocument?, val withoutRunning: Boolean)
  * - A run's [FlowRun.link] stays on its words through all of this: in a heading, a list item (its
  *   marker is in no link), a table's cell, a drop cap, a raised note's number, a paragraph joined
  *   with its rest. Runs with different links are never one, and the space joining two lines is in
- *   a link only when both lines' words beside it are (see [WebLinks.spacesOutside]).
+ *   a link only when both lines' words beside it are; a full stop or a bracket at a link's end is
+ *   the sentence's, not the link's (see [WebLinks.trimmed]).
  */
 object FlowBuilder {
     /** A document with fewer pages than this has no running headers to leave out. */
@@ -324,7 +325,7 @@ object FlowBuilder {
         val text: String get() = runs.joinToString("") { it.text }
 
         override fun block(): FlowBlock? {
-            val merged = merged(WebLinks.spacesOutside(runs))
+            val merged = merged(WebLinks.trimmed(runs))
             if (merged.isEmpty()) return null
             return FlowParagraph(merged, size, page, heading, family, align, rtl, marker)
         }
@@ -954,7 +955,7 @@ object FlowBuilder {
         if (joint.between.isNotEmpty() && runs.isNotEmpty()) {
             val last = runs.last()
             // A space between two lines is in no superscript. It is in the line's link, which keeps it
-            // only when the next line goes on with the same link (see WebLinks.spacesOutside).
+            // only when the next line goes on with the same link (see WebLinks.trimmed).
             if (last.raised) runs += FlowRun(joint.between, last.bold, last.italic, link = last.link) else runs[runs.size - 1] = last.copy(text = last.text + joint.between)
             text.append(joint.between)
         }

@@ -45,10 +45,34 @@ class WebLinksTest {
                 FlowRun("Read "), FlowRun(" ", link = null), FlowRun("the ", link = "https://a.example"), FlowRun("river", bold = true, link = "https://a.example"),
                 FlowRun(" report", link = "https://a.example"), FlowRun(" ", link = null), FlowRun("\n"), FlowRun(" "), FlowRun("now", link = "https://c.example"),
             ),
-            WebLinks.spacesOutside(runs),
+            WebLinks.trimmed(runs),
         )
         val plain = listOf(FlowRun(" plain "))
-        assertTrue(WebLinks.spacesOutside(plain) === plain)
+        assertTrue(WebLinks.trimmed(plain) === plain)
+    }
+
+    /** [runs] trimmed (see [WebLinks.trimmed]), each linked run in brackets [ ]. */
+    private fun shown(vararg runs: FlowRun): String = WebLinks.trimmed(runs.toList()).joinToString("") { if (it.link != null) "[${it.text}]" else it.text }
+
+    @Test
+    fun aSentencesMarksAndABracketOrQuoteWithoutItsOtherHalfAreOutsideALink() {
+        val a = "https://a.example"
+        // Word's boxes reach into the next letter.
+        assertEquals("call [+1 555 0100].", shown(FlowRun("call "), FlowRun("+1 555 0100.", link = a)))
+        assertEquals("see [Beta]?! now", shown(FlowRun("see "), FlowRun("Beta?! ", link = a), FlowRun("now")))
+        assertEquals("([in brackets]), [before a comma],", shown(FlowRun("(in brackets)", link = a), FlowRun(", "), FlowRun("before a comma,", link = "https://b.example")))
+        assertEquals("“[quoted]” and «[quoted]»", shown(FlowRun("“quoted”", link = a), FlowRun(" and "), FlowRun("«quoted»", link = a)))
+        assertEquals("[A/70/L.1]) and ([A/57]", shown(FlowRun("A/70/L.1)", link = a), FlowRun(" and "), FlowRun("(A/57", link = a)))
+        // Its own halves stay: a bracket opened and closed in it, or a pair not around all of it.
+        assertEquals("[f(x)] [(a) and (b)]", shown(FlowRun("f(x)", link = a), FlowRun(" "), FlowRun("(a) and (b)", link = a)))
+        assertEquals("[https://example.org/a?b=c]", shown(FlowRun("https://example.org/a?b=c", link = a)))
+        // Across runs: the mark keeps its style, out of the link.
+        assertEquals(
+            listOf(FlowRun("see "), FlowRun("the ", link = a), FlowRun("guide", bold = true, link = a), FlowRun(".", bold = true)),
+            WebLinks.trimmed(listOf(FlowRun("see "), FlowRun("the ", link = a), FlowRun("guide.", bold = true, link = a))),
+        )
+        // In Arabic and Chinese text.
+        assertEquals("[رابط]، و[链接]。", shown(FlowRun("رابط،", link = a), FlowRun(" و"), FlowRun("链接。", link = a)))
     }
 
     @Test

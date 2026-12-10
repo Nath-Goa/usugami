@@ -514,7 +514,7 @@ internal class PageLineReader(
      * line (with the character before it, which an Arabic ligature needs), a gap between words in the
      * run before it (in the next one after a raised number), the line trimmed at both ends. A glyph
      * is in the link of [links] its box's centre is in; a gap at a link's end goes out of it later
-     * (see [WebLinks.spacesOutside]).
+     * (see [WebLinks.trimmed]).
      */
     private fun madeWithRuns(piece: List<Placed?>, placed: List<Placed>, raised: Set<TextPosition>, links: LinkAreas?): SourceLine? {
         val linkOf = IdentityHashMap<TextPosition, String>()
@@ -802,7 +802,7 @@ internal class PageLineReader(
             val runs = ArrayList(before.runs.ifEmpty { listOf(FlowRun(before.text, bold = before.bold)) })
             if (space.isNotEmpty()) {
                 val last = runs.last()
-                // In the link before it, which keeps it only when the next piece goes on with it (see WebLinks.spacesOutside).
+                // In the link before it, which keeps it only when the next piece goes on with it (see WebLinks.trimmed).
                 if (last.raised) runs += FlowRun(space, last.bold, last.italic, link = last.link) else runs[runs.size - 1] = last.copy(text = last.text + space)
             }
             runs += line.runs.ifEmpty { listOf(FlowRun(line.text, bold = line.bold)) }

@@ -49,12 +49,15 @@ object WebLinks {
     }
 
     /**
-     * [runs] with the white space at either end of each link taken out of it: a link is its runs one
-     * after another with the same [FlowRun.link], and what is between its first and last letter
-     * stays in it (the space between two of its words, two of its lines). An empty run of a link is
-     * left out.
+     * [runs] with what lies at either end of each link but isn't its own taken out of it, as mail
+     * apps leave it out of an address they find in a sentence: white space; after it, a sentence's
+     * mark (. , ; : ! ? and the Arabic and Chinese ones), which Word's boxes take in as they reach
+     * into the next letter; a bracket or quote whose other half isn't in the link; a pair of them
+     * around all of it. A link is its runs one after another with the same [FlowRun.link], and what
+     * is between its first and last letter stays in it (the space between two of its words, two of
+     * its lines). An empty run of a link is left out.
      */
-    fun spacesOutside(runs: List<FlowRun>): List<FlowRun> {
+    fun trimmed(runs: List<FlowRun>): List<FlowRun> {
         if (runs.none { it.link != null }) return runs
         val out = ArrayList<FlowRun>(runs.size + 4)
         var i = 0
@@ -67,40 +70,102 @@ object WebLinks {
             }
             var end = i + 1
             while (end < runs.size && runs[end].link == link) end++
-            val stretch = runs.subList(i, end).filter { it.text.isNotEmpty() }.toMutableList()
-            val before = ArrayList<FlowRun>()
-            while (stretch.isNotEmpty()) {
-                val run = stretch.first()
-                val spaces = run.text.length - run.text.trimStart().length
-                if (spaces == 0) break
-                before += run.copy(text = run.text.substring(0, spaces), link = null)
-                if (spaces == run.text.length) {
-                    stretch.removeAt(0)
-                } else {
-                    stretch[0] = run.copy(text = run.text.substring(spaces))
-                    break
-                }
+            val stretch = runs.subList(i, end).filter { it.text.isNotEmpty() }
+            val (from, to) = ownPart(stretch.joinToString("") { it.text })
+            // Each run cut where the link's own part starts and ends: before and after it, no link.
+            var at = 0
+            for (run in stretch) {
+                val next = at + run.text.length
+                val start = from.coerceIn(at, next)
+                val stop = to.coerceIn(start, next)
+                if (start > at) out += run.copy(text = run.text.substring(0, start - at), link = null)
+                if (stop > start) out += run.copy(text = run.text.substring(start - at, stop - at))
+                if (next > stop) out += run.copy(text = run.text.substring(stop - at), link = null)
+                at = next
             }
-            val after = ArrayList<FlowRun>()
-            while (stretch.isNotEmpty()) {
-                val run = stretch.last()
-                val spaces = run.text.length - run.text.trimEnd().length
-                if (spaces == 0) break
-                after.add(0, run.copy(text = run.text.substring(run.text.length - spaces), link = null))
-                if (spaces == run.text.length) {
-                    stretch.removeAt(stretch.size - 1)
-                } else {
-                    stretch[stretch.size - 1] = run.copy(text = run.text.substring(0, run.text.length - spaces))
-                    break
-                }
-            }
-            out += before
-            out += stretch
-            out += after
             i = end
         }
         return out
     }
+
+    /** Where a link's [text] starts and ends, as [trimmed] takes it: what is before or after stays out of the link. */
+    private fun ownPart(text: String): Pair<Int, Int> {
+        var from = 0
+        var to = text.length
+        while (from < to) {
+            val first = text[from]
+            val last = text[to - 1]
+            if (first.isWhitespace()) {
+                from++
+                continue
+            }
+            if (last.isWhitespace() || last in MARKS) {
+                to--
+                continue
+            }
+            val closer = CLOSER[first]
+            if (closer != null) {
+                val match = closing(text, from, to, first, closer)
+                // Its other half outside the link, or ending all of it: both are the sentence's.
+                if (match < 0 || match == to - 1) {
+                    from++
+                    if (match == to - 1) to--
+                    continue
+                }
+            }
+            val opener = OPENER[last]
+            if (opener != null && opening(text, from, to - 1, opener, last) < 0) {
+                to--
+                continue
+            }
+            break
+        }
+        return from to to
+    }
+
+    /** Where in [text], up to [to], the [opener] at [from] is closed by its [closer]; -1 when it isn't. */
+    private fun closing(text: String, from: Int, to: Int, opener: Char, closer: Char): Int {
+        var depth = 0
+        for (k in from until to) {
+            val c = text[k]
+            if (opener == closer) {
+                if (c == closer && k > from) return k
+            } else if (c == opener) {
+                depth++
+            } else if (c == closer && --depth == 0) {
+                return k
+            }
+        }
+        return -1
+    }
+
+    /** Where in [text], from [from] on, the [closer] at [last] is opened by its [opener]; -1 when it isn't. */
+    private fun opening(text: String, from: Int, last: Int, opener: Char, closer: Char): Int {
+        var depth = 0
+        for (k in last downTo from) {
+            val c = text[k]
+            if (opener == closer) {
+                if (c == opener && k < last) return k
+            } else if (c == closer) {
+                depth++
+            } else if (c == opener && --depth == 0) {
+                return k
+            }
+        }
+        return -1
+    }
+
+    /** The marks a sentence puts after a word, never a link's own last letter. */
+    private const val MARKS = ".,;:!?。、，．！？；：،؛؟۔"
+
+    /** Each bracket's or quote's closing half, by its opening half. */
+    private val CLOSER = mapOf(
+        '(' to ')', '[' to ']', '{' to '}', '"' to '"', '“' to '”', '‘' to '’', '„' to '“', '«' to '»', '‹' to '›',
+        '（' to '）', '［' to '］', '｛' to '｝', '「' to '」', '『' to '』', '【' to '】', '〈' to '〉', '《' to '》',
+    )
+
+    /** Each bracket's or quote's opening half, by its closing half. */
+    private val OPENER = CLOSER.entries.associate { (opener, closer) -> closer to opener }
 }
 
 /**
