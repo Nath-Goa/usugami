@@ -76,6 +76,18 @@ class WebLinksTest {
     }
 
     @Test
+    fun aLinkWithNoLetterOrDigitIsNoLink() {
+        val a = "https://a.example"
+        assertEquals(
+            "- / … ← [A/57/304] [١٢] [𠀀]",
+            shown(
+                FlowRun("-", link = a), FlowRun(" "), FlowRun("/", link = a), FlowRun(" "), FlowRun("… ", link = a), FlowRun("←", bold = true, link = a),
+                FlowRun(" "), FlowRun("A/57/304", link = a), FlowRun(" "), FlowRun("١٢", link = a), FlowRun(" "), FlowRun("𠀀", link = a),
+            ),
+        )
+    }
+
+    @Test
     fun aLetterIsInTheSmallestLinkAroundItsCentre() {
         val areas = LinkAreas(
             listOf(

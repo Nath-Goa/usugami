@@ -55,7 +55,8 @@ object WebLinks {
      * into the next letter; a bracket or quote whose other half isn't in the link; a pair of them
      * around all of it. A link is its runs one after another with the same [FlowRun.link], and what
      * is between its first and last letter stays in it (the space between two of its words, two of
-     * its lines). An empty run of a link is left out.
+     * its lines). A link left with no letter or digit is no link: a bracket or a dash alone, as
+     * right-to-left text set apart from its link's words leaves one. An empty run of a link is left out.
      */
     fun trimmed(runs: List<FlowRun>): List<FlowRun> {
         if (runs.none { it.link != null }) return runs
@@ -120,6 +121,7 @@ object WebLinks {
             }
             break
         }
+        if (text.substring(from, to).codePoints().noneMatch(Character::isLetterOrDigit)) return text.length to text.length
         return from to to
     }
 
