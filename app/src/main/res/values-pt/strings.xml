@@ -296,7 +296,7 @@
     <string name="redact_find_failed">Não foi possível buscar neste PDF.</string>
     <string name="redact_name_changed">O nome do arquivo continha o que você buscou, então o PDF censurado se chama %1$s.</string>
     <!-- Shown once a redacted PDF is made, when one of its fonts gives its letters numbers in the order the document first used them (PDFs from LibreOffice do). The pages without boxes keep those numbers, which is how they still tell something of the pages with boxes. -->
-    <string name="redact_font_order">Uma fonte deste PDF numera suas letras na ordem em que o documento as usou pela primeira vez. Essa ordem continua no PDF salvo e pode revelar algumas das primeiras letras das páginas censuradas. Para descartar isso, censure o PDF de novo com \"Salvar cada página como imagem\" ativado.</string>
+    <string name="redact_font_order">Uma fonte deste PDF ainda guarda vestígios das páginas censuradas: a ordem em que o documento usou suas letras pela primeira vez, o texto que uma letra gera ao ser copiada ou o tamanho da sua maior letra. Isso pode revelar algumas das letras dessas páginas. Para descartar isso, censure o PDF de novo com \"Salvar cada página como imagem\" ativado.</string>
     <!-- Under Find text, once a search met text it can't read (a font that doesn't say which letters its shapes stand for). Counts the pages, so never 0; %1$s lists them as page lists are typed, such as "3" or "2, 5-7". -->
     <plurals name="redact_find_unread" tools:ignore="ImpliedQuantity">
         <item quantity="one">A busca de texto não consegue ler parte do texto da página %1$s. Confira essa página por conta própria e desenhe caixas onde for preciso.</item>

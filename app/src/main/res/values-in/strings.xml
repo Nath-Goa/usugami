@@ -272,7 +272,7 @@
     <string name="redact_find_failed">Tidak dapat mencari di PDF ini.</string>
     <string name="redact_name_changed">Nama file memuat teks yang Anda cari, jadi PDF yang disensor diberi nama %1$s.</string>
     <!-- Shown once a redacted PDF is made, when one of its fonts gives its letters numbers in the order the document first used them (PDFs from LibreOffice do). The pages without boxes keep those numbers, which is how they still tell something of the pages with boxes. -->
-    <string name="redact_font_order">Sebuah font di PDF ini menomori hurufnya menurut urutan pertama kali dokumen memakainya. Urutan itu masih ada di PDF yang disimpan dan dapat mengungkap beberapa huruf pertama dari halaman yang disensor. Untuk mencegahnya, sensor ulang PDF ini dengan \"Simpan setiap halaman sebagai gambar\" diaktifkan.</string>
+    <string name="redact_font_order">Sebuah font di PDF ini masih menyimpan jejak halaman yang disensor: urutan pertama kali dokumen memakai hurufnya, teks yang dihasilkan sebuah huruf saat disalin, atau ukuran huruf terbesarnya. Hal ini dapat mengungkap beberapa huruf dari halaman tersebut. Untuk mencegahnya, sensor ulang PDF ini dengan \"Simpan setiap halaman sebagai gambar\" diaktifkan.</string>
     <!-- Under Find text, once a search met text it can't read (a font that doesn't say which letters its shapes stand for). Counts the pages, so never 0; %1$s lists them as page lists are typed, such as "3" or "2, 5-7". -->
     <plurals name="redact_find_unread">
         <item quantity="other">Pencarian tidak dapat membaca sebagian teks di halaman %1$s. Periksa sendiri halaman tersebut dan buat kotak jika perlu.</item>
