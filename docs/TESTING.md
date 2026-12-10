@@ -74,16 +74,17 @@ Devanagari letters, have no readable Unicode character map, or are PostScript, v
 or damaged (random damage never crashes it). For Redact PDF they cover where a box goes on a page
 as shown (turned or cropped pages included), drawing, moving and resizing boxes and keeping them on
 the page, where a new box goes, which box a tap picks, how big the picture of a page is (200 dpi,
-smaller for huge pages), which pixels a box blacks out, and Find text: capitals, accents,
-ligatures, spaces and line breaks, and one box per line of a match, also for text running down
-the page; Chinese, Japanese and Korean as written (a word wrapped onto the next line at any
-character, a name with an ideographic space found with and without it, Japanese and a Latin word
-with a sliver of room between them, the query's spaces beside Chinese or Japanese dropped, Korean
-found across a line break but not across a space, full-width letters and digits found by plain
-ones, half-width and ordinary katakana finding each other); the next letter down a column (not the
-next column, not 15 points further down, also on a turned page); and the list of pages Find text
-couldn't read ("3", "2, 5-7", eight entries and "…"). For the ZIP file of several PDFs they cover
-the files going in as they are (stored, not
+smaller for huge pages), which pixels a box blacks out, what each box becomes with Black out the
+whole line (along every line it lies on, across the page or down it, from the lines of its page),
+and Find text: capitals, accents, ligatures, spaces and line breaks, and one box per line of a
+match, also for text running down the page; Chinese, Japanese and Korean as written (a word
+wrapped onto the next line at any character, a name with an ideographic space found with and
+without it, Japanese and a Latin word with a sliver of room between them, the query's spaces
+beside Chinese or Japanese dropped, Korean found across a line break but not across a space,
+full-width letters and digits found by plain ones, half-width and ordinary katakana finding each
+other); the next letter down a column (not the next column, not 15 points further down, also on a
+turned page); and the list of pages Find text couldn't read ("3", "2, 5-7", eight entries and
+"…"). For the ZIP file of several PDFs they cover the files going in as they are (stored, not
 compressed again), in order and byte for byte, names made unique ignoring case and kept free of
 folders, names in other scripts, progress, and stopping part way. For Usugami OCR's text
 recognition they check the post-processing against PaddleOCR's own (fixtures in
@@ -365,17 +366,24 @@ which needs python-docx and python-pptx), and check, with PDFBox text extraction
   (its text, a form field's value, its bookmarks, tags and the pictures only it used); bookmarks to
   the pages kept still lead there, a link to a removed page leads nowhere, page labels are kept, a
   nested page tree stays nested with its inherited size and turn, an empty page list is refused with
-  nothing left, and a damaged page tree that lists one page twice keeps its pages in order when the
-  second is removed. The selected pages are turned and removed together, one Undo step each, the
-  last page is never removed, and the selection follows a page moved and survives the process being
-  recreated, also 5,000 pages of it
+  nothing left, a damaged page tree that lists one page twice keeps its pages in order when the
+  second is removed, and a first PDF with no tags whose page lists a number among its annotations
+  (and a link) saved with a page of a PDF with tags put before it, with the page order, the link
+  and the tags of the added PDF all there
+  (`aMainPdfWhosePageHoldsANumberAmongItsAnnotationsIsReorganizedWithATaggedPdf`). The selected
+  pages are turned and removed together, one Undo step each, the last page is never removed, and
+  the selection follows a page moved and survives the process being recreated, also 5,000 pages of
+  it
 - flatten: field values and a ticked check box become part of the page (by text extraction and by
   rendering), a field left without an appearance drawn, a comment with no appearance of its own
   drawn, no fields or widgets left, links kept, a dynamic XFA form removed and the rest flattened,
-  nothing to flatten reported (an XFA-only form too), and cancelling leaving nothing behind; several
-  PDFs at once, each under its own name, with what flattening each says (what it says of several
-  said once, naming them all), one with nothing to flatten left out and named (and no result when
-  none has anything), and cancelling leaving nothing
+  nothing to flatten reported (an XFA-only form too), a form and a PDF with only a comment, whose
+  pages list a number and a name among their annotations, flattened all the same (fields, comment
+  and ticked box baked in, only the link left:
+  `flattenIsNotStoppedByEntriesOfTheListOfAnnotationsThatAreNoAnnotations`), and cancelling
+  leaving nothing behind; several PDFs at once, each under its own name, with what flattening each
+  says (what it says of several said once, naming them all), one with nothing to flatten left out
+  and named (and no result when none has anything), and cancelling leaving nothing
 - compress: all three levels, selectable text kept, never larger than the original; several PDFs
   at once, each at its own level and under its own name (two alike told apart), a PDF that can't
   get smaller kept byte for byte and said so, a damaged one named while the others are made (and
@@ -419,9 +427,12 @@ which needs python-docx and python-pptx), and check, with PDFBox text extraction
   rendering the pages (each item's color where the item is); the picture keeps its transparency; a
   highlighter is see-through and multiplies, so text under it stays dark; Hindi text matches
   Android's own shaping and placement when rendered; a sideways photo comes out upright as JPEG;
-  pages without items keep their content stream byte for byte; Undo, Redo, drags as one change, and
-  the items surviving a trip through a Parcel as Android saves them; cancelling leaves nothing
-  behind
+  pages without items keep their content stream byte for byte; a form field or a comment under an
+  item or a signature becomes part of the page under it and the others stay, also on a PDF whose
+  page lists a number and a name among its annotations, which come out the same and without those
+  two (`PageEditsDeviceTest.itemsAndSignaturesCoverTheFieldsAndCommentsUnderThem`); Undo, Redo,
+  drags as one change, and the items surviving a trip through a Parcel as Android saves them;
+  cancelling leaves nothing behind
 - Word and PowerPoint to PDF, with the made-up report and deck and with small files the tests
   write themselves: page sizes (A4, A5, landscape sections, 4:3 and 16:9 slides), the text, numbered
   and bulleted lists, tables split over pages with their header row repeated on each, page breaks,
@@ -475,19 +486,55 @@ which needs python-docx and python-pptx), and check, with PDFBox text extraction
   (lossless in grey for text, JPEG for photos), comments on them become part of the picture, the
   page without boxes keeps its content, its form field and its look pixel for pixel, an image only
   a redacted page showed is emptied although every page lists it, password-protected PDFs work,
-  the boxes come back after the process is stopped, and cancelling leaves nothing behind
+  the boxes come back after the process is stopped, and cancelling leaves nothing behind; and a PDF
+  whose page lists a number and a name among its annotations, which viewers pass over (made by
+  `withEntriesThatAreNoAnnotations` in `TestPdfs.kt`), is redacted like any other
+  (`RedactionDeviceTest.aPageWhoseListOfAnnotationsHoldsWhatIsNoAnnotationIsRedactedLikeAnyOther`):
+  the preview is a copy of its own with the field's value, the field that had no look and the
+  comment square drawn and no list left, Find text boxes the field's value over its words and the
+  note by what it says, and after Redact PDF, for a boxed page and for every page as a picture, no
+  string of the field or the note stays anywhere in the file (through PDFBox and in the file's
+  inflated bytes), the page is a picture with no list of annotations, the comment square no box
+  covers is in the picture and the field's value is black
 - redact, fonts and the two switches (`FontCleanupDeviceTest`, `RedactionDeviceTest`): a font the
   redacted pages share with pages that stay forgets the letters only they used (TrueType, CFF,
   Type 1 and Type 3, checked in the file and with Android's own PDF reader); a font that numbers
   its letters by first use, as LibreOffice and cairo write it, is numbered again, and the page
-  that stays looks and copies out as before; a font that can't be numbered again stays as it was
-  and is counted for the message; with **Save every page as a picture** or with a box on every
-  page the fonts are emptied, also one a form lists for a field no page shows; **Black out the
-  whole line** stretches a box to both edges of the page, from top to bottom for writing that runs
-  down the page, and leaves the small box at the corner of a comment alone; both switches are off
-  again for another PDF. In the engine's JVM tests (`FontForgettingTest`, `FontReorderingTest`,
-  `ContentTokensTest`) the same rules run on made-up fonts and content, and a font put in a new
-  order has to hold exactly the letters that are left.
+  that stays looks and copies out as before; the same holds for a font a form only lists, cairo's
+  fonts without a space in their list, LibreOffice's colour emoji, cairo's CFF fonts and
+  LibreOffice's and cairo's Type 1 fonts, with two versions of the page that went coming out with
+  the same font; a font that can't be numbered again stays as it was and is counted for the
+  message, and so are a font whose box still says what only a redacted page showed, and one a page
+  that stays shows only inside text that stands for other text or bare while its entry in the list
+  for copying text is a group of letters; with **Save every page as a picture** or with a box on
+  every page the fonts are emptied, also one a form lists for a field no page shows; **Black out
+  the whole line** stretches a box to both edges of the page, from top to bottom for writing that
+  runs down the page, for a box drawn by hand too (the lines of the page are read for it, a box on
+  writing running both ways becomes two bands, and Redact waits until the pages with boxes are
+  read), and leaves the small box at the corner of a comment alone; both switches are off again
+  for another PDF. The device tests of the fonts are
+  `aFormThatOnlyListsAFontIsNotWrittenInItSoTheFontIsNumberedAgain`,
+  `aCairoFontWithNoSpaceInItsMapKeepsItsThirtySecondLetterSoItIsNumberedAgain`,
+  `aFontWhoseBoxIsTheBoxOfALetterOnlyThePageThatWentShowedIsCountedNotNumberedAgain`,
+  `aLibreOfficeFontOfEmojiPicturesIsNumberedAgainSoTwoVersionsOfThePageThatGoesComeOutTheSame`,
+  `aCodeAPageThatStaysShowsOnlyInATextReplacementIsCountedThoughTheFontIsNumberedAgain`,
+  `aCodeAPageThatStaysShowsBareIsCountedWhereItsMapEntryIsAGroupOfLettersThePageThatWentTyped`,
+  `aCairoFontOfACffProgramIsNumberedAgainSoTwoVersionsOfThePageThatGoesComeOutTheSame`,
+  `aCairoTypeZeroFontOfACffProgramIsNumberedAgainSoTwoVersionsOfThePageThatGoesComeOutTheSame`,
+  `aLibreOfficeType1FontIsNumberedAgainSoTwoVersionsOfThePageThatGoesComeOutTheSame` and
+  `aCairoTypeOneFontOfALatinEncodingIsNumberedAgainWithItsCodesKeptSoTwoVersionsOfThePageThatGoesComeOutTheSame`
+  (in `FontCleanupDeviceTest`), and those of the whole line are
+  `aHandDrawnBoxOnATurnedPageIsBlackedOutDownItsLine` and
+  `wholeLinesWaitForThePagesLinesAndGoWithThePdf` (in `RedactionDeviceTest`). In the engine's JVM
+  tests (`CffReorderingTest` with 15 tests, `Type1ReorderingTest` with 17, `FontForgettingTest`,
+  `FontReorderingTest` and `ContentTokensTest`) the same rules run on made-up fonts and content,
+  and a font put in a new order has to hold exactly the letters that are left. `RedactionTest`
+  checks the whole line without the page's lines, a box stretched as before
+  (`withoutLinesABoxIsStretchedAsBefore`), along every line a box lies on
+  (`aBoxIsBlackedOutAlongEveryLineItLiesOn`), the wait for the lines of the pages with boxes
+  (`pagesWithBoxesWaitForTheirLines`), and a raised letter or a note's number on a level line
+  counting as on a line across, not down (`aRaisedLetterOnALevelLineIsOnALineAcrossNotDown`,
+  `aRaisedNoteNumberIsBoxedAsOnALineAcrossNotDown`).
 - ZIP of several PDFs: a split into one PDF per page and one PDF per image (two pictures named
   alike) each go into one ZIP file holding exactly those PDFs, byte for byte; it is shared as
   application/zip through Usugami's file provider, named after the run, or written into the document
@@ -804,7 +851,10 @@ opening Choose a tool;
   at a time from the right read in order; and an e-book and a Word document made of the test PDF,
   alone in the output folder, every part parsing as XML, the picture in the file once, and read back
   by Usugami's own EPUB to PDF and Word to PDF with every word once and in order. These pass on
-  Android 15 and on Android 8.0
+  Android 15 and on Android 8.0. A page with a comment is counted as one that has comments or form
+  fields also when its list of annotations holds a number and a name, and a page with only a link
+  or only a hidden note is not
+  (`aPageWithACommentIsCountedAlsoWhenItsListOfAnnotationsHoldsWhatIsNoAnnotation`)
 - PDF to EPUB and PDF to Word's web links (`DocumentLinksDeviceTest`, on PDFs made in the test): an
   e-book and a Word document made of a PDF with web and e-mail links each have their links on the
   right words, in a heading, a line, a list item, across two lines (as two links, and as one with
@@ -1097,6 +1147,13 @@ On a phone or emulator, with the release APKs:
   heading set in spaced capitals, a name or email address broken onto the next line after a
   hyphen (all of it boxed, also Bob after a line ending in Bo-), and a word hyphenated at the end of
   a line.
+- Redact PDF's fonts on real documents written by LibreOffice: one with a colour emoji, and one
+  with Hebrew or Greek set in a font with PostScript outlines (David, Inter). Make each into three
+  versions that differ only on the page to redact, redact that page of each, and check that the
+  fonts of the pages that stay come out the same in the three results and that those pages look
+  and copy out in another PDF viewer as in the original. The emoji versions checked so far were
+  made by rewriting the numbering of a real LibreOffice PDF, not written by LibreOffice, as the
+  bitmap emoji font (Noto Color Emoji) wasn't on the machine.
 - Sign PDF in landscape and in the dark theme: the pad fills the screen, drawing feels smooth, and
   dragging the signature doesn't scroll the screen (a swipe off it does).
 - Annotate, from the reader, on a page turned sideways: add text in Hindi, a photo and a PNG with
