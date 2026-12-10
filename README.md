@@ -760,15 +760,17 @@ old "PDFer".
 - **What comes over:** the text in reading order, a page's columns one after another and
   right-to-left text in its order; headings, found by their size (up to three levels); bold,
   italic and raised text such as note numbers; lists with their bullets or numbers as written;
-  tables where the rows line up; and the pictures the pages show, in their place. A paragraph cut
-  by a page's end is joined again where that is certain.
+  tables where the rows line up; the pictures the pages show, in their place; and links to web
+  pages, e-mail addresses and phone numbers, as links on the words they cover. A paragraph cut by
+  a page's end is joined again where that is certain.
 - The table of contents comes from the PDF's bookmarks, or else from its headings, and a new
   chapter starts at each top heading or bookmark. The PDF's title and author go into the book (a
   PDF without a title gives the book the file's name). It is an EPUB 3 book with an EPUB 2 table
   of contents as well, for older readers.
 - **Left out:** headers, footers and page numbers repeated on the pages (in a PDF of 4 pages or
   more), drawings made of lines and shapes such as charts, colours, the exact fonts and the page's
-  layout, and text in form fields and comments. Notes under the result say what was left out; see
+  layout, and text in form fields and comments. Links that jump to another place in the PDF keep
+  their words as plain text. Notes under the result say what was left out; see
   *What can't PDF to EPUB and PDF to Word do?* under
   [Questions and troubleshooting](#questions-and-troubleshooting).
 - **Read pages without text** (Usugami and Usugami OCR; on at first) reads scanned pages with text
@@ -788,7 +790,8 @@ old "PDFer".
   PDF to EPUB on Home and in Choose a tool.
 - It carries over what PDF to EPUB does: the text in reading order, headings (in Word's Heading 1,
   2 and 3 styles), bold, italic and raised text, lists under a hanging indent, tables and
-  pictures, and the PDF's title and author. It leaves out the same, and reads scanned pages, or
+  pictures, web links (blue and underlined, in Word's Hyperlink style), and the PDF's title and
+  author. It leaves out the same, and reads scanned pages, or
   puts them in as pictures, the same way in each edition.
 - **The pages** are the size of the PDF's first page, with margins of 2.54 cm (less on a small
   page); a page wider than Word allows (22 inches) is narrowed, and one too long is cut shorter.
@@ -1408,7 +1411,14 @@ PDF's text and pictures, not its look, and it has limits:
   covering nearly the whole of a page that has text, such as the scan under a scanned page's text
   layer, or a background; the same picture at the same place on half the pages or more, such as a logo
   in a header; and stencil masks (a shape filled with a colour).
-- **Links** don't work in the e-book or document; their text is kept.
+- **Links:** a link to a web page, an e-mail address or a phone number (an http, https, mailto or
+  tel address) is a link in the e-book and a blue, underlined hyperlink in Word, on the words it
+  covers. A full stop or comma right after it, and a bracket or quote around it, stay out of it.
+  Links that jump to another place in the PDF, such as a contents page's, stay plain text, and so
+  do links to anything else (a script, a file), hidden links, links over pictures, links on pages
+  read with text recognition and a link whose box covers more than half the page. Where a PDF draws
+  a link's box off its words, the link covers the letters under the box, so it can start or end
+  inside a word.
 - **Japanese or Chinese written down the page** comes out across the page, in reading order.
 - **Scanned pages** (Usugami and Usugami OCR) are read with text recognition, whose paragraphs and
   tables are rougher than those of a PDF's own text. A page it finds no text on, or fails on, goes
@@ -1700,8 +1710,8 @@ core/                 plain-Kotlin PDF engine with JVM unit tests: PDF writer, p
                       and PDF to EPUB and PDF to Word's document whose text flows: a
                       page's lines made into headings, lists, tables and paragraphs, with
                       running headers and footers left out (FlowDocument.kt, FlowBuilder.kt),
-                      and its EPUB and Word writers (EpubWriter.kt, DocxWriter.kt,
-                      FlowWriting.kt)
+                      the web links it keeps on their words (WebLinks.kt), and its EPUB and
+                      Word writers (EpubWriter.kt, DocxWriter.kt, FlowWriting.kt)
 ocr-native/           Usugami OCR's native library: ncnn built from source with a small JNI
                       bridge (only the ocr edition contains it)
 tools/                validate_pdfs.py (checks output with independent PDF tools),
