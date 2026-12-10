@@ -2,6 +2,8 @@ package io.github.nath_goa.usugami.core
 
 import java.util.Locale
 import kotlin.math.ceil
+import kotlin.math.max
+import kotlin.math.min
 
 // PDF to EPUB and PDF to Word: a PDF's web links, kept as links on the words they cover.
 
@@ -178,21 +180,22 @@ object WebLinks {
 class LinkArea(val address: String, val left: Float, val top: Float, val right: Float, val bottom: Float)
 
 /**
- * The links of a page [height] points tall, to tell which one each letter is in. A letter is in a
- * link when its centre is inside the link's box; else, when its centre is within [UP_EM] of its font
+ * The links of a page [width] by [height] points, to tell which one each letter is in. A letter is in
+ * a link when its centre is inside the link's box; else, when its centre is within [UP_EM] of its font
  * size above or below it (a box drawn a little low). Never beside it: a box drawn a little long, as
  * LaTeX draws them a point past their words, would take in the full stop or bracket next to a link.
  * Where two links hold a letter, the smaller box wins, and of two as big, the one listed later (drawn
  * over the other, so it is the one a tap reaches). A box with a side that isn't a number, or with no
- * width or height, is no link.
+ * width or height, is no link; nor is one over more than [MOST_OF_PAGE] of the page (a flyer's or a
+ * watermark's link over all of it), which would make every word under it one link to tap by mistake.
  *
  * The boxes are sorted into bands across the page, so a page with many links finds each letter's
  * among the few in its band, not among all of them.
  */
-class LinkAreas(areas: List<LinkArea>, height: Float) {
+class LinkAreas(areas: List<LinkArea>, width: Float, height: Float) {
     private val areas: List<LinkArea> = areas.filter { area ->
         area.left.isFinite() && area.top.isFinite() && area.right.isFinite() && area.bottom.isFinite() &&
-            area.right > area.left && area.bottom > area.top
+            area.right > area.left && area.bottom > area.top && !coversMost(area, width, height)
     }
     private val bandCount = if (height.isFinite() && height > 0f) ceil(height / BAND).toInt().coerceIn(1, MAX_BANDS) else 1
     private val bandHeight = if (bandCount > 1) height / bandCount else Float.MAX_VALUE
@@ -244,6 +247,17 @@ class LinkAreas(areas: List<LinkArea>, height: Float) {
     companion object {
         /** A letter's centre this share of its font size above or below a link's box is still in it. */
         const val UP_EM = 0.25f
+
+        /** A link's box over more of the page than this share, of the page's area, is no link. */
+        const val MOST_OF_PAGE = 0.5f
+
+        /** Whether [area], the part of it on the page, covers more than [MOST_OF_PAGE] of a page [width] by [height] points. */
+        private fun coversMost(area: LinkArea, width: Float, height: Float): Boolean {
+            if (!(width.isFinite() && height.isFinite() && width > 0f && height > 0f)) return false
+            val across = min(area.right, width) - max(area.left, 0f)
+            val down = min(area.bottom, height) - max(area.top, 0f)
+            return across > 0f && down > 0f && across * down > MOST_OF_PAGE * width * height
+        }
 
         /** A band's height, in points, and the most bands a page has. */
         private const val BAND = 16f

@@ -173,7 +173,7 @@ internal class PageLineReader(
         cropWidth = box.width
         cropHeight = box.height
         linkAreas = if (flow) readLinks(page, shown) else emptyList()
-        links = if (linkAreas.isEmpty()) null else LinkAreas(linkAreas, shown.shownHeight)
+        links = if (linkAreas.isEmpty()) null else LinkAreas(linkAreas, shown.shownWidth, shown.shownHeight)
     }
 
     /**
@@ -738,7 +738,12 @@ internal class PageLineReader(
             val box = turnedBox(GlyphBox(area.left, area.top, area.right, area.bottom, across = true), way, frame)
             LinkArea(area.address, box.left, box.top, box.right, box.bottom)
         }
-        return LinkAreas(turnedAreas, if (way == UPSIDE_DOWN) frame.shownHeight else frame.shownWidth)
+        // Turned a quarter, the page is as wide as it was tall.
+        return if (way == UPSIDE_DOWN) {
+            LinkAreas(turnedAreas, frame.shownWidth, frame.shownHeight)
+        } else {
+            LinkAreas(turnedAreas, frame.shownHeight, frame.shownWidth)
+        }
     }
 
     /**

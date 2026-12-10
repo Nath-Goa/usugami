@@ -104,6 +104,7 @@ class WebLinksTest {
                 LinkArea("https://under.example", 400f, 300f, 440f, 312f),
                 LinkArea("https://over.example", 400f, 300f, 440f, 312f),
             ),
+            width = 600f,
             height = 800f,
         )
         assertEquals("https://line.example", areas.addressAt(60f, 106f, 10f))
@@ -126,10 +127,29 @@ class WebLinksTest {
         // The box off the page, in the last band, takes no letter of it.
         assertNull(areas.addressAt(590f, 790f, 10f))
         assertNull(areas.addressAt(Float.NaN, 106f, 10f))
-        assertTrue(LinkAreas(emptyList(), 800f).isEmpty)
-        val unsized = LinkAreas(listOf(LinkArea("https://a.example", 0f, 0f, 10f, 10f)), Float.NaN)
+        assertTrue(LinkAreas(emptyList(), 600f, 800f).isEmpty)
+        val unsized = LinkAreas(listOf(LinkArea("https://a.example", 0f, 0f, 10f, 10f)), Float.NaN, Float.NaN)
         assertEquals("https://a.example", unsized.addressAt(5f, 5f, Float.NaN))
         assertNull(unsized.addressAt(10.5f, 5f, Float.NaN))
+    }
+
+    @Test
+    fun aLinkOverMostOfThePageIsNoLinkAndOneOverLessStillIs() {
+        val page = LinkAreas(
+            listOf(
+                // Over all the page and past it, as a flyer's link is: of what is on the page, all of it.
+                LinkArea("https://page.example", -10f, -10f, 610f, 810f),
+                LinkArea("https://word.example", 120f, 100f, 160f, 112f),
+                LinkArea("https://half.example", 0f, 400f, 600f, 790f),
+            ),
+            width = 600f,
+            height = 800f,
+        )
+        assertNull(page.addressAt(300f, 200f, 10f))
+        assertEquals("https://word.example", page.addressAt(140f, 106f, 10f))
+        assertEquals("https://half.example", page.addressAt(300f, 600f, 10f))
+        // Turned a quarter, the same box over a page as tall as this one was wide.
+        assertTrue(LinkAreas(listOf(LinkArea("https://page.example", 0f, 0f, 800f, 600f)), 800f, 600f).isEmpty)
     }
 
     /** A long page with 40,000 links, each letter of each found among the few in its band: well under the time all of them would take. */
@@ -142,7 +162,7 @@ class WebLinksTest {
             areas += LinkArea("https://example.org/$row/$column", 10f + 30f * column, 8f * row, 34f + 30f * column, 8f * row + 7f)
         }
         val started = System.nanoTime()
-        val links = LinkAreas(areas, height = 8f * rows)
+        val links = LinkAreas(areas, width = 620f, height = 8f * rows)
         var found = 0
         for (row in 0 until rows) for (column in 0 until columns) for (letter in 0 until 5) {
             if (links.addressAt(12f + 30f * column + 5f * letter, 8f * row + 3.5f, 6f) == "https://example.org/$row/$column") found++
