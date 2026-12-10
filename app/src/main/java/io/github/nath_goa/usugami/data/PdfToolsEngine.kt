@@ -446,10 +446,7 @@ class PdfToolsEngine(private val context: Context) {
         alignLayers(dest, source)
         // PDFBox refuses a page whose list of annotations holds what isn't one (a number, say),
         // which viewers pass over. [source] is read for this join alone: it can be changed.
-        for (page in source.pages) {
-            val annotations = page.cosObject.getDictionaryObject(COSName.ANNOTS) as? COSArray ?: continue
-            for (i in annotations.size() - 1 downTo 0) annotations.getObject(i)?.let { if (it !is COSDictionary) annotations.remove(i) }
-        }
+        for (page in source.pages) PageAnnotations.dropUnreadable(page)
         CjkFormFonts.append(merger, dest, source)
         if (!starts && !opened) catalog.removeItem(COSName.OPEN_ACTION)
     }
