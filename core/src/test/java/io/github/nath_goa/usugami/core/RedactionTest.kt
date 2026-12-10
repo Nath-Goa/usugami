@@ -492,6 +492,20 @@ class RedactionTest {
         assertBox(RedactBox(0, (300f - pad) / 600f, (200f - pad) / 800f, (312f + pad) / 600f, (240f + pad) / 800f, down = true), boxes[0])
     }
 
+    @Test fun aRaisedNoteNumberIsBoxedAsOnALineAcrossNotDown() {
+        // A narrow raised digit: its advance looks steep (not across) but its baseline is level.
+        val digit = GlyphBox(100f, 96f, 104f, 106f, across = false, level = true)
+        val boxes = Redaction.boxesFor(0, listOf(digit), 600f, 800f)
+        assertEquals(1, boxes.size)
+        assertFalse("not saved from the top of the page to the bottom", boxes[0].down)
+        // On a page where nothing runs down, with the switch on it is blacked out along its line across.
+        val whole = Redaction.wholeLines(boxes[0], PageLines.of(listOf(digit), 600f, 800f, allRead = true))
+        assertEquals(1, whole.size)
+        assertEquals(0f, whole[0].left)
+        assertEquals(1f, whole[0].right)
+        assertEquals(boxes[0].top, whole[0].top)
+    }
+
     @Test fun aLineAtASlantGetsABoxForEachFewOfItsGlyphs() {
         // 20 glyphs up a line at 45 degrees, each box 12 points square, 6 along and 6 up from the one before.
         val glyphs = (0 until 20).map { GlyphBox(100f + 6f * it, 400f - 6f * it, 112f + 6f * it, 412f - 6f * it, across = true, level = false) }

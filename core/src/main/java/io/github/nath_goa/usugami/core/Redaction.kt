@@ -368,7 +368,7 @@ object Redaction {
         return lines(glyphs).map { line ->
             val thickness = if (line.across) line.bottom - line.top else line.right - line.left
             val pad = max(0.5f, TEXT_MARGIN * thickness)
-            clamp(between(page, (line.left - pad) / shownWidth, (line.top - pad) / shownHeight, (line.right + pad) / shownWidth, (line.bottom + pad) / shownHeight).copy(down = !line.across))
+            clamp(between(page, (line.left - pad) / shownWidth, (line.top - pad) / shownHeight, (line.right + pad) / shownWidth, (line.bottom + pad) / shownHeight).copy(down = line.runsDown))
         }
     }
 
