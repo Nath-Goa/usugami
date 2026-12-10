@@ -106,6 +106,10 @@ class FlowBuilt(val document: FlowDocument?, val withoutRunning: Boolean)
  * - The PDF's language is the document's only when its text can be in it (see writtenIn): a PDF
  *   keeps the language of the template or settings it was made with, so Arabic or Chinese may say
  *   it is English.
+ * - A run's [FlowRun.link] stays on its words through all of this: in a heading, a list item (its
+ *   marker is in no link), a table's cell, a drop cap, a raised note's number, a paragraph joined
+ *   with its rest. Runs with different links are never one, and the space joining two lines is in
+ *   a link only when both lines' words beside it are (see [WebLinks.spacesOutside]).
  */
 object FlowBuilder {
     /** A document with fewer pages than this has no running headers to leave out. */
@@ -320,7 +324,7 @@ object FlowBuilder {
         val text: String get() = runs.joinToString("") { it.text }
 
         override fun block(): FlowBlock? {
-            val merged = merged(runs)
+            val merged = merged(WebLinks.spacesOutside(runs))
             if (merged.isEmpty()) return null
             return FlowParagraph(merged, size, page, heading, family, align, rtl, marker)
         }
@@ -673,7 +677,7 @@ object FlowBuilder {
                 emptyList()
             } else {
                 val style = cap.runs.firstOrNull { it.text.isNotBlank() }
-                val capRun = FlowRun(letters, bold = style?.bold ?: cap.bold, italic = style?.italic ?: false)
+                val capRun = FlowRun(letters, bold = style?.bold ?: cap.bold, italic = style?.italic ?: false, link = style?.link)
                 val lead = first.runs.indexOfFirst { it.text.isNotBlank() }
                 listOf(capRun) + first.runs.drop(max(lead, 0)).mapIndexed { i, run -> if (i == 0) run.copy(text = run.text.trimStart()) else run }
             }
@@ -949,16 +953,17 @@ object FlowBuilder {
         }
         if (joint.between.isNotEmpty() && runs.isNotEmpty()) {
             val last = runs.last()
-            // A space between two lines is in no superscript.
-            if (last.raised) runs += FlowRun(joint.between, last.bold, last.italic) else runs[runs.size - 1] = last.copy(text = last.text + joint.between)
+            // A space between two lines is in no superscript. It is in the line's link, which keeps it
+            // only when the next line goes on with the same link (see WebLinks.spacesOutside).
+            if (last.raised) runs += FlowRun(joint.between, last.bold, last.italic, link = last.link) else runs[runs.size - 1] = last.copy(text = last.text + joint.between)
             text.append(joint.between)
         }
     }
 
-    /** Adds [run] to [runs], into the last one when it has the same style. */
+    /** Adds [run] to [runs], into the last one when it has the same style and link. */
     private fun add(runs: MutableList<FlowRun>, run: FlowRun) {
         val last = runs.lastOrNull()
-        if (last != null && last.bold == run.bold && last.italic == run.italic && last.raised == run.raised) {
+        if (last != null && last.bold == run.bold && last.italic == run.italic && last.raised == run.raised && last.link == run.link) {
             runs[runs.size - 1] = last.copy(text = last.text + run.text)
         } else {
             runs += run

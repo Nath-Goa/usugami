@@ -11,7 +11,7 @@ import kotlin.math.min
  * whether it is written right to left ([rtl]: mostly Hebrew, Arabic, Syriac or Thaana letters).
  *
  * As PDF to EPUB and PDF to Word read it, a line read from the PDF's text also has its [runs]: its
- * text in pieces of one style each (bold, italic, a note's number raised), which together are
+ * text in pieces of one style each (bold, italic, a note's number raised, a web link), which together are
  * [text]; and the [family] of typeface most of its letters are set in. Empty [runs] (text recognition
  * knows no styles, Translate PDF needs none) stand for one run of [text], bold as the line is.
  */

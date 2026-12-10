@@ -294,6 +294,70 @@ class FlowBuilderTest {
         assertEquals(cells, (document.blocks[1] as FlowTable).rows.map { row -> row.map { cell -> cell.joinToString(" ") { it.text } } })
     }
 
+    /** [line] with its text in [parts], each a piece of text and the link it is in (null for none). */
+    private fun linked(line: SourceLine, vararg parts: Pair<String, String?>): SourceLine {
+        assertEquals(line.text, parts.joinToString("") { it.first })
+        return line.copy(runs = parts.map { (text, link) -> FlowRun(text, link = link) })
+    }
+
+    /** [paragraph]'s links, each its words and where it leads: its runs with one link one after another, as one. */
+    private fun links(paragraph: FlowParagraph): List<Pair<String, String>> {
+        val found = ArrayList<Pair<String, String>>()
+        var last: String? = null
+        for (run in paragraph.runs) {
+            val link = run.link
+            if (link != null && link == last) found[found.size - 1] = found.last().first + run.text to link else if (link != null) found += run.text to link
+            last = link
+        }
+        return found
+    }
+
+    @Test
+    fun linksStayOnTheirWordsInAHeadingAListItemATableAndLinesJoinedAcrossAHyphen() {
+        val heading = linked(line("Visit Usugami", 50f, 40f, size = 20f), "Visit " to null, "Usugami" to "https://usugami.example")
+        val texts = listOf(
+            "The river report is on the exam-",
+            "ple site, two links side by side: onetwo, and a link",
+            "ending a line, then the old mill records in the river",
+            "archive of the town.",
+        )
+        val lines = paragraph(texts, 50f, 90f)
+        val body = listOf(
+            linked(lines[0], "The river report is on the " to null, "exam-" to "https://example.org"),
+            linked(lines[1], "ple" to "https://example.org", " site, two links side by side: " to null, "one" to "https://one.example", "two" to "https://two.example", ", and a " to null, "link" to "https://link.example"),
+            linked(lines[2], "ending a line, then the old mill records in the " to null, "river" to "https://archive.example"),
+            linked(lines[3], "archive" to "https://archive.example", " of the town." to null),
+        )
+        val item = listOf(line("•", 60f, 200f), linked(line("Apples from the north orchard", 72f, 200f), "Apples from the " to null, "north orchard" to "https://orchard.example"))
+        val cells = listOf(listOf("Name" to null, "Site" to null), listOf("Ann" to null, "ann.example" to "https://ann.example"), listOf("Bob" to null, "bob.example" to "mailto:bob@example.org"))
+        val table = cells.flatMapIndexed { row, parts -> parts.mapIndexed { column, (text, link) -> linked(line(text, 50f + 150f * column, 260f + 15f * row), text to link) } }
+        val document = build(page(0, listOf(heading) + body + item + table + paragraph(river, 50f, 340f))).document!!
+        val blocks = document.blocks
+
+        val title = blocks[0] as FlowParagraph
+        assertEquals(1, title.heading)
+        assertEquals(listOf("Usugami" to "https://usugami.example"), links(title))
+        val joined = blocks[1] as FlowParagraph
+        assertEquals("The river report is on the example site, two links side by side: onetwo, and a link ending a line, then the old mill records in the river archive of the town.", joined.text)
+        assertEquals(
+            listOf(
+                "example" to "https://example.org", "one" to "https://one.example", "two" to "https://two.example",
+                "link" to "https://link.example", "river archive" to "https://archive.example",
+            ),
+            links(joined),
+        )
+        // No link starts or ends with a space: the one joining "link" to the next line is in none.
+        assertTrue(joined.runs.filter { it.link != null }.none { it.text.first().isWhitespace() || it.text.last().isWhitespace() })
+        val listItem = blocks[2] as FlowParagraph
+        assertEquals("•", listItem.marker)
+        assertEquals(listOf("north orchard" to "https://orchard.example"), links(listItem))
+        val rows = (blocks[3] as FlowTable).rows
+        assertEquals(listOf("ann.example" to "https://ann.example"), links(rows[1][1].single()))
+        assertEquals(listOf("bob.example" to "mailto:bob@example.org"), links(rows[2][1].single()))
+        assertTrue(rows[0].all { cell -> cell.single().runs.all { it.link == null } })
+        assertTrue((blocks[4] as FlowParagraph).runs.all { it.link == null })
+    }
+
     @Test
     fun aPictureGoesWhereItStandsInItsColumn() {
         val left = listOf("The left column starts here and its words run", "on down the page in lines that fill it.")

@@ -41,12 +41,17 @@ sealed interface FlowBlock {
  * above the line and smaller: a footnote's number, the "2" of "x²"). Its [text] may hold any
  * character: "\n" is a line break the paragraph keeps (an address's lines, a poem's), "\t" a tab,
  * and a writer leaves out what its format can't hold (control characters, a lone surrogate).
+ *
+ * [link] is the address its words lead to, as the PDF's link over them gave it (see
+ * [WebLinks.address]: a web page, an e-mail address or a phone number), null for none. A writer
+ * makes a link only of what [WebLinks.address] keeps.
  */
 data class FlowRun(
     val text: String,
     val bold: Boolean = false,
     val italic: Boolean = false,
     val raised: Boolean = false,
+    val link: String? = null,
 )
 
 /** The kind of typeface text was set in, which a reader shows with one of its own: in Word, Times New Roman, Arial or Courier New. */
