@@ -1669,7 +1669,7 @@ internal object FontCleanup {
     }
 
     /** An /Encoding's /Differences as code → glyph name, or null when it isn't as the format has it. */
-    private fun differencesOf(encoding: COSDictionary?): TreeMap<Int, COSName>? {
+    internal fun differencesOf(encoding: COSDictionary?): TreeMap<Int, COSName>? {
         val out = TreeMap<Int, COSName>()
         val list = encoding?.getDictionaryObject(COSName.DIFFERENCES) as? COSArray ?: return out
         var code: Double? = null

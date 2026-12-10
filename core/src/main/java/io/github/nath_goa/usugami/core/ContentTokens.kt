@@ -9,8 +9,11 @@ package io.github.nath_goa.usugami.core
  * might seem to show less text than a viewer draws.
  */
 object ContentTokens {
-    /** A name operand, such as /F1: its bytes, #xx escapes undone. */
-    class Name(val bytes: ByteArray)
+    /**
+     * A name operand, such as /F1: its bytes, #xx escapes undone, and where it is written in what was
+     * read: from its slash up to [to], just after its last byte.
+     */
+    class Name(val bytes: ByteArray, val from: Int = -1, val to: Int = -1)
 
     /**
      * A string operand's bytes, and where it is written in what was read: from its first byte, the
@@ -73,7 +76,7 @@ object ContentTokens {
                 c == '/'.code -> {
                     var j = i + 1
                     while (j < n && !WHITE[at(j)] && !DELIM[at(j)]) j++
-                    push(Name(unescape(bytes, i + 1, j)))
+                    push(Name(unescape(bytes, i + 1, j), i, j))
                     i = j
                 }
                 c == '('.code -> i = literalString(bytes, i, n, ::push)

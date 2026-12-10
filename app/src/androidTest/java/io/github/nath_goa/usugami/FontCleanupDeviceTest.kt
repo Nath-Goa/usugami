@@ -460,6 +460,51 @@ class FontCleanupDeviceTest {
         assertEquals(programs(first), programs(again))
     }
 
+    /** What numbers a Type 3 font's codes: its names, widths and map, each procedure's bytes in the order of its codes, the pictures' names and the font's name. */
+    private fun typeThree(file: File): List<String> = PDDocument.load(file).use { doc ->
+        fontsOf(doc).filter { it.getCOSName(COSName.SUBTYPE) == COSName.TYPE3 }.map { font ->
+            val encoding = font.getDictionaryObject(COSName.ENCODING) as COSDictionary
+            val differences = encoding.getDictionaryObject(COSName.DIFFERENCES) as COSArray
+            val procs = font.getDictionaryObject(COSName.CHAR_PROCS) as COSDictionary
+            val images = (font.getDictionaryObject(COSName.RESOURCES) as COSDictionary).getDictionaryObject(COSName.XOBJECT) as COSDictionary
+            listOf(
+                differences.toString(),
+                font.getDictionaryObject(COSName.WIDTHS).toString(),
+                (1 until differences.size()).joinToString("|") { String(bytes(procs.getDictionaryObject(differences.getObject(it) as COSName) as COSStream), Charsets.ISO_8859_1) },
+                String(bytes(font.getDictionaryObject(COSName.TO_UNICODE) as COSStream), Charsets.ISO_8859_1),
+                images.keySet().joinToString { it.name },
+                ((font.getDictionaryObject(COSName.FONT_DESC) as COSDictionary).getCOSName(COSName.FONT_NAME)).name,
+            ).joinToString("\n")
+        }
+    }
+
+    @Test fun aLibreOfficeFontOfEmojiPicturesIsNumberedAgainSoTwoVersionsOfThePageThatGoesComeOutTheSame() {
+        // LibreOffice writes colour emoji as a Type 3 font whose glyphs are pictures, and numbers its codes
+        // by first use. Page 1 (that goes) shows other emoji in the two versions, so the codes of the
+        // pages that stay differ too; numbered again by what each code stands for, and the procedures
+        // naming their pictures by what the pictures are, the two come out the same, down to the font's
+        // name tag.
+        fun asset(name: String) = File(dir, name).also { file -> instrumentation.context.assets.open(name).use { input -> file.outputStream().use(input::copyTo) } }
+        val one = asset("libreoffice-emoji-v1.pdf")
+        val two = asset("libreoffice-emoji-v2.pdf")
+        assertEquals("Without numbering again, both fonts tell", 2, forgetCounting(one, "emoji-v1-told.pdf", going = setOf(0), renumber = false).second)
+        val (first, telling) = forgetCounting(one, "emoji-v1-renumbered.pdf", going = setOf(0), renumber = true)
+        val (second, secondTelling) = forgetCounting(two, "emoji-v2-renumbered.pdf", going = setOf(0), renumber = true)
+        assertEquals("Numbered again, neither does", 0, telling)
+        assertEquals(0, secondTelling)
+        val fonts = typeThree(first)
+        assertEquals("The font is there, whole", 1, fonts.size)
+        assertEquals("Two versions that differ on page 1 only have the same Type 3 font", fonts, typeThree(second))
+        assertTrue("Its pictures are named by what they are", Regex("I[0-9a-f]{16}").containsMatchIn(fonts.single()))
+        assertSamePage(one, first, 1)
+        assertSamePage(one, first, 2)
+        assertSamePage(two, second, 1)
+        // A second run changes nothing.
+        val (again, againTelling) = forgetCounting(first, "emoji-v1-again.pdf", going = setOf(0), renumber = true)
+        assertEquals(0, againTelling)
+        assertEquals(fonts, typeThree(again))
+    }
+
     @Test fun aCodeAPageThatStaysShowsOnlyInATextReplacementIsCountedThoughTheFontIsNumberedAgain() {
         // 太郎 on page 2 keeps codes page 1 showed first. A font's map gives a glyph the text of the
         // group of letters that first used it, so where page 2 shows them under /ActualText, which

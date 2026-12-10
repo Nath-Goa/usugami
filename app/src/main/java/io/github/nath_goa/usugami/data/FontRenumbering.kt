@@ -17,6 +17,7 @@ import com.tom_roush.pdfbox.pdmodel.font.PDFont
 import com.tom_roush.pdfbox.pdmodel.font.PDFontFactory
 import com.tom_roush.pdfbox.pdmodel.font.PDTrueTypeFont
 import com.tom_roush.pdfbox.pdmodel.font.PDType0Font
+import com.tom_roush.pdfbox.pdmodel.font.PDType3Font
 import io.github.nath_goa.usugami.core.ContentTokens
 import io.github.nath_goa.usugami.core.FontForgetting
 import io.github.nath_goa.usugami.core.FontReordering
@@ -48,7 +49,11 @@ import java.util.zip.Inflater
  *   (Identity-H, no /CIDToGIDMap). Codes, /W, /ToUnicode, glyphs and strings.
  * - [Kind.NAMED], cairo's fonts that name their letters (WinAnsi): the codes are the letters' own
  *   and stay, as do the pages; the glyphs, the program's tables and /ToUnicode are written again.
- * Type 1, CFF and Type 3 fonts, and any other shape, stay as they are, and are counted as telling.
+ * - [Kind.TYPE3], LibreOffice's Type 3 font of pictures (colour emoji from a bitmap font): one byte a
+ *   code, glyphs that are a picture each. Codes, /Differences, /CharProcs, the resources the
+ *   procedures name their pictures by, /Widths, /ToUnicode and strings are written again, the
+ *   procedures as new streams whose pictures have names of their own (see [prepareType3]).
+ * Type 1, CFF and any other Type 3 font, and any other shape, stay as they are, and are counted as telling.
  *
  * All or nothing, font by font: everything is made in memory and checked (PDFBox reads each new
  * font as it read the old one, code by code; each new content stream reads as the old one but for
@@ -115,7 +120,7 @@ internal object FontRenumbering {
     }
 
     /** The kinds of font that can be numbered again (see the object's description). */
-    private enum class Kind { SIMPLE, COMPOSITE, NAMED }
+    private enum class Kind { SIMPLE, COMPOSITE, NAMED, TYPE3 }
 
     /**
      * A font the pages that go and those that stay share: the codes those that stay show ([kept]),
@@ -179,25 +184,26 @@ internal object FontRenumbering {
         }
     }
 
-    /** The dictionary that holds [font]'s descriptor: its descendant for a composite font; null for a font not of a known kind. */
+    /** The dictionary that holds [font]'s descriptor: its descendant for a composite font; null for a font of no known kind, or with no TrueType program. */
     private fun holderOf(font: COSDictionary): COSDictionary? = when (kindOf(font)) {
-        null -> null
+        null, Kind.TYPE3 -> null
         Kind.COMPOSITE -> descendantOf(font)
         else -> font
     }
 
     /** Whether the strings shown with [font] are to be noted while the pages that stay are read: a font whose codes may be written again. */
-    fun watched(font: COSDictionary): Boolean = kindOf(font).let { it == Kind.SIMPLE || it == Kind.COMPOSITE }
+    fun watched(font: COSDictionary): Boolean = kindOf(font).let { it == Kind.SIMPLE || it == Kind.COMPOSITE || it == Kind.TYPE3 }
 
     /** Whether [font] is a TrueType font that names its letters by a Latin encoding, as cairo writes one (see the object's description). */
     fun named(font: COSDictionary): Boolean = kindOf(font) == Kind.NAMED
 
     /**
      * Whether [font] is found to number its letters by first use: a LibreOffice font, one with no
-     * encoding of its own, where a page that goes was the first to show a code ([first]); any other
-     * where it was found to tell the order ([tells], see FontCleanup.tells).
+     * encoding of its own or a Type 3 font of the shape it writes, where a page that goes was the
+     * first to show a code ([first]); any other where it was found to tell the order ([tells], see
+     * FontCleanup.tells).
      */
-    fun byFirstUse(font: COSDictionary, first: Boolean, tells: Boolean): Boolean = if (kindOf(font) == Kind.SIMPLE) first else tells
+    fun byFirstUse(font: COSDictionary, first: Boolean, tells: Boolean): Boolean = if (kindOf(font).let { it == Kind.SIMPLE || it == Kind.TYPE3 }) first else tells
 
     /** [font]'s kind by the shape of its dictionaries, or null. */
     private fun kindOf(font: COSDictionary): Kind? {
@@ -224,6 +230,16 @@ internal object FontRenumbering {
                 if (descendant.containsKey(COSName.W2) || descendant.containsKey(DW2)) return null
                 descriptorOf(descendant) ?: return null
                 return Kind.COMPOSITE
+            }
+            COSName.TYPE3 -> {
+                // The shape [prepareType3] reads, as far as the dictionaries go: the rest is looked at there.
+                val encoding = (font.getDictionaryObject(COSName.ENCODING) as? COSDictionary)?.takeIf { it !is COSStream } ?: return null
+                if (encoding.containsKey(COSName.BASE_ENCODING) || encoding.getDictionaryObject(COSName.DIFFERENCES) !is COSArray) return null
+                if (integer(font.getDictionaryObject(COSName.FIRST_CHAR)) != 0) return null
+                if ((font.getDictionaryObject(COSName.CHAR_PROCS) as? COSDictionary)?.takeIf { it !is COSStream } == null) return null
+                if ((font.getDictionaryObject(COSName.RESOURCES) as? COSDictionary)?.takeIf { it !is COSStream } == null) return null
+                if ((font.getDictionaryObject(COSName.FONT_DESC) as? COSDictionary)?.takeIf { it !is COSStream } == null) return null
+                return Kind.TYPE3
             }
             else -> return null
         }
@@ -395,7 +411,7 @@ internal object FontRenumbering {
             // LibreOffice's fonts whenever a page that goes showed a code first. The others where they
             // are found to tell (FontCleanup.tells, or for a named one FontCleanup.mayTellUnseen):
             // Chrome and Word write fonts of those shapes with the font's own order.
-            if (!(if (kind == Kind.SIMPLE) item.first else item.tells) || item.font in whole) continue
+            if (!(if (kind == Kind.SIMPLE || kind == Kind.TYPE3) item.first else item.tells) || item.font in whole) continue
             if (kind != Kind.NAMED && (checking.stopped || item.font in checking.failed)) continue
             // A font whose box says what only a page that goes showed: only for fonts first reached (no space in the map).
             if (item.leaks && kind == Kind.COMPOSITE && item.spaces.unmapped) continue
@@ -410,10 +426,10 @@ internal object FontRenumbering {
             check()
             val (item, kind) = value
             val plan = try {
-                prepare(doc, item, kind, survey.users)?.takeIf { verified(it, item, check) }
+                prepare(doc, item, kind, survey.users, check = check)?.takeIf { verified(it, item, check) }
                     // Where the map gives no space, code 32 is the one whose width PDFBox sizes it by: a font
                     // whose first 32 letters the pages that stay explain keeps the letter at code 32.
-                    ?: if (kind != Kind.NAMED && item.spaces.unmapped && item.settled >= PINNED) prepare(doc, item, kind, survey.users, pinned = PINNED)?.takeIf { verified(it, item, check) } else null
+                    ?: if ((kind == Kind.SIMPLE || kind == Kind.COMPOSITE) && item.spaces.unmapped && item.settled >= PINNED) prepare(doc, item, kind, survey.users, pinned = PINNED, check = check)?.takeIf { verified(it, item, check) } else null
             } catch (e: FontCleanup.Stopped) {
                 throw e
             } catch (_: Exception) {
@@ -428,8 +444,8 @@ internal object FontRenumbering {
         val coded = plans.filter { it.kind != Kind.NAMED }
         var streams = emptyMap<COSStream, COSStream>()
         if (coded.isNotEmpty()) {
-            val made = try {
-                rewritten(doc, coded, checking, survey, again, check)
+            fun attempt(list: List<Plan>): Map<COSStream, COSStream>? = try {
+                rewritten(doc, list, checking, survey, again, check)
             } catch (e: FontCleanup.Stopped) {
                 throw e
             } catch (_: Exception) {
@@ -438,6 +454,12 @@ internal object FontRenumbering {
                 null
             } catch (_: StackOverflowError) {
                 null
+            }
+            var made = attempt(coded)
+            // The strings of a Type 3 font can't be written again: those of the other fonts still can, as they could before it was done.
+            if (made == null && coded.any { it.kind == Kind.TYPE3 } && coded.any { it.kind != Kind.TYPE3 }) {
+                plans.removeAll(coded.filter { it.kind == Kind.TYPE3 }.toSet())
+                made = attempt(coded.filter { it.kind != Kind.TYPE3 })
             }
             // The pages' strings can't all be written again: no font of theirs is.
             if (made == null) plans.removeAll(coded.toSet()) else streams = made
@@ -605,7 +627,8 @@ internal object FontRenumbering {
     }
 
     /** [item]'s font written again in memory, as [kind] has it; null where it isn't understood beyond doubt. */
-    private fun prepare(doc: PDDocument, item: Wanted, kind: Kind, users: Map<COSBase, Int>, pinned: Int = -1): Plan? {
+    private fun prepare(doc: PDDocument, item: Wanted, kind: Kind, users: Map<COSBase, Int>, pinned: Int = -1, check: () -> Unit = {}): Plan? {
+        if (kind == Kind.TYPE3) return if (pinned >= 0) null else prepareType3(doc, item, users, check)
         val font = item.font
         // A pinned code must be one the pages that stay show.
         if (pinned >= 0 && !item.kept[pinned]) return null
@@ -681,6 +704,7 @@ internal object FontRenumbering {
                     add(list)
                 })
             }
+            Kind.TYPE3 -> return null
             Kind.NAMED -> {
                 val (needed, _) = FontCleanup.namedGlyphs(font, descriptor, program, item.kept, item.spaces.codes, BitSet()) ?: return null
                 reordering = FontReordering.plan(glyphs, needed.codes().toList() + 0) ?: return null
@@ -739,6 +763,7 @@ internal object FontRenumbering {
      * put together from parts may make one glyph of millions, which PDFBox gives a point at a time.
      */
     private fun verified(plan: Plan, item: Wanted, check: () -> Unit): Boolean {
+        if (plan.kind == Kind.TYPE3) return verifiedType3(plan, item, check)
         val font = plan.font
         // The font as it would be: copies of its dictionaries with the new entries.
         val copies = IdentityHashMap<COSDictionary, COSDictionary>()
@@ -844,10 +869,328 @@ internal object FontRenumbering {
         return listOf(listed[32]?.floatValue() ?: missing, pdfjs)
     }
 
+    // ---- Type 3 ----
+
+    /** The entries of a picture a Type 3 glyph draws, and of its mask, that LibreOffice writes: another may differ between two pictures without being part of them. */
+    private val PICTURE_ENTRIES = setOf(
+        COSName.TYPE, COSName.SUBTYPE, COSName.WIDTH, COSName.HEIGHT, COSName.BITS_PER_COMPONENT, COSName.FILTER, COSName.COLORSPACE,
+        COSName.SMASK, COSName.LENGTH, COSName.DECODE,
+    )
+
+    /** LibreOffice names a glyph of a Type 3 font after its number in the font it came from. */
+    private val GLYPH_NAME = Regex("gid[0-9]{1,9}")
+
+    /**
+     * The key of each picture: a SHA-256 of its entries (sorted by name, but for /Length) and its
+     * bytes as written, with its mask's key; null where it has an entry that isn't one of
+     * [PICTURE_ENTRIES], that isn't a name, a number or a list of them (but a mask), or a mask of
+     * its own on a mask. The same pictures have the same key whatever object they are.
+     */
+    private class Pictures(private val check: () -> Unit) {
+        private val keys = IdentityHashMap<COSStream, String?>()
+
+        fun key(image: COSStream): String? {
+            if (keys.containsKey(image)) return keys[image]
+            check()
+            return compute(image, mask = false).also { keys[image] = it }
+        }
+
+        private fun compute(image: COSStream, mask: Boolean): String? {
+            if (image.getCOSName(COSName.SUBTYPE) != COSName.IMAGE || image.keySet().any { it !in PICTURE_ENTRIES }) return null
+            val digest = MessageDigest.getInstance("SHA-256")
+            for (name in image.keySet().sortedBy { it.name }) {
+                if (name == COSName.LENGTH) continue
+                digest.update("/${name.name} ".toByteArray(Charsets.ISO_8859_1))
+                val value = image.getDictionaryObject(name)
+                val text = if (value is COSStream) {
+                    if (name != COSName.SMASK || mask) return null
+                    "S" + (compute(value, mask = true) ?: return null)
+                } else if (value is COSArray) {
+                    val parts = ArrayList<String>()
+                    for (i in 0 until value.size()) parts += scalar(value.getObject(i)) ?: return null
+                    parts.joinToString(" ", "[", "]")
+                } else {
+                    scalar(value) ?: return null
+                }
+                digest.update(text.toByteArray(Charsets.ISO_8859_1))
+                digest.update(' '.code.toByte())
+            }
+            image.createRawInputStream().use { input ->
+                val buffer = ByteArray(1 shl 16)
+                while (true) {
+                    val n = input.read(buffer)
+                    if (n < 0) break
+                    digest.update(buffer, 0, n)
+                }
+            }
+            return digest.digest().joinToString("") { "%02x".format(it) }
+        }
+    }
+
+    /** A name or a number as text that says which; null for anything else. */
+    private fun scalar(value: COSBase?): String? = when (value) {
+        is COSName -> "/${value.name}"
+        is COSInteger -> "i${value.longValue()}"
+        is COSFloat -> "f${value.floatValue()}"
+        else -> null
+    }
+
+    /**
+     * A Type 3 glyph's procedure read: its [bytes], its tokens' digest with each picture's name
+     * replaced by the picture's key, and each [pictures] name met with that key.
+     */
+    private class Procedure(val bytes: ByteArray, val digest: ByteArray, val pictures: List<Pair<ContentTokens.Name, String>>)
+
+    /** The key of the picture [name] names among [images]; null where it names none, or not plainly (a name written with an escape is left alone). */
+    private fun pictureNamed(name: ContentTokens.Name, images: COSDictionary, pictures: Pictures): String? {
+        if (name.bytes.isEmpty() || name.bytes.any { it < 0x21 || it > 0x7E || it == '#'.code.toByte() } || name.to - name.from != name.bytes.size + 1) return null
+        val image = images.getDictionaryObject(COSName.getPDFName(String(name.bytes, Charsets.ISO_8859_1))) as? COSStream ?: return null
+        return pictures.key(image)
+    }
+
+    /**
+     * [bytes] as LibreOffice writes the procedure of a glyph of pictures: d0 or d1, then q, Q, cm and
+     * Do, each Do naming a picture of [images]; null where it is anything else.
+     */
+    private fun readProcedure(bytes: ByteArray, images: COSDictionary, pictures: Pictures): Procedure? {
+        val ops = ContentTokens.read(bytes)
+        if (ops.isEmpty() || (ops[0].op != "d0" && ops[0].op != "d1")) return null
+        val digest = MessageDigest.getInstance("SHA-256")
+        val named = ArrayList<Pair<ContentTokens.Name, String>>()
+        for ((i, operation) in ops.withIndex()) {
+            val sound = when (operation.op) {
+                "d0" -> i == 0 && operation.args.size == 2 && operation.args.all { it is Double }
+                "d1" -> i == 0 && operation.args.size == 6 && operation.args.all { it is Double }
+                "q", "Q" -> operation.args.isEmpty()
+                "cm" -> operation.args.size == 6 && operation.args.all { it is Double }
+                "Do" -> operation.args.size == 1 && operation.args[0] is ContentTokens.Name
+                else -> false
+            }
+            if (!sound) return null
+            digest.update(operation.op.toByteArray(Charsets.ISO_8859_1))
+            digest.update(0)
+            for (arg in operation.args) {
+                if (arg is Double) {
+                    val bits = arg.toRawBits()
+                    for (shift in 56 downTo 0 step 8) digest.update((bits shr shift).toByte())
+                } else if (arg is ContentTokens.Name) {
+                    val key = pictureNamed(arg, images, pictures) ?: return null
+                    named += arg to key
+                    digest.update(key.toByteArray(Charsets.ISO_8859_1))
+                }
+            }
+        }
+        return Procedure(bytes, digest.digest(), named)
+    }
+
+    /**
+     * [item]'s font, a Type 3 font of pictures as LibreOffice writes it, written again in memory with
+     * its codes in the order of what each stands for: its letters, its width, its glyph (the
+     * procedure read with each picture by its key) and the glyph's name, all of which are the same
+     * whatever order the document first showed them in. Null where it isn't of the shape beyond
+     * doubt: a descriptor of its own; /Encoding with /Differences and nothing else, each live code
+     * naming a glyph "gid" and digits that /CharProcs has; resources of its own with only pictures
+     * and /ProcSet; each live procedure d0 or d1, then q, Q, cm and Do of such pictures (each with
+     * its mask, and entries from [PICTURE_ENTRIES] alone); a map entry for each live code; none of
+     * the pages that stay showing code 0.
+     *
+     * New objects only: the procedures are new streams in which each picture has a name of its own,
+     * "I" and sixteen digits of its key (the names it had were numbered by first use), in new
+     * dictionaries for /CharProcs, /Resources and /Encoding; the pictures stay as they are.
+     */
+    private fun prepareType3(doc: PDDocument, item: Wanted, users: Map<COSBase, Int>, check: () -> Unit): Plan? {
+        val font = item.font
+        val descriptor = (font.getDictionaryObject(COSName.FONT_DESC) as? COSDictionary)?.takeIf { it !is COSStream } ?: return null
+        if (users[descriptor] != 1) return null
+        val last = integer(font.getDictionaryObject(COSName.LAST_CHAR)) ?: return null
+        val widths = numbers(font.getDictionaryObject(COSName.WIDTHS)) ?: return null
+        val live = liveCodes(item, map = true)
+        if (live.isEmpty || live[0] || widths.size != last + 1 || live.length() > last + 1) return null
+        val map = font.getDictionaryObject(COSName.TO_UNICODE) as? COSStream ?: return null
+        if (map.containsKey(USE_CMAP)) return null
+        val text = String(FontCleanup.bytesOf(map), Charsets.ISO_8859_1)
+        val letters = FontForgetting.letters(text, 2) ?: return null
+        val encoding = (font.getDictionaryObject(COSName.ENCODING) as? COSDictionary)?.takeIf { it !is COSStream } ?: return null
+        if (encoding.keySet().any { it != COSName.TYPE && it != COSName.DIFFERENCES }) return null
+        val names = FontCleanup.differencesOf(encoding) ?: return null
+        val procs = (font.getDictionaryObject(COSName.CHAR_PROCS) as? COSDictionary)?.takeIf { it !is COSStream } ?: return null
+        val resources = (font.getDictionaryObject(COSName.RESOURCES) as? COSDictionary)?.takeIf { it !is COSStream } ?: return null
+        if (resources.keySet().any { it != COSName.XOBJECT && it != COSName.PROC_SET }) return null
+        val images = (resources.getDictionaryObject(COSName.XOBJECT) as? COSDictionary)?.takeIf { it !is COSStream } ?: return null
+        val pictures = Pictures(check)
+
+        class Glyph(val name: COSName, val proc: COSStream, val read: Procedure)
+        val glyphs = HashMap<COSName, Glyph>()
+        val order = live.codes().toList()
+        val records = ArrayList<Array<ByteArray>>()
+        val glyphOf = ArrayList<Glyph>()
+        val numbered = ArrayList<Long>()
+        for (code in order) {
+            val name = names[code] ?: return null
+            if (!GLYPH_NAME.matches(name.name)) return null
+            numbered += name.name.substring(3).toLong()
+            val glyph = glyphs.getOrPut(name) {
+                val proc = procs.getDictionaryObject(name) as? COSStream ?: return null
+                if (!plain(proc)) return null
+                Glyph(name, proc, readProcedure(FontCleanup.bytesOf(proc), images, pictures) ?: return null)
+            }
+            val letter = letters[code] ?: return null
+            records += arrayOf(letter.toByteArray(Charsets.ISO_8859_1), written(widths[code]), glyph.read.digest, name.name.toByteArray(Charsets.ISO_8859_1))
+            glyphOf += glyph
+        }
+        // Names that only count up are the order itself.
+        if (FontReordering.ordinal(numbered, last + 1L)) return null
+        val places = FontReordering.places(records)
+        val count = (places.maxOrNull() ?: return null) + 2
+        if (count > 256) return null
+        val newCodes = IntArray(256) { -1 }
+        val byNew = arrayOfNulls<Glyph>(count)
+        val newWidths = arrayOfNulls<COSBase>(count)
+        newWidths[0] = widths[0]
+        val newLetters = TreeMap<Int, String>()
+        for ((i, code) in order.withIndex()) {
+            val to = places[i] + 1
+            newCodes[code] = to
+            if (byNew[to] == null) {
+                byNew[to] = glyphOf[i]
+                newWidths[to] = widths[code]
+            }
+            newLetters[to] = letters.getValue(code)
+        }
+        // Each picture a name of its own, from its key; two keys alike in those digits are too few for a name.
+        val short = HashMap<String, String>()
+        val shown = TreeMap<String, COSBase?>()
+        for (glyph in byNew.filterNotNull().distinct()) {
+            for ((token, key) in glyph.read.pictures) {
+                val name = "I" + key.take(16)
+                if (short.getOrPut(name) { key } != key) return null
+                shown[name] = images.getItem(COSName.getPDFName(String(token.bytes, Charsets.ISO_8859_1)))
+            }
+        }
+        val newImages = COSDictionary()
+        for ((name, image) in shown) newImages.setItem(COSName.getPDFName(name), image ?: return null)
+        val newResources = COSDictionary().apply {
+            setItem(COSName.XOBJECT, newImages)
+            resources.getItem(COSName.PROC_SET)?.let { setItem(COSName.PROC_SET, it) }
+        }
+        val newProcs = COSDictionary()
+        val written = ByteArrayOutputStream()
+        for (to in 1 until count) {
+            val glyph = byNew[to] ?: return null
+            if (newProcs.containsKey(glyph.name)) continue
+            val renamed = glyph.read.pictures.associate { (token, key) -> String(token.bytes, Charsets.ISO_8859_1) to "I" + key.take(16) }
+            val edits = glyph.read.pictures.map { (token, key) -> Edit(token.from, token.to, "/I${key.take(16)}".toByteArray(Charsets.ISO_8859_1), raw = true) }
+            val bytes = spliced(glyph.read.bytes, edits) ?: return null
+            if (!readsTheSame(glyph.read.bytes, bytes, emptyMap(), renamed)) return null
+            newProcs.setItem(glyph.name, streamLike(doc, glyph.proc, bytes))
+            written.write(glyph.name.name.toByteArray(Charsets.ISO_8859_1))
+            written.write(bytes)
+        }
+        for (name in shown.keys) written.write(name.toByteArray(Charsets.ISO_8859_1))
+        val differences = COSArray().apply {
+            add(COSInteger.get(1))
+            for (to in 1 until count) add((byNew[to] ?: return null).name)
+        }
+        val newEncoding = COSDictionary().apply {
+            encoding.getItem(COSName.TYPE)?.let { setItem(COSName.TYPE, it) }
+            setItem(COSName.DIFFERENCES, differences)
+        }
+        val entries = ArrayList<Triple<COSDictionary, COSName, COSBase?>>()
+        entries += Triple(font, COSName.ENCODING, newEncoding)
+        entries += Triple(font, COSName.CHAR_PROCS, newProcs)
+        entries += Triple(font, COSName.RESOURCES, newResources)
+        entries += Triple(font, COSName.LAST_CHAR, COSInteger.get((count - 1).toLong()))
+        entries += Triple(font, COSName.WIDTHS, COSArray().apply { newWidths.forEach { add(it ?: return null) } })
+        val newText = FontForgetting.withLetters(text, 2, newLetters) ?: return null
+        entries += Triple(font, COSName.TO_UNICODE, streamLike(doc, map, newText.toByteArray(Charsets.ISO_8859_1)))
+        // The tag before the name: from the new procedures, as it may tell the order.
+        val named = listOfNotNull(font.takeIf { it.getDictionaryObject(COSName.BASE_FONT) is COSName }?.let { Pair(it, COSName.BASE_FONT) }, Pair(descriptor, COSName.FONT_NAME))
+        val tags = named.mapNotNull { (dictionary, key) -> (dictionary.getDictionaryObject(key) as? COSName)?.name?.takeIf { TAG.matches(it.take(7)) }?.take(6) }.toSet()
+        if (tags.size > 1) return null
+        tags.singleOrNull()?.let { old ->
+            val fresh = FontReordering.tag(written.toByteArray())
+            for ((dictionary, key) in named) {
+                val name = (dictionary.getDictionaryObject(key) as? COSName)?.name ?: continue
+                if (name.startsWith("$old+")) entries += Triple(dictionary, key, COSName.getPDFName(fresh + name.substring(6)))
+            }
+        }
+        // The lists of every glyph by name: no viewer needs one.
+        entries += Triple(descriptor, COSName.CHAR_SET, null)
+        entries += Triple(descriptor, COSName.CID_SET, null)
+        return Plan(font, Kind.TYPE3, null, descriptor, newCodes, 1, entries)
+    }
+
+    /**
+     * Whether PDFBox reads the Type 3 font [plan] makes as it reads the font as it is: neither
+     * damaged, the same space and average width ([FontCleanup.seen]), the same box and matrix; and
+     * each code the pages that stay show, at its new code, as wide, copying out as the same
+     * letters, with a procedure of the same width and box that reads token for token as the old
+     * one, each picture by a name that leads to a picture of the old one's key.
+     */
+    private fun verifiedType3(plan: Plan, item: Wanted, check: () -> Unit): Boolean {
+        val font = plan.font
+        val copies = IdentityHashMap<COSDictionary, COSDictionary>()
+        for (part in listOf(font, plan.descriptor)) copies[part] = COSDictionary(part)
+        for ((dictionary, key, value) in plan.entries) copies.getValue(dictionary).let { if (value == null) it.removeItem(key) else it.setItem(key, value) }
+        val after = copies.getValue(font)
+        after.setItem(COSName.FONT_DESC, copies.getValue(plan.descriptor))
+        val before = PDFontFactory.createFont(font) as? PDType3Font ?: return false
+        val now = PDFontFactory.createFont(after) as? PDType3Font ?: return false
+        if (before.isDamaged || now.isDamaged) return false
+        val seen = FontCleanup.seen(font) ?: return false
+        if (seen != FontCleanup.seen(after)) return false
+        val box = before.boundingBox
+        val newBox = now.boundingBox
+        if (box.lowerLeftX != newBox.lowerLeftX || box.lowerLeftY != newBox.lowerLeftY || box.upperRightX != newBox.upperRightX || box.upperRightY != newBox.upperRightY) return false
+        if (!before.fontMatrix.values.contentDeepEquals(now.fontMatrix.values)) return false
+        val oldImages = ((font.getDictionaryObject(COSName.RESOURCES) as? COSDictionary)?.getDictionaryObject(COSName.XOBJECT) as? COSDictionary) ?: return false
+        val newImages = ((after.getDictionaryObject(COSName.RESOURCES) as? COSDictionary)?.getDictionaryObject(COSName.XOBJECT) as? COSDictionary) ?: return false
+        val pictures = Pictures(check)
+        for (code in item.kept.codes()) {
+            check()
+            val to = plan.codes?.getOrNull(code) ?: return false
+            if (to < 0) return false
+            if (before.getWidth(code) != now.getWidth(to)) return false
+            val letter = before.toUnicode(code) ?: return false
+            if (letter != now.toUnicode(to)) return false
+            val oldProc = before.getCharProc(code) ?: return false
+            val newProc = now.getCharProc(to) ?: return false
+            try {
+                if (oldProc.width != newProc.width || oldProc.glyphBBox?.toString() != newProc.glyphBBox?.toString()) return false
+            } catch (_: java.io.IOException) {
+                return false
+            }
+            if (!sameProcedure(FontCleanup.bytesOf(oldProc.cosObject), FontCleanup.bytesOf(newProc.cosObject), oldImages, newImages, pictures)) return false
+        }
+        return true
+    }
+
+    /** Whether [fresh] reads as [old] token for token, each picture of [old] named by one of [fresh] that leads to a picture of its key. */
+    private fun sameProcedure(old: ByteArray, fresh: ByteArray, oldImages: COSDictionary, newImages: COSDictionary, pictures: Pictures): Boolean {
+        val before = ContentTokens.read(old)
+        val after = ContentTokens.read(fresh)
+        if (before.size != after.size) return false
+        for (i in before.indices) {
+            if (before[i].op != after[i].op || before[i].args.size != after[i].args.size) return false
+            for (k in before[i].args.indices) {
+                val x = before[i].args[k]
+                val y = after[i].args[k]
+                if (x is ContentTokens.Name) {
+                    if (before[i].op != "Do" || y !is ContentTokens.Name) return false
+                    val key = pictureNamed(x, oldImages, pictures) ?: return false
+                    if (key != pictureNamed(y, newImages, pictures) || String(y.bytes, Charsets.ISO_8859_1) != "I" + key.take(16)) return false
+                } else if (x !is Double || x != y) {
+                    return false
+                }
+            }
+        }
+        return true
+    }
+
     // ---- The strings of the pages that stay ----
 
-    /** A string to write again: where it is in its part, and the bytes it then gives. */
-    private class Edit(val from: Int, val to: Int, val bytes: ByteArray)
+    /** A string to write again: where it is in its part, and the bytes it then gives (as hex digits of a string, or as they are where [raw]: a name). */
+    private class Edit(val from: Int, val to: Int, val bytes: ByteArray, val raw: Boolean = false)
 
     /**
      * Reads one page or form again (see FontCleanup's Reading.again), noting where the strings of
@@ -961,12 +1304,16 @@ internal object FontRenumbering {
         for (edit in edits.sortedBy { it.from }) {
             if (edit.from < copied || edit.to > old.size) return null
             out.write(old, copied, edit.from - copied)
-            out.write('<'.code)
-            for (b in edit.bytes) {
-                out.write(HEX[(b.toInt() shr 4) and 0xF].code)
-                out.write(HEX[b.toInt() and 0xF].code)
+            if (edit.raw) {
+                out.write(edit.bytes)
+            } else {
+                out.write('<'.code)
+                for (b in edit.bytes) {
+                    out.write(HEX[(b.toInt() shr 4) and 0xF].code)
+                    out.write(HEX[b.toInt() and 0xF].code)
+                }
+                out.write('>'.code)
             }
-            out.write('>'.code)
             copied = edit.to
         }
         out.write(old, copied, old.size - copied)
@@ -975,16 +1322,17 @@ internal object FontRenumbering {
 
     /**
      * Whether [fresh] reads as [old] does: the same operators with the same operands, but each string
-     * [replaced] names (by where it starts in [old]) with the bytes given, and every one of those met.
+     * [replaced] names (by where it starts in [old]) with the bytes given, and every one of those met;
+     * and each name [renamed] gives another (as Latin-1 text) is that other.
      */
-    private fun readsTheSame(old: ByteArray, fresh: ByteArray, replaced: Map<Int, ByteArray>): Boolean {
+    private fun readsTheSame(old: ByteArray, fresh: ByteArray, replaced: Map<Int, ByteArray>, renamed: Map<String, String> = emptyMap()): Boolean {
         val before = ContentTokens.read(old)
         val after = ContentTokens.read(fresh)
         if (before.size != after.size) return false
         var met = 0
         fun same(a: Any?, b: Any?): Boolean = when (a) {
             is ContentTokens.Str -> b is ContentTokens.Str && b.bytes.contentEquals(replaced[a.from]?.also { met++ } ?: a.bytes)
-            is ContentTokens.Name -> b is ContentTokens.Name && a.bytes.contentEquals(b.bytes)
+            is ContentTokens.Name -> b is ContentTokens.Name && renamed[String(a.bytes, Charsets.ISO_8859_1)].let { to -> if (to == null) a.bytes.contentEquals(b.bytes) else to == String(b.bytes, Charsets.ISO_8859_1) }
             is List<*> -> b is List<*> && a.size == b.size && a.indices.all { same(a[it], b[it]) }
             is Map<*, *> -> b is Map<*, *> && a.keys == b.keys && a.keys.all { same(a[it], b[it]) }
             else -> a == b

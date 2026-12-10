@@ -694,6 +694,15 @@ object FontReordering {
     }
 
     /**
+     * Whether names that are one prefix and decimal digits are only the order of the codes they
+     * name: [numbers], the digits' values for the codes in their order, rise, and none is over
+     * [most] (real glyph numbers lie above the count of a subset's codes, so a few emoji do not
+     * look ordinal by chance).
+     */
+    fun ordinal(numbers: List<Long>, most: Long): Boolean =
+        numbers.isNotEmpty() && numbers.all { it in 0..most } && numbers.zipWithNext().all { (a, b) -> a < b }
+
+    /**
      * Six capital letters for a subset of [program], as the tag before a font's name (ABCDEF+Name):
      * from its SHA-256, so they say nothing but which program it is. cairo's are a hash of the
      * glyphs in the order it first used them, LibreOffice's count the fonts in that order.

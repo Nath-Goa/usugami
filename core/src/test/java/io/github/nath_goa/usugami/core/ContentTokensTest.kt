@@ -55,4 +55,20 @@ class ContentTokensTest {
         // PDFBox ends a string at a ) inside it followed by a line's end and / or >; a ) elsewhere is read alike.
         assertEquals(listOf("(a(b)\n/c) false", "(a\\)\n>c) false", "(a(b)\nc) true", "(a\\) /c) true"), strings("(a(b)\n/c) Tj (a\\)\n>c) Tj (a(b)\nc) Tj (a\\) /c) Tj"))
     }
+
+    @Test fun namesSayWhereTheyAreWritten() {
+        val content = "q 1 0 0 1 0 0 cm /Im28 Do Q /F#31 12 Tf/A<</K /v>>BDC [/x /y] TJ"
+        val names = ContentTokens.read(content.toByteArray(Charsets.ISO_8859_1)).flatMap { operation ->
+            fun names(value: Any?): List<ContentTokens.Name> = when (value) {
+                is ContentTokens.Name -> listOf(value)
+                is List<*> -> value.flatMap(::names)
+                is Map<*, *> -> value.values.flatMap(::names)
+                else -> emptyList()
+            }
+            operation.args.flatMap(::names)
+        }
+        // Each from its slash to just after its last byte, as it is written (#31 undone in the bytes).
+        assertEquals(listOf("/Im28", "/F#31", "/A", "/v", "/x", "/y"), names.map { content.substring(it.from, it.to) })
+        assertEquals(listOf("Im28", "F1", "A", "v", "x", "y"), names.map { String(it.bytes, Charsets.ISO_8859_1) })
+    }
 }

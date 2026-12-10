@@ -422,4 +422,18 @@ class FontReorderingTest {
         assertEquals(tag, FontReordering.tag(byteArrayOf(1, 2, 3)))
         assertFalse(tag == FontReordering.tag(byteArrayOf(1, 2, 4)))
     }
+
+    @Test fun namesThatRiseAndStayUnderTheCountAreTheOrder() {
+        // gid1 gid2 gid3 gid4 for four codes: the names are the first use itself.
+        assertTrue(FontReordering.ordinal(listOf(1, 2, 3, 4), most = 5))
+        // Gaps are still the order (a number is used once, in rising order), as long as all stay under the count.
+        assertTrue(FontReordering.ordinal(listOf(1, 3, 5), most = 5))
+        // One emoji whose glyph number lies far above the count is not.
+        assertFalse(FontReordering.ordinal(listOf(381), most = 2))
+        assertFalse(FontReordering.ordinal(listOf(381, 883, 168, 182), most = 5))
+        // Not rising: the names don't say the order.
+        assertFalse(FontReordering.ordinal(listOf(2, 1, 3), most = 5))
+        assertFalse(FontReordering.ordinal(listOf(1, 1), most = 5))
+        assertFalse(FontReordering.ordinal(emptyList(), most = 5))
+    }
 }
