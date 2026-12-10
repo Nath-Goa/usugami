@@ -2146,7 +2146,8 @@ class RedactionDeviceTest {
         val upright = shownPage(file, 0)
         assertTrue(allBlack(upright, across))
         assertFalse("not down the upright page", allBlack(upright, onUpright.copy(top = 0f, bottom = 1f)))
-        for (index in listOf(0, 1)) assertEquals("Red pixels left on page ${index + 1}", 0, pixels(render(file, index, 2f)).count(::red))
+        // The turned page has the word once, so nothing red is left there (page 1 has it in other places too).
+        assertEquals("Red pixels left on page 2", 0, pixels(render(file, 1, 2f)).count(::red))
     }
 
     /**
