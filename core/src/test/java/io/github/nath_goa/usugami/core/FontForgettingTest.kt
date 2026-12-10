@@ -321,6 +321,38 @@ class FontForgettingTest {
         assertArrayEquals(metrics(6), cut(mapOf("hmtx" to metrics(6))).getValue("hmtx"))
     }
 
+    @Test fun aHollowGlyphLosesItsOutlineAndCharactersButKeepsItsWidth() {
+        val more = mapOf("hhea" to metricsHeader(6), "hmtx" to metrics(6))
+        // Glyph 1 (A) is hollow, glyph 3 (C, made of glyph 2) is needed, glyphs 4 and 5 are blanked.
+        val cut = FontForgetting.blankGlyphs(font(parts, fourTables, more = more), setOf(3), { it >= 4 }, names = true, hollow = { it == 1 })!!
+        val outline = outlines(cut)
+        assertEquals("Glyph 1 has no outline", 0, outline[1].size)
+        assertArrayEquals(parts[2], outline[2].copyOf(parts[2].size))
+        assertArrayEquals(parts[3], outline[3].copyOf(parts[3].size))
+        assertEquals(0, outline[4].size)
+        assertEquals(0, outline[5].size)
+        // Its width and bearing stay, the blanked glyphs' go.
+        fun kept(gid: Int) = 100 + gid to 10 + gid
+        assertEquals(listOf(kept(0), kept(1), kept(2), kept(3), 0 to 0, 0 to 0), metricsOf(tables(cut).getValue("hmtx"), 6))
+        // Its character goes with the others'.
+        val left = mapOf('B'.code to 2, 'C'.code to 3)
+        assertEquals(listOf(left, left, left, left), pairs(tables(cut).getValue("cmap")))
+        assertEquals("The glyph names go", 32, tables(cut).getValue("post").size)
+        // A hollow glyph that stays for another reason is left whole: needed, or a part of one that is.
+        val needed = FontForgetting.blankGlyphs(font(parts, fourTables, more = more), setOf(3, 1), { it >= 4 }, names = true, hollow = { it == 1 })!!
+        assertArrayEquals(parts[1], outlines(needed)[1].copyOf(parts[1].size))
+        val part = FontForgetting.blankGlyphs(font(parts, fourTables, more = more), setOf(3), { it >= 4 }, names = true, hollow = { it == 2 })!!
+        assertArrayEquals("Glyph 2 is a part of glyph 3", parts[2], outlines(part)[2].copyOf(parts[2].size))
+        // A one-byte font's table of characters, which its codes go through, is left as it is.
+        val simple = FontForgetting.blankGlyphs(font(parts, fourTables, more = more), setOf(3), { it >= 4 }, hollow = { it == 1 })!!
+        assertEquals(pairs(fourTables), pairs(tables(simple).getValue("cmap")))
+        assertEquals(0, outlines(simple)[1].size)
+        // A glyph without an outline is nothing to hollow: the program is as it was.
+        val empty = listOf(simple(16, 0x00), ByteArray(0), simple(20, 0x22))
+        val same = font(empty, cmap(Triple(1, 0, format0(mapOf(65 to 1, 66 to 2)))))
+        assertSame(same, FontForgetting.blankGlyphs(same, setOf(2), { false }, hollow = { it == 1 }))
+    }
+
     @Test fun aCompositeFontsProgramLosesTheBlankedGlyphsCharactersAndNames() {
         val blanked = FontForgetting.blankGlyphs(font(parts, fourTables), setOf(3), { it != 5 }, names = true)!!
         assertEquals("E's glyph wasn't to be blanked", parts[5].size, outlines(blanked)[5].size)

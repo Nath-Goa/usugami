@@ -495,7 +495,7 @@ internal object FontCleanup {
             val kept = shownThere.shown[font] ?: continue
             if (kept.all) continue
             try {
-                forgetSome(doc, font, codes, kept, usersOnce, cache)
+                forgetSome(doc, font, codes, kept, usersOnce, cache, renumber)
             } catch (e: Stopped) {
                 throw e
             } catch (_: Exception) {
@@ -718,7 +718,7 @@ internal object FontCleanup {
     }
 
     /** Makes [font] forget the codes the pages that go show ([codes]) and none that stays does ([kept]). */
-    private fun forgetSome(doc: PDDocument, font: COSDictionary, codes: Codes, kept: Codes, usersOnce: () -> Map<COSBase, Int>, cache: Cache) {
+    private fun forgetSome(doc: PDDocument, font: COSDictionary, codes: Codes, kept: Codes, usersOnce: () -> Map<COSBase, Int>, cache: Cache, renumber: Boolean) {
         val size = codeBytes(font)
         if (size == 0) return
         // The codes to forget: those the pages that go show and none that stays does, or, when
@@ -741,7 +741,9 @@ internal object FontCleanup {
         }
         // A font PDFBox can't read stays whole: whether its space would stay as wide isn't known.
         val before = facts.seen ?: return
-        forgetCodes(doc, font, before, kept.set, spaces.codes, dropped, unmapping, usersOnce, cache)
+        // For a redaction, code 32's glyph, which stays for its width alone, has no outline: it is the letter that is
+        // the 32nd by first use (see [pruneTrueType]).
+        forgetCodes(doc, font, before, kept.set, spaces.codes, dropped, unmapping, usersOnce, cache, hollowSpace = renumber && unmapsSpace)
     }
 
     /** Whether [font], or the font a composite one is made of, comes with its program. */
@@ -792,9 +794,10 @@ internal object FontCleanup {
      * as wide as /Widths says; and a name of no Latin letter makes a font without flags symbolic to
      * it. So where that changes, the names are put back, and where the space isn't as wide as before,
      * the widths; if it still isn't the same, the whole font is. The map forgets the codes [unmapping]
-     * says to: those [dropped] says to, and code 32 where it stays only for its width ([Spaces.unmapped]).
+     * says to: those [dropped] says to, and code 32 where it stays only for its width ([Spaces.unmapped]);
+     * with [hollowSpace], a TrueType program also empties the glyph of that code (see [pruneTrueType]).
      */
-    private fun forgetCodes(doc: PDDocument, font: COSDictionary, before: Seen, kept: BitSet, spaces: BitSet, dropped: Dropped, unmapping: Dropped, users: () -> Map<COSBase, Int>, cache: Cache) {
+    private fun forgetCodes(doc: PDDocument, font: COSDictionary, before: Seen, kept: BitSet, spaces: BitSet, dropped: Dropped, unmapping: Dropped, users: () -> Map<COSBase, Int>, cache: Cache, hollowSpace: Boolean = false) {
         val descendant = items(font.getDictionaryObject(COSName.DESCENDANT_FONTS)).singleOrNull() as? COSDictionary
         val descriptor = (descendant ?: font).getDictionaryObject(COSName.FONT_DESC) as? COSDictionary
         val asItWas = listOfNotNull(font, descendant, descriptor).filter { it !is COSStream }.map { it to COSDictionary(it) }
@@ -805,7 +808,7 @@ internal object FontCleanup {
             }
         }
         try {
-            if (font.getCOSName(COSName.SUBTYPE) == COSName.TYPE3) pruneCharProcs(doc, font, kept, spaces, dropped) else pruneProgram(doc, font, kept, spaces, dropped, users, cache)
+            if (font.getCOSName(COSName.SUBTYPE) == COSName.TYPE3) pruneCharProcs(doc, font, kept, spaces, dropped) else pruneProgram(doc, font, kept, spaces, dropped, users, cache, hollowSpace)
             pruneToUnicode(doc, font, unmapping, cache)
             // The lists of every glyph the font program has, by name (/CharSet) or by CID (/CIDSet),
             // would still name those now dropped. No viewer needs either.
@@ -1817,7 +1820,7 @@ internal object FontCleanup {
      * ([pruneType1]). Every other font program is left as it is, as is one two fonts share, and
      * one of a descriptor that holds more than one program (viewers differ in which they draw with).
      */
-    private fun pruneProgram(doc: PDDocument, font: COSDictionary, kept: BitSet, spaces: BitSet, dropped: Dropped, users: () -> Map<COSBase, Int>, cache: Cache) {
+    private fun pruneProgram(doc: PDDocument, font: COSDictionary, kept: BitSet, spaces: BitSet, dropped: Dropped, users: () -> Map<COSBase, Int>, cache: Cache, hollowSpace: Boolean = false) {
         val composite = font.getCOSName(COSName.SUBTYPE) == COSName.TYPE0
         var holder = font
         if (composite) {
@@ -1837,7 +1840,7 @@ internal object FontCleanup {
         }
         val kind = holder.getCOSName(COSName.SUBTYPE)
         val changed = when (key) {
-            COSName.FONT_FILE2 -> if (composite || kind == COSName.TRUE_TYPE) pruneTrueType(font, holder, descriptor, program, composite, kept, spaces, dropped, cache) else null
+            COSName.FONT_FILE2 -> if (composite || kind == COSName.TRUE_TYPE) pruneTrueType(font, holder, descriptor, program, composite, kept, spaces, dropped, cache, hollowSpace) else null
             COSName.FONT_FILE3 -> if (kind == (if (composite) COSName.CID_FONT_TYPE0 else COSName.TYPE1)) pruneCompact(font, file, program, composite, kept, spaces, dropped) else null
             else -> if (kind == COSName.TYPE1) pruneType1(font, file, program, kept, spaces, dropped) else null
         } ?: return
@@ -1854,13 +1857,25 @@ internal object FontCleanup {
      * composite font whose codes are its CIDs (Identity-H or -V) with TrueType outlines, a one-byte
      * TrueType font with its own encoding and a single (1, 0) table, as LibreOffice and ReportLab make
      * them, or one that names its letters, as Word makes them (see [namedGlyphs]).
+     *
+     * With [hollowSpace], where each code leads to its glyph by its number, the glyph of code 32,
+     * which no page that stays shows and which stays only for its width (the map gives no
+     * space), loses its outline and its characters but keeps its width, unless a code that
+     * stays, or a glyph that does, uses it too: the 32nd letter by first use is not left to be drawn.
      */
-    private fun pruneTrueType(font: COSDictionary, holder: COSDictionary, descriptor: COSDictionary, program: ByteArray, composite: Boolean, kept: BitSet, spaces: BitSet, dropped: Dropped, cache: Cache): Program? {
+    private fun pruneTrueType(font: COSDictionary, holder: COSDictionary, descriptor: COSDictionary, program: ByteArray, composite: Boolean, kept: BitSet, spaces: BitSet, dropped: Dropped, cache: Cache, hollowSpace: Boolean = false): Program? {
         val glyphs = if (composite) compositeGlyphs(holder, cache) else simpleGlyphs(font, descriptor, program)
         val needed: BitSet
         val blanked: BitSet
+        var hollow = BitSet()
         if (glyphs != null) {
-            needed = glyphs.of(kept).apply { or(glyphs.of(spaces)) }
+            needed = glyphs.of(kept)
+            if (hollowSpace && spaces[32] && !kept[32]) {
+                hollow = glyphs.of(BitSet().apply { set(32) }).apply { andNot(needed) }
+                needed.or(glyphs.of((spaces.clone() as BitSet).apply { clear(32) }))
+            } else {
+                needed.or(glyphs.of(spaces))
+            }
             // The codes dropped are those up to the font's last code (see Dropped).
             blanked = glyphs.of(dropped.set)
         } else {
@@ -1870,7 +1885,7 @@ internal object FontCleanup {
         }
         // The program's own table of characters says which letter a glyph is where the codes don't
         // go through it (a composite font), or go through it by the letters' names: it forgets them too.
-        val result = FontForgetting.blankGlyphs(program, needed.codes().toList(), { blanked[it] }, names = composite || glyphs == null) ?: return null
+        val result = FontForgetting.blankGlyphs(program, needed.codes().toList(), { blanked[it] }, names = composite || glyphs == null, hollow = { hollow[it] }) ?: return null
         if (result === program) return null
         return Program(result, mapOf<COSName, COSBase>(COSName.LENGTH1 to COSInteger.get(result.size.toLong())))
     }

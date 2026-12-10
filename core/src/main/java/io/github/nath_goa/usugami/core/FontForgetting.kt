@@ -296,11 +296,14 @@ object FontForgetting {
      * left as it is. A post table that names the glyphs is cut to the form that names none
      * (version 3) as soon as a glyph is blanked: a name says which letter the blanked glyph was.
      * With [names] (a composite font, whose codes don't go through it), the blanked glyphs'
-     * characters go too: the cmap table is written without them. Everything else in the program is
+     * characters go too: the cmap table is written without them. A glyph [hollow] says to is
+     * emptied the same way (a glyph that isn't one of the glyphs that stay, or a part of one, and
+     * has an outline) but keeps its width and side bearing: for a glyph a viewer sizes a space by,
+     * which must not be wider or narrower for it. Everything else in the program is
      * as it was. [font] itself when nothing is blanked.
      */
-    fun blankGlyphs(font: ByteArray, needed: Collection<Int>, blank: (Int) -> Boolean, names: Boolean = false): ByteArray? = try {
-        blanked(font, needed, blank, names)
+    fun blankGlyphs(font: ByteArray, needed: Collection<Int>, blank: (Int) -> Boolean, names: Boolean = false, hollow: (Int) -> Boolean = { false }): ByteArray? = try {
+        blanked(font, needed, blank, names, hollow)
     } catch (_: RuntimeException) {
         // Damaged beyond what the checks catch.
         null
@@ -326,7 +329,7 @@ object FontForgetting {
         return tables
     }
 
-    private fun blanked(bytes: ByteArray, needed: Collection<Int>, blank: (Int) -> Boolean, names: Boolean): ByteArray? {
+    private fun blanked(bytes: ByteArray, needed: Collection<Int>, blank: (Int) -> Boolean, names: Boolean, hollow: (Int) -> Boolean): ByteArray? {
         if (bytes.size < 12) return null
         val version = u32(bytes, 0)
         // TrueType outlines only: not a collection, not an OpenType font with CFF outlines.
@@ -374,15 +377,18 @@ object FontForgetting {
         }
 
         val lengths = IntArray(glyphs)
+        // The glyphs emptied that keep their metrics.
+        val hollowed = BooleanArray(glyphs)
         var any = false
         var size = 0L
         for (gid in 0 until glyphs) {
             val length = (starts[gid + 1] - starts[gid]).toInt()
             val gone = length > 0 && !kept[gid] && blank(gid)
-            any = any || gone
-            lengths[gid] = if (gone) 0 else length
+            hollowed[gid] = !gone && length > 0 && !kept[gid] && hollow(gid)
+            any = any || gone || hollowed[gid]
+            lengths[gid] = if (gone || hollowed[gid]) 0 else length
             // Each glyph starts at a multiple of four (the short form of loca counts in twos).
-            if (!gone) size += (length + 3) and 3.inv()
+            if (!gone && !hollowed[gid]) size += (length + 3) and 3.inv()
         }
         if (!any) return bytes
         if (long == 0 && size > 2 * 0xFFFF) return null
@@ -400,13 +406,15 @@ object FontForgetting {
         val fresh = HashMap<Table, ByteArray>()
         fresh[glyf] = newGlyf
         fresh[loca] = newLoca
-        val gone = { gid: Int -> gid in 0 until glyphs && lengths[gid] == 0 && starts[gid + 1] > starts[gid] }
+        val emptied = { gid: Int -> gid in 0 until glyphs && lengths[gid] == 0 && starts[gid + 1] > starts[gid] }
+        // A glyph emptied but hollow keeps the width it had.
+        val gone = { gid: Int -> emptied(gid) && !hollowed[gid] }
         fresh += metricsWithout(bytes, tables, glyphs, gone)
         postWithoutNames(bytes, tables)?.let { fresh[table("post")!!] = it }
         if (names) {
             table("cmap")?.let { cmap ->
                 // A table in a form this doesn't read stays as it is: the glyphs are blanked all the same.
-                cmapWithout(bytes.copyOfRange(cmap.offset, cmap.offset + cmap.length), gone)?.let { fresh[cmap] = it }
+                cmapWithout(bytes.copyOfRange(cmap.offset, cmap.offset + cmap.length), emptied)?.let { fresh[cmap] = it }
             }
         }
         return withTables(bytes, tables, fresh)
