@@ -167,7 +167,7 @@ object CffReordering {
      * What [body] gives, called with [check] wrapped so that whatever it throws (a cancel) passes
      * through the catching of damaged data, which gives null.
      */
-    private fun <T> guarding(check: () -> Unit, body: (() -> Unit) -> T?): T? = try {
+    internal fun <T> guarding(check: () -> Unit, body: (() -> Unit) -> T?): T? = try {
         body {
             try {
                 check()
@@ -221,21 +221,9 @@ object CffReordering {
         return Plan(order, null, own, used.first, used.second)
     }
 
-    private val ORDINAL = Regex("(\\D*)(\\d{1,9})")
-
     /** Whether the names of the glyphs [order] holds (but glyph 0) are one prefix and decimal digits that rise as the glyphs' old numbers do, and lie within the font's count: names that are the old order. */
-    private fun ordinalNames(source: Source, order: IntArray): Boolean {
-        val glyphs = (1 until order.size).map { order[it] }.sorted()
-        var prefix: String? = null
-        val numbers = ArrayList<Long>()
-        for (glyph in glyphs) {
-            val match = ORDINAL.matchEntire(source.nameOf(glyph) ?: return false) ?: return false
-            if (prefix != null && prefix != match.groupValues[1]) return false
-            prefix = match.groupValues[1]
-            numbers += match.groupValues[2].toLong()
-        }
-        return FontReordering.ordinal(numbers, source.count.toLong())
-    }
+    private fun ordinalNames(source: Source, order: IntArray): Boolean =
+        FontReordering.ordinalNames((1 until order.size).map { order[it] }.sorted().map { source.nameOf(it) ?: return false }, source.count.toLong())
 
     /**
      * The order of a font keyed by CID whose codes are its CIDs, each glyph its CID's number: [live]

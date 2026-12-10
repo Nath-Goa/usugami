@@ -64,21 +64,32 @@ object Type1Forgetting {
         null
     }
 
+    /**
+     * The encrypted part for the decrypted [plain] (its four leading bytes included), written as bytes:
+     * they mustn't look like hex digits, nor start with a space. Four zeros lead the text then (they
+     * mean nothing).
+     */
+    internal fun sealed(plain: ByteArray): ByteArray {
+        val cipher = encrypt(plain, 55665)
+        if ((0 until 4).all { isHex(cipher[it].toInt() and 0xFF) } || isSpace(cipher[0].toInt().toChar())) return encrypt(plain.copyOf().also { it.fill(0, 0, 4) }, 55665)
+        return cipher
+    }
+
     // ---- Reading ----
 
     /** A glyph's entry in the dictionary of glyphs: from [at] (its name) to [end] (the next entry), with [length] bytes of outline at [data]. */
-    private class Glyph(val name: String, val at: Int, val end: Int, val data: Int, val length: Int)
+    internal class Glyph(val name: String, val at: Int, val end: Int, val data: Int, val length: Int)
 
     /**
      * The encrypted part, read: its bytes decrypted ([plain], the four leading bytes that mean
      * nothing included), the glyphs, where the dictionary's size is written ([sizeAt] to
      * [sizeEnd]), how many bytes that mean nothing lead each outline ([lead], -1 when outlines
-     * aren't encrypted), and the subroutines' outlines ([subrs]: where and how long).
+     * aren't encrypted), and the subroutines' outlines ([subrs]: where and how long, and the number each is given in the program, [subrNumbers]).
      */
-    private class Font(val plain: ByteArray, val glyphs: List<Glyph>, val size: Int, val sizeAt: Int, val sizeEnd: Int, val lead: Int, val subrs: List<IntArray>)
+    internal class Font(val plain: ByteArray, val glyphs: List<Glyph>, val size: Int, val sizeAt: Int, val sizeEnd: Int, val lead: Int, val subrs: List<IntArray>, val subrNumbers: List<Int>)
 
     /** The PostScript tokens of [b] from [at] to [end], one at a time: [kind], and where it is ([from] to [to]). */
-    private class Tokens(val b: ByteArray, var at: Int, val end: Int) {
+    internal class Tokens(val b: ByteArray, var at: Int, val end: Int) {
         var kind = 0
         var from = 0
         var to = 0
@@ -148,12 +159,12 @@ object Type1Forgetting {
         }
     }
 
-    private fun isSpace(c: Char) = c == ' ' || c == '\t' || c == '\n' || c == '\r' || c == '\u000C' || c == '\u0000'
+    internal fun isSpace(c: Char) = c == ' ' || c == '\t' || c == '\n' || c == '\r' || c == '\u000C' || c == '\u0000'
 
-    private fun isHex(c: Int) = c in '0'.code..'9'.code || c in 'a'.code..'f'.code || c in 'A'.code..'F'.code
+    internal fun isHex(c: Int) = c in '0'.code..'9'.code || c in 'a'.code..'f'.code || c in 'A'.code..'F'.code
 
     /** What eexec and the outlines are encrypted with: each byte mixed with a key that the bytes before it turn. */
-    private fun decrypt(b: ByteArray, from: Int, to: Int, key: Int): ByteArray {
+    internal fun decrypt(b: ByteArray, from: Int, to: Int, key: Int): ByteArray {
         var r = key
         return ByteArray(to - from) { i ->
             val c = b[from + i].toInt() and 0xFF
@@ -163,7 +174,7 @@ object Type1Forgetting {
         }
     }
 
-    private fun encrypt(b: ByteArray, key: Int): ByteArray {
+    internal fun encrypt(b: ByteArray, key: Int): ByteArray {
         var r = key
         return ByteArray(b.size) { i ->
             val c = (b[i].toInt() and 0xFF) xor (r shr 8)
@@ -172,7 +183,7 @@ object Type1Forgetting {
         }
     }
 
-    private fun parse(program: ByteArray, length1: Int, length2: Int): Font? {
+    internal fun parse(program: ByteArray, length1: Int, length2: Int): Font? {
         if (length1 < 6 || length2 < 4 || length1.toLong() + length2 > program.size) return null
         // The parts of a .pfb file each start with a header (128, then the part's kind): not read.
         if (program[0].toInt() and 0xFF == 0x80) return null
@@ -213,14 +224,18 @@ object Type1Forgetting {
         val tokens = Tokens(plain, 4, plain.size)
         val readers = hashSetOf("RD", "-|")
         val subrs = ArrayList<IntArray>()
+        val subrNumbers = ArrayList<Int>()
         var glyphs: ArrayList<Glyph>? = null
         var size = 0
         var sizeAt = 0
         var sizeEnd = 0
         var lead = 4
         var before: Int? = null
+        var earlier: Int? = null
         while (tokens.next()) {
             val number = before
+            val index = earlier
+            earlier = before
             before = tokens.number()
             if (tokens.kind == WORD) {
                 val word = tokens.text()
@@ -229,6 +244,7 @@ object Type1Forgetting {
                     // A subroutine's outline.
                     if (number == null || number < 0 || tokens.to + 1L + number > plain.size) return null
                     subrs += intArrayOf(tokens.to + 1, number)
+                    subrNumbers += index ?: -1
                     tokens.at = tokens.to + 1 + number
                 }
                 continue
@@ -247,10 +263,12 @@ object Type1Forgetting {
                 }
                 if (reads) readers += name.substring(1)
                 before = null
+                earlier = null
             } else if (name == "/lenIV") {
                 lead = tokens.number() ?: return null
                 if (lead < -1 || lead > 64) return null
                 before = null
+                earlier = null
             } else if (name == "/CharStrings") {
                 // One dictionary of glyphs: a font with two (one for printers of low resolution) isn't read.
                 if (glyphs != null) return null
@@ -284,13 +302,14 @@ object Type1Forgetting {
                 }
                 glyphs = found
                 before = null
+                earlier = null
             } else {
                 // Some other entry: its value is looked at as a token of its own.
                 tokens.at = mark
             }
         }
         if (glyphs == null || glyphs.isEmpty()) return null
-        return Font(plain, glyphs, size, sizeAt, sizeEnd, lead, subrs)
+        return Font(plain, glyphs, size, sizeAt, sizeEnd, lead, subrs, subrNumbers)
     }
 
     /**
@@ -298,12 +317,12 @@ object Type1Forgetting {
      * list of the font's own stands (code, name, from, to). [filled] says the list is first filled
      * with .notdef by a loop, so that a code without an entry still has a name.
      */
-    private class Encoding(val codes: Array<String?>, val entries: List<Entry>, val filled: Boolean)
+    internal class Encoding(val codes: Array<String?>, val entries: List<Entry>, val filled: Boolean)
 
-    private class Entry(val code: Int, val name: String, val from: Int, val to: Int)
+    internal class Entry(val code: Int, val name: String, val from: Int, val to: Int)
 
     /** The encoding the clear text of [program] gives, or null when it is written in a way that isn't read here. */
-    private fun encoding(program: ByteArray, length1: Int): Encoding? {
+    internal fun encoding(program: ByteArray, length1: Int): Encoding? {
         val tokens = Tokens(program, 0, length1)
         var found: Encoding? = null
         while (tokens.next()) {
@@ -356,7 +375,7 @@ object Type1Forgetting {
      * right before its seac operator): none for a glyph of its own, null when the outline can't be
      * read or the numbers aren't written out.
      */
-    private fun parts(outline: ByteArray): IntArray? {
+    internal fun parts(outline: ByteArray): IntArray? {
         var found = IntArray(0)
         // The last two numbers, and how many came since the last operator.
         var first = 0
@@ -394,7 +413,7 @@ object Type1Forgetting {
     }
 
     /** The outline of [length] bytes at [at], decrypted and without its leading bytes; null when it is shorter than those. */
-    private fun outline(font: Font, at: Int, length: Int): ByteArray? {
+    internal fun outline(font: Font, at: Int, length: Int): ByteArray? {
         if (font.lead < 0) return font.plain.copyOfRange(at, at + length)
         if (length < font.lead) return null
         return decrypt(font.plain, at, at + length, 4330).let { it.copyOfRange(font.lead, it.size) }
@@ -436,11 +455,7 @@ object Type1Forgetting {
             at = glyph.end
         }
         plain.write(font.plain, at, font.plain.size - at)
-        var cipher = encrypt(plain.toByteArray(), 55665)
-        // Written as bytes: they mustn't look like hex digits, nor start with a space. Four zeros lead the text then (they mean nothing).
-        if ((0 until 4).all { isHex(cipher[it].toInt() and 0xFF) } || isSpace(cipher[0].toInt().toChar())) {
-            cipher = encrypt(plain.toByteArray().also { it.fill(0, 0, 4) }, 55665)
-        }
+        val cipher = sealed(plain.toByteArray())
 
         // The clear text without the encoding's entries for them.
         val clear = ByteArrayOutputStream(length1)
@@ -485,11 +500,11 @@ object Type1Forgetting {
     }
 
     // Kinds of tokens.
-    private const val WORD = 1
-    private const val NAME = 2
-    private const val OPEN = 3
-    private const val CLOSE = 4
-    private const val OTHER = 5
+    internal const val WORD = 1
+    internal const val NAME = 2
+    internal const val OPEN = 3
+    internal const val CLOSE = 4
+    internal const val OTHER = 5
 
     /** The second byte of the operator that puts a glyph together from two others. */
     private const val SEAC = 6

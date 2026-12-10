@@ -714,6 +714,25 @@ object FontReordering {
     fun ordinal(numbers: List<Long>, most: Long): Boolean =
         numbers.isNotEmpty() && numbers.all { it in 0..most } && numbers.zipWithNext().all { (a, b) -> a < b }
 
+    private val ORDINAL = Regex("(\\D*)(\\d{1,9})")
+
+    /**
+     * Whether [names], those of glyphs in the order the program holds them, are one prefix and
+     * decimal digits that rise with that order and lie within [most] (see [ordinal]): names that
+     * are only the old order.
+     */
+    fun ordinalNames(names: List<String>, most: Long): Boolean {
+        var prefix: String? = null
+        val numbers = ArrayList<Long>()
+        for (name in names) {
+            val match = ORDINAL.matchEntire(name) ?: return false
+            if (prefix != null && prefix != match.groupValues[1]) return false
+            prefix = match.groupValues[1]
+            numbers += match.groupValues[2].toLong()
+        }
+        return ordinal(numbers, most)
+    }
+
     /**
      * Six capital letters for a subset of [program], as the tag before a font's name (ABCDEF+Name):
      * from its SHA-256, so they say nothing but which program it is. cairo's are a hash of the
