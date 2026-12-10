@@ -4,15 +4,21 @@ import com.tom_roush.pdfbox.pdmodel.PDDocument
 import com.tom_roush.pdfbox.pdmodel.PDPage
 import com.tom_roush.pdfbox.pdmodel.font.PDFont
 import com.tom_roush.pdfbox.pdmodel.graphics.state.RenderingMode
+import com.tom_roush.pdfbox.pdmodel.interactive.action.PDActionURI
+import com.tom_roush.pdfbox.pdmodel.interactive.annotation.PDAnnotation
+import com.tom_roush.pdfbox.pdmodel.interactive.annotation.PDAnnotationLink
 import com.tom_roush.pdfbox.text.PDFTextStripper
 import com.tom_roush.pdfbox.text.TextPosition
 import io.github.nath_goa.usugami.core.ExportText
 import io.github.nath_goa.usugami.core.FlowFamily
 import io.github.nath_goa.usugami.core.FlowRun
 import io.github.nath_goa.usugami.core.GlyphBox
+import io.github.nath_goa.usugami.core.LinkArea
+import io.github.nath_goa.usugami.core.LinkAreas
 import io.github.nath_goa.usugami.core.PageFrame
 import io.github.nath_goa.usugami.core.SourceLine
 import io.github.nath_goa.usugami.core.TurnedLines
+import io.github.nath_goa.usugami.core.WebLinks
 import io.github.nath_goa.usugami.core.isOutOfSpace
 import java.io.Writer
 import java.util.Collections
@@ -67,6 +73,8 @@ internal class PageLines(val lines: List<SourceLine>, val hasText: Boolean, val 
  *   descriptor says italic or slants it, or text slanted more than about 8 degrees, as made-up
  *   italics are), and raised (a note's number raised after a word, which stays in its line instead);
  *   and the [SourceLine.family] most of its letters' typefaces are of (see [familyOf]);
+ * - a run's [FlowRun.link] is the address of the page's web link its letters are in (see
+ *   [readLinks] and [LinkAreas]), so runs end where a link does;
  * - text running up or down the page, or upside down (within about 10 degrees), is read into
  *   [PageLines.turned], each way as lines on the page turned so that they run left to right; text
  *   tilted otherwise (a watermark, a stamp) is still left out.
@@ -115,6 +123,10 @@ internal class PageLineReader(
     /** With [flow]: the page's lines of one glyph, with it (see [withoutStacked]). */
     private val singles = IdentityHashMap<SourceLine, Placed>()
 
+    /** With [flow]: the page's web links on the page as shown (see [readLinks]), and to find them; null when it has none. */
+    private var linkAreas: List<LinkArea> = emptyList()
+    private var links: LinkAreas? = null
+
     /** How many glyphs of the page have been read: each glyph's place in the order they are drawn. */
     private var drawn = 0
 
@@ -155,10 +167,73 @@ internal class PageLineReader(
         lineLetters = 0
         turnedLetters = 0
         read = null
-        frame = page.shownFrame()
+        val shown = page.shownFrame()
+        frame = shown
         val box = page.cropBox
         cropWidth = box.width
         cropHeight = box.height
+        linkAreas = if (flow) readLinks(page, shown) else emptyList()
+        links = if (linkAreas.isEmpty()) null else LinkAreas(linkAreas, shown.shownHeight)
+    }
+
+    /**
+     * With [flow]: where [page]'s web links lead and what of the page they cover, as shown ([frame]):
+     * each link annotation, neither hidden nor left out of view, whose action is an address that
+     * [WebLinks.address] keeps (a link to a place in the PDF, a script, a file is none), over each
+     * of its /QuadPoints' boxes (a link wrapped over two lines) when they are all within its /Rect, as
+     * PDF viewers take them, else over its /Rect; at most [MAX_LINKS]. An annotation that can't be
+     * read is no link: it never makes the page unreadable.
+     */
+    private fun readLinks(page: PDPage, frame: PageFrame): List<LinkArea> {
+        val annotations = try {
+            page.annotations
+        } catch (_: Exception) {
+            return emptyList()
+        }
+        val areas = ArrayList<LinkArea>()
+        for (annotation in annotations) {
+            if (areas.size >= MAX_LINKS) break
+            areas += try {
+                linkAreasOf(annotation, frame)
+            } catch (_: RuntimeException) {
+                emptyList()
+            }
+        }
+        return areas
+    }
+
+    /** [annotation]'s boxes on the page as shown ([frame]) with the address it leads to, when it is a web link (see [readLinks]). */
+    private fun linkAreasOf(annotation: PDAnnotation, frame: PageFrame): List<LinkArea> {
+        if (annotation !is PDAnnotationLink || annotation.isHidden || annotation.isNoView) return emptyList()
+        val address = WebLinks.address((annotation.action as? PDActionURI)?.uri) ?: return emptyList()
+        val rect = annotation.rectangle ?: return emptyList()
+        val left = rect.lowerLeftX
+        val bottom = rect.lowerLeftY
+        val right = rect.upperRightX
+        val top = rect.upperRightY
+        if (!(left.isFinite() && bottom.isFinite() && right.isFinite() && top.isFinite() && right > left && top > bottom)) return emptyList()
+        val quads = annotation.quadPoints
+        val boxes = ArrayList<FloatArray>()
+        if (quads != null && quads.size >= 8) {
+            for (q in 0 until quads.size / 8) {
+                val xs = floatArrayOf(quads[8 * q], quads[8 * q + 2], quads[8 * q + 4], quads[8 * q + 6])
+                val ys = floatArrayOf(quads[8 * q + 1], quads[8 * q + 3], quads[8 * q + 5], quads[8 * q + 7])
+                val box = floatArrayOf(xs.min(), ys.min(), xs.max(), ys.max())
+                // A point outside the rectangle (a point to spare) makes viewers take the rectangle alone.
+                if (!box.all { it.isFinite() } || box[0] < left - SPARE || box[1] < bottom - SPARE || box[2] > right + SPARE || box[3] > top + SPARE) {
+                    boxes.clear()
+                    break
+                }
+                if (box[2] > box[0] && box[3] > box[1]) boxes += box
+            }
+        }
+        if (boxes.isEmpty()) boxes += floatArrayOf(left, bottom, right, top)
+        return boxes.map { box ->
+            // The page's own coordinates, turned to the page as shown, y down.
+            val (x0, y0) = frame.toShown(box[0], box[1])
+            val (x1, y1) = frame.toShown(box[2], box[3])
+            LinkArea(address, min(x0, x1), frame.shownHeight - max(y0, y1), max(x0, x1), frame.shownHeight - min(y0, y1))
+        }
     }
 
     /**
@@ -396,7 +471,7 @@ internal class PageLineReader(
         // With [flow], they stay in the line's text, raised.
         val raised: MutableSet<TextPosition> = Collections.newSetFromMap(IdentityHashMap())
         for (run in notes) for (i in run) piece[i]?.let { raised += it.glyph }
-        val line = made(piece, raised) ?: return
+        val line = made(piece, raised, links) ?: return
         lines += line
         if (flow) placed.filter { !it.glyph.unicode.isNullOrBlank() }.singleOrNull()?.let { singles[line] = it }
     }
@@ -404,12 +479,13 @@ internal class PageLineReader(
     /**
      * [piece] as a line of the page, or null when no text is left of it. Its text is made as
      * PageTextReader makes a line's: in the order it is read, with gaps between its words. With
-     * [flow], also its runs, the glyphs [raised] in raised runs, and its family.
+     * [flow], also its runs, the glyphs [raised] in raised runs, each glyph in the link of [links]
+     * (on the page as [piece]'s boxes are) it is in, and its family.
      */
-    private fun made(piece: List<Placed?>, raised: Set<TextPosition>): SourceLine? {
+    private fun made(piece: List<Placed?>, raised: Set<TextPosition>, links: LinkAreas?): SourceLine? {
         val placed = piece.filterNotNull()
         if (placed.isEmpty()) return null
-        if (flow) return madeWithRuns(piece, placed, raised)
+        if (flow) return madeWithRuns(piece, placed, raised, links)
         val made = StringBuilder()
         var gap = false
         for ((glyph, mirrored) in Redactor.readingOrder(piece.map { it?.glyph })) {
@@ -436,9 +512,17 @@ internal class PageLineReader(
     /**
      * [made] with [flow]: the line's text as runs, each glyph cleaned as [ExportText.clean] cleans a
      * line (with the character before it, which an Arabic ligature needs), a gap between words in the
-     * run before it (in the next one after a raised number), the line trimmed at both ends.
+     * run before it (in the next one after a raised number), the line trimmed at both ends. A glyph
+     * is in the link of [links] its box's centre is in; a gap at a link's end goes out of it later
+     * (see [WebLinks.spacesOutside]).
      */
-    private fun madeWithRuns(piece: List<Placed?>, placed: List<Placed>, raised: Set<TextPosition>): SourceLine? {
+    private fun madeWithRuns(piece: List<Placed?>, placed: List<Placed>, raised: Set<TextPosition>, links: LinkAreas?): SourceLine? {
+        val linkOf = IdentityHashMap<TextPosition, String>()
+        if (links != null) {
+            for (p in placed) {
+                links.addressAt((p.box.left + p.box.right) / 2, (p.box.top + p.box.bottom) / 2, p.size)?.let { linkOf[p.glyph] = it }
+            }
+        }
         val runs = ArrayList<FlowRun>()
         val current = StringBuilder()
         var style: FlowRun? = null
@@ -462,7 +546,10 @@ internal class PageLineReader(
                 else -> ExportText.clean(raw)
             }
             if (unicode.isEmpty()) continue
-            val glyphStyle = FlowRun("", bold = isBold(glyph.font) || isFlowBold(glyph.font) || glyph in outlinedBold, italic = isItalic(glyph), raised = glyph in raised)
+            val glyphStyle = FlowRun(
+                "", bold = isBold(glyph.font) || isFlowBold(glyph.font) || glyph in outlinedBold, italic = isItalic(glyph), raised = glyph in raised,
+                link = linkOf[glyph],
+            )
             if (gap && before >= 0) {
                 val space = ExportText.gap(before, unicode.codePointAt(0))
                 if (style?.raised == true && !glyphStyle.raised) {
@@ -644,6 +731,16 @@ internal class PageLineReader(
         }
     }
 
+    /** The page's [linkAreas] on the page turned so that text running [way] runs left to right (see [turnedBox]); null when it has none. */
+    private fun turnedLinks(way: Int, frame: PageFrame): LinkAreas? {
+        if (linkAreas.isEmpty()) return null
+        val turnedAreas = linkAreas.map { area ->
+            val box = turnedBox(GlyphBox(area.left, area.top, area.right, area.bottom, across = true), way, frame)
+            LinkArea(area.address, box.left, box.top, box.right, box.bottom)
+        }
+        return LinkAreas(turnedAreas, if (way == UPSIDE_DOWN) frame.shownHeight else frame.shownWidth)
+    }
+
     /**
      * The page's [turned] glyphs as lines, a group for each way they run, on the page turned so that
      * they run left to right: a glyph goes on the line before it when it is in its row and after it,
@@ -656,6 +753,7 @@ internal class PageLineReader(
         for (way in listOf(DOWN, UP, UPSIDE_DOWN)) {
             val glyphs = turned.filter { it.way == way }
             if (glyphs.isEmpty()) continue
+            val links = turnedLinks(way, frame)
             val found = ArrayList<SourceLine>()
             var piece = ArrayList<Placed?>()
             var last: Turned? = null
@@ -668,14 +766,14 @@ internal class PageLineReader(
                     if (overlap >= 0.3f * height && gap >= -0.5f * size && gap <= GAP_EM * size) {
                         if (glyph.gapBefore || glyph.lineStart && gap > 0.25f * size) piece += null
                     } else {
-                        made(piece, emptySet())?.let { found += it }
+                        made(piece, emptySet(), links)?.let { found += it }
                         piece = ArrayList()
                     }
                 }
                 piece += Placed(glyph.glyph, glyph.box, glyph.size, glyph.box.bottom)
                 last = glyph
             }
-            made(piece, emptySet())?.let { found += it }
+            made(piece, emptySet(), links)?.let { found += it }
             if (found.isEmpty()) continue
             val sideways = way != UPSIDE_DOWN
             groups += TurnedLines(found, if (sideways) frame.shownHeight else frame.shownWidth, if (sideways) frame.shownWidth else frame.shownHeight)
@@ -704,7 +802,8 @@ internal class PageLineReader(
             val runs = ArrayList(before.runs.ifEmpty { listOf(FlowRun(before.text, bold = before.bold)) })
             if (space.isNotEmpty()) {
                 val last = runs.last()
-                if (last.raised) runs += FlowRun(space, last.bold, last.italic) else runs[runs.size - 1] = last.copy(text = last.text + space)
+                // In the link before it, which keeps it only when the next piece goes on with it (see WebLinks.spacesOutside).
+                if (last.raised) runs += FlowRun(space, last.bold, last.italic, link = last.link) else runs[runs.size - 1] = last.copy(text = last.text + space)
             }
             runs += line.runs.ifEmpty { listOf(FlowRun(line.text, bold = line.bold)) }
             val text = before.text + space + line.text
@@ -795,8 +894,11 @@ internal class PageLineReader(
     }
 
     companion object {
-        /** How far outside the crop box, in points, a glyph may start and still be read. */
+        /** How far outside the crop box, in points, a glyph may start and still be read; and a link's /QuadPoints outside its /Rect. */
         private const val SPARE = 1f
+
+        /** The most web links a page's text is put in: more are plain text (a page drawn to slow the reading down). */
+        private const val MAX_LINKS = 20_000
 
         /** Glyphs further apart than this many font sizes are in lines of their own. */
         const val GAP_EM = 1.5f
