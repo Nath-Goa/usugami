@@ -1350,18 +1350,26 @@ text of the rest of that page (it is still there to read, as a picture).
   say, with its repeated letters left out. Usugami numbers such a font's letters and glyphs
   again, in an order that depends only on the letters left, and writes the text of the pages
   without boxes again to match: they look and copy out exactly as before, only the bytes of their
-  text change. Where it can't do that beyond doubt, it leaves the font as it is and tells you:
-  for fonts in the Type 1, CFF or Type 3 format (OpenType fonts with PostScript outlines such as
-  Inter, older PostScript fonts, colour emoji), a font a form field is written in, some fonts for
-  Indian scripts, and some of cairo's fonts for Chinese, Japanese, Greek or Cyrillic letters.
-  Turning on **Save every page as a picture** rules it out (so does a box on every page): every
+  text change. That includes the fonts LibreOffice writes for OpenType files with PostScript
+  outlines (David, Inter), cairo's copies of them and its own fonts for such files, LibreOffice's
+  colour emoji, and a font a form only lists. Where it can't do that beyond doubt, it leaves the
+  font as it is and tells you: for older PostScript fonts in the Type 1 format (such as Charter),
+  for fonts with PostScript outlines (the CFF format) other than the ones cairo writes,
+  for Type 3 fonts other than LibreOffice's colour emoji (cairo's, for one), for a font a form
+  field may be written in, for some fonts for Indian scripts, for some of cairo's fonts for
+  Chinese, Japanese, Greek or Cyrillic letters, and for a font whose box still says how big a
+  letter only a redacted page showed was. It also tells you when a letter on a page you didn't box
+  copies out as the text of a group of letters that a redacted page typed first (a letter and its
+  accent typed apart, the letters of a script that joins them), which numbering again can't
+  change. Turning on **Save every page as a picture** rules it out (so does a box on every page): every
   page is then a picture, and the fonts the pages used are emptied.
 - **What a box can't hide:** anything you didn't box, on any page. The length of a black bar from
   Find text is the length of the text under it, so a short name and a long one look different:
   turn on **Black out the whole line** where that matters, and every box is saved from edge to
-  edge of the page, with the other words on its line hidden too (for a box Find text put on
-  writing that runs down the page, from the top edge to the bottom one; a box you draw yourself
-  is always stretched from left to right). A box from Find text is as tall as the font says
+  edge of the page, with the other words on its line hidden too (along writing that runs down the
+  page, from the top edge to the bottom one, for a box you drew as for one Find text made; a box
+  on writing that runs both ways is saved both ways; where Usugami can't tell which way the
+  writing runs, as in a scan with no text, from left to right). A box from Find text is as tall as the font says
   its letters are, so in writing with very tall or deep strokes (Urdu in Nastaliq, Khmer,
   Tibetan) a stroke can reach out of the box: check such a box and draw a bigger one where
   needed.
