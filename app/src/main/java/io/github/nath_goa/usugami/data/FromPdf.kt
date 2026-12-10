@@ -253,7 +253,8 @@ internal suspend fun PdfToolsEngine.pagesToText(
 /**
  * The zero-based [pages] (sorted) of [doc] with a form field or a comment the page shows: an
  * annotation that is not a link or a pop-up, is neither hidden nor left out of view, and has room on
- * the page (an invisible signature has none). Pages whose annotations can't be read count as having none.
+ * the page (an invisible signature has none). An entry of a page's list of annotations that is none
+ * (a number, a name) counts for nothing, and costs the page its other annotations nothing (see [PageAnnotations.of]).
  */
 internal fun withFormsOrComments(doc: PDDocument, pages: List<Int>): Set<Int> {
     val wanted = pages.toHashSet()
@@ -261,8 +262,7 @@ internal fun withFormsOrComments(doc: PDDocument, pages: List<Int>): Set<Int> {
     for ((index, page) in doc.pages.withIndex()) {
         if (index > pages.last()) break
         if (index !in wanted) continue
-        val annotations = try { page.annotations } catch (_: IOException) { continue }
-        if (annotations.any { it !is PDAnnotationLink && it !is PDAnnotationPopup && !it.isHidden && !it.isNoView && hasRoom(it) }) found += index
+        if (PageAnnotations.of(page).any { it !is PDAnnotationLink && it !is PDAnnotationPopup && !it.isHidden && !it.isNoView && hasRoom(it) }) found += index
     }
     return found
 }

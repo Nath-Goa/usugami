@@ -5,6 +5,7 @@ import android.graphics.BitmapFactory
 import android.net.Uri
 import androidx.test.platform.app.InstrumentationRegistry
 import com.tom_roush.pdfbox.cos.COSDictionary
+import com.tom_roush.pdfbox.cos.COSInteger
 import com.tom_roush.pdfbox.cos.COSName
 import com.tom_roush.pdfbox.pdmodel.PDDocument
 import com.tom_roush.pdfbox.pdmodel.PDPage
@@ -13,6 +14,8 @@ import com.tom_roush.pdfbox.pdmodel.common.PDRectangle
 import com.tom_roush.pdfbox.pdmodel.common.PDStream
 import com.tom_roush.pdfbox.pdmodel.font.PDType0Font
 import com.tom_roush.pdfbox.pdmodel.graphics.image.LosslessFactory
+import com.tom_roush.pdfbox.pdmodel.interactive.annotation.PDAnnotationLink
+import com.tom_roush.pdfbox.pdmodel.interactive.annotation.PDAnnotationText
 import com.tom_roush.pdfbox.text.PDFTextStripper
 import io.github.nath_goa.usugami.core.FlowFamily
 import io.github.nath_goa.usugami.core.FlowOutlineEntry
@@ -129,6 +132,44 @@ class DocumentReadingDeviceTest {
         assertTrue(reading.formsOrComments.isEmpty())
         assertFalse(reading.withoutRunning)
         assertEquals(0, reading.picturesLeftOut)
+    }
+
+    /**
+     * A page with a comment is counted among the pages whose comments the file leaves out, also
+     * when its list of annotations holds a number and a name (which aren't annotations; viewers pass
+     * over them): the notice that tells the reader of the e-book or the Word document is no less true
+     * for it. A link and a hidden note count for nothing.
+     */
+    @Test fun aPageWithACommentIsCountedAlsoWhenItsListOfAnnotationsHoldsWhatIsNoAnnotation() {
+        val file = File(dir, "commented.pdf")
+        PDDocument().use { doc ->
+            for (index in 0 until 4) {
+                val page = PDPage(PDRectangle.A4).also(doc::addPage)
+                writeText(doc, page, "A page with words on it, number ${index + 1}.")
+                page.annotations = when (index) {
+                    0, 1 -> listOf(PDAnnotationText().apply {
+                        rectangle = PDRectangle(500f, 700f, 20f, 20f)
+                        contents = "Check the date"
+                    })
+                    2 -> listOf(PDAnnotationLink().apply { rectangle = PDRectangle(72f, 600f, 100f, 20f) })
+                    else -> listOf(PDAnnotationText().apply {
+                        rectangle = PDRectangle(500f, 700f, 20f, 20f)
+                        isHidden = true
+                    })
+                }
+            }
+            doc.save(file)
+        }
+        // The first, third and fourth pages get a number first and a name last; the second has its list as it was.
+        PDDocument.load(file.readBytes()).use { doc ->
+            for (index in listOf(0, 2, 3)) {
+                val list = doc.getPage(index).cosObject.getCOSArray(COSName.ANNOTS)
+                list.add(0, COSInteger.get(7))
+                list.add(COSName.getPDFName("Nothing"))
+            }
+            doc.save(file)
+        }
+        assertEquals(listOf(0, 1), read(import(file), listOf(0, 1, 2, 3)).formsOrComments)
     }
 
     @Test fun aPageWithoutTextArrivesAsAPictureOfItselfAndABlankPageNotAtAll() {
