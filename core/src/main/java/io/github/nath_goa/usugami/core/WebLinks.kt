@@ -112,11 +112,12 @@ class LinkArea(val address: String, val left: Float, val top: Float, val right: 
 
 /**
  * The links of a page [height] points tall, to tell which one each letter is in. A letter is in a
- * link when its centre is inside the link's box; else, when its centre is within [ACROSS_EM] of its
- * font size beside the box or [UP_EM] above or below it (a box drawn a little short or low). Where
- * two links hold a letter, the smaller box wins, and of two as big, the one listed later (drawn over
- * the other, so it is the one a tap reaches). A box with a side that isn't a number, or with no width
- * or height, is no link.
+ * link when its centre is inside the link's box; else, when its centre is within [UP_EM] of its font
+ * size above or below it (a box drawn a little low). Never beside it: a box drawn a little long, as
+ * LaTeX draws them a point past their words, would take in the full stop or bracket next to a link.
+ * Where two links hold a letter, the smaller box wins, and of two as big, the one listed later (drawn
+ * over the other, so it is the one a tap reaches). A box with a side that isn't a number, or with no
+ * width or height, is no link.
  *
  * The boxes are sorted into bands across the page, so a page with many links finds each letter's
  * among the few in its band, not among all of them.
@@ -146,9 +147,7 @@ class LinkAreas(areas: List<LinkArea>, height: Float) {
     /** The address of the link a letter whose centre is at ([x], [y]), set [size] points big, is in; null for none (see [LinkAreas]). */
     fun addressAt(x: Float, y: Float, size: Float): String? {
         if (areas.isEmpty() || !x.isFinite() || !y.isFinite()) return null
-        val em = if (size.isFinite() && size > 0f) size else 0f
-        val across = ACROSS_EM * em
-        val up = UP_EM * em
+        val up = if (size.isFinite() && size > 0f) UP_EM * size else 0f
         var inside = -1
         var near = -1
         // A box in two bands is met twice: it is the same box, and wins or loses the same way.
@@ -157,7 +156,7 @@ class LinkAreas(areas: List<LinkArea>, height: Float) {
                 val area = areas[index]
                 if (x >= area.left && x <= area.right && y >= area.top && y <= area.bottom) {
                     if (inside < 0 || wins(index, inside)) inside = index
-                } else if (inside < 0 && x >= area.left - across && x <= area.right + across && y >= area.top - up && y <= area.bottom + up) {
+                } else if (inside < 0 && x >= area.left && x <= area.right && y >= area.top - up && y <= area.bottom + up) {
                     if (near < 0 || wins(index, near)) near = index
                 }
             }
@@ -176,10 +175,7 @@ class LinkAreas(areas: List<LinkArea>, height: Float) {
     private fun sizeOf(area: LinkArea): Float = (area.right - area.left) * (area.bottom - area.top)
 
     companion object {
-        /** A letter's centre this share of its font size beside a link's box is still in it… */
-        const val ACROSS_EM = 0.1f
-
-        /** …and this share above or below it. */
+        /** A letter's centre this share of its font size above or below a link's box is still in it. */
         const val UP_EM = 0.25f
 
         /** A band's height, in points, and the most bands a page has. */

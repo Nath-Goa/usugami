@@ -57,6 +57,7 @@ class WebLinksTest {
             listOf(
                 LinkArea("https://line.example", 50f, 100f, 300f, 112f),
                 LinkArea("https://word.example", 120f, 100f, 160f, 112f),
+                LinkArea("https://below.example", 100f, 113f, 110f, 125f),
                 // Malformed: no width, no height, a side that isn't a number, off the page.
                 LinkArea("https://flat.example", 200f, 100f, 200f, 112f),
                 LinkArea("https://thin.example", 200f, 106f, 260f, 106f),
@@ -72,13 +73,18 @@ class WebLinksTest {
         assertEquals("https://line.example", areas.addressAt(60f, 106f, 10f))
         assertEquals("https://word.example", areas.addressAt(140f, 106f, 10f))
         assertEquals("https://line.example", areas.addressAt(230f, 106f, 10f))
-        // A quarter of the size above or below the box, a tenth beside it.
+        // A quarter of the size above or below the box, nothing beside it: at 10 points, a full stop
+        // after a word whose box reaches a point past it, as LaTeX's do, has its centre 0.39 points
+        // outside, and stays out.
         assertEquals("https://line.example", areas.addressAt(60f, 114f, 10f))
         assertNull(areas.addressAt(60f, 115f, 10f))
-        assertEquals("https://line.example", areas.addressAt(300.9f, 106f, 10f))
-        assertNull(areas.addressAt(301.1f, 106f, 10f))
-        // A letter inside a box wins over a smaller one it is only near.
+        assertEquals("https://line.example", areas.addressAt(300f, 106f, 10f))
+        assertNull(areas.addressAt(300.39f, 106f, 10f))
+        assertNull(areas.addressAt(49.9f, 106f, 10f))
         assertEquals("https://line.example", areas.addressAt(160.5f, 106f, 10f))
+        // A letter inside a box wins over a smaller one it is only near.
+        assertEquals("https://line.example", areas.addressAt(105f, 111f, 10f))
+        assertEquals("https://below.example", areas.addressAt(105f, 126f, 10f))
         assertEquals("https://word.example", areas.addressAt(140f, 98f, 10f))
         assertEquals("https://over.example", areas.addressAt(420f, 306f, 10f))
         // The box off the page, in the last band, takes no letter of it.
