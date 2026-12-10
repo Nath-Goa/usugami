@@ -284,11 +284,20 @@ language the text isn't written in left out; a paragraph cut by a page's end joi
 with a footnote after it; a hyphen at a line's end kept where the document writes the word with
 it; tables of rows of cells, one with cells missing read a row after the other, an Arabic table
 with amounts keeping its header row and columns, and a table beside the next column keeping that
-column's lines out of its cells; and a picture going where it stands in its column. The writers are
-given every kind of block: the e-book (`EpubWriterTest`) has its mimetype first and stored, every
-part parsing as XML with characters XML can't hold left out, and its mimetype without an extra
-field also when the phone's clock reads before 1980; the Word document (`DocxWriterTest`) has
-well-formed parts with their content types.
+column's lines out of its cells; a picture going where it stands in its column; links staying on
+their words in a heading, a list item, a table and lines joined across a hyphen; and a web address
+its link shows broken at a line's end joined without a space. The writers are given every kind of
+block: the e-book (`EpubWriterTest`) has its mimetype first and stored, every part parsing as XML
+with characters XML can't hold left out, its mimetype without an extra field also when the
+phone's clock reads before 1980, and its links around their words and their bold, italic and
+raised parts, with their addresses escaped; the Word document (`DocxWriterTest`) has well-formed
+parts with their content types, and hyperlinks in Word's Hyperlink style with one relationship for
+each address. The links themselves (`WebLinksTest`): only http, https, mailto and tel addresses
+kept, cleaned, and every other kind refused; spaces, a sentence's marks after it and a bracket or
+quote without its other half left out of a link, and a link with no letter or digit no link; a
+letter in the smallest link around its centre, or a quarter of its size above or below it, never
+beside it (a full stop 0.39 points past LaTeX's box stays out); a link over most of the page no
+link; and a page of 40,000 links finding each letter's quickly.
 
 The request to rate Usugami is checked too (`RateRulesTest`): Google Play's page only
 for the edition Google Play has, when Google Play installed it, and a star on GitHub for every other
@@ -796,6 +805,15 @@ opening Choose a tool;
   alone in the output folder, every part parsing as XML, the picture in the file once, and read back
   by Usugami's own EPUB to PDF and Word to PDF with every word once and in order. These pass on
   Android 15 and on Android 8.0
+- PDF to EPUB and PDF to Word's web links (`DocumentLinksDeviceTest`, on PDFs made in the test): an
+  e-book and a Word document made of a PDF with web and e-mail links each have their links on the
+  right words, in a heading, a line, a list item, across two lines (as two links, and as one with
+  /QuadPoints), on a line running up the page and on a page turned 90° with its crop box away from
+  the corner, with one relationship for each address in Word, and every word once and in order; no
+  link from a javascript: link, a link to another page, or damaged, hidden and zero-size links; a
+  number and a name first in the page's list of annotations costing it none of its links; none of
+  the first PDF's links in a second PDF with the same words at the same place; and a page of 2,000
+  links, each on its word, made in under 10 seconds
 - page layout, on PDFs made in the test: Crop giving the chosen pages a crop box that is the chosen
   share of the page as shown (to 0.1 point) and leaving the other pages, the text, five bookmarks,
   two form fields and the links as they were; a page turned 90° and already cropped cropped where it
@@ -1275,12 +1293,13 @@ On a phone or emulator, with the release APKs:
   columns, a scanned book with a text layer, one in Arabic): open each e-book in an e-book app on the
   phone and each .docx in Word, and compare with the PDF: the text in order, the headings in the
   table of contents (in Word, in its Heading styles), lists, tables and pictures in their places,
-  no running header left between paragraphs, and the notes under the result true to what is
-  missing. Then a second PDF after the first: Start over, put in another PDF, convert it with other
-  pages chosen: it is named after itself, has only its own pages, and shows only its own notes.
-  Cancel while a long PDF is read, and convert again: the result is whole. Put Usugami in the
-  background during a run and stop it (`adb shell am kill io.github.nath_goa.usugami`): it says it
-  was closed before it had finished. One conversion of each kind on Android 8.
+  web links on the same words, no running header left between paragraphs, and the notes under the
+  result true to what is missing. Then a second PDF after the first: Start over, put in another
+  PDF, convert it with other pages chosen: it is named after itself, has only its own pages, and
+  shows only its own notes. Cancel while a long PDF is read, and convert again: the result is
+  whole. Put Usugami in the background during a run and stop it
+  (`adb shell am kill io.github.nath_goa.usugami`): it says it was closed before it had finished.
+  One conversion of each kind on Android 8.
 - Scanned pages in PDF to EPUB and PDF to Word: a PDF of a few scans and pages of text. In
   Usugami, with Read pages without text on, the scans' text is in the result and a note names the
   pages read; offline before text recognition was ever downloaded, the dialog ends "To convert now,
