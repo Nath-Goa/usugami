@@ -608,6 +608,43 @@ class FontCleanupDeviceTest {
         assertEquals(fonts, type1Fonts(again))
     }
 
+    @Test fun aCairoTypeOneFontOfALatinEncodingIsNumberedAgainWithItsCodesKeptSoTwoVersionsOfThePageThatGoesComeOutTheSame() {
+        // cairo writes Latin letters in DavidCLM as a Type 1 font with /WinAnsiEncoding (the letters keep their
+        // codes) and its Hebrew letters as one with no encoding (numbered by first use), both in the order the
+        // document first used the letters. Page 2 (that goes) shows other letters in the two versions, so the
+        // order of the glyphs in both programs, the maps and the widths differ. Numbered again, the Latin
+        // font's glyphs come in the order of their names (its codes stay), the other's in the order of its
+        // letters, and the two versions come out the same, down to the tag.
+        fun asset(name: String) = File(dir, name).also { file -> instrumentation.context.assets.open(name).use { input -> file.outputStream().use(input::copyTo) } }
+        val one = asset("cairo-type1-v1.pdf")
+        val two = asset("cairo-type1-v2.pdf")
+        val (aloneOne, aloneTelling) = forgetCounting(one, "cairo-type1-v1-forgotten.pdf", going = setOf(1), renumber = false)
+        val (aloneTwo, _) = forgetCounting(two, "cairo-type1-v2-forgotten.pdf", going = setOf(1), renumber = false)
+        assertEquals("Forgetting alone leaves the fonts telling", 1, aloneTelling)
+        assertTrue("Forgetting alone leaves the two versions different", type1Fonts(aloneOne) != type1Fonts(aloneTwo))
+        val (first, telling) = forgetCounting(one, "cairo-type1-v1-renumbered.pdf", going = setOf(1), renumber = true)
+        val (second, secondTelling) = forgetCounting(two, "cairo-type1-v2-renumbered.pdf", going = setOf(1), renumber = true)
+        assertEquals("Numbered again, they don't tell", 0, telling)
+        assertEquals(0, secondTelling)
+        val fonts = type1Fonts(first)
+        assertEquals("Both fonts are there, whole", 2, fonts.size)
+        assertEquals("Two versions that differ on page 2 only have the same fonts", fonts, type1Fonts(second))
+        PDDocument.load(first).use { doc ->
+            val latin = fontsOf(doc).filter { it.getDictionaryObject(COSName.ENCODING) == COSName.WIN_ANSI_ENCODING && type1Program(it) != null }
+            assertEquals("The Latin font keeps its encoding", 1, latin.size)
+            assertTrue("Neither program holds a font number", fontsOf(doc).mapNotNull(::type1Program).none { String(it, Charsets.ISO_8859_1).contains("UniqueID") })
+        }
+        assertTrue("What page 3 draws is the same in the two", content(first, 2).contentEquals(content(second, 2)))
+        assertSamePage(one, first, 0)
+        assertSamePage(one, first, 2)
+        assertSamePage(two, second, 2)
+        assertEquals(text(first, 2), text(second, 2))
+        // A second run changes nothing.
+        val (again, againTelling) = forgetCounting(first, "cairo-type1-v1-again.pdf", going = setOf(1), renumber = true)
+        assertEquals(0, againTelling)
+        assertEquals(fonts, type1Fonts(again))
+    }
+
     private fun typeThree(file: File): List<String> = PDDocument.load(file).use { doc ->
         fontsOf(doc).filter { it.getCOSName(COSName.SUBTYPE) == COSName.TYPE3 }.map { font ->
             val encoding = font.getDictionaryObject(COSName.ENCODING) as COSDictionary

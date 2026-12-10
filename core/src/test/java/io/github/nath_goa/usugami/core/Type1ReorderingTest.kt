@@ -134,6 +134,25 @@ class Type1ReorderingTest {
         assertTrue(text(plainOf(one)).contains("/CharStrings 5 dict dup begin\n/.notdef "))
     }
 
+    @Test fun aSubsetOfEveryCodeThereIsComesOutWholeWithNoGapAndTheSameWhateverTheOldOrderWas() {
+        // Two subsets of 255 glyphs (codes 1 to 255), the second written in the first's reverse order: numbered again, they are one program.
+        val names = (0 until 255).map { "" + ('a' + it / 26) + ('a' + it % 26) }
+        fun full(order: List<String>): Made = font(listOf(".notdef" to notdef) + order.map { it to outline(names.indexOf(it) % 90 + 1) }, order.mapIndexed { i, name -> i + 1 to name })
+        fun out(made: Made): Type1Reordering.Written {
+            val source = read(made)!!
+            val plan = Type1Reordering.planCoded(source, (1..255).toList()) { code -> arrayOf(latin(source.ownName(code)!!), bytes(5, 0, 0)) }!!
+            return Type1Reordering.write(source, plan)!!.also { assertTrue(Type1Reordering.holds(source, plan, it)) }
+        }
+        val one = out(full(names))
+        val two = out(full(names.reversed()))
+        assertArrayEquals(one.program, two.program)
+        assertEquals(256, namesOf(one).size)
+        assertEquals(names.sorted(), namesOf(one).drop(1))
+        // A code past 255 has no glyph to number: the font is left as it is.
+        val source = read(full(names))!!
+        assertNull(Type1Reordering.planCoded(source, (1..256).toList()) { arrayOf(bytes(1)) })
+    }
+
     @Test fun theNewProgramHoldsEachGlyphAndSubroutineAsItWasAndNothingOfTheOldOrder() {
         val made = lo("xQRAPbyaz".toList())
         val (source, plan) = planCoded(made, "ARab".toList())!!

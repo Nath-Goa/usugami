@@ -47,7 +47,7 @@ import java.util.zip.Inflater
  * FontReordering), and the strings the pages that stay show with it to match. They then look and
  * copy out as before, with other bytes.
  *
- * Seven kinds of font are known, by their shape, and each only where it is understood beyond doubt:
+ * Eight kinds of font are known, by their shape, and each only where it is understood beyond doubt:
  * - [Kind.SIMPLE], LibreOffice's TrueType fonts: one byte a code, no /Encoding, a program that
  *   finds each code's glyph in its one (1, 0) table. Codes, widths, /ToUnicode, glyphs and strings
  *   are written again.
@@ -70,6 +70,9 @@ import java.util.zip.Inflater
  *   cairo's copies of those): one byte a code, no /Encoding, a program whose own encoding gives each
  *   glyph its code in the order of the glyphs. Like [Kind.SIMPLE]: codes, /Widths, /ToUnicode, the
  *   program (see Type1Reordering) and strings are written again.
+ * - [Kind.TYPE1_NAMED], cairo's Type 1 fonts of a Type 1 program: a Latin /Encoding, the program's own encoding
+ *   giving the same names. Like [Kind.CFF_NAMED]: the codes stay, the glyphs come in the order of their names (see
+ *   Type1Reordering), and /FirstChar, /LastChar, /Widths and /ToUnicode are written again.
  * Other Type 1, other CFF and any other Type 3 font, and any other shape, stay as they are, and are counted as telling.
  *
  * All or nothing, font by font: everything is made in memory and checked (PDFBox reads each new
@@ -137,10 +140,10 @@ internal object FontRenumbering {
     }
 
     /** The kinds of font that can be numbered again (see the object's description). */
-    private enum class Kind { SIMPLE, COMPOSITE, NAMED, TYPE3, CFF_NAMED, CFF_CID, TYPE1_CODED }
+    private enum class Kind { SIMPLE, COMPOSITE, NAMED, TYPE3, CFF_NAMED, CFF_CID, TYPE1_CODED, TYPE1_NAMED }
 
     /** Whether a font of [kind] keeps its codes, and so the pages that show it stay as they are. */
-    private fun Kind.keepsCodes() = this == Kind.NAMED || this == Kind.CFF_NAMED
+    private fun Kind.keepsCodes() = this == Kind.NAMED || this == Kind.CFF_NAMED || this == Kind.TYPE1_NAMED
 
     /** Whether a font of [kind] is planned where a page that goes was the first to show a code (LibreOffice's), not only where it is found to tell the order. */
     private fun Kind.numberedByFirstUse() = this == Kind.SIMPLE || this == Kind.TYPE3 || this == Kind.TYPE1_CODED
@@ -209,7 +212,7 @@ internal object FontRenumbering {
 
     /** The dictionary that holds [font]'s descriptor: its descendant for a composite font; null for a font of no known kind, or with no TrueType program. */
     private fun holderOf(font: COSDictionary): COSDictionary? = when (kindOf(font)) {
-        null, Kind.TYPE3, Kind.CFF_NAMED, Kind.CFF_CID, Kind.TYPE1_CODED -> null
+        null, Kind.TYPE3, Kind.CFF_NAMED, Kind.CFF_CID, Kind.TYPE1_CODED, Kind.TYPE1_NAMED -> null
         Kind.COMPOSITE -> descendantOf(font)
         else -> font
     }
@@ -272,10 +275,13 @@ internal object FontRenumbering {
                     if (madeUp(font, descriptor)) return null
                     return Kind.CFF_NAMED
                 }
-                // A Type 1 program: LibreOffice's, with no /Encoding, symbolic, its codes from 0.
+                // A Type 1 program: cairo's, a Latin encoding by name, or LibreOffice's (and cairo's of letters outside it), with no /Encoding, symbolic, its codes from 0.
                 val descriptor = descriptorOf(font, COSName.FONT_FILE) ?: return null
+                if (madeUpName(font, descriptor)) return null
+                val encoding = font.getDictionaryObject(COSName.ENCODING)
+                if (encoding == COSName.WIN_ANSI_ENCODING || encoding == COSName.MAC_ROMAN_ENCODING) return Kind.TYPE1_NAMED
                 val flags = integer(descriptor.getDictionaryObject(COSName.FLAGS)) ?: return null
-                if (madeUpName(font, descriptor) || font.containsKey(COSName.ENCODING) || flags and 4 == 0 || flags and 32 != 0) return null
+                if (font.containsKey(COSName.ENCODING) || flags and 4 == 0 || flags and 32 != 0) return null
                 return if (integer(font.getDictionaryObject(COSName.FIRST_CHAR)) == 0) Kind.TYPE1_CODED else null
             }
             COSName.TYPE3 -> {
@@ -705,6 +711,7 @@ internal object FontRenumbering {
         if (kind == Kind.CFF_NAMED) return if (pinned >= 0) null else prepareCffNamed(doc, item, users, check)
         if (kind == Kind.CFF_CID) return prepareCffCid(doc, item, users, pinned, check)
         if (kind == Kind.TYPE1_CODED) return prepareType1Coded(doc, item, users, pinned, check)
+        if (kind == Kind.TYPE1_NAMED) return if (pinned >= 0) null else prepareType1Named(doc, item, users, check)
         val font = item.font
         // A pinned code must be one the pages that stay show.
         if (pinned >= 0 && !item.kept[pinned]) return null
@@ -780,7 +787,7 @@ internal object FontRenumbering {
                     add(list)
                 })
             }
-            Kind.TYPE3, Kind.CFF_NAMED, Kind.CFF_CID, Kind.TYPE1_CODED -> return null
+            Kind.TYPE3, Kind.CFF_NAMED, Kind.CFF_CID, Kind.TYPE1_CODED, Kind.TYPE1_NAMED -> return null
             Kind.NAMED -> {
                 val (needed, _) = FontCleanup.namedGlyphs(font, descriptor, program, item.kept, item.spaces.codes, BitSet()) ?: return null
                 reordering = FontReordering.plan(glyphs, needed.codes().toList() + 0) ?: return null
@@ -830,6 +837,44 @@ internal object FontRenumbering {
     }
 
     /**
+     * The entries of a font that names its letters by a Latin encoding and keeps its codes, for the
+     * codes [live] (those that stay): /FirstChar, /LastChar and /Widths for them alone (the others
+     * 0), and its /ToUnicode map with their letters alone. Null where that isn't understood beyond
+     * doubt: the widths don't reach the codes, the map can't be read or would be left without an
+     * entry, or what pdf.js sizes a space by would be another width ([pdfjsSpace]).
+     */
+    private fun keptEntries(doc: PDDocument, font: COSDictionary, live: BitSet): ArrayList<Triple<COSDictionary, COSName, COSBase?>>? {
+        val entries = ArrayList<Triple<COSDictionary, COSName, COSBase?>>()
+        // The codes stay; the widths of those that stay only.
+        val first = integer(font.getDictionaryObject(COSName.FIRST_CHAR)) ?: return null
+        val widths = numbers(font.getDictionaryObject(COSName.WIDTHS)) ?: return null
+        if (live.isEmpty || live.nextSetBit(0) < first || live.length() - 1 >= first + widths.size) return null
+        val low = live.nextSetBit(0)
+        val high = live.length() - 1
+        entries += Triple(font, COSName.FIRST_CHAR, COSInteger.get(low.toLong()))
+        entries += Triple(font, COSName.LAST_CHAR, COSInteger.get(high.toLong()))
+        entries += Triple(font, COSName.WIDTHS, COSArray().apply { for (code in low..high) add(if (live[code]) widths[code - first] else COSInteger.ZERO) })
+        val map = font.getDictionaryObject(COSName.TO_UNICODE)
+        if (map != null && (map !is COSStream || map.containsKey(USE_CMAP))) return null
+        val text = (map as? COSStream)?.let { String(FontCleanup.bytesOf(it), Charsets.ISO_8859_1) }
+        val letters = text?.let { FontForgetting.letters(it, 2) ?: return null }
+        val newLetters = TreeMap<Int, String>()
+        if (letters != null) {
+            for (code in live.codes()) letters[code]?.let { newLetters[code] = it }
+            // A map left without any entry is taken for none by pdf.js.
+            if (newLetters.isEmpty()) return null
+        }
+        // What pdf.js sizes a space by, from the widths and the map as they are and as they will be.
+        val newWidths = COSArray().apply { for (code in low..high) add(if (live[code]) widths[code - first] else COSInteger.ZERO) }
+        if (pdfjsSpace(first, widths, letters) != pdfjsSpace(low, newWidths.let { list -> (0 until list.size()).map { list.getObject(it) as COSNumber } }, if (letters == null) null else newLetters)) return null
+        if (map is COSStream && text != null) {
+            val newText = FontForgetting.withLetters(text, 2, newLetters) ?: return null
+            entries += Triple(font, COSName.TO_UNICODE, streamLike(doc, map, newText.toByteArray(Charsets.ISO_8859_1)))
+        }
+        return entries
+    }
+
+    /**
      * [item]'s font, a Type 1 font of a CFF program keyed by name as cairo writes it, written again in
      * memory: its codes stay; its program is made anew with the glyphs the codes that stay lead to in
      * the order of those codes ([CffReordering]), its /ToUnicode map, /FirstChar, /LastChar and
@@ -865,33 +910,7 @@ internal object FontRenumbering {
         val reordering = CffReordering.planNamed(source, glyphOf, check) ?: return null
         val newProgram = CffReordering.write(source, reordering) ?: return null
         if (!CffReordering.holds(source, reordering, newProgram)) return null
-        val entries = ArrayList<Triple<COSDictionary, COSName, COSBase?>>()
-        // The codes stay; the widths of those that stay only.
-        val first = integer(font.getDictionaryObject(COSName.FIRST_CHAR)) ?: return null
-        val widths = numbers(font.getDictionaryObject(COSName.WIDTHS)) ?: return null
-        if (live.isEmpty || live.nextSetBit(0) < first || live.length() - 1 >= first + widths.size) return null
-        val low = live.nextSetBit(0)
-        val high = live.length() - 1
-        entries += Triple(font, COSName.FIRST_CHAR, COSInteger.get(low.toLong()))
-        entries += Triple(font, COSName.LAST_CHAR, COSInteger.get(high.toLong()))
-        entries += Triple(font, COSName.WIDTHS, COSArray().apply { for (code in low..high) add(if (live[code]) widths[code - first] else COSInteger.ZERO) })
-        val map = font.getDictionaryObject(COSName.TO_UNICODE)
-        if (map != null && (map !is COSStream || map.containsKey(USE_CMAP))) return null
-        val text = (map as? COSStream)?.let { String(FontCleanup.bytesOf(it), Charsets.ISO_8859_1) }
-        val letters = text?.let { FontForgetting.letters(it, 2) ?: return null }
-        val newLetters = TreeMap<Int, String>()
-        if (letters != null) {
-            for (code in live.codes()) letters[code]?.let { newLetters[code] = it }
-            // A map left without any entry is taken for none by pdf.js.
-            if (newLetters.isEmpty()) return null
-        }
-        // What pdf.js sizes a space by, from the widths and the map as they are and as they will be.
-        val newWidths = COSArray().apply { for (code in low..high) add(if (live[code]) widths[code - first] else COSInteger.ZERO) }
-        if (pdfjsSpace(first, widths, letters) != pdfjsSpace(low, newWidths.let { list -> (0 until list.size()).map { list.getObject(it) as COSNumber } }, if (letters == null) null else newLetters)) return null
-        if (map is COSStream && text != null) {
-            val newText = FontForgetting.withLetters(text, 2, newLetters) ?: return null
-            entries += Triple(font, COSName.TO_UNICODE, streamLike(doc, map, newText.toByteArray(Charsets.ISO_8859_1)))
-        }
+        val entries = keptEntries(doc, font, live) ?: return null
         oldTag?.let { old ->
             val fresh = FontReordering.tag(newProgram)
             for ((dictionary, key) in named) {
@@ -1090,7 +1109,7 @@ internal object FontRenumbering {
         if (plan.kind == Kind.TYPE3) return verifiedType3(plan, item, check)
         if (plan.kind == Kind.CFF_NAMED) return verifiedCffNamed(plan, item, check)
         if (plan.kind == Kind.CFF_CID) return verifiedCffCid(plan, item, check)
-        if (plan.kind == Kind.TYPE1_CODED) return verifiedType1(plan, item, check)
+        if (plan.kind == Kind.TYPE1_CODED || plan.kind == Kind.TYPE1_NAMED) return verifiedType1(plan, item, check)
         val font = plan.font
         // The font as it would be: copies of its dictionaries with the new entries.
         val copies = IdentityHashMap<COSDictionary, COSDictionary>()
@@ -1277,6 +1296,62 @@ internal object FontRenumbering {
         entries += Triple(descriptor, COSName.CHAR_SET, null)
         entries += Triple(descriptor, COSName.CID_SET, null)
         return Plan(font, Kind.TYPE1_CODED, null, descriptor, newCodes, 1, entries)
+    }
+
+    /**
+     * [item]'s font, a Type 1 font of a Type 1 program as cairo writes it (a Latin /Encoding, the program's own encoding
+     * listing the codes it uses), written again in memory: its codes stay; its program is made anew with the glyphs the
+     * codes that stay lead to in the order of their names ([Type1Reordering]), its /ToUnicode map, /FirstChar,
+     * /LastChar and /Widths are written for those codes alone, the tag from the new program. Null where it isn't
+     * understood beyond doubt: each code that stays must lead, by the name its /Encoding gives it, to the glyph of
+     * that name that the program's own encoding gives that code too, and to no glyph another does; the program must
+     * be read and its glyphs understood ([Type1Reordering.read], [Type1Reordering.planNamed]); and what pdf.js sizes
+     * a space by must be the same width afterwards ([keptEntries]).
+     */
+    private fun prepareType1Named(doc: PDDocument, item: Wanted, users: Map<COSBase, Int>, check: () -> Unit): Plan? {
+        val font = item.font
+        val descriptor = descriptorOf(font, COSName.FONT_FILE) ?: return null
+        val file = descriptor.getDictionaryObject(COSName.FONT_FILE) as COSStream
+        if (users[descriptor] != 1 || users[file] != 1) return null
+        if (file.containsKey(COSName.F) || descriptor.getDictionaryObject(COSName.FONT_BBOX) !is COSArray) return null
+        val length1 = integer(file.getDictionaryObject(COSName.LENGTH1)) ?: return null
+        val length2 = integer(file.getDictionaryObject(COSName.LENGTH2)) ?: return null
+        // The tag before the name, if any: the program may not hold it.
+        val named = listOf(Pair(font, COSName.BASE_FONT), Pair(descriptor, COSName.FONT_NAME))
+        val tags = named.mapNotNull { (dictionary, key) -> (dictionary.getDictionaryObject(key) as? COSName)?.name?.takeIf { TAG.matches(it.take(7)) }?.take(6) }.toSet()
+        if (tags.size > 1) return null
+        val oldTag = tags.singleOrNull()
+        val source = Type1Reordering.read(FontCleanup.bytesOf(file), length1, length2, oldTag) ?: return null
+        val encoding = Encoding.getInstance(font.getCOSName(COSName.ENCODING)) ?: return null
+        val live = liveCodes(item, map = false)
+        val names = TreeMap<Int, String>()
+        for (code in live.codes()) {
+            if (code !in 1..255) return null
+            val name = encoding.getName(code)
+            if (name == null || name == ".notdef") return null
+            names[code] = name
+        }
+        check()
+        val reordering = Type1Reordering.planNamed(source, names, check) ?: return null
+        val newProgram = Type1Reordering.write(source, reordering) ?: return null
+        if (!Type1Reordering.holds(source, reordering, newProgram)) return null
+        val entries = keptEntries(doc, font, live) ?: return null
+        oldTag?.let { old ->
+            val fresh = FontReordering.tag(newProgram.program)
+            for ((dictionary, key) in named) {
+                val name = (dictionary.getDictionaryObject(key) as? COSName)?.name ?: continue
+                if (name.startsWith("$old+")) entries += Triple(dictionary, key, COSName.getPDFName(fresh + name.substring(6)))
+            }
+        }
+        val stream = streamLike(doc, file, newProgram.program)
+        stream.setItem(COSName.LENGTH1, COSInteger.get(newProgram.length1.toLong()))
+        stream.setItem(COSName.LENGTH2, COSInteger.get(newProgram.length2.toLong()))
+        stream.setItem(LENGTH3, COSInteger.get(newProgram.length3.toLong()))
+        entries += Triple(descriptor, COSName.FONT_FILE, stream)
+        // The lists of every glyph the program has, by name: no viewer needs one.
+        entries += Triple(descriptor, COSName.CHAR_SET, null)
+        entries += Triple(descriptor, COSName.CID_SET, null)
+        return Plan(font, Kind.TYPE1_NAMED, null, descriptor, null, 1, entries)
     }
 
     /**

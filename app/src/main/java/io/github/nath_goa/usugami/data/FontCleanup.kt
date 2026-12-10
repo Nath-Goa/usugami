@@ -659,8 +659,9 @@ internal object FontCleanup {
      * (FontRenumbering.named) is taken so where its map lists no code the pages don't show (cairo's
      * lists those used and no other; a font that keeps a whole font's map, as Word's, is in an
      * order of its own), or what they show isn't known: numbering it again changes the font alone.
-     * A Type 1 one isn't numbered again, so it is counted: taken so only where its map is also out
-     * of the order of its codes, as cairo's is (other writers list the codes in their order).
+     * A Type 1 one is taken so only where its map is also out of the order of its codes, as cairo's
+     * is (other writers list the codes in their order); numbered again where it is of a shape
+     * FontRenumbering knows, it is no longer counted.
      */
     private fun mayTellUnseen(font: COSDictionary, gone: Codes, kept: Codes): Boolean {
         val named = FontRenumbering.named(font)
