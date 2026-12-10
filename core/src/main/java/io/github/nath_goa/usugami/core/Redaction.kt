@@ -29,7 +29,14 @@ data class RedactBox(val page: Int, val left: Float, val top: Float, val right: 
  * it runs left to right across it within about 10 degrees, not tilted (a stamp, a watermark) or
  * upside down.
  */
-data class GlyphBox(val left: Float, val top: Float, val right: Float, val bottom: Float, val across: Boolean, val level: Boolean = across)
+data class GlyphBox(val left: Float, val top: Float, val right: Float, val bottom: Float, val across: Boolean, val level: Boolean = across) {
+    /**
+     * Whether its line runs down the page, for "Black out the whole line": not across it, and not
+     * level either. A narrow letter raised off its line (a note's number) has an advance that looks
+     * steep, but its baseline is level: it is on a line across.
+     */
+    val runsDown: Boolean get() = !across && !level
+}
 
 /**
  * The lines of text on one page as shown, for "Black out the whole line": where each piece of a
@@ -88,7 +95,7 @@ class PageLines private constructor(
         fun of(glyphs: List<GlyphBox>, shownWidth: Float, shownHeight: Float, allRead: Boolean): PageLines {
             require(shownWidth > 0 && shownHeight > 0)
             // Most pages: a box there is stretched across, as it always was, and nothing need be kept.
-            if (glyphs.all { it.across }) return if (allRead) PLAIN else PLAIN_UNREAD
+            if (glyphs.none { it.runsDown }) return if (allRead) PLAIN else PLAIN_UNREAD
             val always = if (allRead) 0 else ACROSS
             val lines = Redaction.lines(glyphs)
             if (lines.size > MAX_PIECES) return PageLines(FloatArray(0), BooleanArray(0), ACROSS or DOWN)
@@ -99,7 +106,7 @@ class PageLines private constructor(
                 pieces[4 * i + 1] = line.top / shownHeight
                 pieces[4 * i + 2] = line.right / shownWidth
                 pieces[4 * i + 3] = line.bottom / shownHeight
-                runsDown[i] = !line.across
+                runsDown[i] = line.runsDown
             }
             return PageLines(pieces, runsDown, always)
         }
@@ -391,6 +398,9 @@ object Redaction {
         var bottom = first.bottom
             private set
         val across = first.across
+
+        /** Whether the line runs down the page: not across it, and not level either (see [GlyphBox.runsDown]). */
+        val runsDown = first.runsDown
         private var last = first
         private var tallest = max(first.right - first.left, first.bottom - first.top)
 

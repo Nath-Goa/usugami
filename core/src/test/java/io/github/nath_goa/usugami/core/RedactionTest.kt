@@ -100,6 +100,21 @@ class RedactionTest {
         assertSame(PageLines.PLAIN, PageLines.of(emptyList(), 600f, 800f, allRead = true))
     }
 
+    @Test fun aRaisedLetterOnALevelLineIsOnALineAcrossNotDown() {
+        // A note's number raised off its line: its advance reads as steep (not across) but its baseline is level.
+        val line = (0 until 20).map { GlyphBox(100f + 10f * it, 50f, 110f + 10f * it, 62f, true) }
+        val raised = GlyphBox(300f, 44f, 303f, 52f, across = false, level = true)
+        val onPage = line.take(10) + raised + line.drop(10)
+        assertSame(PageLines.PLAIN, PageLines.of(onPage, 600f, 800f, allRead = true))
+        // Beside a column that really runs down, a box over the raised letter still goes across only.
+        val column = (0 until 30).map { GlyphBox(400f, 100f + 12f * it, 412f, 112f + 12f * it, false) }
+        val lines = PageLines.of(onPage + column, 600f, 800f, allRead = true)
+        val box = RedactBox(0, 296f / 600f, 42f / 800f, 306f / 600f, 54f / 800f)
+        assertBoxes(listOf(box.copy(left = 0f, right = 1f)), Redaction.wholeLines(box, lines))
+        val onColumn = RedactBox(0, 398f / 600f, 200f / 800f, 414f / 600f, 250f / 800f)
+        assertBoxes(listOf(onColumn.copy(top = 0f, bottom = 1f)), Redaction.wholeLines(onColumn, lines))
+    }
+
     @Test fun pagesWithBoxesWaitForTheirLines() {
         val drawn = RedactBox(0, 0.1f, 0.1f, 0.3f, 0.15f)
         val mark = Redaction.clamp(RedactBox(1, 0.3f, 0.4f, 0.3f, 0.4f))
