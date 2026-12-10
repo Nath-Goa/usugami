@@ -124,7 +124,8 @@ class DocumentLinksDeviceTest {
      * Three pages. The first: a heading with a link on a word; a line with a web link and an e-mail
      * link; a link wrapped over two lines as two links, and one as one link with /QuadPoints (its
      * /Rect over both lines whole); a javascript: link and a link to the second page; a list item
-     * with a link; a line running up its left edge with a link. The second, turned a quarter
+     * with a link; a line running up its left edge with a link; first in its list of annotations, a
+     * number and a name, which aren't annotations. The second, turned a quarter
      * (/Rotate 90) with its crop box away from the page's corner: a line with a link. The third: the
      * first page's second line where it was, under links that are damaged or hidden.
      */
@@ -169,6 +170,11 @@ class DocumentLinksDeviceTest {
             first.link(over(elsewhere, "click this", 56f, 612f), "javascript:alert(1)")
             first.link(over(elsewhere, "the second page", 56f, 612f), null) { destination = PDPageFitDestination().apply { setPage(second) } }
             first.link(over(item, "orchard.example", 72f, 580f), "https://orchard.example/")
+            // First in the page's list of annotations, two entries that aren't any: they cost the page none of its links.
+            first.cosObject.getCOSArray(COSName.ANNOTS).apply {
+                add(0, COSInteger.get(5))
+                add(1, COSName.getPDFName("Nothing"))
+            }
 
             second.cropBox = PDRectangle(50f, 100f, 500f, 600f)
             second.rotation = 90

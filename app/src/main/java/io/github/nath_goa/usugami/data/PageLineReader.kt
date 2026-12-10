@@ -1,11 +1,13 @@
 package io.github.nath_goa.usugami.data
 
+import com.tom_roush.pdfbox.cos.COSArray
+import com.tom_roush.pdfbox.cos.COSDictionary
+import com.tom_roush.pdfbox.cos.COSName
 import com.tom_roush.pdfbox.pdmodel.PDDocument
 import com.tom_roush.pdfbox.pdmodel.PDPage
 import com.tom_roush.pdfbox.pdmodel.font.PDFont
 import com.tom_roush.pdfbox.pdmodel.graphics.state.RenderingMode
 import com.tom_roush.pdfbox.pdmodel.interactive.action.PDActionURI
-import com.tom_roush.pdfbox.pdmodel.interactive.annotation.PDAnnotation
 import com.tom_roush.pdfbox.pdmodel.interactive.annotation.PDAnnotationLink
 import com.tom_roush.pdfbox.text.PDFTextStripper
 import com.tom_roush.pdfbox.text.TextPosition
@@ -182,29 +184,29 @@ internal class PageLineReader(
      * [WebLinks.address] keeps (a link to a place in the PDF, a script, a file is none), over each
      * of its /QuadPoints' boxes (a link wrapped over two lines) when they are all within its /Rect, as
      * PDF viewers take them, else over its /Rect; at most [MAX_LINKS]. An annotation that can't be
-     * read is no link: it never makes the page unreadable.
+     * read, or an entry of the page's list of them that is none, is no link, and costs the page
+     * neither its other links nor its text.
      */
     private fun readLinks(page: PDPage, frame: PageFrame): List<LinkArea> {
-        val annotations = try {
-            page.annotations
-        } catch (_: Exception) {
-            return emptyList()
-        }
+        // Entry by entry: PDFBox's list of a page's annotations fails whole for one entry that isn't one.
+        val annotations = page.cosObject.getDictionaryObject(COSName.ANNOTS) as? COSArray ?: return emptyList()
         val areas = ArrayList<LinkArea>()
-        for (annotation in annotations) {
+        for (index in 0 until annotations.size()) {
             if (areas.size >= MAX_LINKS) break
             areas += try {
-                linkAreasOf(annotation, frame)
-            } catch (_: RuntimeException) {
+                (annotations.getObject(index) as? COSDictionary)?.let { linkAreasOf(it, frame) }.orEmpty()
+            } catch (_: Exception) {
                 emptyList()
             }
         }
         return areas
     }
 
-    /** [annotation]'s boxes on the page as shown ([frame]) with the address it leads to, when it is a web link (see [readLinks]). */
-    private fun linkAreasOf(annotation: PDAnnotation, frame: PageFrame): List<LinkArea> {
-        if (annotation !is PDAnnotationLink || annotation.isHidden || annotation.isNoView) return emptyList()
+    /** The boxes on the page as shown ([frame]) of the annotation [dictionary] holds, with the address it leads to, when it is a web link (see [readLinks]). */
+    private fun linkAreasOf(dictionary: COSDictionary, frame: PageFrame): List<LinkArea> {
+        if (dictionary.getNameAsString(COSName.SUBTYPE) != PDAnnotationLink.SUB_TYPE) return emptyList()
+        val annotation = PDAnnotationLink(dictionary)
+        if (annotation.isHidden || annotation.isNoView) return emptyList()
         val address = WebLinks.address((annotation.action as? PDActionURI)?.uri) ?: return emptyList()
         val rect = annotation.rectangle ?: return emptyList()
         val left = rect.lowerLeftX
