@@ -7,8 +7,8 @@ import java.util.UUID
 
 /**
  * Writes a [FlowDocument] as an EPUB 3.3 e-book, which EPUB 2 readers can also read: its text flows
- * to fit any screen, with its headings, lists, tables and pictures, its table of contents, and its
- * title, author and language.
+ * to fit any screen, with its headings, lists, tables, pictures and web links, its table of
+ * contents, and its title, author and language.
  */
 object EpubWriter {
     /**
@@ -202,7 +202,8 @@ private class EpubBuilder(
      * [p] as a `p` (or `h1`-`h3`; in a table's cell always a `p`): its [id] if it has one, its
      * direction where it isn't the [outer] one's, its alignment, a list item's hanging indent, its
      * kind of typeface where it isn't the body's, and its size where it is clearly not the body's.
-     * Nothing for a paragraph with no text and no marker.
+     * Its words with a link (see [FlowRun.link]) are in an `a` leading there. Nothing for a
+     * paragraph with no text and no marker.
      */
     private fun paragraph(out: StringBuilder, p: FlowParagraph, id: String?, inCell: Boolean, outer: Boolean) {
         val marker = p.marker?.let(FlowXml::oneLine)
@@ -232,9 +233,21 @@ private class EpubBuilder(
             FlowXml.appendText(out, marker)
             out.append(' ')
         }
+        // The link open: runs one after another with the same link are in one `a`, around their own styles.
+        var open: String? = null
         for (run in p.runs) {
             val text = FlowXml.clean(run.text)
             if (text.isEmpty()) continue
+            val link = run.link?.let(WebLinks::address)
+            if (link != open) {
+                if (open != null) out.append("</a>")
+                if (link != null) {
+                    out.append("<a href=\"")
+                    FlowXml.appendAttribute(out, link)
+                    out.append("\">")
+                }
+                open = link
+            }
             // A heading is bold by itself.
             val bold = run.bold && level == 0
             if (bold) out.append("<strong>")
@@ -245,6 +258,7 @@ private class EpubBuilder(
             if (run.italic) out.append("</em>")
             if (bold) out.append("</strong>")
         }
+        if (open != null) out.append("</a>")
         out.append("</").append(tag).append(">\n")
     }
 

@@ -124,6 +124,53 @@ class EpubWriterTest {
         }
     }
 
+    @Test
+    fun webLinksAreLinksAroundTheirWordsAndTheirStylesWithTheirAddressesEscaped() {
+        val tricky = "https://example.org/a?b=1&c=\"2\"<3>"
+        val doc = FlowDocument(
+            title = "Links", author = null, language = "en", name = "Links", pageWidth = 595f, pageHeight = 842f, bodySize = 11f,
+            bodyFamily = FlowFamily.SERIF,
+            blocks = listOf(
+                FlowParagraph(listOf(FlowRun("Visit "), FlowRun("the valley", link = "https://valley.example")), size = 20f, page = 0, heading = 1),
+                FlowParagraph(
+                    listOf(
+                        FlowRun("Read "), FlowRun("the", bold = true, link = tricky), FlowRun(" river", italic = true, link = tricky),
+                        FlowRun("2", raised = true, link = tricky), FlowRun(" report", link = tricky), FlowRun(" and "),
+                        FlowRun("write", link = "MAILTO:ann@example.org"), FlowRun(" but "), FlowRun("this", link = "javascript:alert(1)"),
+                        FlowRun(" stays "), FlowRun("text", link = "/relative.html"), FlowRun(". "), FlowRun("one", link = "tel:+4420"),
+                        FlowRun("two", link = "https://two.example"),
+                    ),
+                    size = 11f, page = 0,
+                ),
+                FlowTable(listOf(listOf(listOf(FlowParagraph(listOf(FlowRun("cell", link = "https://cell.example")), 11f, 0)))), page = 0),
+                FlowParagraph(listOf(FlowRun("שלום "), FlowRun("עולם", link = "https://he.example")), size = 11f, page = 0, rtl = true),
+            ),
+            outline = emptyList(),
+        )
+        val entries = HashMap<String, ByteArray>()
+        val bytes = ByteArrayOutputStream().also { EpubWriter.write(doc, folder.newFolder(), it, {}, modified = 1_764_800_000_000L) }.toByteArray()
+        ZipInputStream(ByteArrayInputStream(bytes)).use { zip ->
+            while (true) {
+                val entry = zip.nextEntry ?: break
+                entries[entry.name] = zip.readBytes()
+            }
+        }
+        val chapter = parse(entries.getValue("OEBPS/text/ch0001.xhtml"))
+        val anchors = chapter.getElementsByTagNameNS("*", "a").let { list -> (0 until list.length).map { list.item(it) as org.w3c.dom.Element } }
+        assertEquals(
+            listOf(
+                "https://valley.example" to "the valley", tricky to "the river2 report", "mailto:ann@example.org" to "write",
+                "tel:+4420" to "one", "https://two.example" to "two", "https://cell.example" to "cell", "https://he.example" to "עולם",
+            ),
+            anchors.map { it.getAttribute("href") to it.textContent },
+        )
+        // The styles stay inside the link, each its own element there.
+        val styled = anchors[1].childNodes.let { list -> (0 until list.length).map { list.item(it).nodeName } }
+        assertEquals(listOf("strong", "em", "sup", "#text"), styled)
+        val body = text(chapter, "body")
+        assertTrue(body, body.contains("Read the river2 report and write but this stays text. onetwo"))
+    }
+
     private fun parse(bytes: ByteArray): Document =
         DocumentBuilderFactory.newInstance().apply { isNamespaceAware = true }.newDocumentBuilder().parse(ByteArrayInputStream(bytes))
 
