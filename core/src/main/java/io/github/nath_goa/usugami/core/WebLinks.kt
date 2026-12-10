@@ -91,6 +91,36 @@ object WebLinks {
         return out
     }
 
+    /**
+     * Whether a line starting with [after] goes on with a web address that the text [before] ends
+     * with, broken in two at the line's end ("https://" "example.org/a"): the words on both sides of
+     * the break are in one link, and together, with no space, are part of that link's own address,
+     * with a "/", ".", ":" or "@" in them, as an address shown in full is. Such a break wants no space.
+     */
+    fun breaksAddress(before: List<FlowRun>, after: List<FlowRun>): Boolean {
+        val link = before.lastOrNull { it.text.isNotEmpty() }?.link ?: return false
+        if (after.firstOrNull { it.text.isNotEmpty() }?.link != link) return false
+        val end = StringBuilder()
+        for (run in before.asReversed()) {
+            if (run.text.isEmpty()) continue
+            if (run.link != link) break
+            end.insert(0, run.text)
+        }
+        val start = StringBuilder()
+        for (run in after) {
+            if (run.text.isEmpty()) continue
+            if (run.link != link) break
+            start.append(run.text)
+        }
+        // The link's last word before the break and its first after it, without the sentence's brackets and marks.
+        val tail = end.substring(end.indexOfLast { it.isWhitespace() } + 1).trimStart { it in CLOSER }
+        val space = start.indexOfFirst { it.isWhitespace() }
+        val head = start.substring(0, if (space < 0) start.length else space).trimEnd { it in MARKS || it in OPENER }
+        if (tail.isEmpty() || head.isEmpty()) return false
+        val joined = tail + head
+        return joined.any { it in "/.:@" } && joined in link
+    }
+
     /** Where a link's [text] starts and ends, as [trimmed] takes it: what is before or after stays out of the link. */
     private fun ownPart(text: String): Pair<Int, Int> {
         var from = 0

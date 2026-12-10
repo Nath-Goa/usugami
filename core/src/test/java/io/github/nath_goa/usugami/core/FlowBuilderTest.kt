@@ -359,6 +359,29 @@ class FlowBuilderTest {
     }
 
     @Test
+    fun aWebAddressItsLinkShowsBrokenAtALinesEndIsJoinedWithoutASpace() {
+        val mill = "https://mill.example/guide/start.html"
+        val office = "https://openoffice.example/OpenOffice/"
+        val lines = paragraph(
+            listOf(
+                "The guide to the mill is kept at https://mill.example/",
+                "guide/start.html and the notes on it are in the Open",
+                "Office file that the town keeps for all who ask.",
+            ),
+            50f, 90f,
+        )
+        val body = listOf(
+            linked(lines[0], "The guide to the mill is kept at " to null, "https://mill.example/" to mill),
+            linked(lines[1], "guide/start.html" to mill, " and the notes on it are in the " to null, "Open" to office),
+            linked(lines[2], "Office" to office, " file that the town keeps for all who ask." to null),
+        )
+        val joined = build(page(0, body)).document!!.blocks.single() as FlowParagraph
+        // Two words of a link that are in its address, but are no address themselves, keep their space.
+        assertEquals("The guide to the mill is kept at $mill and the notes on it are in the Open Office file that the town keeps for all who ask.", joined.text)
+        assertEquals(listOf(mill to mill, "Open Office" to office), links(joined))
+    }
+
+    @Test
     fun aPictureGoesWhereItStandsInItsColumn() {
         val left = listOf("The left column starts here and its words run", "on down the page in lines that fill it.")
         val below = listOf("Below the picture the left column goes on with", "more of its own words until it ends.")

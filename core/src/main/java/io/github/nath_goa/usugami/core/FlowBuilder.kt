@@ -924,7 +924,7 @@ object FlowBuilder {
         for (line in block.lines) {
             val pieces = line.runs.ifEmpty { listOf(FlowRun(line.text.trim(), bold = line.bold)) }.filter { it.text.isNotEmpty() }
             if (pieces.isEmpty()) continue
-            if (text.isNotEmpty()) joinOn(runs, text, pieces.joinToString("") { it.text }, compounds)
+            if (text.isNotEmpty()) joinOn(runs, text, pieces, compounds)
             for (piece in pieces) {
                 add(runs, piece)
                 text.append(piece.text)
@@ -934,12 +934,20 @@ object FlowBuilder {
     }
 
     /**
-     * Joins [next] on to [runs], whose text is [text], as a paragraph's next line: takes off what
+     * Joins [nextRuns] on to [runs], whose text is [text], as a paragraph's next line: takes off what
      * [TextBlocks.joint] drops and adds what goes between; but a hyphen ending [text] stays where
-     * [compounds] says it is a word's own ("self-" "evident").
+     * [compounds] says it is a word's own ("self-" "evident"), and no space goes into a web address
+     * its link shows broken at the line's end (see [WebLinks.breaksAddress]).
      */
-    private fun joinOn(runs: MutableList<FlowRun>, text: StringBuilder, next: String, compounds: Compounds) {
-        val joint = TextBlocks.joint(text, next).let { if (it.drop == 1 && compounds.keepsHyphen(text, next)) TextBlocks.Joint(0, "") else it }
+    private fun joinOn(runs: MutableList<FlowRun>, text: StringBuilder, nextRuns: List<FlowRun>, compounds: Compounds) {
+        val next = nextRuns.joinToString("") { it.text }
+        val joint = TextBlocks.joint(text, next).let {
+            when {
+                it.drop == 1 && compounds.keepsHyphen(text, next) -> TextBlocks.Joint(0, "")
+                it.drop == 0 && it.between == " " && WebLinks.breaksAddress(runs, nextRuns) -> TextBlocks.Joint(0, "")
+                else -> it
+            }
+        }
         var drop = joint.drop
         text.setLength(text.length - drop)
         while (drop > 0 && runs.isNotEmpty()) {
@@ -1067,7 +1075,7 @@ object FlowBuilder {
                 continue
             }
             val text = StringBuilder(first.text)
-            joinOn(first.runs, text, next.text, compounds)
+            joinOn(first.runs, text, next.runs, compounds)
             for (run in next.runs) add(first.runs, run)
             first.left = min(first.left, next.left)
             first.right = max(first.right, next.right)
@@ -1160,7 +1168,7 @@ object FlowBuilder {
             val rest = items.getOrNull(j) as? Para
             if (rest != null && joins(first, rest)) {
                 val text = StringBuilder(first.text)
-                joinOn(first.runs, text, rest.text, compounds)
+                joinOn(first.runs, text, rest.runs, compounds)
                 for (run in rest.runs) add(first.runs, run)
                 first.lastPage = rest.page
                 first.left = rest.left
