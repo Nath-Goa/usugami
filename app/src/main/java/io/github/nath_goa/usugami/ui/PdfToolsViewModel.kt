@@ -22,6 +22,7 @@ import io.github.nath_goa.usugami.core.InkItem
 import io.github.nath_goa.usugami.core.MarkStyle
 import io.github.nath_goa.usugami.core.OutputType
 import io.github.nath_goa.usugami.core.PageItem
+import io.github.nath_goa.usugami.core.PageLines
 import io.github.nath_goa.usugami.core.PageNumberPosition
 import io.github.nath_goa.usugami.core.PageNumberSize
 import io.github.nath_goa.usugami.core.PageNumbers
@@ -54,6 +55,7 @@ import io.github.nath_goa.usugami.data.PdfToolsEngine
 import io.github.nath_goa.usugami.data.PdfWrongPassword
 import io.github.nath_goa.usugami.data.RatePrompts
 import io.github.nath_goa.usugami.data.ReaderFiles
+import io.github.nath_goa.usugami.data.Redactor
 import io.github.nath_goa.usugami.data.ResultZip
 import io.github.nath_goa.usugami.data.saveCopy
 import io.github.nath_goa.usugami.data.SharedFile
@@ -257,8 +259,25 @@ class PdfToolsViewModel(private val app: Application, private val handle: SavedS
     private val viewJobs = HashMap<Long, Job>()
 
     /** Find text is looking through the PDF. */
+    private val _searching = MutableStateFlow(false)
+
+    /**
+     * Find text is looking through the PDF, or the lines of a page with a box are wanted for "Black
+     * out the whole line" and not read yet (see [redactLines]). Find text and Redact wait meanwhile,
+     * so what is saved is always what the preview shows. Worked out again in the same call that
+     * changes the boxes, the switch or the lines (see [updateFinding]).
+     */
     private val _finding = MutableStateFlow(false)
     val finding = _finding.asStateFlow()
+
+    /**
+     * The lines of text on the pages of the PDF being redacted that have boxes, by page, read while
+     * "Black out the whole line" is on (see [readRedactLines]): the preview and Redact both work out
+     * what each box becomes from these (see [Redaction.wholeLines]). Not in the saved state: they are
+     * read again. They go with the PDF (see [clearRedaction]).
+     */
+    private val _redactLines = MutableStateFlow<Map<Int, PageLines>>(emptyMap())
+    val redactLines = _redactLines.asStateFlow()
 
     /** How far converting the file in [documents] being converted has got. */
     private val _convertProgress = MutableStateFlow<OfficeProgress?>(null)
@@ -396,6 +415,8 @@ class PdfToolsViewModel(private val app: Application, private val handle: SavedS
     /** The id of the PDF [viewJob] makes the view of. */
     private var viewJobInput: Long? = null
     private var findJob: Job? = null
+    /** Reads the lines of the pages with boxes, for [redactLines]. */
+    private var linesJob: Job? = null
     /** Changes when an import starts or is abandoned, so an abandoned one knows to stay quiet. */
     private var importGeneration = 0
     /**
@@ -446,6 +467,9 @@ class PdfToolsViewModel(private val app: Application, private val handle: SavedS
         viewModelScope.launch { _result.collect(keptResult::keep) }
         viewModelScope.launch { _saved.collect { handle[KEY_SAVED] = it } }
         viewModelScope.launch { _passwordRemoved.collect { handle[KEY_PASSWORD_REMOVED] = it } }
+        // Boxes that came back with "Black out the whole line" on need their pages' lines again,
+        // read after the cleanup above (file work runs one task at a time, in turn).
+        readRedactLines()
     }
 
     fun addPdfs(uris: List<Uri>, replace: Boolean) {
@@ -1634,6 +1658,7 @@ class PdfToolsViewModel(private val app: Application, private val handle: SavedS
 
     fun setRedactWholeLines(on: Boolean) {
         handle[KEY_REDACT_WHOLE_LINES] = on
+        readRedactLines()
     }
 
     fun showRedactPage(page: Int) {
@@ -1710,7 +1735,8 @@ class PdfToolsViewModel(private val app: Application, private val handle: SavedS
         val input = inputs.value.singleOrNull() ?: return
         if (query.isBlank() || _finding.value || _processing.value) return
         val view = _previewView.value?.takeIf { it.id == input.id }
-        _finding.value = true
+        _searching.value = true
+        updateFinding()
         findJob = viewModelScope.launch {
             val job = coroutineContext[Job]!!
             try {
@@ -1752,7 +1778,78 @@ class PdfToolsViewModel(private val app: Application, private val handle: SavedS
                 message(strings.getString(R.string.redact_find_failed))
             } finally {
                 // A search for another PDF may have started since this one was abandoned.
-                if (findJob === job) _finding.value = false
+                if (findJob === job) {
+                    _searching.value = false
+                    updateFinding()
+                }
+            }
+        }
+    }
+
+    /** The pages with boxes whose lines are wanted (see [redactLines]) and not read: none while "Black out the whole line" is off. */
+    private fun wantedRedactLines(): Set<Int> {
+        if (!redactWholeLines.value) return emptySet()
+        val input = inputs.value.singleOrNull() ?: return emptySet()
+        return Redaction.unreadPages(_redactBoxes.value.filter { it.page in 0 until input.pageCount }, _redactLines.value)
+    }
+
+    private fun updateFinding() {
+        _finding.value = _searching.value || wantedRedactLines().isNotEmpty()
+    }
+
+    /**
+     * Reads the lines of the pages with boxes that want them (see [wantedRedactLines]), each page
+     * once for the PDF, from the copy the preview draws and Find text reads, off the main thread.
+     * Boxes added meanwhile are read after. A page whose lines can't be read gets none
+     * ([PageLines.PLAIN]): its boxes are stretched across, as they always were, and nothing waits
+     * for ever. It stops once nothing is wanted any more (the switch turned off, the boxes gone):
+     * the file work after it, a Redact, needn't wait for it.
+     */
+    private fun readRedactLines() {
+        val wanted = wantedRedactLines()
+        updateFinding()
+        if (wanted.isEmpty()) {
+            linesJob?.cancel()
+            linesJob = null
+            return
+        }
+        if (linesJob?.isActive == true) return
+        val input = inputs.value.singleOrNull() ?: return
+        linesJob = viewModelScope.launch {
+            val job = coroutineContext[Job]!!
+            try {
+                while (true) {
+                    val pages = wantedRedactLines()
+                    if (pages.isEmpty() || inputs.value.singleOrNull()?.id != input.id) break
+                    val view = _previewView.value?.takeIf { it.id == input.id }
+                    val read = try {
+                        withContext(fileOps) {
+                            // The view Find text reads, made here if the preview hasn't made it yet (the same file).
+                            val source = view ?: engine.previewView(input) { job.ensureActive() }
+                            engine.load(source.file, source.password).use { doc -> Redactor.lines(doc, pages) { job.ensureActive() } }
+                        }
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (_: Exception) {
+                        null
+                    } catch (_: LinkageError) {
+                        null
+                    } catch (_: StackOverflowError) {
+                        null
+                    } catch (_: OutOfMemoryError) {
+                        null
+                    }
+                    // Another PDF may have taken its place meanwhile: these lines aren't its.
+                    if (inputs.value.singleOrNull()?.id != input.id) break
+                    _redactLines.value = _redactLines.value + (read ?: pages.associateWith { PageLines.PLAIN })
+                    updateFinding()
+                }
+            } finally {
+                if (linesJob === job) {
+                    linesJob = null
+                    // Lines still wanted (for the PDF now being redacted) are read by a new job.
+                    if (!job.isCancelled) readRedactLines()
+                }
             }
         }
     }
@@ -1761,7 +1858,11 @@ class PdfToolsViewModel(private val app: Application, private val handle: SavedS
         val input = inputs.value.singleOrNull() ?: return
         val drawn = _redactBoxes.value.filter { it.page in 0 until input.pageCount }
         if (drawn.isEmpty() || _finding.value) return
-        val boxes = Redaction.saved(drawn, redactWholeLines.value, emptyMap())
+        val wholeLines = redactWholeLines.value
+        val lines = _redactLines.value
+        // Never on a guess: the lines of every page with a box are known, and they are those the preview drew from.
+        if (wholeLines && Redaction.unreadPages(drawn, lines).isNotEmpty()) return
+        val boxes = Redaction.saved(drawn, wholeLines, lines)
         val everyPage = redactEveryPage.value
         val view = _previewView.value?.takeIf { it.id == input.id }
         val searched = redactSearched
@@ -1781,15 +1882,23 @@ class PdfToolsViewModel(private val app: Application, private val handle: SavedS
     private fun setRedactBoxes(boxes: List<RedactBox>) {
         _redactBoxes.value = boxes
         handle[KEY_REDACT_BOXES] = Redaction.pack(boxes)
+        // A box on a page not read yet wants its lines; with none left, nothing more is read.
+        readRedactLines()
     }
 
-    /** Redact PDF starts again: its boxes and its two switches belong to the PDF they were drawn on or set for. */
+    /**
+     * Redact PDF starts again: its boxes and its two switches belong to the PDF they were drawn on or
+     * set for, and the lines read of its pages too, which another PDF never sees.
+     */
     private fun clearRedaction() {
         viewJob?.cancel()
         findJob?.cancel()
+        linesJob?.cancel()
         viewJob = null
         findJob = null
-        _finding.value = false
+        linesJob = null
+        _searching.value = false
+        _redactLines.value = emptyMap()
         _previewView.value = null
         setRedactBoxes(emptyList())
         redactSearched = emptyList()

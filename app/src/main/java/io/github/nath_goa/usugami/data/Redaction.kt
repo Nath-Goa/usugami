@@ -40,6 +40,7 @@ import io.github.nath_goa.usugami.core.Areas
 import io.github.nath_goa.usugami.core.ContentTokens
 import io.github.nath_goa.usugami.core.GlyphBox
 import io.github.nath_goa.usugami.core.PageFrame
+import io.github.nath_goa.usugami.core.PageLines
 import io.github.nath_goa.usugami.core.PageText
 import io.github.nath_goa.usugami.core.PixelSource
 import io.github.nath_goa.usugami.core.RasterEncoder
@@ -212,6 +213,27 @@ internal object Redactor {
         }
         // In page order, as they are on each page.
         return TextSearch(found.values.sortedBy { it.first().page }, unread.toList())
+    }
+
+    /**
+     * The lines of text on [pages] of [doc] (zero-based), as they are shown, for "Black out the whole
+     * line" (see [PageLines]): read as Find text reads them, in one pass, and only those pages; the
+     * others are passed over unread. A page some of whose text had no place (see [find]: a glyph that
+     * reads as nothing, a form that can't be read, text shown where text extraction doesn't read) says
+     * so. A page that can't be read, isn't in [doc] or shows no text has [PageLines.PLAIN]: a box there
+     * is stretched across the page, as it always was.
+     */
+    fun lines(doc: PDDocument, pages: Set<Int>, check: () -> Unit): Map<Int, PageLines> {
+        val count = doc.numberOfPages
+        val wanted = pages.filterTo(HashSet()) { it in 0 until count }
+        val read = if (wanted.isEmpty()) emptyMap() else Finder(null, check, wanted).apply {
+            sortByPosition = false
+            // Text extraction counts pages from 1.
+            startPage = wanted.min() + 1
+            endPage = wanted.max() + 1
+            writeText(doc, NoWriter)
+        }.lines
+        return pages.associateWith { read[it] ?: PageLines.PLAIN }
     }
 
     /**
@@ -523,9 +545,15 @@ internal object Redactor {
      * break between them (see [carriesOn]), so a word down a column is one word, and each glyph of
      * it has its own cell (see [glyphBox]). A line that is neither level nor a quarter turn from it,
      * as a watermark written across the page, is read turned level (see [levelled]).
+     *
+     * With no [query] it keeps each page's [lines] instead (see [Redactor.lines]); given [pages]
+     * (zero-based), it reads only those.
      */
-    private class Finder(private val query: String, private val check: () -> Unit) : PDFTextStripper() {
+    private class Finder(private val query: String?, private val check: () -> Unit, private val pages: Set<Int>? = null) : PDFTextStripper() {
         val matches = ArrayList<List<RedactBox>>()
+
+        /** With no query, the lines of each page read, by page (zero-based). */
+        val lines = HashMap<Int, PageLines>()
 
         /** The pages (zero-based) with text that couldn't be read. */
         val unread = TreeSet<Int>()
@@ -567,6 +595,8 @@ internal object Redactor {
         override fun processPage(page: PDPage) {
             // Outside the try: what it throws to stop the search is no unreadable page.
             check()
+            // A page not asked for is passed over, its content not even parsed.
+            if (pages != null && currentPageNo - 1 !in pages) return
             try {
                 super.processPage(page)
             } catch (e: java.util.concurrent.CancellationException) {
@@ -840,6 +870,15 @@ internal object Redactor {
 
         override fun endPage(page: PDPage) {
             endLine()
+            if (query == null) {
+                val frame = frame ?: page.shownFrame()
+                val index = currentPageNo - 1
+                // A glyph with no place to box leaves the way its line runs unknown, as text that isn't read does.
+                var placed = true
+                val shapes = glyphs.mapNotNull { glyph -> glyphBox(glyph, frame).also { if (it == null) placed = false } }
+                lines[index] = PageLines.of(shapes, frame.shownWidth, frame.shownHeight, allRead = placed && index !in unread)
+                return
+            }
             val matches = text.build().find(query)
             if (matches.isEmpty()) return
             val frame = frame ?: page.shownFrame()

@@ -57,9 +57,12 @@ import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.PathOperation
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -88,6 +91,7 @@ import androidx.compose.ui.unit.max
 import androidx.compose.ui.unit.min
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.nath_goa.usugami.R
+import io.github.nath_goa.usugami.core.PageLines
 import io.github.nath_goa.usugami.core.RedactBox
 import io.github.nath_goa.usugami.core.Redaction
 import io.github.nath_goa.usugami.data.PdfInput
@@ -124,6 +128,7 @@ internal fun RedactOptions(input: PdfInput, vm: PdfToolsViewModel) {
     val finding by vm.finding.collectAsStateWithLifecycle()
     val everyPage by vm.redactEveryPage.collectAsStateWithLifecycle()
     val wholeLines by vm.redactWholeLines.collectAsStateWithLifecycle()
+    val lines by vm.redactLines.collectAsStateWithLifecycle()
     LaunchedEffect(input.id) { vm.preparePreview(input) }
     val pageIndex = page.coerceIn(0, input.pageCount - 1)
     var query by rememberSaveable(input.id) { mutableStateOf("") }
@@ -184,7 +189,7 @@ internal fun RedactOptions(input: PdfInput, vm: PdfToolsViewModel) {
     // the gap opens and closes with them.
     Column {
         BoxEditor(
-            rendered, ready = current != null, failed = current == null && failedPage == pageIndex, pageIndex, boxes, selected, wholeLines,
+            rendered, ready = current != null, failed = current == null && failedPage == pageIndex, pageIndex, boxes, selected, wholeLines, lines[pageIndex],
             onSelect = vm::selectRedactBox, onAdd = vm::addRedactBox, onChange = vm::changeRedactBox,
         )
         Text(
@@ -356,6 +361,7 @@ private fun BoxEditor(
     boxes: List<RedactBox>,
     selected: Int,
     wholeLines: Boolean,
+    lines: PageLines?,
     onSelect: (Int) -> Unit,
     onAdd: (RedactBox) -> Unit,
     onChange: (index: Int, was: RedactBox, box: RedactBox) -> Unit,
@@ -460,9 +466,9 @@ private fun BoxEditor(
                 val dragged = editing?.was?.let { Redaction.find(boxes, editing.index, it) } ?: -1
                 for (index in onPage) {
                     val box = if (editing != null && index == dragged) editing.box else boxes[index]
-                    drawBox(box, chosen = index == chosen, frame, wholeLines)
+                    drawBox(box, chosen = index == chosen, frame, wholeLines, lines)
                 }
-                if (editing != null && editing.was == null) drawBox(editing.box, chosen = true, frame, wholeLines)
+                if (editing != null && editing.was == null) drawBox(editing.box, chosen = true, frame, wholeLines, lines)
             }
             if (failed) {
                 Text(
@@ -481,15 +487,26 @@ private fun BoxEditor(
 
 /**
  * A box as the preview shows it: dark but see-through, outlined, and framed with a handle when
- * chosen. With [wholeLines] the dark goes along the whole line, from edge to edge of the page, as
- * the saved box will (see [Redaction.wholeLines]); the outline, the frame and the handle stay
- * where the box was drawn, which is what a finger moves and sizes.
+ * chosen. With [wholeLines] the dark goes along the whole lines the box lies on, from edge to edge
+ * of the page, as the saved box will (see [Redaction.wholeLines], which says it from the box and the
+ * [lines] of its page, whoever drew it); on lines running both ways it is both bands, dark once where
+ * they cross. The outline, the frame and the handle stay where the box was drawn, which is what a
+ * finger moves and sizes.
  */
-private fun DrawScope.drawBox(box: RedactBox, chosen: Boolean, frame: Color, wholeLines: Boolean) {
+private fun DrawScope.drawBox(box: RedactBox, chosen: Boolean, frame: Color, wholeLines: Boolean, lines: PageLines?) {
     val topLeft = Offset(box.left * size.width, box.top * size.height)
     val boxSize = Size(box.width * size.width, box.height * size.height)
-    val dark = if (wholeLines) Redaction.wholeLines(box, null).first() else box
-    drawRect(Color.Black.copy(alpha = 0.55f), Offset(dark.left * size.width, dark.top * size.height), Size(dark.width * size.width, dark.height * size.height))
+    val dark = if (wholeLines) Redaction.wholeLines(box, lines) else listOf(box)
+    val shade = Color.Black.copy(alpha = 0.55f)
+    if (dark.size == 1) {
+        drawRect(shade, Offset(dark[0].left * size.width, dark[0].top * size.height), Size(dark[0].width * size.width, dark[0].height * size.height))
+    } else {
+        // Two bands made one shape: where they cross they must not be dark twice.
+        val bands = dark.map { band ->
+            Path().apply { addRect(Rect(band.left * size.width, band.top * size.height, band.right * size.width, band.bottom * size.height)) }
+        }
+        drawPath(bands.reduce { all, band -> Path.combine(PathOperation.Union, all, band) }, shade)
+    }
     // The outline is drawn inside the box: a line on its edge would cover, on the screen only, a
     // strip beside the box that the saved PDF shows.
     val line = 1.dp.toPx()
