@@ -959,14 +959,14 @@ class ScreensDeviceTest {
         val some = app.getString(R.string.layout_pages_some)
         click(freshBelow("Some pages") { it.says(some) })
         waitUntil("Some pages to be chosen") { radio(some).chosen }
-        find("the pages field, with the page shown") { it.refresh() && it.isEditable && it.text?.toString() == "1" }
+        freshBelow("the pages field, with the page shown") { it.isEditable && it.text?.toString() == "1" }
 
         onMain { first.recreate() }
         val activity = recreatedFrom(first)
         val pdfVm = onMain { ViewModelProvider(activity)[PdfToolsViewModel::class.java] }
         freshBelow("Some pages, still") { it.says(some) }
         assertTrue("Some pages, still chosen", radio(some).chosen)
-        find("the pages field, still") { it.refresh() && it.isEditable && it.text?.toString() == "1" }
+        freshBelow("the pages field, still") { it.isEditable && it.text?.toString() == "1" }
         click(relabelledButton(R.string.pdf_layout_crop_action))
 
         val result = resultFile(pdfVm)
