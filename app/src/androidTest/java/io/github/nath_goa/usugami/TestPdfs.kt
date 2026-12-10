@@ -628,3 +628,18 @@ private fun wrapped(text: String, font: PDType1Font, size: Float, width: Float):
     if (line.isNotEmpty()) lines += line
     return lines
 }
+
+/**
+ * [file] saved again with entries in the list of annotations of each of its pages that are none: a
+ * number first and a name last. Viewers pass over them; PDFBox's own list of a page's annotations fails for the whole page.
+ */
+fun withEntriesThatAreNoAnnotations(file: File): File = file.also {
+    PDDocument.load(file.readBytes()).use { doc ->
+        for (page in doc.pages) {
+            val list = page.cosObject.getCOSArray(COSName.ANNOTS) ?: continue
+            list.add(0, COSInteger.get(7))
+            list.add(COSName.getPDFName("Nothing"))
+        }
+        doc.save(file)
+    }
+}

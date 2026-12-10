@@ -135,7 +135,8 @@ internal object Redactor {
         var any = false
         for (page in doc.pages) {
             check()
-            val annotations = try { page.annotations } catch (_: IOException) { continue }
+            // Entry by entry: an entry of the page's list that isn't an annotation costs the page none of its comments and fields.
+            val annotations = PageAnnotations.of(page)
             if (annotations.isEmpty()) continue
             // Links show nothing of their own: a PDF with only links needs no view drawn.
             val shown = annotations.filter { !it.isHidden && !it.isNoView && it !is PDAnnotationPopup && it !is PDAnnotationLink }
