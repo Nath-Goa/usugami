@@ -16,6 +16,7 @@ import com.tom_roush.pdfbox.pdmodel.font.PDCIDFontType2
 import com.tom_roush.pdfbox.pdmodel.font.PDFont
 import com.tom_roush.pdfbox.pdmodel.font.PDFontFactory
 import com.tom_roush.pdfbox.pdmodel.font.PDTrueTypeFont
+import com.tom_roush.pdfbox.pdmodel.font.PDCIDFontType0
 import com.tom_roush.pdfbox.pdmodel.font.PDType0Font
 import com.tom_roush.pdfbox.pdmodel.font.PDType1CFont
 import com.tom_roush.pdfbox.pdmodel.font.PDType3Font
@@ -44,7 +45,7 @@ import java.util.zip.Inflater
  * FontReordering), and the strings the pages that stay show with it to match. They then look and
  * copy out as before, with other bytes.
  *
- * Five kinds of font are known, by their shape, and each only where it is understood beyond doubt:
+ * Six kinds of font are known, by their shape, and each only where it is understood beyond doubt:
  * - [Kind.SIMPLE], LibreOffice's TrueType fonts: one byte a code, no /Encoding, a program that
  *   finds each code's glyph in its one (1, 0) table. Codes, widths, /ToUnicode, glyphs and strings
  *   are written again.
@@ -56,6 +57,9 @@ import java.util.zip.Inflater
  *   code, glyphs that are a picture each. Codes, /Differences, /CharProcs, the resources the
  *   procedures name their pictures by, /Widths, /ToUnicode and strings are written again, the
  *   procedures as new streams whose pictures have names of their own (see [prepareType3]).
+ * - [Kind.CFF_CID], cairo's Type0 fonts of a CFF program keyed by CID (/CIDFontType0C): two bytes a
+ *   code, each code its glyph's CID and its glyph's number. Like [Kind.COMPOSITE]: codes, /W,
+ *   /ToUnicode, the program and the strings are written again.
  * - [Kind.CFF_NAMED], cairo's Type 1 fonts of a CFF program keyed by name (/Type1C, WinAnsi or
  *   MacRoman): like [Kind.NAMED] the codes are the letters' own and stay, as do the pages; the
  *   program is made anew with its glyphs in the order of their codes (see CffReordering), and
@@ -127,7 +131,7 @@ internal object FontRenumbering {
     }
 
     /** The kinds of font that can be numbered again (see the object's description). */
-    private enum class Kind { SIMPLE, COMPOSITE, NAMED, TYPE3, CFF_NAMED }
+    private enum class Kind { SIMPLE, COMPOSITE, NAMED, TYPE3, CFF_NAMED, CFF_CID }
 
     /** Whether a font of [kind] keeps its codes, and so the pages that show it stay as they are. */
     private fun Kind.keepsCodes() = this == Kind.NAMED || this == Kind.CFF_NAMED
@@ -196,13 +200,13 @@ internal object FontRenumbering {
 
     /** The dictionary that holds [font]'s descriptor: its descendant for a composite font; null for a font of no known kind, or with no TrueType program. */
     private fun holderOf(font: COSDictionary): COSDictionary? = when (kindOf(font)) {
-        null, Kind.TYPE3, Kind.CFF_NAMED -> null
+        null, Kind.TYPE3, Kind.CFF_NAMED, Kind.CFF_CID -> null
         Kind.COMPOSITE -> descendantOf(font)
         else -> font
     }
 
     /** Whether the strings shown with [font] are to be noted while the pages that stay are read: a font whose codes may be written again. */
-    fun watched(font: COSDictionary): Boolean = kindOf(font).let { it == Kind.SIMPLE || it == Kind.COMPOSITE || it == Kind.TYPE3 }
+    fun watched(font: COSDictionary): Boolean = kindOf(font).let { it == Kind.SIMPLE || it == Kind.COMPOSITE || it == Kind.TYPE3 || it == Kind.CFF_CID }
 
     /** Whether [font] is a TrueType font that names its letters by a Latin encoding, as cairo writes one (see the object's description). */
     fun named(font: COSDictionary): Boolean = kindOf(font) == Kind.NAMED
@@ -232,12 +236,21 @@ internal object FontRenumbering {
             COSName.TYPE0 -> {
                 if (font.getDictionaryObject(COSName.ENCODING) != COSName.IDENTITY_H) return null
                 val descendant = descendantOf(font) ?: return null
-                if (descendant.getCOSName(COSName.SUBTYPE) != COSName.CID_FONT_TYPE2) return null
+                val subtype = descendant.getCOSName(COSName.SUBTYPE)
+                if (subtype != COSName.CID_FONT_TYPE2 && subtype != COSName.CID_FONT_TYPE0) return null
                 val ordering = (descendant.getDictionaryObject(COSName.CIDSYSTEMINFO) as? COSDictionary)?.getDictionaryObject(COSName.ORDERING) as? COSString
                 if (ordering?.string != "Identity") return null
                 val map = descendant.getDictionaryObject(COSName.CID_TO_GID_MAP)
-                if (map != null && map != COSName.IDENTITY) return null
                 if (descendant.containsKey(COSName.W2) || descendant.containsKey(DW2)) return null
+                if (subtype == COSName.CID_FONT_TYPE0) {
+                    // cairo's CID-keyed CFF program, no table from CIDs to glyphs (it has none to give).
+                    if (map != null) return null
+                    val descriptor = descriptorOf(descendant, COSName.FONT_FILE3) ?: return null
+                    if ((descriptor.getDictionaryObject(COSName.FONT_FILE3) as COSStream).getCOSName(COSName.SUBTYPE) != CID_TYPE1C) return null
+                    if (madeUp(font, descriptor) || madeUp(descendant, descriptor)) return null
+                    return Kind.CFF_CID
+                }
+                if (map != null && map != COSName.IDENTITY) return null
                 descriptorOf(descendant) ?: return null
                 return Kind.COMPOSITE
             }
@@ -465,7 +478,7 @@ internal object FontRenumbering {
                 prepare(doc, item, kind, survey.users, check = check)?.takeIf { verified(it, item, check) }
                     // Where the map gives no space, code 32 is the one whose width PDFBox sizes it by: a font
                     // whose first 32 letters the pages that stay explain keeps the letter at code 32.
-                    ?: if ((kind == Kind.SIMPLE || kind == Kind.COMPOSITE) && item.spaces.unmapped && item.settled >= PINNED) prepare(doc, item, kind, survey.users, pinned = PINNED, check = check)?.takeIf { verified(it, item, check) } else null
+                    ?: if ((kind == Kind.SIMPLE || kind == Kind.COMPOSITE || kind == Kind.CFF_CID) && item.spaces.unmapped && item.settled >= PINNED) prepare(doc, item, kind, survey.users, pinned = PINNED, check = check)?.takeIf { verified(it, item, check) } else null
             } catch (e: FontCleanup.Stopped) {
                 throw e
             } catch (_: Exception) {
@@ -666,6 +679,7 @@ internal object FontRenumbering {
     private fun prepare(doc: PDDocument, item: Wanted, kind: Kind, users: Map<COSBase, Int>, pinned: Int = -1, check: () -> Unit = {}): Plan? {
         if (kind == Kind.TYPE3) return if (pinned >= 0) null else prepareType3(doc, item, users, check)
         if (kind == Kind.CFF_NAMED) return if (pinned >= 0) null else prepareCffNamed(doc, item, users, check)
+        if (kind == Kind.CFF_CID) return prepareCffCid(doc, item, users, pinned, check)
         val font = item.font
         // A pinned code must be one the pages that stay show.
         if (pinned >= 0 && !item.kept[pinned]) return null
@@ -741,7 +755,7 @@ internal object FontRenumbering {
                     add(list)
                 })
             }
-            Kind.TYPE3, Kind.CFF_NAMED -> return null
+            Kind.TYPE3, Kind.CFF_NAMED, Kind.CFF_CID -> return null
             Kind.NAMED -> {
                 val (needed, _) = FontCleanup.namedGlyphs(font, descriptor, program, item.kept, item.spaces.codes, BitSet()) ?: return null
                 reordering = FontReordering.plan(glyphs, needed.codes().toList() + 0) ?: return null
@@ -869,6 +883,123 @@ internal object FontRenumbering {
     }
 
     /**
+     * [item]'s font, a Type0 font of a CFF program keyed by CID as cairo writes it, written again in
+     * memory as [Kind.COMPOSITE] is: each code that stays gets a new code by what it stands for (its
+     * letters, its width, its glyph's outline), the glyphs come in that order each as its CID, /W and
+     * /ToUnicode are written for them, the program is made anew ([CffReordering]) and the tag comes
+     * from it. Null where it isn't understood beyond doubt: the program is read and its glyphs
+     * understood ([CffReordering.read], [CffReordering.planCid]), each code that stays has a letter in
+     * the map and is a glyph of the program, and (with [pinned], see [renumber]) the numbers can be
+     * given as asked.
+     */
+    private fun prepareCffCid(doc: PDDocument, item: Wanted, users: Map<COSBase, Int>, pinned: Int, check: () -> Unit): Plan? {
+        val font = item.font
+        // A pinned code must be one the pages that stay show.
+        if (pinned >= 0 && !item.kept[pinned]) return null
+        val descendant = descendantOf(font) ?: return null
+        val descriptor = descriptorOf(descendant, COSName.FONT_FILE3) ?: return null
+        val file = descriptor.getDictionaryObject(COSName.FONT_FILE3) as COSStream
+        if (users[descriptor] != 1 || users[file] != 1 || users[descendant] != 1) return null
+        if (file.containsKey(COSName.F) || descriptor.getDictionaryObject(COSName.FONT_BBOX) !is COSArray) return null
+        val named = listOf(Pair(font, COSName.BASE_FONT), Pair(descendant, COSName.BASE_FONT), Pair(descriptor, COSName.FONT_NAME))
+        val tags = named.mapNotNull { (dictionary, key) -> (dictionary.getDictionaryObject(key) as? COSName)?.name?.takeIf { TAG.matches(it.take(7)) }?.take(6) }.toSet()
+        if (tags.size > 1) return null
+        val oldTag = tags.singleOrNull()
+        val source = CffReordering.read(FontCleanup.bytesOf(file), oldTag)?.takeIf { it.cidKeyed } ?: return null
+        val map = font.getDictionaryObject(COSName.TO_UNICODE)
+        if (map == null || map !is COSStream || map.containsKey(USE_CMAP)) return null
+        val text = String(FontCleanup.bytesOf(map), Charsets.ISO_8859_1)
+        val letters = FontForgetting.letters(text, 4) ?: return null
+        val listed = cidWidths(descendant.getDictionaryObject(COSName.W)) ?: return null
+        val missing = descendant.getDictionaryObject(COSName.DW)
+        if (missing != null && missing !is COSNumber) return null
+        val widthOf = { cid: Int -> listed[cid] ?: missing as? COSNumber ?: COSInteger.get(1000) }
+        val live = liveCodes(item, map = true)
+        if (live.length() > source.count) return null
+        for (code in live.codes()) if (code != 0 && letters[code] == null) return null
+        val reordering = CffReordering.planCid(source, live.codes().toList(), pinned, check) { code ->
+            arrayOf(letters.getValue(code).toByteArray(Charsets.ISO_8859_1), written(widthOf(code)))
+        } ?: return null
+        val newProgram = CffReordering.write(source, reordering) ?: return null
+        if (!CffReordering.holds(source, reordering, newProgram)) return null
+        val newCodes = reordering.codes ?: return null
+        val count = 1 + (newCodes.maxOrNull() ?: 0).coerceAtLeast(0)
+        val newWidths = arrayOfNulls<COSBase>(count)
+        newWidths[0] = widthOf(0)
+        val newLetters = TreeMap<Int, String>()
+        for (code in live.codes()) {
+            val to = newCodes[code]
+            if (to > 0) newWidths[to] = widthOf(code)
+            letters[code]?.let { newLetters[to] = it }
+        }
+        val entries = ArrayList<Triple<COSDictionary, COSName, COSBase?>>()
+        val list = COSArray().apply { newWidths.forEach { add(it ?: return null) } }
+        entries += Triple(descendant, COSName.W, COSArray().apply {
+            add(COSInteger.ZERO)
+            add(list)
+        })
+        val newText = FontForgetting.withLetters(text, 4, newLetters) ?: return null
+        entries += Triple(font, COSName.TO_UNICODE, streamLike(doc, map, newText.toByteArray(Charsets.ISO_8859_1)))
+        oldTag?.let { old ->
+            val fresh = FontReordering.tag(newProgram)
+            for ((dictionary, key) in named) {
+                val name = (dictionary.getDictionaryObject(key) as? COSName)?.name ?: continue
+                if (name.startsWith("$old+")) entries += Triple(dictionary, key, COSName.getPDFName(fresh + name.substring(6)))
+            }
+        }
+        entries += Triple(descriptor, COSName.FONT_FILE3, streamLike(doc, file, newProgram))
+        // The lists of every glyph the program has, by CID: no viewer needs one.
+        entries += Triple(descriptor, COSName.CHAR_SET, null)
+        entries += Triple(descriptor, COSName.CID_SET, null)
+        return Plan(font, Kind.CFF_CID, descendant, descriptor, newCodes, 2, entries)
+    }
+
+    /**
+     * Whether PDFBox reads the CFF font keyed by CID that [plan] makes as it reads the font as it is:
+     * neither damaged, the same space and average width ([FontCleanup.seen]), the same box, fixed
+     * pitch or not alike; and each code the pages that stay show, at its new code, as wide (listed,
+     * and in the program), copying out as the same letters, drawn with a glyph of the same outline
+     * (PDFBox's own reading of both programs, as Type 2 charstrings with their subroutines in). Where
+     * the map gives no space, what viewers size the space by is the same too ([spaceWidths]).
+     */
+    private fun verifiedCffCid(plan: Plan, item: Wanted, check: () -> Unit): Boolean {
+        val font = plan.font
+        val descendant = plan.descendant ?: return false
+        val copies = IdentityHashMap<COSDictionary, COSDictionary>()
+        for (part in listOf(font, descendant, plan.descriptor)) copies[part] = COSDictionary(part)
+        for ((dictionary, key, value) in plan.entries) copies.getValue(dictionary).let { if (value == null) it.removeItem(key) else it.setItem(key, value) }
+        val after = copies.getValue(font)
+        val newDescendant = copies.getValue(descendant)
+        newDescendant.setItem(COSName.FONT_DESC, copies.getValue(plan.descriptor))
+        after.setItem(COSName.DESCENDANT_FONTS, COSArray().apply { add(newDescendant) })
+        val before = PDFontFactory.createFont(font) as? PDType0Font ?: return false
+        val now = PDFontFactory.createFont(after) as? PDType0Font ?: return false
+        if (before.isDamaged || now.isDamaged) return false
+        val seen = FontCleanup.seen(font) ?: return false
+        if (seen != FontCleanup.seen(after)) return false
+        val box = before.boundingBox
+        val newBox = now.boundingBox
+        if (box.lowerLeftX != newBox.lowerLeftX || box.lowerLeftY != newBox.lowerLeftY || box.upperRightX != newBox.upperRightX || box.upperRightY != newBox.upperRightY) return false
+        if (fixedPitch(font, descendant) != fixedPitch(after, newDescendant)) return false
+        val oldProgram = before.descendantFont as? PDCIDFontType0 ?: return false
+        val newProgram = now.descendantFont as? PDCIDFontType0 ?: return false
+        for (code in item.kept.codes()) {
+            check()
+            val to = plan.codes?.getOrNull(code) ?: return false
+            if (to < 0) return false
+            if (before.getWidth(code) != now.getWidth(to)) return false
+            val letter = before.toUnicode(code)
+            if (letter == null || letter != now.toUnicode(to)) return false
+            if (oldProgram.codeToCID(code) != code || newProgram.codeToCID(to) != to) return false
+            if (!oldProgram.hasGlyph(code) || !newProgram.hasGlyph(to)) return false
+            if (oldProgram.getWidthFromFont(code) != newProgram.getWidthFromFont(to)) return false
+            if (oldProgram.getType2CharString(code).type2Sequence != newProgram.getType2CharString(to).type2Sequence) return false
+        }
+        if (item.spaces.unmapped && spaceWidths(font, descendant) != spaceWidths(after, newDescendant)) return false
+        return true
+    }
+
+    /**
      * What pdf.js sizes a Type 1 font's space by (its Font spaceWidth, with [widths] listed from
      * [first]): the first width that isn't 0 among those of the codes for U+0020, U+2212, 1, i and I.
      * A code is the lowest the map [letters] (code → hex digits) gives that letter, else the number
@@ -933,6 +1064,7 @@ internal object FontRenumbering {
     private fun verified(plan: Plan, item: Wanted, check: () -> Unit): Boolean {
         if (plan.kind == Kind.TYPE3) return verifiedType3(plan, item, check)
         if (plan.kind == Kind.CFF_NAMED) return verifiedCffNamed(plan, item, check)
+        if (plan.kind == Kind.CFF_CID) return verifiedCffCid(plan, item, check)
         val font = plan.font
         // The font as it would be: copies of its dictionaries with the new entries.
         val copies = IdentityHashMap<COSDictionary, COSDictionary>()
@@ -1659,6 +1791,7 @@ internal object FontRenumbering {
     private val TEMPLATES = COSName.getPDFName("Templates")
     private val USE_CMAP = COSName.getPDFName("UseCMap")
     private val TYPE1C = COSName.getPDFName("Type1C")
+    private val CID_TYPE1C = COSName.getPDFName("CIDFontType0C")
 
     /** What lets a field's font be another than its /DA's: rich text's own styles and values, a form made of XFA, a script. */
     private val RICH_KEYS = listOf("DS", "RV", "RC", "XFA", "JS").map { COSName.getPDFName(it) }
