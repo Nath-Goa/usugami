@@ -398,7 +398,7 @@ internal object FontCleanup {
                 val understood = try {
                     if (shownFirstThere(codes, kept)) firsts += font
                     if (tells(font, codes, kept) || font in firsts && mayTellUnseen(font, codes, kept)) tellers += font
-                    if (FontRenumbering.byFirstUse(font, font in firsts, font in tellers) && unspoken(codes, kept)) unspokenFor += font
+                    if (FontRenumbering.byFirstUse(font, font in firsts, font in tellers) && unspoken(font, codes, kept)) unspokenFor += font
                     val size = codeBytes(font)
                     if (size != 0) spacesOf[font] = spaceCodes(font, size, cache)
                     settled[font] = settledCodes(codes, kept, unreadFrom)
@@ -546,23 +546,70 @@ internal object FontCleanup {
     }
 
     /**
-     * Whether a page that goes was the first to show a code that a page that stays shows, and no page
-     * that stays shows it bare ([Codes.bare]): a font may give such a code an entry in its map with the
-     * text of the group of letters that first used its glyph (and a code without an entry copies out as
-     * the character with its own number), so what a page that stays copies out may be what only that page
-     * showed, and numbering the codes again changes neither. Nothing is said where what the pages that go
-     * show isn't known.
+     * Whether a page that goes was the first to show a code that a page that stays shows, and what a
+     * page that stays copies out for it may be what only that page typed: a font may give such a code
+     * an entry in its map with the text of the group of letters that first used its glyph (and a code
+     * without an entry copies out as the character with its own number), and numbering the codes
+     * again changes neither. That is so where no page that stays shows the code bare ([Codes.bare]),
+     * and where one does but the entry is a group, more than one character of which is not plain
+     * ASCII (a letter and its accent typed apart, the letters of a script that joins them): the
+     * glyph is then the same whichever way the group was typed, and the staying page copies out the
+     * going page's typing. An entry of ASCII letters alone (ffi, fi) is what any page would have
+     * typed for that glyph. Nothing is said where what the pages that go show isn't known, or where
+     * the map can't be read.
      */
-    private fun unspoken(gone: Codes, kept: Codes): Boolean {
+    private fun unspoken(font: COSDictionary, gone: Codes, kept: Codes): Boolean {
         if (gone.all || kept.all) return false
         val seen = BitSet()
+        var entries: Map<Int, String>? = null
+        var read = false
         for ((first, going) in firstsOf(gone, kept)) {
             val code = first.toInt()
             if (seen[code]) continue
             seen.set(code)
-            if (going && kept.set[code] && !kept.bare[code]) return true
+            if (!going || !kept.set[code]) continue
+            if (!kept.bare[code]) return true
+            if (!read) {
+                entries = entriesOf(font)
+                read = true
+            }
+            if (entries?.get(code)?.let { isGroup(it) } == true) return true
         }
         return false
+    }
+
+    /** What [font]'s /ToUnicode says of each code (UTF-16BE in hexadecimal digits, see [FontForgetting.letters]), or null where there is none or it isn't understood. */
+    private fun entriesOf(font: COSDictionary): Map<Int, String>? {
+        val size = codeBytes(font)
+        val map = font.getDictionaryObject(COSName.TO_UNICODE) as? COSStream ?: return null
+        if (size == 0) return null
+        return try {
+            FontForgetting.letters(String(bytesOf(map), Charsets.ISO_8859_1), 2 * size)
+        } catch (_: Exception) {
+            null
+        }
+    }
+
+    /**
+     * Whether the map entry [hex] (UTF-16BE, in hexadecimal digits) is more than one character of which one
+     * is not ASCII. A variation selector or a joiner doesn't count as one: a heart emoji with its selector
+     * is the one letter, typed with or without it.
+     */
+    private fun isGroup(hex: String): Boolean {
+        if (hex.length % 4 != 0) return false
+        val text = StringBuilder()
+        for (at in hex.indices step 4) text.append(hex.substring(at, at + 4).toInt(16).toChar())
+        var characters = 0
+        var plain = true
+        var at = 0
+        while (at < text.length) {
+            val character = text.codePointAt(at)
+            at += Character.charCount(character)
+            if (character in 0xFE00..0xFE0F || character in 0xE0100..0xE01EF || character == 0x200C || character == 0x200D) continue
+            characters++
+            if (character > 0x7F) plain = false
+        }
+        return characters > 1 && !plain
     }
 
     /**

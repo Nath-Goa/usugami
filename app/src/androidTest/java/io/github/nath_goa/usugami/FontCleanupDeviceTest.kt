@@ -726,6 +726,25 @@ class FontCleanupDeviceTest {
         }
     }
 
+    @Test fun aCodeAPageThatStaysShowsBareIsCountedWhereItsMapEntryIsAGroupOfLettersThePageThatWentTyped() {
+        // cairo gives a glyph the text of the group of letters that first used it, also when a page
+        // that stays shows the glyph bare: 太 of page 2 then copies out as what page 1 typed. An entry
+        // of ASCII letters (a ligature's) or of one character (with or without a variation selector) says the same whoever typed it.
+        val source = libreOfficeLetter()
+        fun entry(hex: String) = { doc: PDDocument ->
+            val font = fontsOf(doc).single()
+            font.setItem(COSName.TO_UNICODE, stream(doc, String(map(font)!!, Charsets.ISO_8859_1).replace("<03> <592A>", "<03> <$hex>")))
+        }
+        val (_, group) = forgetCounting(source, "map-group.pdf", going = setOf(0), renumber = true, change = entry("00650301"))
+        assertEquals("A letter and an accent typed apart: counted", 1, group)
+        val (_, ligature) = forgetCounting(source, "map-ligature.pdf", going = setOf(0), renumber = true, change = entry("00660069"))
+        assertEquals("The letters of a ligature: not counted", 0, ligature)
+        val (_, single) = forgetCounting(source, "map-single.pdf", going = setOf(0), renumber = true, change = entry("00E9"))
+        assertEquals("One accented letter: not counted", 0, single)
+        val (_, selected) = forgetCounting(source, "map-selector.pdf", going = setOf(0), renumber = true, change = entry("2764FE0F"))
+        assertEquals("A letter and a variation selector: not counted", 0, selected)
+    }
+
     @Test fun aPageALinkLeadsToIsLookedAtThoughItIsntRead() {
         // Pages 3 and 4 reach no font of page 1's, so neither is read. Page 4 draws page 2's very
         // content with Helvetica under the names page 2 gives LibreOffice's font, and page 3 links
