@@ -30,9 +30,9 @@ All notable changes to Usugami are listed here. The format is based on
 
 ### Changed
 
-- **Redact PDF: Black out the whole line** now hides the whole line for a box you drew yourself
-  too, not only for one from Find text. Usugami reads the lines of each page that has a box and
-  works out from them what each box becomes. A box on writing that runs down the page (Chinese,
+- **Redact PDF: Black out the whole line** now follows the writing under a box you drew yourself,
+  as it did before only for a box from Find text. Usugami reads the lines of each page that has a
+  box and works out from them what each box becomes. A box on writing that runs down the page (Chinese,
   Japanese or Korean in columns, or a page turned on its side) is saved from the top edge of its
   page to the bottom edge, as thick as it was drawn. Before, a box you drew over such a column was
   stretched from left to right: it blacked out a strip across many columns and left the rest of
@@ -42,16 +42,17 @@ All notable changes to Usugami are listed here. The format is based on
   down, and the preview shows exactly what will be saved, dark once where the two cross. Where
   Usugami can't tell which way the writing runs (no writing under the box, as in a scan with no
   text, a picture or a margin; or a page it can't read), the box goes from left to right as it did.
-  While the pages with boxes are read, usually well under a second a page, **Redact** and **Find**
-  wait: Redact never saves from a guess.
+  While the pages with boxes are read, **Redact** and **Find** wait, so that what is saved is what
+  the preview shows.
   - **Limits:** a scan of Japanese in columns with no text layer still gets bands across, as the
     app can't know which way pictured writing runs. On a page with writing Usugami couldn't place,
     every box keeps its band from left to right, and also gets one down the page where it lies on
     a line that runs down. Slanted writing, such as a watermark across the page, counts as running
     down when it is steeper than 45 degrees and as running across when it is flatter, and its band
-    is upright either way, so a box that lies on a steep watermark, even on a corner of it, also
-    gets a band from the top edge to the bottom one. A box that only just touches a line running
-    the other way gets both bands: Usugami hides more rather than less, and the preview shows it.
+    is upright either way, so a box that lies on a steep watermark, even only on a corner of the
+    box round its letters, is saved from the top edge to the bottom one. A box that only just
+    touches a line running the other way gets both bands: Usugami hides more rather than less, and
+    the preview shows it.
     A page with more than 2,048 pieces of lines, some of them running down, gives every box on it
     both bands. A band is as thick as its box, so a box narrower than its column or lower than its
     line leaves the rest of it readable, as before. The small box Find text puts at the corner of
@@ -60,34 +61,40 @@ All notable changes to Usugami are listed here. The format is based on
 - **Redact PDF numbers more kinds of font again.** In a PDF from LibreOffice or from an app that
   draws with cairo a font numbers its letters in the order the document first used them. Redact PDF
   numbers the letters of such a font again, in an order that depends only on the letters left, so
-  the pages you didn't box don't tell which letters a redacted page used first. In 4.1.0 it left
-  some of these fonts as they were and said so. It now numbers again a font that a PDF's form
-  only lists (LibreOffice lists every font of the PDF there), where no field may be written in it;
-  a font with no space in its list for copying text (cairo writes such fonts for letters outside
-  Latin-1, such as Greek, Cyrillic and Chinese), where all its letters are as wide or the pages
-  that stay show its first 32 letters one after the other before a redacted page shows any of
-  them; LibreOffice's colour emoji, by what each emoji is; the fonts cairo writes from OpenType
-  files with PostScript outlines (the Hebrew David, Inter); and the fonts LibreOffice writes as
-  Type 1 fonts, with cairo's copies of them. The glyphs, names and numbers of these fonts are made
-  again too, so two versions of a PDF that differ only on the redacted page give the same font,
-  and the font number LibreOffice gives each Type 1 font, which its document decides, is left out.
-  The pages that stay look and copy out exactly as before; only the bytes of their text change.
+  the pages you didn't box no longer tell by that order which letters a redacted page used first.
+  In 4.1.0 it left some of these fonts as they were and said so. It now numbers again a font that a
+  PDF's form only lists (LibreOffice lists every font of the PDF there), where no field may be
+  written in it; a font with no space in its list for copying text (cairo writes such fonts for
+  letters outside Latin-1, such as Greek, Cyrillic and Chinese), where all its letters are as wide
+  or the pages that stay show its first 32 letters one after the other before a redacted page shows
+  any of them; LibreOffice's emoji that are pictures (from a bitmap emoji font such as Noto Color
+  Emoji), by what each emoji is; the fonts cairo writes from OpenType files with PostScript
+  outlines (the Hebrew David, Inter); and the fonts LibreOffice writes as Type 1 fonts, with
+  cairo's copies of them. The glyphs, names and numbers of these fonts are made again too, so two
+  versions of a PDF that differ only on the redacted page give the same font, and the font number
+  LibreOffice gives each Type 1 font, which its document decides, is left out. The pages that stay
+  look and copy out exactly as before; only the bytes of their text change. Not changed, and not
+  said: cairo writes a font with many letters as several subsets, by when each letter was first
+  used over the whole PDF; which letters share a subset is cairo's own doing and can still
+  depend on the letters the redacted pages used first.
   - **What Redact PDF says now.** A font whose box still says how big a letter only a redacted
-    page showed was (PDFs from pdftocairo made from LibreOffice 24.2) is left as it is and
-    counted, also where 4.1.0 numbered it again. Redact PDF also says so for a font it numbered
-    again where a page that stays shows a letter only inside text that stands for other text, or
-    bare where the font's list gives it the text of a group of letters that a redacted page typed
-    first (a letter and its accent typed apart, the letters of a script that joins them), as what
-    that page copies out may be what only a redacted page said. The message now names the three
-    things a font can still tell: the order in which the document first used its letters, the text
-    a letter copies out as, and the size of its largest letter. Its remedy is the same: redact the
-    PDF again with **Save every page as a picture** turned on.
+    page showed was (seen in PDFs that pdftocairo made from LibreOffice 24.2 documents) is left as
+    it is and counted, also where 4.1.0 numbered it again. Redact PDF also says so for a font,
+    numbered again or not, where a page that stays shows a letter only inside text that stands for
+    other text or only in a form or the look of a comment or field, or bare where the font's list
+    gives it the text of a group of letters that a redacted page typed first (a letter and its
+    accent typed apart, the letters of a script that joins them), as what that page copies out may
+    be what only a redacted page said. The message now names the three things a font can still
+    tell: the order in which the document first used its letters, the text a letter copies out as,
+    and the size of its largest letter. Its remedy is the same: redact the PDF again with **Save
+    every page as a picture** turned on.
   - **Left as it is, and said:** a font a form field may be written in; a font with no space in
-    its list where the pages that stay show fewer than its first 32 letters before a redacted
-    page does; a real Type 1 font (older PostScript fonts such as Charter); a font with PostScript
-    outlines (CFF) that another program wrote; Type 3 fonts other than LibreOffice's colour emoji,
-    such as cairo's and LibreOffice's emoji from a colour font (Segoe UI Emoji); and some fonts
-    for Indian scripts.
+    its list whose letters differ in width, where the pages that stay show fewer than its first 32
+    letters one after the other before a redacted page shows any; a real Type 1 font (older
+    PostScript fonts such as Charter); a font with PostScript outlines (CFF) that isn't of the
+    shape cairo writes; Type 3 fonts other than those emoji pictures, such as cairo's and
+    LibreOffice's emoji from a colour-layer font (Segoe UI Emoji); and some fonts for Indian
+    scripts.
 
 ### Fixed
 
@@ -103,9 +110,9 @@ All notable changes to Usugami are listed here. The format is based on
   - **Flatten PDF** failed for the whole PDF, with the message for any failure ("Couldn't process
     this PDF. Check the file and free storage."), whatever else was in it.
   - **Reorganize PDF** failed in one case: the PDF you reorganize had such an entry on a page and
-    no tags for screen readers (most PDFs have none), a PDF you added to it had them (PDFs saved
-    from Word, LibreOffice or InDesign do), and you moved pages or added its pages. Turning or
-    deleting pages only, adding a PDF without tags, and a first PDF that has tags were not
+    no tags for screen readers (most PDFs have none), and you used pages of a PDF you added to it
+    that has them (PDFs saved from Word usually do). Turning, deleting or moving pages of the first
+    PDF alone, using pages of an added PDF without tags, and a first PDF that has tags were not
     affected. In that one case the stray entry is left out of the first PDF's pages, as it is
     from a PDF you add.
   - **Redact PDF** showed none of the page's comments, stamps or filled-in form fields in its
@@ -113,14 +120,16 @@ All notable changes to Usugami are listed here. The format is based on
     picture without them, as if they had never been there. They are now drawn, found and put in
     the picture as on any other page. Nothing of them stayed in the saved PDF before either: what
     was missing was the preview and the picture of what the page showed.
-  - **Pages per sheet, Annotate PDF and Sign PDF** left the page's comments and filled-in form
-    fields out of the sheet and the preview, and Annotate PDF and Sign PDF did not bake them into
-    the page under what you placed, so the saved PDF kept them as comments over your text or
-    signature. They are shown and baked as on any other page; Flatten PDF, Annotate PDF and Sign
-    PDF leave the stray entry out of the lists they write again.
-  - **PDF to EPUB, PDF to Word and Translate PDF** did not count such a page as one with comments
-    or form fields, so the note under the result that names those pages left it out, and a page
-    with nothing on it but comments or form fields was taken for an empty page. They count it now.
+  - **Pages per sheet, PDF to images or text (its pictures), the reader, Annotate PDF and Sign
+    PDF** left the page's comments and filled-in form fields out of the sheet, the pictures, the
+    page shown and the preview, and Annotate PDF and Sign PDF did not bake them into the page under
+    what you placed, so the saved PDF kept them as comments over your text or signature. They are
+    shown and baked as on any other page; Flatten PDF, Annotate PDF and Sign PDF leave the stray
+    entry out of the lists they write again.
+  - **PDF to images or text (its text), PDF to EPUB, PDF to Word and Translate PDF** did not count
+    such a page as one with comments or form fields, so the note under the result about the
+    comments and form fields left out missed that page, and a page with nothing on it but comments
+    or form fields was taken for an empty page. They count it now.
   - A PDF whose list is in order is read and written exactly as before.
 
 ## [4.1.0] - 2026-12-09
