@@ -197,8 +197,14 @@ class ScreensDeviceTest {
     /** [res] in [language], as the translated screens show it. */
     private fun stringIn(language: AppLanguage, res: Int): String = resourcesIn(language).getString(res)
 
-    /** Every node in the window that has focus (a dialog's, while one is open). */
+    /**
+     * Every node in the window that has focus (a dialog's, while one is open), as the screen has them
+     * now: the accessibility client keeps what it fetched until an event says the screen changed, and
+     * that event may not come (a button that turned enabled, a page that now has boxes, while nothing
+     * else moved), so a look at the screen starts with the kept nodes dropped, where Android has the call.
+     */
     private fun nodes(): List<AccessibilityNodeInfo> {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) automation.clearCache()
         val all = ArrayList<AccessibilityNodeInfo>()
         fun walk(node: AccessibilityNodeInfo) {
             all += node
