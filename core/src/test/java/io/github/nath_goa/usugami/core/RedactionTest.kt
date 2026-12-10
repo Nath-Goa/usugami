@@ -3,6 +3,7 @@ package io.github.nath_goa.usugami.core
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -37,17 +38,82 @@ class RedactionTest {
         assertBox(RedactBox(0, 0f, 0f, 1f, 0.3f), Redaction.between(0, -0.2f, 0.3f, 1.4f, -1f))
     }
 
-    @Test fun aBoxAcrossThePageKeepsItsHeightAndPage() {
-        assertBox(RedactBox(3, 0f, 0.2f, 1f, 0.25f), Redaction.acrossPage(RedactBox(3, 0.4f, 0.2f, 0.55f, 0.25f)))
-        // One already across the page stays as it is.
-        assertBox(RedactBox(0, 0f, 0f, 1f, 1f), Redaction.acrossPage(RedactBox(0, 0f, 0f, 1f, 1f)))
-        // One on a line that runs down the page goes from its top to its bottom, as wide as it was.
-        assertBox(RedactBox(1, 0.4f, 0f, 0.45f, 1f, down = true), Redaction.acrossPage(RedactBox(1, 0.4f, 0.3f, 0.45f, 0.5f, down = true)))
-        // The smallest box, Find text's mark at a comment's corner, hides no words and stays as it is.
-        val mark = Redaction.clamp(RedactBox(2, 0.3f, 0.4f, 0.3f, 0.4f))
-        assertBox(mark, Redaction.acrossPage(mark))
-        // Moved or sized, a box keeps the way its line runs.
+    private fun assertBoxes(expected: List<RedactBox>, actual: List<RedactBox>) {
+        assertEquals("$actual", expected.size, actual.size)
+        expected.zip(actual).forEach { (e, a) -> assertBox(e, a) }
+    }
+
+    @Test fun withoutLinesABoxIsStretchedAsBefore() {
+        // Lines not known (null), or a page where nothing runs down: as Black out the whole line always did.
+        for (lines in listOf(null, PageLines.PLAIN)) {
+            assertBoxes(listOf(RedactBox(3, 0f, 0.2f, 1f, 0.25f)), Redaction.wholeLines(RedactBox(3, 0.4f, 0.2f, 0.55f, 0.25f), lines))
+            // One already across the page stays as it is.
+            assertBoxes(listOf(RedactBox(0, 0f, 0f, 1f, 1f)), Redaction.wholeLines(RedactBox(0, 0f, 0f, 1f, 1f), lines))
+            // One Find text put on a line that runs down the page goes from its top to its bottom, as wide as it was.
+            assertBoxes(listOf(RedactBox(1, 0.4f, 0f, 0.45f, 1f, down = true)), Redaction.wholeLines(RedactBox(1, 0.4f, 0.3f, 0.45f, 0.5f, down = true), lines))
+            // The smallest box, Find text's mark at a comment's corner, hides no words and stays as it is.
+            val mark = Redaction.clamp(RedactBox(2, 0.3f, 0.4f, 0.3f, 0.4f))
+            assertBoxes(listOf(mark), Redaction.wholeLines(mark, lines))
+        }
+        // Moved or sized, a box keeps the way Find text found its line running.
         assertTrue(Redaction.resized(Redaction.moved(RedactBox(1, 0.4f, 0.3f, 0.45f, 0.5f, down = true), 0.1f, 0f), 0f, 0.1f).down)
+    }
+
+    @Test fun aBoxIsBlackedOutAlongEveryLineItLiesOn() {
+        // A page 600 × 800 points: a heading across it, then two columns written down it, 12 points wide.
+        val heading = (0 until 20).map { GlyphBox(100f + 10f * it, 50f, 110f + 10f * it, 62f, true) }
+        fun column(left: Float) = (0 until 30).map { GlyphBox(left, 100f + 12f * it, left + 12f, 112f + 12f * it, false) }
+        val glyphs = heading + column(400f) + column(370f)
+        val lines = PageLines.of(glyphs, 600f, 800f, allRead = true)
+        fun box(left: Float, top: Float, right: Float, bottom: Float, down: Boolean = false) = RedactBox(0, left / 600f, top / 800f, right / 600f, bottom / 800f, down)
+        fun across(box: RedactBox) = box.copy(left = 0f, right = 1f)
+        fun downward(box: RedactBox) = box.copy(top = 0f, bottom = 1f)
+
+        // Drawn over a word of a column: down the page, from its top to its bottom, as wide as the box.
+        val onColumn = box(398f, 200f, 414f, 250f)
+        assertBoxes(listOf(downward(onColumn)), Redaction.wholeLines(onColumn, lines))
+        // Over a word of the heading: across, as before.
+        val onHeading = box(150f, 48f, 200f, 64f)
+        assertBoxes(listOf(across(onHeading)), Redaction.wholeLines(onHeading, lines))
+        // Over both: two boxes, one each way.
+        val onBoth = box(280f, 55f, 405f, 150f)
+        assertBoxes(listOf(across(onBoth), downward(onBoth)), Redaction.wholeLines(onBoth, lines))
+        // Beside all of them, or only touching a column's edge: across, as before.
+        val beside = box(60f, 700f, 120f, 720f)
+        assertBoxes(listOf(across(beside)), Redaction.wholeLines(beside, lines))
+        val touching = box(388f, 200f, 400f, 250f)
+        assertBoxes(listOf(across(touching)), Redaction.wholeLines(touching, lines))
+        // Find text's box over a column, moved onto the heading: both.
+        val moved = box(150f, 48f, 200f, 64f, down = true)
+        assertBoxes(listOf(across(moved), downward(moved)), Redaction.wholeLines(moved, lines))
+
+        // Some text of the page had no place: every box keeps its band across too.
+        val unread = PageLines.of(glyphs, 600f, 800f, allRead = false)
+        assertBoxes(listOf(across(onColumn), downward(onColumn)), Redaction.wholeLines(onColumn, unread))
+        assertBoxes(listOf(across(beside)), Redaction.wholeLines(beside, unread))
+        // More pieces of lines than are kept: every box there goes both ways.
+        val grid = (0..PageLines.MAX_PIECES).map { GlyphBox(10f + 14f * (it % 40), 10f + 14f * (it / 40), 14f + 14f * (it % 40), 14f + 14f * (it / 40), false) }
+        assertBoxes(listOf(across(beside), downward(beside)), Redaction.wholeLines(beside, PageLines.of(grid, 600f, 800f, allRead = true)))
+        // A page where nothing runs down keeps nothing.
+        assertSame(PageLines.PLAIN, PageLines.of(heading, 600f, 800f, allRead = true))
+        assertEquals(PageLines.ACROSS, PageLines.of(heading, 600f, 800f, allRead = false).under(beside))
+        assertSame(PageLines.PLAIN, PageLines.of(emptyList(), 600f, 800f, allRead = true))
+    }
+
+    @Test fun pagesWithBoxesWaitForTheirLines() {
+        val drawn = RedactBox(0, 0.1f, 0.1f, 0.3f, 0.15f)
+        val mark = Redaction.clamp(RedactBox(1, 0.3f, 0.4f, 0.3f, 0.4f))
+        val read = RedactBox(2, 0.1f, 0.1f, 0.3f, 0.15f)
+        val boxes = listOf(drawn, mark, read)
+        // A mark stays as it is, so its page needn't be read.
+        assertEquals(setOf(0), Redaction.unreadPages(boxes, mapOf(2 to PageLines.PLAIN)))
+        assertEquals(emptySet<Int>(), Redaction.unreadPages(boxes, mapOf(0 to PageLines.PLAIN, 2 to PageLines.PLAIN)))
+        // With the switch off the boxes are saved as they are; on, each along its lines.
+        assertEquals(boxes, Redaction.saved(boxes, wholeLines = false, lines = emptyMap()))
+        assertBoxes(
+            listOf(drawn.copy(left = 0f, right = 1f), mark, read.copy(left = 0f, right = 1f)),
+            Redaction.saved(boxes, wholeLines = true, lines = mapOf(0 to PageLines.PLAIN, 2 to PageLines.PLAIN)),
+        )
     }
 
     @Test fun movingStopsAtTheEdgesAndKeepsTheSize() {

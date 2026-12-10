@@ -16,7 +16,7 @@ import kotlin.math.sqrt
  * and [bottom] from its top edge, as on a screen. The preview and the saved page both work from
  * these, so they match whatever size each is drawn at. [down] marks a box Find text put over a
  * line that runs down the page as shown (writing in columns, or a page turned on its side): its
- * line goes from the top edge to the bottom one (see [Redaction.acrossPage]).
+ * line goes from the top edge to the bottom one (see [Redaction.wholeLines]).
  */
 data class RedactBox(val page: Int, val left: Float, val top: Float, val right: Float, val bottom: Float, val down: Boolean = false) {
     val width: Float get() = right - left
@@ -30,6 +30,81 @@ data class RedactBox(val page: Int, val left: Float, val top: Float, val right: 
  * upside down.
  */
 data class GlyphBox(val left: Float, val top: Float, val right: Float, val bottom: Float, val across: Boolean, val level: Boolean = across)
+
+/**
+ * The lines of text on one page as shown, for "Black out the whole line": where each piece of a
+ * line lies, in fractions of the page as a [RedactBox] has them, and whether it runs down the page.
+ * A page is read once (see [of]); what a box on it becomes is worked out from the box and these
+ * each time it is needed (see [Redaction.wholeLines]), so a box drawn, moved or sized needs nothing
+ * new.
+ */
+class PageLines private constructor(
+    /** Four numbers for each piece: left, top, right, bottom. */
+    private val pieces: FloatArray,
+    /** For each piece, whether its line runs down the page. */
+    private val runsDown: BooleanArray,
+    /** What every box on the page counts as lying on, whatever it covers: [ACROSS], [DOWN], both or neither. */
+    val always: Int,
+) {
+    /**
+     * Which way the lines [box] lies on run: [ACROSS], [DOWN], both, or 0 for none. A box lies on a
+     * piece of a line it covers some of; one that only touches its edge doesn't.
+     */
+    fun under(box: RedactBox): Int {
+        var found = always
+        for (i in runsDown.indices) {
+            if (found == ACROSS or DOWN) break
+            val way = if (runsDown[i]) DOWN else ACROSS
+            if (found and way != 0) continue
+            if (box.left < pieces[4 * i + 2] && pieces[4 * i] < box.right && box.top < pieces[4 * i + 3] && pieces[4 * i + 1] < box.bottom) found = found or way
+        }
+        return found
+    }
+
+    companion object {
+        /** A line that runs across the page, from left to right or the other way. */
+        const val ACROSS = 1
+
+        /** A line that runs down the page (or up it). */
+        const val DOWN = 2
+
+        /** A page with more pieces of lines than this, some running down it, keeps none: every box there counts as lying on both kinds. */
+        const val MAX_PIECES = 2048
+
+        /** A page where nothing runs down: a box there lies on no line that would make it more than it was. */
+        val PLAIN = PageLines(FloatArray(0), BooleanArray(0), 0)
+
+        /** A page whose text couldn't all be placed, and nothing on it runs down: every box counts as lying on a line across. */
+        private val PLAIN_UNREAD = PageLines(FloatArray(0), BooleanArray(0), ACROSS)
+
+        /**
+         * The lines of a page [shownWidth] × [shownHeight] points big made of [glyphs], in the order
+         * text extraction read them: glyphs that carry on one another's line are one piece (as Find
+         * text's boxes go, see [Redaction.boxesFor]), with no margin round them. [allRead] says that
+         * every glyph of the page had a place: where some text had none, what it is and which way it
+         * runs isn't known, and every box on the page is stretched across the page, as it always was,
+         * besides along a line it lies on that runs down.
+         */
+        fun of(glyphs: List<GlyphBox>, shownWidth: Float, shownHeight: Float, allRead: Boolean): PageLines {
+            require(shownWidth > 0 && shownHeight > 0)
+            // Most pages: a box there is stretched across, as it always was, and nothing need be kept.
+            if (glyphs.all { it.across }) return if (allRead) PLAIN else PLAIN_UNREAD
+            val always = if (allRead) 0 else ACROSS
+            val lines = Redaction.lines(glyphs)
+            if (lines.size > MAX_PIECES) return PageLines(FloatArray(0), BooleanArray(0), ACROSS or DOWN)
+            val pieces = FloatArray(4 * lines.size)
+            val runsDown = BooleanArray(lines.size)
+            lines.forEachIndexed { i, line ->
+                pieces[4 * i] = line.left / shownWidth
+                pieces[4 * i + 1] = line.top / shownHeight
+                pieces[4 * i + 2] = line.right / shownWidth
+                pieces[4 * i + 3] = line.bottom / shownHeight
+                runsDown[i] = !line.across
+            }
+            return PageLines(pieces, runsDown, always)
+        }
+    }
+}
 
 object Redaction {
     /** Redacted pages are drawn at this resolution, where even small print stays easy to read… */
@@ -69,19 +144,46 @@ object Redaction {
     }
 
     /**
-     * [box] along its whole line, as thick as it was: what is saved when boxes cover whole lines.
-     * That is from the left edge of its page to the right one, or for a box [RedactBox.down] a line
-     * that runs down the page, from the top edge to the bottom one. A box as long as the words it
-     * hides tells how long they were, and with the font's widths that can be enough to tell a short
-     * name; one along the whole line tells only which line they were on. A box of the smallest size
-     * stays as it is: Find text puts one at the corner of a comment, a link or a field that holds
-     * what it looked for, which hides no words, and along the line it would only black out others.
+     * [box] along every whole line it lies on, as thick as it was: what is saved, and what the
+     * preview shows, when boxes cover whole lines. A box as long as the words it hides tells how
+     * long they were, and with the font's widths that can be enough to tell a short name; one along
+     * the whole line tells only which line they were on.
+     *
+     * [lines] are those of its page (see [PageLines]), whoever made the box. A box on a line that
+     * runs down the page (writing in columns, or a page turned on its side) goes from the top edge
+     * of the page to the bottom one, as does one Find text put on such a line ([RedactBox.down])
+     * wherever it is now. A box on a line across the page goes from its left edge to the right one,
+     * and so does a box on no line, or on a page whose lines aren't known (null): a scan, a page
+     * that can't be read. A box on lines running both ways becomes both: two boxes.
+     *
+     * A box of the smallest size stays as it is: Find text puts one at the corner of a comment, a
+     * link or a field that holds what it looked for, which hides no words, and along the line it
+     * would only black out others.
      */
-    fun acrossPage(box: RedactBox): RedactBox = when {
-        box.width <= MIN_SIZE * 1.01f && box.height <= MIN_SIZE * 1.01f -> box
-        box.down -> box.copy(top = 0f, bottom = 1f)
-        else -> box.copy(left = 0f, right = 1f)
+    fun wholeLines(box: RedactBox, lines: PageLines?): List<RedactBox> {
+        if (isMark(box)) return listOf(box)
+        val on = lines?.under(box) ?: 0
+        val down = box.down || on and PageLines.DOWN != 0
+        val across = on and PageLines.ACROSS != 0 || !down
+        return listOfNotNull(
+            if (across) box.copy(left = 0f, right = 1f) else null,
+            if (down) box.copy(top = 0f, bottom = 1f) else null,
+        )
     }
+
+    /**
+     * The boxes saved for [boxes]: themselves, or, with [wholeLines], each along the whole lines it
+     * lies on (see [wholeLines]), with the [lines] of its page.
+     */
+    fun saved(boxes: List<RedactBox>, wholeLines: Boolean, lines: Map<Int, PageLines>): List<RedactBox> =
+        if (wholeLines) boxes.flatMap { wholeLines(it, lines[it.page]) } else boxes
+
+    /** The pages of [boxes] whose lines aren't in [lines], though a box there needs them (see [wholeLines]). */
+    fun unreadPages(boxes: List<RedactBox>, lines: Map<Int, PageLines>): Set<Int> =
+        boxes.filterNot { isMark(it) || it.page in lines }.mapTo(HashSet()) { it.page }
+
+    /** Whether [box] is of the smallest size, as Find text's mark at the corner of a comment is (see [wholeLines]). */
+    private fun isMark(box: RedactBox): Boolean = box.width <= MIN_SIZE * 1.01f && box.height <= MIN_SIZE * 1.01f
 
     /** [box] moved by [dx] and [dy], the same size, stopping at the edges of the page. */
     fun moved(box: RedactBox, dx: Float, dy: Float): RedactBox =
@@ -251,36 +353,63 @@ object Redaction {
      * Boxes over the glyphs of one match of Find text, given in reading order on a page [shownWidth]
      * × [shownHeight] points big: one box for each line the match is on, reaching [TEXT_MARGIN] of
      * the line's height beyond the letters. A line that runs at a slant, as a watermark across the
-     * page, gets a box for each few of its glyphs, none much thicker than the line (see [thin]),
+     * page, gets a box for each few of its glyphs, none much thicker than the line (see [lines]),
      * not one upright box over its whole slant and the page's other text there.
      */
     fun boxesFor(page: Int, glyphs: List<GlyphBox>, shownWidth: Float, shownHeight: Float): List<RedactBox> {
         require(shownWidth > 0 && shownHeight > 0)
-        val lines = ArrayList<MutableList<GlyphBox>>()
-        for (glyph in glyphs) {
-            val line = lines.lastOrNull()
-            if (line != null && sameLine(line.last(), glyph) && thin(line, glyph)) line += glyph else lines += mutableListOf(glyph)
-        }
-        return lines.map { line ->
-            val left = line.minOf { it.left }
-            val top = line.minOf { it.top }
-            val right = line.maxOf { it.right }
-            val bottom = line.maxOf { it.bottom }
-            val thickness = if (line[0].across) bottom - top else right - left
+        return lines(glyphs).map { line ->
+            val thickness = if (line.across) line.bottom - line.top else line.right - line.left
             val pad = max(0.5f, TEXT_MARGIN * thickness)
-            clamp(between(page, (left - pad) / shownWidth, (top - pad) / shownHeight, (right + pad) / shownWidth, (bottom + pad) / shownHeight).copy(down = !line[0].across))
+            clamp(between(page, (line.left - pad) / shownWidth, (line.top - pad) / shownHeight, (line.right + pad) / shownWidth, (line.bottom + pad) / shownHeight).copy(down = !line.across))
         }
     }
 
     /**
-     * Whether [line] with [glyph] stays no thicker than half as much again as its tallest glyph's
-     * box: along a line at a slant the box over its glyphs grows thicker with each one.
+     * [glyphs], in the order they are read, as pieces of lines: a glyph that carries on the line of
+     * the one before it (see [sameLine]) joins its piece, unless that would make the piece thicker
+     * than half as much again as its tallest glyph's box: along a line at a slant the box over its
+     * glyphs grows thicker with each one.
      */
-    private fun thin(line: List<GlyphBox>, glyph: GlyphBox): Boolean {
-        val width = max(glyph.right, line.maxOf { it.right }) - min(glyph.left, line.minOf { it.left })
-        val height = max(glyph.bottom, line.maxOf { it.bottom }) - min(glyph.top, line.minOf { it.top })
-        val tallest = (line + glyph).maxOf { max(it.right - it.left, it.bottom - it.top) }
-        return min(width, height) <= 1.5f * tallest
+    internal fun lines(glyphs: List<GlyphBox>): List<LinePiece> {
+        val lines = ArrayList<LinePiece>()
+        for (glyph in glyphs) {
+            val line = lines.lastOrNull()
+            if (line != null && line.takes(glyph)) line.add(glyph) else lines += LinePiece(glyph)
+        }
+        return lines
+    }
+
+    /** A piece of a line of text (see [lines]): the box round its glyphs, and whether it runs across the page. */
+    internal class LinePiece(first: GlyphBox) {
+        var left = first.left
+            private set
+        var top = first.top
+            private set
+        var right = first.right
+            private set
+        var bottom = first.bottom
+            private set
+        val across = first.across
+        private var last = first
+        private var tallest = max(first.right - first.left, first.bottom - first.top)
+
+        /** Whether [glyph] carries on this piece, which then stays thin. */
+        fun takes(glyph: GlyphBox): Boolean {
+            if (!sameLine(last, glyph)) return false
+            val width = max(glyph.right, right) - min(glyph.left, left)
+            val height = max(glyph.bottom, bottom) - min(glyph.top, top)
+            return min(width, height) <= 1.5f * max(tallest, max(glyph.right - glyph.left, glyph.bottom - glyph.top))
+        }
+
+        fun add(glyph: GlyphBox) {
+            left = min(left, glyph.left)
+            top = min(top, glyph.top)
+            right = max(right, glyph.right)
+            bottom = max(bottom, glyph.bottom)
+            tallest = max(tallest, max(glyph.right - glyph.left, glyph.bottom - glyph.top))
+            last = glyph
+        }
     }
 
     /** Whether [b] carries on the line [a] is on: the same direction, side by side, not far apart. */

@@ -220,7 +220,7 @@ class PdfToolsViewModel(private val app: Application, private val handle: SavedS
 
     /**
      * Redact PDF's two ways to hide more than the boxes do: every page saved as a picture, also
-     * those without boxes, and each box saved along its whole line (see [Redaction.acrossPage]).
+     * those without boxes, and each box saved along its whole line (see [Redaction.wholeLines]).
      * Like the boxes they belong to the PDF being redacted, in the saved state too: each is off
      * again when Redact PDF starts again for another PDF, so neither stays on unnoticed, costing
      * the next PDF its text or whole lines (see [clearRedaction]).
@@ -1761,7 +1761,7 @@ class PdfToolsViewModel(private val app: Application, private val handle: SavedS
         val input = inputs.value.singleOrNull() ?: return
         val drawn = _redactBoxes.value.filter { it.page in 0 until input.pageCount }
         if (drawn.isEmpty() || _finding.value) return
-        val boxes = if (redactWholeLines.value) drawn.map(Redaction::acrossPage) else drawn
+        val boxes = Redaction.saved(drawn, redactWholeLines.value, emptyMap())
         val everyPage = redactEveryPage.value
         val view = _previewView.value?.takeIf { it.id == input.id }
         val searched = redactSearched
