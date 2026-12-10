@@ -58,13 +58,14 @@ class Type1ReorderingTest {
     private fun font(
         glyphs: List<Pair<String, ByteArray>>, codes: List<Pair<Int, String>>, subrs: List<ByteArray> = this.subrs, tails: List<String>? = null,
         tag: String = "", between: String = "\n", hex: Boolean = false, lead: ByteArray = bytes(72, 68, 85, 32), filled: Boolean = true, reader: String = "RD",
+        id: String? = null, clearId: String? = id, other: String = "",
     ): Made {
         val encoding = "/Encoding 256 array\n" + (if (filled) "0 1 255 {1 index exch /.notdef put} for\n" else "") + codes.joinToString(between, postfix = "\n") { (code, name) -> "dup $code /$name put" } + "readonly def\n"
-        val clear = "%!FontType1-1.0: Made 001.000\n11 dict begin\n/FontType 1 def\n/FontName /Made$tag def\n/FontBBox {-100 -200 900 800}readonly def\n$encoding" + "currentdict end\ncurrentfile eexec\n"
+        val clear = "%!FontType1-1.0: Made 001.000\n11 dict begin\n/FontType 1 def\n/FontName /Made$tag def\n${clearId?.let { "/UniqueID $it def\n" } ?: ""}/FontBBox {-100 -200 900 800}readonly def\n$encoding" + "currentdict end\ncurrentfile eexec\n"
         val plain = ByteArrayOutputStream()
         fun write(s: String) = plain.write(latin(s))
         plain.write(lead)
-        write("dup\n/Private 14 dict dup begin\n/$reader{string currentfile exch readstring pop}executeonly def\n/ND{noaccess def}executeonly def\n/NP{noaccess put}executeonly def\n/BlueValues [-11 0 1062 1082]ND\n/Subrs ${subrs.size} array\n")
+        write("dup\n/Private 14 dict dup begin\n/$reader{string currentfile exch readstring pop}executeonly def\n/ND{noaccess def}executeonly def\n/NP{noaccess put}executeonly def\n/BlueValues [-11 0 1062 1082]ND\n${id?.let { "/UniqueID $it def\n" } ?: ""}$other/Subrs ${subrs.size} array\n")
         subrs.forEachIndexed { i, subr ->
             val data = hidden(subr)
             write("dup $i ${data.size} $reader ")
@@ -230,6 +231,25 @@ class Type1ReorderingTest {
         // Written as hex digits it is read, and written again as bytes.
         val hex = font(listOf(".notdef" to notdef, "a" to outline(97), "b" to outline(98)), listOf(1 to "a", 2 to "b"), hex = true)
         assertNotNull(read(hex))
+    }
+
+    @Test fun aFontsUniqueIdIsLeftOutSoTheNumbersOfSeveralFontsSayNothingOfTheirOrder() {
+        fun out(id: String): Type1Reordering.Written {
+            val made = font(listOf(".notdef" to notdef, "a" to outline(97), "b" to outline(98)), listOf(1 to "a", 2 to "b"), id = id)
+            return written(made, "ab".toList())
+        }
+        val one = out("4100001")
+        val two = out("4100002")
+        assertArrayEquals(one.program, two.program)
+        assertFalse(clearOf(one).contains("UniqueID"))
+        assertFalse(text(plainOf(one)).contains("UniqueID"))
+        // The clear text only, or the private dictionary only (cairo's copies have it in the second).
+        val clearOnly = font(listOf(".notdef" to notdef, "a" to outline(97), "b" to outline(98)), listOf(1 to "a", 2 to "b"))
+        assertArrayEquals(written(clearOnly, "ab".toList()).program, one.program)
+        // A font with an /XUID, an /UniqueID that isn't a number or one written after the outlines is left as it is.
+        val xuid = font(listOf(".notdef" to notdef, "a" to outline(97)), listOf(1 to "a"), other = "/XUID [1 11 4100001]def\n")
+        assertNull(read(xuid))
+        assertNull(read(font(listOf(".notdef" to notdef, "a" to outline(97)), listOf(1 to "a"), id = "{4100001} readonly")))
     }
 
     @Test fun aSubsetsTagInTheProgramLeavesTheFontAsItIs() {

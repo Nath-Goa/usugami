@@ -553,6 +553,61 @@ class FontCleanupDeviceTest {
         assertEquals(fonts, cidFonts(again))
     }
 
+    private fun type1Program(font: COSDictionary): ByteArray? {
+        val descriptor = font.getDictionaryObject(COSName.FONT_DESC) as? COSDictionary ?: return null
+        return (descriptor.getDictionaryObject(COSName.FONT_FILE) as? COSStream)?.let(::bytes)
+    }
+
+    /** What a Type 1 font holds that could tell of the order: its program, name, widths and map, whole. */
+    private fun type1Fonts(file: File): List<String> = PDDocument.load(file).use { doc ->
+        fontsOf(doc).filter { type1Program(it) != null }.map { font ->
+            listOf(
+                type1Program(font)!!.joinToString(","),
+                (font.getDictionaryObject(COSName.BASE_FONT) as COSName).name,
+                font.getDictionaryObject(COSName.FIRST_CHAR).toString(),
+                font.getDictionaryObject(COSName.WIDTHS).toString(),
+                String(bytes(font.getDictionaryObject(COSName.TO_UNICODE) as COSStream), Charsets.ISO_8859_1),
+            ).joinToString("\n")
+        }
+    }
+
+    /** What page [index] of [file] draws, as its content streams hold it. */
+    private fun content(file: File, index: Int): ByteArray = PDDocument.load(file).use { doc -> doc.getPage(index).contents.use { it.readBytes() } }
+
+    @Test fun aLibreOfficeType1FontIsNumberedAgainSoTwoVersionsOfThePageThatGoesComeOutTheSame() {
+        // LibreOffice writes an OpenType font of PostScript outlines (DavidCLM) as a Type 1 font with no
+        // encoding of its own: its codes, its glyphs and its map are in the order the document first used
+        // the letters, and its /UniqueID is a number the document gives it. Page 2 (that goes) shows other
+        // letters in the two versions, so the codes the pages that stay show differ too. Numbered again, the
+        // letters take the codes of their order and the program is written without a gap (and without the
+        // number): the two versions come out the same, in the font and in what the pages that stay draw.
+        fun asset(name: String) = File(dir, name).also { file -> instrumentation.context.assets.open(name).use { input -> file.outputStream().use(input::copyTo) } }
+        val one = asset("libreoffice-type1-v1.pdf")
+        val two = asset("libreoffice-type1-v2.pdf")
+        val (aloneOne, aloneTelling) = forgetCounting(one, "type1-v1-forgotten.pdf", going = setOf(1), renumber = false)
+        val (aloneTwo, _) = forgetCounting(two, "type1-v2-forgotten.pdf", going = setOf(1), renumber = false)
+        assertEquals("Forgetting alone leaves the font telling", 1, aloneTelling)
+        assertTrue("Forgetting alone leaves the two versions different", type1Fonts(aloneOne) != type1Fonts(aloneTwo))
+        val (first, telling) = forgetCounting(one, "type1-v1-renumbered.pdf", going = setOf(1), renumber = true)
+        val (second, secondTelling) = forgetCounting(two, "type1-v2-renumbered.pdf", going = setOf(1), renumber = true)
+        assertEquals("Numbered again, it doesn't tell", 0, telling)
+        assertEquals(0, secondTelling)
+        val fonts = type1Fonts(first)
+        assertEquals("The font is there, whole", 1, fonts.size)
+        assertEquals("Two versions that differ on page 2 only have the same font", fonts, type1Fonts(second))
+        val program = PDDocument.load(first).use { doc -> type1Program(fontsOf(doc).first { type1Program(it) != null })!! }
+        assertTrue("The font's number is left out of the program's clear text", !String(program, Charsets.ISO_8859_1).contains("UniqueID"))
+        assertTrue("What page 3 draws is the same in the two", content(first, 2).contentEquals(content(second, 2)))
+        assertSamePage(one, first, 0)
+        assertSamePage(one, first, 2)
+        assertSamePage(two, second, 2)
+        assertEquals(text(first, 2), text(second, 2))
+        // A second run changes nothing.
+        val (again, againTelling) = forgetCounting(first, "type1-v1-again.pdf", going = setOf(1), renumber = true)
+        assertEquals(0, againTelling)
+        assertEquals(fonts, type1Fonts(again))
+    }
+
     private fun typeThree(file: File): List<String> = PDDocument.load(file).use { doc ->
         fontsOf(doc).filter { it.getCOSName(COSName.SUBTYPE) == COSName.TYPE3 }.map { font ->
             val encoding = font.getDictionaryObject(COSName.ENCODING) as COSDictionary

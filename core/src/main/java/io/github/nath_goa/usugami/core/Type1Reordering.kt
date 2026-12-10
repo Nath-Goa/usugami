@@ -30,7 +30,10 @@ import java.io.ByteArrayOutputStream
  * four bytes that mean nothing at its start, and the dictionary's size is counted again. Everything
  * else (the rest of the clear text, the subroutines, the rest of the private dictionary, what
  * follows the glyphs and the trailer of zeros) is copied as it was: it can't hold an order, for it
- * is the same wherever a glyph stood.
+ * is the same wherever a glyph stood. But for the font's /UniqueID, which is left out (both of its
+ * places): LibreOffice numbers the subsets it writes, in an order its document decides, so that
+ * the numbers of two fonts say which of them the pages that went showed first. A viewer needs
+ * none; an /XUID, or an /UniqueID written any other way, leaves the font as it is.
  */
 object Type1Reordering {
     /** How many elements PDFBox's reading of all the outlines that stay, subroutines put in, may come to. */
@@ -57,6 +60,10 @@ object Type1Reordering {
         /** The place of the glyph each code leads to by the program's own encoding, and what [numbered] says. */
         private val glyphOf: Map<Int, Int>,
         val numbered: Boolean,
+        /** The clear text up to the encoding's first line, and after its last, and the private dictionary's text up to its first subroutine's outline: each without the font's /UniqueID. */
+        internal val before: ByteArray,
+        internal val after: ByteArray,
+        internal val head: ByteArray,
     ) {
         /** The glyphs' names, in the order the program has them. */
         val names: List<String> get() = font.glyphs.map { it.name }
@@ -146,7 +153,43 @@ object Type1Reordering {
         val byName = encoding.entries.associate { it.name to it.code }
         val rising = glyphs.filter { it.name != NOTDEF }.map { byName[it.name] ?: -1 }
         val numbered = encoding.entries.size == glyphs.size - 1 && byName.size == encoding.entries.size && rising.first() >= 1 && rising.zipWithNext().all { (a, b) -> a < b }
-        return Source(program, length1, length2, font, encoding, reader, tail, separator, places, glyphOf, numbered)
+        // LibreOffice numbers the subsets it writes in /UniqueID, in an order that comes from the document: it is left out (with every other font number, which none of them writes).
+        val head = dropId(plain, 0, font.subrs[0][0]) ?: return null
+        val before = dropId(program, 0, encoding.entries.first().from) ?: return null
+        val after = dropId(program, encoding.entries.last().to, length1) ?: return null
+        if (!plainOutside(font)) return null
+        return Source(program, length1, length2, font, encoding, reader, tail, separator, places, glyphOf, numbered, before, after, head)
+    }
+
+    /** A font's /UniqueID entry: its number, as one a viewer needs no more than the glyphs' own names. */
+    private val UNIQUE_ID = Regex("/UniqueID\\s+\\d{1,9}\\s+def\\s+")
+
+    /** The text of [bytes] from [from] to [to] without its /UniqueID entry; null where it holds an /XUID or an /UniqueID that isn't written as an entry is. */
+    private fun dropId(bytes: ByteArray, from: Int, to: Int): ByteArray? {
+        val text = String(bytes, from, to - from, Charsets.ISO_8859_1)
+        if ("XUID" in text) return null
+        val left = text.replace(UNIQUE_ID, "")
+        if ("UniqueID" in left) return null
+        return left.toByteArray(Charsets.ISO_8859_1)
+    }
+
+    /** Whether the text of the encrypted part that isn't the beginning, the outlines of subroutines and glyphs or the glyphs' entries holds no number a font gets from its document. */
+    private fun plainOutside(font: Type1Forgetting.Font): Boolean {
+        val plain = font.plain
+        val glyphs = font.glyphs
+        val ranges = ArrayList<IntRange>()
+        for (i in font.subrs.indices) {
+            val end = font.subrs[i][0] + font.subrs[i][1]
+            ranges += end until (font.subrs.getOrNull(i + 1)?.get(0) ?: font.sizeAt)
+        }
+        ranges += font.sizeEnd until glyphs[0].at
+        ranges += glyphs.last().end until plain.size
+        for (range in ranges) {
+            if (range.isEmpty()) continue
+            val text = String(plain, range.first, range.last - range.first + 1, Charsets.ISO_8859_1)
+            if ("UniqueID" in text || "XUID" in text) return false
+        }
+        return true
     }
 
     private fun contains(b: ByteArray, from: Int, to: Int, part: ByteArray): Boolean {
@@ -318,7 +361,9 @@ object Type1Reordering {
         if (plan.order.isEmpty() || plan.order[0] != source.placeOf(NOTDEF) || plan.order.toSet().size != plan.order.size || plan.order.any { it !in glyphs.indices }) return null
         val text = ByteArrayOutputStream(plain.size)
         // Up to the dictionary's size, which counts the glyphs again; then each entry as it was, in the new order.
-        text.write(plain, 0, font.sizeAt)
+        text.write(source.head)
+        val headEnd = font.subrs[0][0]
+        text.write(plain, headEnd, font.sizeAt - headEnd)
         text.write(plan.order.size.toString().toByteArray(Charsets.ISO_8859_1))
         text.write(plain, font.sizeEnd, glyphs[0].at - font.sizeEnd)
         for (place in plan.order) {
@@ -336,12 +381,12 @@ object Type1Reordering {
         if (lines.map { it.first }.toSet().size != lines.size || lines.any { it.first !in 1..255 }) return null
         val entries = source.encoding.entries
         val clear = ByteArrayOutputStream(source.length1)
-        clear.write(source.program, 0, entries.first().from)
+        clear.write(source.before)
         for ((i, line) in lines.withIndex()) {
             if (i > 0) clear.write(source.separator)
             clear.write("dup ${line.first} /${line.second} put".toByteArray(Charsets.ISO_8859_1))
         }
-        clear.write(source.program, entries.last().to, source.length1 - entries.last().to)
+        clear.write(source.after)
         val head = clear.toByteArray()
         val length3 = source.program.size - source.length1 - source.length2
         val out = ByteArray(head.size + cipher.size + length3)
@@ -382,14 +427,14 @@ object Type1Reordering {
             if (length != nowLength || !font.plain.copyOfRange(at, at + length).contentEquals(now.plain.copyOfRange(nowAt, nowAt + nowLength))) return false
         }
         // The encrypted part around the glyphs: before the dictionary's size, up to the first entry, and after the last.
-        if (!font.plain.copyOfRange(0, font.sizeAt).contentEquals(now.plain.copyOfRange(0, now.sizeAt))) return false
+        val headEnd = font.subrs[0][0]
+        if (!(source.head + font.plain.copyOfRange(headEnd, font.sizeAt)).contentEquals(now.plain.copyOfRange(0, now.sizeAt))) return false
         if (!font.plain.copyOfRange(font.sizeEnd, glyphs[0].at).contentEquals(now.plain.copyOfRange(now.sizeEnd, now.glyphs[0].at))) return false
         if (!font.plain.copyOfRange(glyphs.last().end, font.plain.size).contentEquals(now.plain.copyOfRange(now.glyphs.last().end, now.plain.size))) return false
         // The clear text but for the encoding's lines, and the trailer.
-        val before = source.encoding.entries
         val entries = again.encoding.entries
-        if (!source.program.copyOfRange(0, before.first().from).contentEquals(written.program.copyOfRange(0, entries.first().from))) return false
-        if (!source.program.copyOfRange(before.last().to, source.length1).contentEquals(written.program.copyOfRange(entries.last().to, written.length1))) return false
+        if (!source.before.contentEquals(written.program.copyOfRange(0, entries.first().from))) return false
+        if (!source.after.contentEquals(written.program.copyOfRange(entries.last().to, written.length1))) return false
         if (!source.program.copyOfRange(source.length1 + source.length2, source.program.size).contentEquals(written.program.copyOfRange(written.length1 + written.length2, written.program.size))) return false
         // The encoding gives exactly the codes and glyphs planned.
         val planned = (1 until plan.order.size).associate { plan.ownCodes[it] to glyphs[plan.order[it]].name }
