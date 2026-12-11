@@ -511,17 +511,19 @@ private fun EditProperties(
                 // 4 below the hairline, so the move buttons' arrows stand 16 below it.
                 Column(Modifier.padding(top = 4.dp, bottom = 10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     val step = NUDGE * min(pageWidth, pageHeight)
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
-                        for ((icon, label, dx, dy) in listOf(
-                            Nudge(Icons.Rounded.West, R.string.edit_move_left, -step, 0f),
-                            Nudge(Icons.Rounded.North, R.string.edit_move_up, 0f, -step),
-                            Nudge(Icons.Rounded.South, R.string.edit_move_down, 0f, step),
-                            Nudge(Icons.Rounded.East, R.string.edit_move_right, step, 0f),
-                        )) {
-                            val target = EditLayout.moved(item, dx, dy, pageWidth, pageHeight)
-                            // Off once the item is against that edge of the page.
-                            GlyphButton(onClick = { onMove(dx, dy) }, enabled = target != item) {
-                                Icon(icon, contentDescription = stringResource(label))
+                    Unmirrored {
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
+                            for ((icon, label, dx, dy) in listOf(
+                                Nudge(Icons.Rounded.West, R.string.edit_move_left, -step, 0f),
+                                Nudge(Icons.Rounded.North, R.string.edit_move_up, 0f, -step),
+                                Nudge(Icons.Rounded.South, R.string.edit_move_down, 0f, step),
+                                Nudge(Icons.Rounded.East, R.string.edit_move_right, step, 0f),
+                            )) {
+                                val target = EditLayout.moved(item, dx, dy, pageWidth, pageHeight)
+                                // Off once the item is against that edge of the page.
+                                GlyphButton(onClick = { onMove(dx, dy) }, enabled = target != item) {
+                                    Icon(icon, contentDescription = stringResource(label))
+                                }
                             }
                         }
                     }

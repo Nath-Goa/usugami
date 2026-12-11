@@ -538,11 +538,13 @@ private fun BoxControls(box: RedactBox, onStep: ((RedactBox) -> RedactBox) -> Un
     Column(modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
         // The steps and the sizes, on one sheet. Before, these lay bare on the ground: the sheet is only drawn.
         Sheet(Modifier.fillMaxWidth(), group = false) {
-            Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), horizontalArrangement = Arrangement.Center) {
-                StepButton(Icons.Rounded.West, R.string.redact_move_left, { Redaction.moved(it, -step, 0f) }, box, onStep)
-                StepButton(Icons.Rounded.North, R.string.redact_move_up, { Redaction.moved(it, 0f, -step) }, box, onStep)
-                StepButton(Icons.Rounded.South, R.string.redact_move_down, { Redaction.moved(it, 0f, step) }, box, onStep)
-                StepButton(Icons.Rounded.East, R.string.redact_move_right, { Redaction.moved(it, step, 0f) }, box, onStep)
+            Unmirrored {
+                Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), horizontalArrangement = Arrangement.Center) {
+                    StepButton(Icons.Rounded.West, R.string.redact_move_left, { Redaction.moved(it, -step, 0f) }, box, onStep)
+                    StepButton(Icons.Rounded.North, R.string.redact_move_up, { Redaction.moved(it, 0f, -step) }, box, onStep)
+                    StepButton(Icons.Rounded.South, R.string.redact_move_down, { Redaction.moved(it, 0f, step) }, box, onStep)
+                    StepButton(Icons.Rounded.East, R.string.redact_move_right, { Redaction.moved(it, step, 0f) }, box, onStep)
+                }
             }
             SheetDivider()
             // Width and height each stay together, one under the other on a narrow screen.

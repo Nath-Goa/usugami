@@ -308,11 +308,13 @@ private fun SignaturePlacer(
             )
         }
         SheetDivider()
-        Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), horizontalArrangement = Arrangement.Center) {
-            NudgeButton(Icons.Rounded.West, R.string.sign_move_left, step(-NUDGE, 0f), current, onNudge)
-            NudgeButton(Icons.Rounded.North, R.string.sign_move_up, step(0f, -NUDGE), current, onNudge)
-            NudgeButton(Icons.Rounded.South, R.string.sign_move_down, step(0f, NUDGE), current, onNudge)
-            NudgeButton(Icons.Rounded.East, R.string.sign_move_right, step(NUDGE, 0f), current, onNudge)
+        Unmirrored {
+            Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), horizontalArrangement = Arrangement.Center) {
+                NudgeButton(Icons.Rounded.West, R.string.sign_move_left, step(-NUDGE, 0f), current, onNudge)
+                NudgeButton(Icons.Rounded.North, R.string.sign_move_up, step(0f, -NUDGE), current, onNudge)
+                NudgeButton(Icons.Rounded.South, R.string.sign_move_down, step(0f, NUDGE), current, onNudge)
+                NudgeButton(Icons.Rounded.East, R.string.sign_move_right, step(NUDGE, 0f), current, onNudge)
+            }
         }
     }
 }
