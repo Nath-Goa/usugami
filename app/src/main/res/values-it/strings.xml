@@ -24,7 +24,7 @@
     <!-- A quieter button on Home's Scan document card, under Take photo and Upload images: scans the front and the back of an identity document (an ID card, driving licence, bank card or passport page) onto one page of the PDF. -->
     <string name="scan_id_card">Documento d\'identità: fronte e retro su una pagina</string>
     <!-- On the screen that asks for an ID card's front side, under the heading "Front side" (card_front). -->
-    <string name="card_front_hint">Appoggia il documento su una superficie liscia e scura. Tieni il telefono dritto sopra il documento, abbastanza vicino da riempire quasi tutta la foto.</string>
+    <string name="card_front_hint">Appoggia il documento su una superficie scura e uniforme. Tieni il telefono dritto sopra il documento, abbastanza vicino da riempire quasi tutta la foto.</string>
     <!-- A smaller note under card_front_hint: the PDF has one page with both sides of the card on it, each at the card's real size when printed. -->
     <string name="card_note">Fronte e retro vanno su una sola pagina, nelle dimensioni reali del documento.</string>
     <!-- On the screen that asks for an ID card's back side, under the heading "Back side" (card_back). "No back side" is the name of a button on the same screen (card_no_back): use the same words as there. -->
@@ -57,8 +57,8 @@
     <string name="home_section_optimize">Ottimizza e proteggi</string>
     <!-- A heading on Home, over the tools that make other files of a PDF. -->
     <string name="home_section_from_pdf">Converti da PDF</string>
-    <string name="tool_page_numbers">Aggiungi numeri di pagina</string>
-    <string name="tool_page_numbers_detail">Numera le pagine in alto o in basso</string>
+    <string name="tool_page_numbers">Numera le pagine</string>
+    <string name="tool_page_numbers_detail">Un numero in alto o in basso su ogni pagina</string>
     <string name="tool_watermark">Aggiungi filigrana</string>
     <string name="tool_watermark_detail">Applica un testo su ogni pagina</string>
     <string name="tool_sign">Firma PDF</string>
@@ -165,7 +165,7 @@
     </plurals>
     <string name="pdf_compress_note">Testo e disegni restano nitidi. Le immagini vengono ridotte dove si risparmia spazio.</string>
     <string name="compression_for_all">Compressione per tutti i PDF</string>
-    <string name="compression_for_all_hint">Cambia un PDF qui sotto per dargli un livello a parte.</string>
+    <string name="compression_for_all_hint">Modifica un PDF qui sotto per dargli un livello tutto suo.</string>
     <!-- Shown under a PDF that Compress PDF couldn't make smaller. -->
     <string name="original_kept">Già compatto: mantenuto l\'originale</string>
     <!-- Compress PDF: a switch under the levels. The PDF comes out in shades of gray, not in pure black and white. Not the scanner's "Black & white" look. -->
@@ -182,12 +182,12 @@
         <item quantity="other">%1$d PDF ora sono in bianco e nero, ma non è stato possibile ridurli ulteriormente: %2$s.</item>
     </plurals>
     <!-- Compress PDF with Black and white on: a picture or drawing in the PDF couldn't be turned gray, and was left as it was. -->
-    <string name="pdf_gray_partial">Alcune parti di questo PDF non si sono potute rendere grigie e sono ancora a colori.</string>
+    <string name="pdf_gray_partial">Alcune parti di questo PDF non sono state rese in grigio e sono ancora a colori.</string>
     <!-- The same with several PDFs: %1$d counts the PDFs it happened to (never 0), %2$s lists their names. -->
     <plurals name="batch_gray_partial" tools:ignore="ImpliedQuantity">
-        <item quantity="one">Alcune parti di %2$s non si sono potute rendere grigie e sono ancora a colori.</item>
-        <item quantity="many">Alcune parti di %1$d PDF non si sono potute rendere grigie e sono ancora a colori: %2$s.</item>
-        <item quantity="other">Alcune parti di %1$d PDF non si sono potute rendere grigie e sono ancora a colori: %2$s.</item>
+        <item quantity="one">Alcune parti di %2$s non sono state rese in grigio e sono ancora a colori.</item>
+        <item quantity="many">Alcune parti di %1$d PDF non sono state rese in grigio e sono ancora a colori: %2$s.</item>
+        <item quantity="other">Alcune parti di %1$d PDF non sono state rese in grigio e sono ancora a colori: %2$s.</item>
     </plurals>
     <!-- Under such a PDF on the result screen: %1$d counts its pages that still have color (never 0), %2$s lists them, such as 2,5-7. -->
     <plurals name="gray_color_left" tools:ignore="ImpliedQuantity">
@@ -212,15 +212,15 @@
     <string name="share_waits">I file che hai condiviso si apriranno al termine di questa operazione.</string>
     <!-- The screen that opens with PDFs shared to Usugami from another app, listing the tools that take them. -->
     <string name="share_title">Scegli uno strumento</string>
-    <string name="share_several_hint">Uniscili, oppure lavora su ognuno in un colpo solo. Per gli altri strumenti, tieni un solo PDF.</string>
+    <string name="share_several_hint">Uniscili, oppure elaborali tutti in un colpo solo. Per gli altri strumenti, tieni un solo PDF.</string>
     <!-- Turned pages, page numbers and watermark -->
-    <string name="pdf_page_numbers_action">Aggiungi numeri di pagina</string>
+    <string name="pdf_page_numbers_action">Numera le pagine</string>
     <string name="pdf_watermark_action">Aggiungi filigrana</string>
     <!-- The buttons of Add page numbers and Add watermark with several PDFs (never fewer than 2). -->
     <plurals name="pdf_page_numbers_action_many">
-        <item quantity="one">Aggiungi numeri di pagina a %d PDF</item>
-        <item quantity="many">Aggiungi numeri di pagina a %d PDF</item>
-        <item quantity="other">Aggiungi numeri di pagina a %d PDF</item>
+        <item quantity="one">Numera le pagine di %d PDF</item>
+        <item quantity="many">Numera le pagine di %d PDF</item>
+        <item quantity="other">Numera le pagine di %d PDF</item>
     </plurals>
     <plurals name="pdf_watermark_action_many">
         <item quantity="one">Aggiungi filigrana a %d PDF</item>
@@ -243,7 +243,7 @@
     <string name="number_size_large">Grande</string>
     <string name="page_numbers_skip">Pagine da saltare</string>
     <string name="page_numbers_skip_hint" tools:ignore="TypographyDashes">Facoltativo. Ad esempio: 1 o 1-2,5</string>
-    <string name="page_numbers_note">Ogni pagina mantiene il proprio numero: salta la pagina 1 e la pagina 2 resta numerata 2.</string>
+    <string name="page_numbers_note">Ogni pagina mantiene il proprio numero: se salti la pagina 1, la pagina 2 resta comunque numerata 2.</string>
     <string name="page_numbers_all_skipped">Lascia almeno una pagina da numerare.</string>
     <string name="page_numbers_for_all_hint">Tutti i PDF vengono numerati allo stesso modo. Le pagine da saltare vengono saltate in ogni PDF che le ha.</string>
     <string name="watermark_text">Testo della filigrana</string>
@@ -291,8 +291,8 @@
     <string name="redact_find_action">Trova</string>
     <string name="redact_find_none">Nessun risultato. Il testo di scansioni e immagini non si può cercare: disegna invece dei riquadri su di esso.</string>
     <!-- %1$d is the most boxes Usugami keeps (2000). -->
-    <string name="redact_find_too_many" tools:ignore="PluralsCandidate">Troppe corrispondenze: Usugami mantiene fino a %1$d riquadri. Prova con una frase più lunga.</string>
-    <string name="redact_too_many" tools:ignore="PluralsCandidate">Usugami mantiene fino a %1$d riquadri.</string>
+    <string name="redact_find_too_many" tools:ignore="PluralsCandidate">Troppe corrispondenze: Usugami gestisce al massimo %1$d riquadri. Prova con una frase più lunga.</string>
+    <string name="redact_too_many" tools:ignore="PluralsCandidate">Usugami gestisce al massimo %1$d riquadri.</string>
     <string name="redact_find_failed">Impossibile cercare in questo PDF.</string>
     <string name="redact_name_changed">Il nome del file conteneva ciò che hai cercato, quindi il PDF oscurato si chiama %1$s.</string>
     <!-- Shown once a redacted PDF is made, when one of its fonts still tells something of the pages with boxes: a font left as it was that gives its letters numbers in the order the document first used them (PDFs from LibreOffice do), or a font numbered again that still tells through the text a letter copies out as, or through its box (the size of its largest letter). The text names those three. The switch it quotes at the end is redact_every_page. -->
@@ -384,8 +384,8 @@
     <string name="office_not_powerpoint_many">Queste non sono presentazioni PowerPoint (.pptx), oppure sono danneggiate.</string>
     <string name="office_no_slides">Questa presentazione non ha diapositive da convertire. Le diapositive nascoste vengono escluse.</string>
     <string name="office_no_slides_many">Queste presentazioni non hanno diapositive da convertire. Le diapositive nascoste vengono escluse.</string>
-    <string name="office_embedded_content">Questo documento contiene il suo testo come pagina web o file RTF al proprio interno, e Usugami non può convertirlo. Aprilo in Word, salvalo, poi riprova.</string>
-    <string name="office_embedded_content_many">Questi documenti contengono il loro testo come pagina web o file RTF al proprio interno, e Usugami non può convertirli. Aprili in Word, salvali, poi riprova.</string>
+    <string name="office_embedded_content">Questo documento contiene il testo sotto forma di pagina web o file RTF incorporato, che Usugami non può convertire. Aprilo in Word, salvalo, poi riprova.</string>
+    <string name="office_embedded_content_many">Questi documenti contengono il testo sotto forma di pagina web o file RTF incorporato, che Usugami non può convertire. Aprili in Word, salvali, poi riprova.</string>
     <string name="office_convert_failed">Impossibile convertire questo file. Controlla il file e lo spazio libero.</string>
     <plurals name="progress_slides">
         <item quantity="one">%1$d di %2$d diapositiva</item>
@@ -490,7 +490,7 @@
     <!-- Over the row of pages: the page tapped is the one the preview shows. -->
     <string name="layout_crop_page">Pagina mostrata</string>
     <string name="layout_crop_box">Riquadro di ritaglio</string>
-    <string name="layout_crop_box_hint">Trascina i lati o gli angoli del riquadro. Prende la stessa porzione di ogni pagina che ritagli.</string>
+    <string name="layout_crop_box_hint">Trascina i lati o gli angoli del riquadro. Occupa la stessa porzione di ogni pagina che ritagli.</string>
     <!-- Read out by screen readers for the preview. %1$d is a page number (1 or more). -->
     <string name="layout_crop_preview_description" tools:ignore="PluralsCandidate">Pagina %1$d con il riquadro di ritaglio</string>
     <!-- Read out by screen readers for the preview. %1$d and %2$d are percentages from 5 to 100; %% is the percent sign. -->
@@ -864,7 +864,7 @@
     <!-- In the reader's menu: Android's list of the other apps that open this file. -->
     <string name="reader_open_elsewhere">Apri con un\'altra app</string>
     <!-- A note under the reader's top bar for a Word, Excel, PowerPoint or EPUB file, which the reader shows as a PDF Usugami made of it. %1$s is the file's name, as it is (for example "Report.docx"). -->
-    <string name="reader_converted_note">Questo è %1$s impaginato da Usugami come PDF. Potrebbe apparire diverso nell\'app che lo ha creato.</string>
+    <string name="reader_converted_note">Questa è la versione PDF di %1$s, impaginata da Usugami. Nell\'app che l\'ha creato potrebbe avere un aspetto diverso.</string>
     <!-- A button in that note, and in the reader's menu: makes the PDF shown a file of its own, to share or save. -->
     <string name="reader_save_as_pdf">Salva come PDF</string>
     <!-- A button at the top of the reader, and the title of the screen it opens: text, drawings, highlights, shapes and pictures are added to the PDF's pages there. -->
@@ -901,7 +901,7 @@
     <string name="edit_hint_start">Aggiungi testo, un disegno, una forma o un\'immagine a questa pagina.</string>
     <string name="edit_hint_select">Tocca ciò che hai aggiunto per spostarlo o modificarlo.</string>
     <string name="edit_hint_selected">Trascinalo, oppure spostalo con i pulsanti qui sotto.</string>
-    <string name="edit_hint_draw">Disegna con il dito. Per scorrere, fai scorrere il dito accanto alla pagina.</string>
+    <string name="edit_hint_draw">Disegna con il dito. Per scorrere, trascina accanto alla pagina.</string>
     <!-- %1$d is the page number. -->
     <string name="edit_preview_description">Pagina %1$d, con ciò che hai aggiunto</string>
     <string name="edit_text_add">Aggiungi testo</string>
@@ -970,7 +970,7 @@
     <string name="ocr_problem_outdated">Google Play Services su questo telefono deve prima essere aggiornato.</string>
     <string name="ocr_problem_download">Impossibile scaricare il riconoscimento del testo. Controlla la connessione a internet e riprova.</string>
     <string name="ocr_problem_storage">Non c\'è abbastanza spazio libero per scaricare il riconoscimento del testo. Libera un po\' di spazio e riprova.</string>
-    <string name="ocr_problem_failed">Il riconoscimento del testo non è potuto partire a causa di un errore imprevisto. Se continua a succedere, segnalalo su github.com/Nath-Goa/usugami.</string>
+    <string name="ocr_problem_failed">Impossibile avviare il riconoscimento del testo a causa di un errore imprevisto. Se continua a succedere, segnalalo su github.com/Nath-Goa/usugami.</string>
     <string name="ocr_problem_help">In questa edizione di Usugami il riconoscimento del testo arriva da Google Play Services, che lo scarica la prima volta che usi ogni lingua. Serve una connessione a internet. L\'edizione Usugami OCR lo include già.</string>
     <string name="ocr_problem_retry">Per creare subito il PDF, disattiva l\'OCR e riprova.</string>
 
@@ -1017,7 +1017,7 @@
     <string name="about_privacy_standard">Il riconoscimento del testo arriva da Google Play Services, che scarica il modello di ogni lingua la prima volta che la usi. Google Play Services può anche inviare a Google statistiche su come viene usato il riconoscimento del testo, ma mai le tue immagini o il testo riconosciuto. Usugami Lite e Usugami OCR non usano Google Play Services.</string>
     <string name="about_privacy_policy">Informativa sulla privacy</string>
     <string name="about_licenses">Licenze open source</string>
-    <string name="about_licenses_detail">Le librerie e i font con cui è fatto Usugami</string>
+    <string name="about_licenses_detail">Le librerie e i font con cui è realizzato Usugami</string>
     <string name="about_license">Licenza</string>
     <string name="about_license_detail">GNU GPL v3 o successiva</string>
     <string name="about_source">Codice sorgente</string>
