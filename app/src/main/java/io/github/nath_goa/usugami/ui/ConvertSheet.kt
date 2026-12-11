@@ -214,7 +214,7 @@ fun ConvertSheet(
                     exit = fadeOut(Motion.medium()) + shrinkVertically(Motion.medium()),
                     label = "ocrLanguage",
                 ) {
-                    // Seven languages don't fit a row of buttons: a chip that opens a menu of them.
+                    // Eight languages don't fit a row of buttons: a chip that opens a menu of them.
                     OcrLanguageChip(selected = ocrLanguage, onSelect = { ocrLanguage = it })
                 }
             }
@@ -396,4 +396,5 @@ internal val OcrLanguage.label: Int
         OcrLanguage.GERMAN -> R.string.ocr_german
         OcrLanguage.PORTUGUESE -> R.string.ocr_portuguese
         OcrLanguage.INDONESIAN -> R.string.ocr_indonesian
+        OcrLanguage.ITALIAN -> R.string.ocr_italian
     }

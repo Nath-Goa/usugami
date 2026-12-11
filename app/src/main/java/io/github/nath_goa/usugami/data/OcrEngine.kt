@@ -6,11 +6,11 @@ import java.io.Closeable
 
 /**
  * The languages text recognition offers, in the order the text-language menu lists them. Hindi mode
- * reads Devanagari and also keeps English words. English, French, Spanish, German, Portuguese and
- * Indonesian share one Latin-script recognizer (in the standard edition ML Kit's, so one download
- * covers all six; in Usugami OCR the built-in latin model).
+ * reads Devanagari and also keeps English words. English, French, Spanish, German, Portuguese,
+ * Indonesian and Italian share one Latin-script recognizer (in the standard edition ML Kit's, so one
+ * download covers all seven; in Usugami OCR the built-in latin model). Arabic has no recognizer.
  */
-enum class OcrLanguage { ENGLISH, FRENCH, SPANISH, HINDI, GERMAN, PORTUGUESE, INDONESIAN }
+enum class OcrLanguage { ENGLISH, FRENCH, SPANISH, HINDI, GERMAN, PORTUGUESE, INDONESIAN, ITALIAN }
 
 /**
  * Why text recognition can't run on this phone right now. Only the standard edition, which gets

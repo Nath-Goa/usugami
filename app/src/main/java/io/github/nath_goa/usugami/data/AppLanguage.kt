@@ -12,7 +12,7 @@ import java.util.Locale
 
 /**
  * The languages Usugami's screens come in, in the order the pickers list them. Each also picks the
- * default text-recognition language.
+ * default text-recognition language; Arabic, which neither recognizer reads, picks English.
  *
  * [tag] is a BCP 47 language tag, which may carry a region: "pt-BR", whose texts (in values-pt) every
  * Portuguese-speaking phone gets, and "id" for Indonesian, which Android's resources and Locale write
@@ -26,6 +26,8 @@ enum class AppLanguage(val tag: String, val nativeName: String, val ocr: OcrLang
     GERMAN("de", "Deutsch", OcrLanguage.GERMAN),
     PORTUGUESE("pt-BR", "Português (Brasil)", OcrLanguage.PORTUGUESE),
     INDONESIAN("id", "Bahasa Indonesia", OcrLanguage.INDONESIAN),
+    ITALIAN("it", "Italiano", OcrLanguage.ITALIAN),
+    ARABIC("ar", "العربية", OcrLanguage.ENGLISH),
     ;
 
     /** The language code of [tag] as this Android's Locale writes it ("in" for Indonesian on most versions). */

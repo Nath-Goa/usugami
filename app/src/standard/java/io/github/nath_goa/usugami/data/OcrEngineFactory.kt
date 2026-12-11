@@ -139,7 +139,9 @@ private val STALL_TIMEOUT = 60.seconds
  * The Latin-script recognizer takes no language hint: it reads every language written in Latin letters.
  */
 private fun newRecognizer(language: OcrLanguage): TextRecognizer = when (language) {
-    OcrLanguage.ENGLISH, OcrLanguage.FRENCH, OcrLanguage.SPANISH, OcrLanguage.GERMAN, OcrLanguage.PORTUGUESE, OcrLanguage.INDONESIAN ->
+    OcrLanguage.ENGLISH, OcrLanguage.FRENCH, OcrLanguage.SPANISH, OcrLanguage.GERMAN, OcrLanguage.PORTUGUESE, OcrLanguage.INDONESIAN,
+    OcrLanguage.ITALIAN,
+    ->
         TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)
     OcrLanguage.HINDI -> TextRecognition.getClient(DevanagariTextRecognizerOptions.Builder().build())
 }

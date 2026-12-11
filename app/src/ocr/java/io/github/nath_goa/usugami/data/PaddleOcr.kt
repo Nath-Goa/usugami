@@ -34,11 +34,13 @@ internal object PaddleModels {
     const val DETECTION = "ocr/PP-OCRv5_mobile_det"
 
     /**
-     * English, French, Spanish, German, Portuguese and Indonesian share the Latin-script model (its
+     * English, French, Spanish, German, Portuguese, Indonesian and Italian share the Latin-script model (its
      * dictionary has their accents, umlauts and ß); Hindi's also reads English words.
      */
     fun recognition(language: OcrLanguage) = when (language) {
-        OcrLanguage.ENGLISH, OcrLanguage.FRENCH, OcrLanguage.SPANISH, OcrLanguage.GERMAN, OcrLanguage.PORTUGUESE, OcrLanguage.INDONESIAN ->
+        OcrLanguage.ENGLISH, OcrLanguage.FRENCH, OcrLanguage.SPANISH, OcrLanguage.GERMAN, OcrLanguage.PORTUGUESE, OcrLanguage.INDONESIAN,
+        OcrLanguage.ITALIAN,
+        ->
             "ocr/latin_PP-OCRv5_mobile_rec"
         OcrLanguage.HINDI -> "ocr/devanagari_PP-OCRv5_mobile_rec"
     }
