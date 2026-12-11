@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Usugami Lite has no text recognition, so Home's card and search for Images to PDF don't
+         mention it (app/src/main has the other editions' texts). -->
+    <string name="tool_images_detail">Scansioni con la fotocamera e immagini in un unico PDF, o in un PDF per ciascuna</string>
+    <string name="search_keywords_images">foto, immagine, immagini, JPEG, JPG, PNG, HEIC, WebP, scansione, scanner, fotocamera, galleria, documento, bianco e nero</string>
+    <!-- After a long press on a page of the reader that has no text in it, only a picture of a page (a scan, a photo). Usugami Lite has no text recognition to read it. -->
+    <string name="reader_no_text">Questa pagina non ha testo da selezionare. Potrebbe essere una scansione, che Usugami Lite non può leggere.</string>
+</resources>
