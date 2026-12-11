@@ -58,7 +58,7 @@ or 8.1, [add it by hand](#automatic-updates-with-obtainium) instead.
 > Google, once per language, after you say yes to the download. Usugami's own code opens no
 > connection (see [Privacy](#privacy)). Usugami.apk also needs an internet connection for text
 > recognition (OCR) the first time you use it: Google Play services downloads its recognition model
-> (one model reads English, French, Spanish, German, Italian, Portuguese and Indonesian, and Hindi
+> (one model reads English, French, Spanish, German, Portuguese, Indonesian and Italian, and Hindi
 > has a second one), and again if Play services has removed it since. Everything else works
 > offline. If you want text recognition built in, with no download ever, get **[Usugami-ocr.apk](https://github.com/Nath-Goa/usugami/releases/latest/download/Usugami-ocr.apk)**
 > instead, or Usugami from Google Play, which is that edition.
@@ -451,7 +451,7 @@ old "PDFer".
 - **Private by default:** location (GPS), camera details and other hidden metadata, and the video
   part of "motion photos", are removed from the images.
 - Optional **searchable PDF** with text recognition (OCR) in **English**, **French**,
-  **Spanish**, **Hindi**, **German**, **Italian**, **Portuguese** or **Indonesian**, chosen from a
+  **Spanish**, **Hindi**, **German**, **Portuguese**, **Indonesian** or **Italian**, chosen from a
   menu. Hindi mode also keeps any English text. Text is read from your
   original images (cropped pages as cropped, in colour whatever their look), not the compressed
   copies, so small print is found even at Extreme. (In Usugami and Usugami OCR; Usugami Lite has
@@ -1171,7 +1171,7 @@ over your current Usugami: it has text recognition built in.
 <summary><b>Text recognition is stuck downloading, or I have no internet</b></summary>
 
 In Usugami (the main edition), Google Play services downloads text recognition the first time
-you use it (English, French, Spanish, German, Italian, Portuguese and Indonesian share one
+you use it (English, French, Spanish, German, Portuguese, Indonesian and Italian share one
 download; Hindi is a second one), and again if it has removed it since.
 If it doesn't finish:
 
@@ -1212,10 +1212,10 @@ pages, let text recognition download too): then it works offline.
 <summary><b>Recognizing text in other languages</b></summary>
 
 When you create the PDF, turn on **Make text searchable (OCR)** and choose the text language from
-the menu: English, French, Spanish, Hindi, German, Italian, Portuguese or Indonesian. It starts on
+the menu: English, French, Spanish, Hindi, German, Portuguese, Indonesian or Italian. It starts on
 the language you picked for the app (on English if that is Arabic). Accents and umlauts are kept: é,
-ç and ñ in French and Spanish, ä, ö, ü and ß in German, à, è, é, ì, ò and ù in Italian, ã, õ and ç
-in Portuguese. Hindi mode reads Devanagari and also keeps English words and numbers, so mixed text
+ç and ñ in French and Spanish, ä, ö, ü and ß in German, ã, õ and ç in Portuguese, à, è, é, ì, ò and
+ù in Italian. Hindi mode reads Devanagari and also keeps English words and numbers, so mixed text
 works. PDF to images or text, PDF to EPUB and PDF to Word read scanned pages in the text language
 you choose there, in the same way.
 
@@ -1224,7 +1224,7 @@ but neither text recognition engine has an Arabic model, so a scanned page or a 
 writing is not read, and the text language menu has no Arabic. Text that a PDF already holds as
 real text is not affected.
 
-In Usugami (the main edition), English, French, Spanish, German, Italian, Portuguese and Indonesian
+In Usugami (the main edition), English, French, Spanish, German, Portuguese, Indonesian and Italian
 use one model and Hindi another, so the first recognition with each of those two needs an internet
 connection. Usugami Lite has no text recognition.
 
@@ -1237,7 +1237,7 @@ connection. Usugami Lite has no text recognition.
 Usugami OCR has its own text recognition, open source and inside the app: the
 [PaddleOCR](https://github.com/PaddlePaddle/PaddleOCR) PP-OCRv5 mobile models, run on your phone's
 processor by Tencent's [ncnn](https://github.com/Tencent/ncnn). One model finds the lines of text
-on each page; then English, French, Spanish, German, Italian, Portuguese and Indonesian are read
+on each page; then English, French, Spanish, German, Portuguese, Indonesian and Italian are read
 by PaddleOCR's Latin-script model, and Hindi by its Devanagari model, which also reads English
 words.
 Nothing is downloaded and nothing leaves your phone, so it works in flight mode too. The engine and
