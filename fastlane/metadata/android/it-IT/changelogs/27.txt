@@ -1,0 +1,5 @@
+• Novità: Da PDF a EPUB e da PDF a Word; le pagine scansionate vengono lette con il riconoscimento del testo
+• Redigi PDF è più rigoroso: font, immagini, nomi dei livelli, tag, campi nascosti e ID del file non rivelano più nulla
+• Nuovi interruttori in Redigi PDF: salva ogni pagina come immagine e oscura intere righe
+• Riorganizza, Unisci e Dividi PDF: font e immagini delle pagine tolte sono davvero spariti
+• Una richiesta di valutare Usugami, al massimo una volta per avvio; puoi disattivarla

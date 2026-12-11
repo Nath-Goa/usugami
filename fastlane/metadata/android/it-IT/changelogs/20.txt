@@ -1,0 +1,6 @@
+• Un nuovo look: carta sottile in lilla e viola inchiostro, in chiaro e scuro, con tutti gli strumenti e le funzioni ancora al loro posto
+• La schermata Home mostra gli strumenti come righe su fogli sotto ogni titolo
+• Ogni strumento PDF tiene il suo pulsante principale in fondo allo schermo
+• Schermata del risultato, lettore e Annota più chiari
+• Il numero di pagine nel lettore indica tutte le pagine visibili, ad esempio “1-3 di 3”
+• Una nuova icona dell'app

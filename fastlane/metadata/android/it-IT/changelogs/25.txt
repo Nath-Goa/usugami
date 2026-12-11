@@ -1,0 +1,1 @@
+• Scansiona documento: dopo Ricomincia, le immagini che scegli per il PDF successivo vengono di nuovo ritagliate e ricevono i loro filtri, invece di finire così come sono nella schermata delle pagine
