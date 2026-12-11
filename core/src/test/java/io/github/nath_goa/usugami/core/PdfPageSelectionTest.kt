@@ -71,6 +71,19 @@ class PdfPageSelectionTest {
         assertEquals(pages, PdfPageSelection.selected(PdfPageSelection.format(pages), 12))
     }
 
+    @Test fun digitsAndSeparatorsOfAnotherKeyboardAreRead() {
+        // An Arabic keyboard writes "٣" for 3, "-" as it is, and "،" and "؛" for the comma and semicolon.
+        assertEquals(listOf(0, 2, 3, 4), PdfPageSelection.selected("١،٣-٥", 6))
+        assertEquals(listOf(listOf(0, 1), listOf(4)), PdfPageSelection.customRanges("١-٢؛٥", 6))
+        // Devanagari digits and the Persian ones are digits too.
+        assertEquals(listOf(2, 3), PdfPageSelection.selected("३-४", 6))
+        assertEquals(listOf(1, 5), PdfPageSelection.selected("۲,۶", 6))
+        assertEquals(listOf(0, 3), PdfPageSelection.read("1،4", 6))
+        // Anything else is as wrong as before.
+        assertThrows(IllegalArgumentException::class.java) { PdfPageSelection.selected("٧", 6) }
+        assertThrows(IllegalArgumentException::class.java) { PdfPageSelection.selected("١؛٢", 6) }
+    }
+
     @Test fun pagesAreWrittenInTheOrderGiven() {
         // Split's "Selected pages" keeps the order typed: tapping a page adds it at the end.
         assertEquals("10,1-3,5", PdfPageSelection.formatInOrder(listOf(9, 0, 1, 2, 4)))

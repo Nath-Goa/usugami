@@ -20,12 +20,34 @@ class PageSelectionException(val problem: Problem, val pageCount: Int) : Illegal
     enum class Problem { FORMAT, RANGES_FORMAT, OUT_OF_RANGE, REVERSED, CHUNK_SIZE }
 }
 
-/** One-based page input used by the PDF screens. Returned indexes are zero-based. */
+/**
+ * One-based page input used by the PDF screens. Returned indexes are zero-based. What is typed may
+ * use the digits of another script (Arabic-Indic "٣", Devanagari "३") and the Arabic comma and
+ * semicolon, as an Arabic keyboard writes them: they read as 3, "," and ";".
+ */
 object PdfPageSelection {
+    private const val ARABIC_COMMA = '\u060C'
+    private const val ARABIC_SEMICOLON = '\u061B'
+
+    /** [text] with every digit written as 0-9 and the Arabic comma and semicolon as the ones page lists use. */
+    private fun normalized(text: String): String = buildString(text.length) {
+        for (c in text) {
+            val digit = Character.digit(c, 10)
+            append(
+                when {
+                    digit >= 0 -> '0' + digit
+                    c == ARABIC_COMMA -> ','
+                    c == ARABIC_SEMICOLON -> ';'
+                    else -> c
+                },
+            )
+        }
+    }
+
     fun selected(text: String, pageCount: Int): List<Int> {
         require(pageCount > 0)
         val result = linkedSetOf<Int>()
-        for (part in text.split(',')) {
+        for (part in normalized(text).split(',')) {
             for (page in range(part, pageCount)) result += page
         }
         check(result.isNotEmpty()) // every part has at least one page
@@ -82,7 +104,7 @@ object PdfPageSelection {
 
     fun customRanges(text: String, pageCount: Int): List<List<Int>> {
         require(pageCount > 0)
-        val ranges = text.split(';').map { part ->
+        val ranges = normalized(text).split(';').map { part ->
             try {
                 range(part, pageCount)
             } catch (e: PageSelectionException) {
