@@ -5,7 +5,7 @@ O <i>Usugami</i> (薄紙, "papel fino" em japonês) transforma fotos, digitaliza
 <li><b>Digitalizar documento:</b> tire fotos com o app de câmera do celular ou importe imagens. Corte cada página e deixe-a reta (o Usugami consegue encontrá-la, até uma folha branca sobre uma mesa branca) e depois escolha o estilo: original, clareado, melhorado, muito melhorado, escala de cinza, preto e branco ou economia de tinta.</li>
 <li><b>Documento de identidade:</b> a frente e o verso de um documento em uma só página, no tamanho real dele.</li>
 <li><b>Imagens para PDF:</b> imagens JPG, PNG, HEIC, AVIF, WebP, BMP e GIF, cortadas e melhoradas do mesmo jeito, se você quiser, em um único PDF ou um por imagem. As imagens são sempre compactadas, e a localização e outros metadados ocultos delas são removidos.</li>
-<li><b>Reconhecimento de texto (OCR)</b> torna o PDF pesquisável, em inglês, francês, espanhol, hindi, alemão, português e indonésio. Ele é de código aberto e integrado (modelos PP-OCRv5 do PaddleOCR, executados pelo ncnn da Tencent), então funciona offline, sempre.</li>
+<li><b>Reconhecimento de texto (OCR)</b> torna o PDF pesquisável, em inglês, francês, espanhol, hindi, alemão, português, indonésio e italiano. Ele é de código aberto e integrado (modelos PP-OCRv5 do PaddleOCR, executados pelo ncnn da Tencent), então funciona offline, sempre.</li>
 <li><b>Documentos para PDF:</b> arquivos Word, PowerPoint, Excel e EPUB convertidos no seu celular, com seus estilos, tabelas e imagens.</li>
 </ul>
 
@@ -44,6 +44,6 @@ O <i>Usugami</i> (薄紙, "papel fino" em japonês) transforma fotos, digitaliza
 <li>Livre e de código aberto (GPL-3.0 ou posterior)</li>
 </ul>
 
-Em inglês, francês, espanhol, hindi, alemão, português do Brasil e indonésio, com temas claro e escuro. Requer Android 8.0 ou mais recente.
+Em inglês, francês, espanhol, hindi, alemão, português do Brasil, indonésio, italiano e árabe, com temas claro e escuro. Requer Android 8.0 ou mais recente.
 
 Não precisa de reconhecimento de texto? O <i>Usugami Lite</i> tem todas as outras ferramentas e é ainda menor.
