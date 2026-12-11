@@ -5,7 +5,7 @@
 <li><b>Dokument scannen:</b> Nimm Fotos mit der Kamera-App deines Smartphones auf oder importiere Bilder. Schneide jede Seite gerade zu (Usugami findet sie selbst, sogar ein weißes Blatt auf einem weißen Tisch) und wähle ein Aussehen: Original, Aufgehellt, Verbessert, Stark verbessert, Graustufen, Schwarz-Weiß oder Tintensparend.</li>
 <li><b>Ausweis:</b> Vorder- und Rückseite eines Ausweises auf einer Seite, in Originalgröße.</li>
 <li><b>Bilder in PDF:</b> JPG-, PNG-, HEIC-, AVIF-, WebP-, BMP- und GIF-Bilder, auf Wunsch genauso zugeschnitten und aufbereitet, in einem PDF oder einem PDF pro Bild. Bilder werden immer komprimiert, und ihr Standort und andere versteckte Metadaten werden entfernt.</li>
-<li><b>Texterkennung (OCR)</b> erkennt Text auf Englisch, Französisch, Spanisch, Hindi, Deutsch, Portugiesisch und Indonesisch und macht das PDF durchsuchbar. Sie ist Open Source und integriert (die PP-OCRv5-Modelle von PaddleOCR, ausgeführt mit ncnn von Tencent) und funktioniert daher immer offline.</li>
+<li><b>Texterkennung (OCR)</b> erkennt Text auf Englisch, Französisch, Spanisch, Hindi, Deutsch, Portugiesisch, Indonesisch und Italienisch und macht das PDF durchsuchbar. Sie ist Open Source und integriert (die PP-OCRv5-Modelle von PaddleOCR, ausgeführt mit ncnn von Tencent) und funktioniert daher immer offline.</li>
 <li><b>Dokumente in PDF:</b> Word-, PowerPoint-, Excel- und EPUB-Dateien, auf deinem Smartphone umgewandelt, mit Formatierung, Tabellen und Bildern.</li>
 </ul>
 
@@ -44,6 +44,6 @@
 <li>Kostenlos und Open Source (GPL-3.0-or-later)</li>
 </ul>
 
-Auf Englisch, Französisch, Spanisch, Hindi, Deutsch, brasilianischem Portugiesisch und Indonesisch, mit hellem und dunklem Design. Benötigt Android 8.0 oder neuer.
+Auf Englisch, Französisch, Spanisch, Hindi, Deutsch, brasilianischem Portugiesisch, Indonesisch, Italienisch und Arabisch, mit hellem und dunklem Design. Benötigt Android 8.0 oder neuer.
 
 Du brauchst keine Texterkennung? <i>Usugami Lite</i> hat alle anderen Tools und ist noch kleiner.
