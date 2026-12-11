@@ -434,6 +434,38 @@ class PageEditsDeviceTest {
         }
     }
 
+    /**
+     * Damaged annotations (see [withDamagedAnnotations]) cost Annotate PDF and Sign PDF only themselves,
+     * where PDFBox failed for the whole page: a box, or a signature, over the field with no look of its
+     * own makes it part of the page, while the field whose rectangle is a number and the comment whose
+     * rectangle is a name, which the box lies over too, stay on the page as they were, and so does what
+     * is not under anything.
+     */
+    @Test fun damagedAnnotationsCostAnnotateAndSignNothingOfTheOthers() {
+        val source = import(withDamagedAnnotations(formPdf(File(context.cacheDir, "edit_damaged_parts.pdf"), name = "FIELDSECRET")))
+        val (width, height) = sizes(source)[0]
+        val blue = 0xFF1565C0.toInt()
+        // Boxes over the city field, over the field whose rectangle is a number and over the comment whose rectangle is a name.
+        val items = listOf(
+            ShapeItem(1, 0, ShapeKind.RECTANGLE, 70f, height - 586f, 330f, height - 558f, 2f, blue, filled = true),
+            ShapeItem(2, 0, ShapeKind.RECTANGLE, 70f, height - 626f, 330f, height - 598f, 2f, blue, filled = true),
+            ShapeItem(3, 0, ShapeKind.RECTANGLE, 340f, height - 510f, 510f, height - 390f, 2f, blue, filled = true),
+        )
+        val edited = save(engine.editPages(source, items, "damaged_parts_edited").file, "edited_damaged_parts.pdf")
+        PDDocument.load(edited).use { doc ->
+            assertEquals("The city field is part of the page, the rest stays", listOf("Widget", "Widget", "Square", "Text", "Popup", "Link", "Widget"), doc.getPage(0).annotations.map { it.subtype })
+            assertTrue(PDFTextStripper().getText(doc).contains("Lisbon"))
+        }
+        // A signature over the city field.
+        val signature = Signature(listOf(floatArrayOf(100f, 100f, 300f, 160f, 500f, 100f)), SignatureInk.BLACK)
+        val placement = SignaturePlacement(197f / width, (height - 572f) / height, 0.12f)
+        val signed = save(engine.sign(source, signature, 0, placement, "damaged_parts_signed").file, "signed_damaged_parts.pdf")
+        PDDocument.load(signed).use { doc ->
+            assertEquals(listOf("Widget", "Widget", "Square", "Text", "Popup", "Link", "Widget"), doc.getPage(0).annotations.map { it.subtype })
+            assertTrue(PDFTextStripper().getText(doc).contains("Lisbon"))
+        }
+    }
+
     /** Photos go in as plain JPEG: a lossy WebP one too, and an Ultra HDR one without its gain map. */
     @SdkSuppress(minSdkVersion = 34)
     @Test fun photosGoInAsPlainJpeg() {

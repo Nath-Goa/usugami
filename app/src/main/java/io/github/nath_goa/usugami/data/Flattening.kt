@@ -306,14 +306,14 @@ internal object Flattening {
         val annotations = PageAnnotations.of(page)
         val under = annotations.filter { annotation ->
             annotation !is PDAnnotationLink && annotation !is PDAnnotationPopup && shown(annotation) &&
-                annotation.rectangle?.let { rect -> areas.any { overlaps(rect, it) } } == true
+                PageAnnotations.rectangleOf(annotation)?.let { rect -> areas.any { overlaps(rect, it) } } == true
         }
         if (under.isEmpty()) return
         check()
         // The field each widget belongs to: it is drawn as the preview draws it, then taken off it.
         val form = doc.documentCatalog.getAcroForm(null)
         val owners = IdentityHashMap<COSDictionary, PDTerminalField>()
-        form?.fieldTree?.forEach { field -> if (field is PDTerminalField) field.widgets.forEach { owners[it.cosObject] = field } }
+        if (form != null) for (field in PageAnnotations.fieldsOf(form)) if (field is PDTerminalField) field.widgets.forEach { owners[it.cosObject] = field }
         val seen = identitySet()
         val fields = under.mapNotNull { owners[it.cosObject] }.filter { seen.add(it.cosObject) }
         val undrawn = identitySet()
