@@ -271,7 +271,7 @@
     <string name="redact_too_many" tools:ignore="PluralsCandidate">Usugami menyimpan maksimal %1$d kotak.</string>
     <string name="redact_find_failed">Tidak dapat mencari di PDF ini.</string>
     <string name="redact_name_changed">Nama file memuat teks yang Anda cari, jadi PDF yang disensor diberi nama %1$s.</string>
-    <!-- Shown once a redacted PDF is made, when one of its fonts gives its letters numbers in the order the document first used them (PDFs from LibreOffice do). The pages without boxes keep those numbers, which is how they still tell something of the pages with boxes. -->
+    <!-- Shown once a redacted PDF is made, when one of its fonts still tells something of the pages with boxes: a font left as it was that gives its letters numbers in the order the document first used them (PDFs from LibreOffice do), or a font numbered again that still tells through the text a letter copies out as, or through its box (the size of its largest letter). The text names those three. The switch it quotes at the end is redact_every_page. -->
     <string name="redact_font_order">Sebuah font di PDF ini masih menyimpan jejak halaman yang disensor: urutan pertama kali dokumen memakai hurufnya, teks yang dihasilkan sebuah huruf saat disalin, atau ukuran huruf terbesarnya. Hal ini dapat mengungkap beberapa huruf dari halaman tersebut. Untuk mencegahnya, sensor ulang PDF ini dengan \"Simpan setiap halaman sebagai gambar\" diaktifkan.</string>
     <!-- Under Find text, once a search met text it can't read (a font that doesn't say which letters its shapes stand for). Counts the pages, so never 0; %1$s lists them as page lists are typed, such as "3" or "2, 5-7". -->
     <plurals name="redact_find_unread">
@@ -314,7 +314,7 @@
     <string name="redact_delete_box">Hapus kotak</string>
     <!-- Heading over two switches of Redact PDF that hide more than the boxes alone. -->
     <string name="redact_more">Sembunyikan lebih banyak</string>
-    <!-- A switch: every box is saved from the left edge of its page to the right edge, as high as it was drawn, so the whole line it is on is blacked out. The hint must say that the other words of the line are hidden too. -->
+    <!-- A switch: every box is saved from the left edge of its page to the right edge, as high as it was drawn, so the whole line it is on is blacked out (a box on writing that runs down the page, whoever drew it, goes from the top edge to the bottom one instead, and one on writing running both ways goes both ways). The hint must say that the other words of the line are hidden too. -->
     <string name="redact_whole_lines">Sensor seluruh baris</string>
     <string name="redact_whole_lines_hint">Setiap kotak dilebarkan hingga kedua tepi halaman, jadi kata-kata lain di barisnya ikut tersembunyi. Dengan begitu, ukuran kotak tidak bisa dipakai untuk menebak kata-kata di baliknya.</string>
     <!-- A switch: the pages without boxes are saved as pictures too. Its name is quoted in redact_font_order. -->

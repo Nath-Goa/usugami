@@ -283,7 +283,7 @@
     <string name="redact_too_many" tools:ignore="PluralsCandidate">Usugami garde jusqu\'à %1$d cadres.</string>
     <string name="redact_find_failed">Impossible de rechercher dans ce PDF.</string>
     <string name="redact_name_changed">Le nom du fichier contenait le texte recherché : le PDF caviardé s\'appelle donc %1$s.</string>
-    <!-- Shown once a redacted PDF is made, when one of its fonts gives its letters numbers in the order the document first used them (PDFs from LibreOffice do). The pages without boxes keep those numbers, which is how they still tell something of the pages with boxes. -->
+    <!-- Shown once a redacted PDF is made, when one of its fonts still tells something of the pages with boxes: a font left as it was that gives its letters numbers in the order the document first used them (PDFs from LibreOffice do), or a font numbered again that still tells through the text a letter copies out as, or through its box (the size of its largest letter). The text names those three. The switch it quotes at the end is redact_every_page. -->
     <string name="redact_font_order">Une police de ce PDF garde encore des traces des pages caviardées : l\'ordre dans lequel le document a utilisé ses lettres pour la première fois, le texte que donne une lettre quand on la copie, ou la taille de sa plus grande lettre. Cela peut révéler certaines lettres de ces pages. Pour l\'exclure, caviardez de nouveau le PDF en activant « Enregistrer chaque page comme une image ».</string>
     <!-- Under Find text, once a search met text it can't read (a font that doesn't say which letters its shapes stand for). Counts the pages, so never 0; %1$s lists them as page lists are typed, such as "3" or "2, 5-7". -->
     <plurals name="redact_find_unread" tools:ignore="ImpliedQuantity">
@@ -331,7 +331,7 @@
     <string name="redact_delete_box">Supprimer le cadre</string>
     <!-- Heading over two switches of Redact PDF that hide more than the boxes alone. -->
     <string name="redact_more">Masquer davantage</string>
-    <!-- A switch: every box is saved from the left edge of its page to the right edge, as high as it was drawn, so the whole line it is on is blacked out. The hint must say that the other words of the line are hidden too. -->
+    <!-- A switch: every box is saved from the left edge of its page to the right edge, as high as it was drawn, so the whole line it is on is blacked out (a box on writing that runs down the page, whoever drew it, goes from the top edge to the bottom one instead, and one on writing running both ways goes both ways). The hint must say that the other words of the line are hidden too. -->
     <string name="redact_whole_lines">Caviarder toute la ligne</string>
     <string name="redact_whole_lines_hint">Chaque cadre est étendu jusqu\'aux deux bords de la page : les autres mots de sa ligne sont donc masqués eux aussi. Ainsi, la taille d\'un cadre ne permet pas de deviner les mots qu\'il masque.</string>
     <!-- A switch: the pages without boxes are saved as pictures too. Its name is quoted in redact_font_order. -->
