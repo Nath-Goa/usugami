@@ -5,7 +5,7 @@
 <li><b>Scan document:</b> take photos with your phone's camera app, or upload images. Crop each page straight (Usugami can find it, even a white page on a white desk), then give it a look: original, lighten, enhanced, super enhanced, grayscale, black &amp; white or ink saver.</li>
 <li><b>ID card:</b> the front and the back of a card on one page, at the card's real size.</li>
 <li><b>Images to PDF:</b> JPG, PNG, HEIC, AVIF, WebP, BMP and GIF images, cropped and cleaned up the same way if you like, in one PDF or one per image. Images are always compressed, and their location and other hidden metadata are removed.</li>
-<li><b>Text recognition (OCR)</b> makes the PDF searchable, in English, French, Spanish, Hindi, German, Portuguese and Indonesian. It is open source and built in (PaddleOCR's PP-OCRv5 models, run by Tencent's ncnn), so it works offline, always.</li>
+<li><b>Text recognition (OCR)</b> makes the PDF searchable, in English, French, Spanish, Hindi, German, Portuguese, Indonesian and Italian. It is open source and built in (PaddleOCR's PP-OCRv5 models, run by Tencent's ncnn), so it works offline, always.</li>
 <li><b>Documents to PDF:</b> Word, PowerPoint, Excel and EPUB files converted on your phone, with their styles, tables and pictures.</li>
 </ul>
 
@@ -44,6 +44,6 @@
 <li>Free and open source (GPL-3.0-or-later)</li>
 </ul>
 
-In English, French, Spanish, Hindi, German, Brazilian Portuguese and Indonesian, with light and dark themes. Needs Android 8.0 or newer.
+In English, French, Spanish, Hindi, German, Brazilian Portuguese, Indonesian, Italian and Arabic, with light and dark themes. Needs Android 8.0 or newer.
 
 Don't need text recognition? <i>Usugami Lite</i> has every other tool and is even smaller.
