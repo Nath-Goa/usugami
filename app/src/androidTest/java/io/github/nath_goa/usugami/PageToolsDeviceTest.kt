@@ -2117,4 +2117,35 @@ class PageToolsDeviceTest {
             assertTrue("The main PDF keeps the field PDFBox can't read: $names", "extra" in names && "name" in names)
         }
     }
+
+    /** Changes the field [field] of [file]'s form, and has the form ask viewers to draw its fields where [needAppearances]. */
+    private fun withFieldChanged(file: File, field: String, needAppearances: Boolean = false, change: (COSDictionary) -> Unit): File = file.also {
+        PDDocument.load(file).use { doc ->
+            val form = doc.documentCatalog.cosObject.getDictionaryObject(COSName.ACRO_FORM) as COSDictionary
+            if (needAppearances) form.setBoolean(COSName.NEED_APPEARANCES, true)
+            val fields = form.getDictionaryObject(COSName.FIELDS) as COSArray
+            change((0 until fields.size()).map { fields.getObject(it) as COSDictionary }.first { it.getString(COSName.T) == field })
+            doc.save(file)
+        }
+    }
+
+    /**
+     * A form that asks viewers to draw its fields and holds a text field whose alignment is a name and a
+     * check box whose look entry is empty (PDFBox fails for the whole PDF as it draws them, when it joins the
+     * PDF) costs Merge PDF nothing of the other PDF: the fields of both are in the joined PDF, whichever comes first.
+     */
+    @Test fun aFieldPdfBoxCannotDrawCostsMergeNothingOfTheOtherPdf() {
+        val clean = import(formPdf(made("clean_other.pdf")))
+        val undrawable = import(
+            withFieldChanged(withFieldChanged(formPdf(made("undrawable.pdf"), name = "Ann"), "name", needAppearances = true) { it.setItem(COSName.Q, name("x")) }, "agree") { it.setItem(COSName.AP, COSDictionary()) },
+        )
+        for (undrawableFirst in listOf(true, false)) {
+            val joined = save(engine.merge(if (undrawableFirst) listOf(undrawable, clean) else listOf(clean, undrawable), null, "undrawable_joined").file, "undrawable_joined_$undrawableFirst.pdf")
+            PDDocument.load(joined).use { doc ->
+                assertEquals(2, doc.numberOfPages)
+                val values = listedFields(doc).mapNotNull { (it.getDictionaryObject(COSName.V) as? COSString)?.string }
+                assertTrue("The fields of both PDFs are there: $values", "Jane Doe" in values && "Ann" in values)
+            }
+        }
+    }
 }
