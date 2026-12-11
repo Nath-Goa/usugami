@@ -22,12 +22,12 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.absoluteOffset
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -64,6 +64,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.AbsoluteAlignment
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -994,7 +995,9 @@ private fun CropArea(
             val upDown = i < CORNERS || (i - CORNERS) % 2 == 0
             Box(
                 Modifier
-                    .offset {
+                    // From the page's left edge, whichever way the text runs: the image is not mirrored.
+                    .align(AbsoluteAlignment.TopLeft)
+                    .absoluteOffset {
                         val p = at(corners.handle(i))
                         IntOffset((p.x - handleSize / 2).roundToInt(), (p.y - handleSize / 2).roundToInt())
                     }

@@ -10,9 +10,9 @@ import androidx.compose.foundation.gestures.drag
 import androidx.compose.foundation.gestures.waitForUpOrCancellation
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.absoluteOffset
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.systemGestureExclusion
@@ -25,6 +25,7 @@ import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.ui.AbsoluteAlignment
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
@@ -356,7 +357,9 @@ internal fun EditPreview(
                     val isChosen = item.id == selected?.id
                     Box(
                         Modifier
-                            .offset { IntOffset((bounds.x * pxPerPoint).roundToInt(), (bounds.y * pxPerPoint).roundToInt()) }
+                            // From the page's left edge, whichever way the text runs: the page is not mirrored.
+                            .align(AbsoluteAlignment.TopLeft)
+                            .absoluteOffset { IntOffset((bounds.x * pxPerPoint).roundToInt(), (bounds.y * pxPerPoint).roundToInt()) }
                             .size(with(density) { (bounds.width * pxPerPoint).toDp() }, with(density) { (bounds.height * pxPerPoint).toDp() })
                             .semantics {
                                 contentDescription = label
