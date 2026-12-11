@@ -8,4 +8,6 @@
     <locale android:name="de" />
     <locale android:name="pt-BR" />
     <locale android:name="id" />
+    <locale android:name="it" />
+    <locale android:name="ar" />
 </locale-config>
