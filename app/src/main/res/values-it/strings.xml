@@ -289,7 +289,7 @@
     <string name="redact_find">Trova testo</string>
     <string name="redact_find_hint">Ogni corrispondenza in ogni pagina riceve un riquadro da controllare.</string>
     <string name="redact_find_action">Trova</string>
-    <string name="redact_find_none">Nessun risultato. Il testo di scansioni e immagini non si può cercare: disegna invece dei riquadri su di esso.</string>
+    <string name="redact_find_none">Nessun risultato. Il testo di scansioni e immagini non si può cercare: disegna invece dei riquadri sopra il testo.</string>
     <!-- %1$d is the most boxes Usugami keeps (2000). -->
     <string name="redact_find_too_many" tools:ignore="PluralsCandidate">Troppe corrispondenze: Usugami gestisce al massimo %1$d riquadri. Prova con una frase più lunga.</string>
     <string name="redact_too_many" tools:ignore="PluralsCandidate">Usugami gestisce al massimo %1$d riquadri.</string>
@@ -486,7 +486,7 @@
     <!-- The two things Page layout does (crop pages: choose the part of each page that shows; or put several pages on one sheet of paper), on a two-part switch at its top. -->
     <string name="layout_mode_crop">Ritaglia</string>
     <string name="layout_mode_sheets">Pagine per foglio</string>
-    <string name="layout_crop_note">Il ritaglio nasconde soltanto ciò che è fuori dal riquadro, che resta nel file. Per rimuoverlo in modo definitivo, usa Redigi PDF.</string>
+    <string name="layout_crop_note">Il ritaglio nasconde soltanto ciò che sta fuori dal riquadro: quella parte resta nel file. Per rimuoverla in modo definitivo, usa Redigi PDF.</string>
     <!-- Over the row of pages: the page tapped is the one the preview shows. -->
     <string name="layout_crop_page">Pagina mostrata</string>
     <string name="layout_crop_box">Riquadro di ritaglio</string>
@@ -494,7 +494,7 @@
     <!-- Read out by screen readers for the preview. %1$d is a page number (1 or more). -->
     <string name="layout_crop_preview_description" tools:ignore="PluralsCandidate">Pagina %1$d con il riquadro di ritaglio</string>
     <!-- Read out by screen readers for the preview. %1$d and %2$d are percentages from 5 to 100; %% is the percent sign. -->
-    <string name="layout_crop_preview_state">Mantiene il %1$d%% della larghezza e il %2$d%% dell\'altezza</string>
+    <string name="layout_crop_preview_state">Larghezza mantenuta: %1$d%%, altezza mantenuta: %2$d%%</string>
     <!-- The four sides of the crop box, each with a button to crop more and one to crop less. -->
     <string name="layout_crop_left">Sinistra</string>
     <string name="layout_crop_top">Alto</string>

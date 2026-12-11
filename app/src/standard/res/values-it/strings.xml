@@ -28,7 +28,7 @@
     <string name="translate_choose">Scegli</string>
     <!-- Under the chips: the From language was worked out from the PDF's text (it can be changed). -->
     <string name="translate_detected">Rilevata dal testo del PDF.</string>
-    <string name="translate_not_detected">Usugami non è riuscito a capire in che lingua è questo PDF. Scegli la lingua.</string>
+    <string name="translate_not_detected">Usugami non è riuscito a capire in che lingua è scritto questo PDF. Scegli la lingua.</string>
     <!-- Under the chips when From and To are the same language: the button is off. -->
     <string name="translate_same">Scegli due lingue diverse.</string>
     <!-- A language pack is what translating from or into a language needs on the phone; it is downloaded once. A button that lists the packs on the phone, and the title of that list. -->
