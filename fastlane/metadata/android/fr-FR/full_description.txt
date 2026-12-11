@@ -4,8 +4,8 @@
 <ul>
 <li><b>Numériser un document :</b> prenez des photos avec l'application d'appareil photo de votre téléphone, ou importez des images. Recadrez chaque page bien droite (Usugami la trouve, même blanche sur un bureau blanc), puis choisissez son aspect : original, éclairci, amélioré, très amélioré, niveaux de gris, noir et blanc ou économie d'encre.</li>
 <li><b>Carte d'identité :</b> le recto et le verso d'une carte sur une même page, à sa taille réelle.</li>
-<li><b>Images en PDF :</b> des images JPG, PNG, HEIC, AVIF, WebP, BMP et GIF, recadrées et améliorées de la même façon si vous le souhaitez, en un seul PDF ou un PDF par image. Les images sont toujours compressées, sans leur position ni leurs autres métadonnées cachées.</li>
-<li><b>Reconnaissance de texte (OCR) :</b> rend le PDF recherchable, en anglais, français, espagnol, hindi, allemand, portugais et indonésien. Open source et intégrée (modèles PP-OCRv5 de PaddleOCR, exécutés par ncnn de Tencent), elle fonctionne toujours hors ligne.</li>
+<li><b>Images en PDF :</b> des images JPG, PNG, HEIC, AVIF, WebP, BMP et GIF, recadrées et améliorées de la même façon si vous le voulez, en un seul PDF ou un PDF par image. Les images sont toujours compressées, sans leur position ni leurs autres métadonnées cachées.</li>
+<li><b>Reconnaissance de texte (OCR) :</b> rend le PDF recherchable, en anglais, français, espagnol, hindi, allemand, portugais, indonésien et italien. Open source et intégrée (modèles PP-OCRv5 de PaddleOCR, exécutés par ncnn de Tencent), elle fonctionne toujours hors ligne.</li>
 <li><b>Documents en PDF :</b> fichiers Word, PowerPoint, Excel et EPUB convertis sur votre téléphone, avec leurs styles, tableaux et images.</li>
 </ul>
 
@@ -32,7 +32,7 @@
 
 <b>Traitement par lots :</b> compressez, numérotez, ajoutez un filigrane, aplatissez ou convertissez plusieurs fichiers à la fois, et enregistrez ou partagez les nouveaux PDF dans un seul fichier ZIP.
 
-<b>Partagez vers Usugami</b> depuis toute application : les fichiers s'ouvrent dans le bon outil. <b>Fichiers récents</b> garde à portée de main ce que vous avez enregistré, et un appui prolongé sur l'icône d'Usugami ouvre directement quatre outils.
+<b>Partagez vers Usugami</b> depuis toute application : les fichiers s'ouvrent dans le bon outil. <b>Fichiers récents</b> garde sous la main ce que vous avez enregistré, et un appui prolongé sur l'icône d'Usugami ouvre directement quatre outils.
 
 <b>Filigrane Usugami :</b> pour soutenir l'application, un interrupteur ajoute un petit « Usugami » à vos nouveaux PDF. Il est désactivé par défaut.
 
@@ -44,6 +44,6 @@
 <li>Libre et open source (GPL-3.0 ou ultérieure)</li>
 </ul>
 
-En français, anglais, espagnol, hindi, allemand, portugais du Brésil et indonésien, avec thèmes clair et sombre. Nécessite Android 8.0 ou plus récent.
+En français, anglais, espagnol, hindi, allemand, portugais du Brésil, indonésien, italien et arabe, avec thèmes clair et sombre. Nécessite Android 8.0 ou plus récent.
 
 Pas besoin de reconnaissance de texte ? <i>Usugami Lite</i> a tous les autres outils et est encore plus légère.
