@@ -358,7 +358,7 @@ which needs python-docx and python-pptx), and check, with PDFBox text extraction
   left out gone from the file, PDFs added still going at the end, and no copy, result or PDFBox
   scratch file left once the tool is left; and a PDF with a form field PDFBox can't read (its list
   of parts is a number), can't draw (a text alignment that is a name, a check box whose look is
-  empty, in a form that asks viewers to draw its fields) or that has no name, joined to another PDF
+  empty, in a form that asks viewers to draw its fields) or with no name, joined to another PDF
   with a form in both orders: both PDFs' pages and the other PDF's fields are in the file
   (`aDamagedFieldCostsMergeAndReorganizeNothingOfTheOtherPdfs`,
   `aFieldPdfBoxCannotDrawCostsMergeNothingOfTheOtherPdf` and
@@ -390,10 +390,10 @@ which needs python-docx and python-pptx), and check, with PDFBox text extraction
   pages list a number and a name among their annotations, flattened all the same (fields, comment
   and ticked box baked in, only the link left:
   `flattenIsNotStoppedByEntriesOfTheListOfAnnotationsThatAreNoAnnotations`), a form with a field
-  whose place is a number, a ticked box whose look has no box, a comment whose place is a name and
-  a field whose list of parts is a number flattened all the same (the field with no look of its
-  own and the one with the damaged list baked in, the other three not drawn, no field left, only
-  the link left: `flattenPassesOverTheDamagedAnnotationsAndBakesTheOthers`), a drop-down and a
+  whose place is a number, a ticked box whose look's box is a number, a comment whose place is a
+  name and a field whose list of parts is a number flattened all the same (the field with no look
+  of its own and the one with the damaged list baked in, the other three not drawn, no field left,
+  only the link left: `flattenPassesOverTheDamagedAnnotationsAndBakesTheOthers`), a drop-down and a
   list box whose value is a list of names costing only themselves
   (`aChoiceFieldWhoseValueIsAListOfNamesCostsFlattenOnlyItself`), and cancelling
   leaving nothing behind; several PDFs at once, each under its own name, with what flattening each
@@ -515,8 +515,8 @@ which needs python-docx and python-pptx), and check, with PDFBox text extraction
   string of the field or the note stays anywhere in the file (through PDFBox and in the file's
   inflated bytes), the page is a picture with no list of annotations, the comment square no box
   covers is in the picture and the field's value is black; and a PDF with four damaged annotations
-  (a field whose place is a number, a ticked box whose look has no box, a comment whose place is a
-  name and a field whose list of parts is a number, made by `withDamagedAnnotations` in
+  (a field whose place is a number, a ticked box whose look's box is a number, a comment whose
+  place is a name and a field whose list of parts is a number, made by `withDamagedAnnotations` in
   `TestPdfs.kt`) is redacted like any other
   (`RedactionDeviceTest.aDamagedAnnotationCostsRedactPdfNothingOfThePagesOthers`): the preview is a
   copy of its own with the field that has no look and the field whose list of parts is a number
@@ -557,9 +557,10 @@ which needs python-docx and python-pptx), and check, with PDFBox text extraction
   `aCairoTypeOneFontOfALatinEncodingIsNumberedAgainWithItsCodesKeptSoTwoVersionsOfThePageThatGoesComeOutTheSame`,
   `aFaceLibreOfficeSplitAt255LettersIsCountedWhereAPageThatGoesMayHaveShapedTheSplit` (four small
   PDFs written by a script, not by LibreOffice, named `split-subsets-lost`, `-order`, `-last` and
-  `-ordinary`: two subsets and three pages with no font program; the count is for the page that
-  goes first or last, for letters first shown in another order, for letters of the last subset
-  only, and for two subsets of fewer than 255 letters) and
+  `-ordinary`: two subsets and three pages with no font program; both subsets are counted where
+  the page that goes is the first and where letters were first shown in another order, and
+  nothing is added where it is the last, where it shows letters of the last subset only, and for
+  two subsets of fewer than 255 letters) and
   `twoFullSubsetsThatBeginOnTheSamePageAreJudgedInTheOrderTheyWereBegunInEveryTime`
   (`split-subsets-tied.pdf`, written by a script, with three subsets of which the first two begin
   on one page: read fifteen times, counted three every time), and those of the whole line are
