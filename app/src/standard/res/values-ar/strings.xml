@@ -34,7 +34,7 @@
     <!-- A language pack is what translating from or into a language needs on the phone; it is downloaded once. A button that lists the packs on the phone, and the title of that list. -->
     <string name="translate_packs">حزم اللغات</string>
     <!-- %1$s lists languages whose packs are on the phone, such as "French and German" (the names as a sentence writes them). -->
-    <plurals name="translate_packs_ready">
+    <plurals name="translate_packs_ready" tools:ignore="ImpliedQuantity">
         <item quantity="zero">حزم %1$s موجودة على هذا الهاتف، لذا لا تحتاج الترجمة إلى الإنترنت.</item>
         <item quantity="one">حزمة %1$s موجودة على هذا الهاتف، لذا لا تحتاج الترجمة إلى الإنترنت.</item>
         <item quantity="two">حزمتا %1$s موجودتان على هذا الهاتف، لذا لا تحتاج الترجمة إلى الإنترنت.</item>
@@ -43,7 +43,7 @@
         <item quantity="other">حزم %1$s موجودة على هذا الهاتف، لذا لا تحتاج الترجمة إلى الإنترنت.</item>
     </plurals>
     <!-- %1$s lists the languages whose packs must be downloaded first, such as "French and German". MB is megabytes. -->
-    <plurals name="translate_packs_needed">
+    <plurals name="translate_packs_needed" tools:ignore="ImpliedQuantity">
         <item quantity="zero">يتطلب حزم %1$s، نحو 40 ميغابايت لكل منها. يتم تنزيلها مرة واحدة، وبعد ذلك لا تحتاج الترجمة إلى الإنترنت.</item>
         <item quantity="one">يتطلب حزمة %1$s، نحو 40 ميغابايت. يتم تنزيلها مرة واحدة، وبعد ذلك لا تحتاج الترجمة إلى الإنترنت.</item>
         <item quantity="two">يتطلب حزمتي %1$s، نحو 40 ميغابايت لكل منهما. يتم تنزيلهما مرة واحدة، وبعد ذلك لا تحتاج الترجمة إلى الإنترنت.</item>
@@ -73,7 +73,7 @@
     <string name="translate_pack_delete_failed">تعذر حذف حزمة اللغة. حاول مرة أخرى.</string>
 
     <!-- A dialog before translating, when language packs must be downloaded first. -->
-    <plurals name="translate_download_title">
+    <plurals name="translate_download_title" tools:ignore="ImpliedQuantity">
         <item quantity="zero">تنزيل حزم اللغات؟</item>
         <item quantity="one">تنزيل حزمة لغة؟</item>
         <item quantity="two">تنزيل حزمتي لغة؟</item>
@@ -82,7 +82,7 @@
         <item quantity="other">تنزيل حزم اللغات؟</item>
     </plurals>
     <!-- %1$s lists the languages whose packs are downloaded, such as "French and German". MB is megabytes. -->
-    <plurals name="translate_download_body">
+    <plurals name="translate_download_body" tools:ignore="ImpliedQuantity">
         <item quantity="zero">للترجمة، يجب تنزيل حزم %1$s أولًا: نحو 40 ميغابايت لكل منها، عبر الإنترنت. يحدث هذا مرة واحدة، وبعد ذلك لا تحتاج الترجمة إلى الإنترنت.</item>
         <item quantity="one">للترجمة، يجب تنزيل حزمة %1$s أولًا: نحو 40 ميغابايت، عبر الإنترنت. يحدث هذا مرة واحدة، وبعد ذلك لا تحتاج الترجمة إلى الإنترنت.</item>
         <item quantity="two">للترجمة، يجب تنزيل حزمتي %1$s أولًا: نحو 40 ميغابايت لكل منهما، عبر الإنترنت. يحدث هذا مرة واحدة، وبعد ذلك لا تحتاج الترجمة إلى الإنترنت.</item>

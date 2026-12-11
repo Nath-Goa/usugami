@@ -223,7 +223,7 @@
         <item quantity="other">ما زالت %1$d صفحة ملونة جزئيًا: \u200E%2$s</item>
     </plurals>
     <!-- Counts PDFs, so never 0: in French and Hindi "one" may leave the number out. -->
-    <plurals name="pdf_password_removed">
+    <plurals name="pdf_password_removed" tools:ignore="ImpliedQuantity">
         <item quantity="zero">ملفات PDF الجديدة بلا كلمة مرور.</item>
         <item quantity="one">ملف PDF الجديد بلا كلمة مرور.</item>
         <item quantity="two">ملفا PDF الجديدان بلا كلمة مرور.</item>
@@ -334,7 +334,7 @@
     <!-- Shown once a redacted PDF is made, when one of its fonts still tells something of the pages with boxes: a font left as it was that gives its letters numbers in the order the document first used them (PDFs from LibreOffice do), or a font numbered again that still tells through the text a letter copies out as, or through its box (the size of its largest letter). The text names those three. The switch it quotes at the end is redact_every_page. -->
     <string name="redact_font_order">لا يزال أحد الخطوط في ملف PDF هذا يحتفظ بآثار من الصفحات التي نقحتها: الترتيب الذي استخدم به المستند أحرفه أول مرة، أو النص الذي يُنسخ عند نسخ حرف، أو حجم أكبر حرف فيه. قد تكشف هذه الآثار بعض أحرف تلك الصفحات. لاستبعاد ذلك، نقّح ملف PDF مرة أخرى مع تشغيل «حفظ كل صفحة كصورة».</string>
     <!-- Under Find text, once a search met text it can't read (a font that doesn't say which letters its shapes stand for). Counts the pages, so never 0; %1$s lists them as page lists are typed, such as "3" or "2, 5-7". -->
-    <plurals name="redact_find_unread">
+    <plurals name="redact_find_unread" tools:ignore="ImpliedQuantity">
         <item quantity="zero">لا يستطيع «البحث عن نص» قراءة بعض النص في الصفحات \u200E%1$s. افحص تلك الصفحات بنفسك وارسم مربعات حيث يلزم.</item>
         <item quantity="one">لا يستطيع «البحث عن نص» قراءة بعض النص في الصفحة \u200E%1$s. افحص تلك الصفحة بنفسك وارسم مربعات حيث يلزم.</item>
         <item quantity="two">لا يستطيع «البحث عن نص» قراءة بعض النص في الصفحتين \u200E%1$s. افحص هاتين الصفحتين بنفسك وارسم مربعات حيث يلزم.</item>
@@ -1398,7 +1398,7 @@
     <!-- Said when images or text files couldn't be saved, as "Couldn't save the PDF…" is for PDFs. -->
     <string name="msg_save_failed_files">تعذر الحفظ. تأكد من وجود مساحة تخزين كافية.</string>
     <!-- Counts images or text files, so never 0: in French and Hindi "one" may leave the number out. -->
-    <plurals name="msg_result_files_cleared">
+    <plurals name="msg_result_files_cleared" tools:ignore="ImpliedQuantity">
         <item quantity="zero">تم مسح الملفات من التخزين المؤقت. أنشئها مرة أخرى.</item>
         <item quantity="one">تم مسح الملف من التخزين المؤقت. أنشئه مرة أخرى.</item>
         <item quantity="two">تم مسح الملفين من التخزين المؤقت. أنشئهما مرة أخرى.</item>
@@ -1560,7 +1560,7 @@
         <item quantity="other">تمت إزالة %d ملف لأن نسخها المؤقتة مُسحت. أضفها مرة أخرى.</item>
     </plurals>
     <!-- Counts PDFs, so never 0: in French and Hindi "one" may leave the number out. -->
-    <plurals name="msg_result_cleared">
+    <plurals name="msg_result_cleared" tools:ignore="ImpliedQuantity">
         <item quantity="zero">تم مسح ملفات PDF من التخزين المؤقت. أنشئها مرة أخرى.</item>
         <item quantity="one">تم مسح ملف PDF من التخزين المؤقت. أنشئه مرة أخرى.</item>
         <item quantity="two">تم مسح ملفي PDF من التخزين المؤقت. أنشئهما مرة أخرى.</item>
