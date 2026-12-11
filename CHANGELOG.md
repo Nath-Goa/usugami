@@ -92,18 +92,24 @@ All notable changes to Usugami are listed here. The format is based on
     above and the same remedy, where a redacted page was the first to show one of the font's
     letters, on or before the page where the second to last subset got its last letter, and pages
     that stay show at least two of its subsets. It says nothing where that page comes later (a
-    redacted last page, say), where Usugami can't read the text of a subset, or for a font that
-    another app splits some other way: it counts a font only where every subset but the last holds
-    exactly 255 letters, one after the other in the order they were first shown. Two LibreOffice
-    PDFs joined by Merge PDF can set it off though no page shaped the split, if the first holds a
-    face of exactly 255 letters and one of its pages is redacted.
+    redacted last page, say), where Usugami can't read the text of a subset, for a font whose
+    letters take two bytes each (a Type 0 font), or for a font that another app splits some other
+    way: it counts a font only where every subset but the last holds exactly 255 letters, one after
+    the other in the order they were first shown. For the same reason it says nothing again for a
+    PDF that Redact PDF saved and you redact once more, where the first run took letters out of
+    a subset before the last: it told you the first time. Two LibreOffice PDFs joined by Merge PDF
+    can set it off though no page shaped the split, if both hold a face of one name, the first holds
+    exactly 255 letters of it, and a redacted page of the first PDF was the first to show one of
+    them.
   - **A font's list for copying text is written in one form.** Where letters went from a font's
     list for copying text, and nothing but blank space stands between its parts, Redact PDF now
     writes the list again in one form that depends only on the letters left: parts of one kind
     that follow each other are joined, a hundred entries to a part at most, and no blank line is
     left where a whole part went. Before, the parts kept the sizes they had, so two versions of a
     PDF that differ only on the redacted page could give different lists. What copies out is
-    unchanged. Where something else stands between two parts, each part is written by itself.
+    unchanged, and a list that lost no letter stays as it was. Where something else stands between
+    two parts, each part that lost letters is written by itself and one that lost none stays as it
+    was.
   - **Left as it is, and said:** a font a form field may be written in; a font with no space in
     its list whose letters differ in width, where the pages that stay show fewer than its first 32
     letters one after the other before a redacted page shows any; a real Type 1 font (older
@@ -117,9 +123,9 @@ All notable changes to Usugami are listed here. The format is based on
     still depend on the letters of a redacted page; a font only redacted pages used, which is
     emptied but stays, as a plain Helvetica, in the lists of fonts of the pages that stay, where
     they list it; and, in one PDF reader (Poppler), a few letters of a page that stays drawn with
-    edge pixels a hair different at one zoom (seen at 250 and 300 dpi, not at 100), where nearly
-    all of a font's letters were taken out and the font was numbered again. The letters are the
-    same.
+    different anti-aliasing on their edges at some zoom levels (seen in a PDF from LibreOffice 24,
+    at 250 and 300 dpi and not at 100), where nearly all of a font's letters were taken out and
+    the font was numbered again. The letters are the same.
 
 ### Fixed
 
@@ -159,21 +165,25 @@ All notable changes to Usugami are listed here. The format is based on
 - **Redact PDF no longer changes how MuPDF draws the pages that stay.** When Redact PDF numbers a
   TrueType font again it gives the font a new name tag, six capital letters before its name, and
   about one tag in 650 began with DF or DLC. MuPDF, a PDF reader other apps are built on, takes a
-  font with such a tag for a DynaLab font and draws it with the font's own hinting, so the letters
-  on the pages that stay came out with edges a few thousandths of a letter's height different, in
-  MuPDF only (Poppler, PDFium, PDFBox and pdf.js drew them as before). A new tag never begins with
-  DF or DLC now, and a TrueType font whose old tag does is left as it is, and counted for the
-  message where it told something before. This was so in 4.1.0 too.
+  font with such a tag for a DynaLab font and draws it with the font's own hinting, so in many
+  fonts the letters on the pages that stay came out with edges a few thousandths of a letter's
+  height different, in MuPDF only (Poppler, PDFium, PDFBox and pdf.js drew them as before). A new
+  tag never begins with DF or DLC now. And a TrueType font whose old tag begins so is left as it
+  is, since MuPDF drew it with the hinting and would draw it without under another tag; it is
+  counted for the message where it told something before. A font whose real name MuPDF takes for
+  a DynaLab font (DFKai-SB, say) is renumbered as any other: with a new tag it still is one. This
+  was so in 4.1.0 too.
 - **One damaged comment, stamp or form field** no longer costs a tool the whole PDF. In some PDFs
   one of them holds a value that is not what the PDF rules ask for: its place on the page, the box
-  of its look or a form field's list of parts is a number or a name where a list belongs, a text
-  field's alignment is a name where a number belongs, or a drop-down's or list's value is a list
-  of names instead of text. PDFBox, which Usugami reads PDFs with, gave up on the whole PDF at such
-  a value. Now only that comment or field is passed over (not drawn, not baked), and everything
+  of its look or a form field's list of parts is no list (a number or a name, say), a text field's
+  alignment is a name where a number belongs, or a drop-down's or list's value is a list of names
+  instead of text. PDFBox, which Usugami reads PDFs with, gave up on the whole PDF at such a
+  value. Now only that comment or field is passed over (not drawn, not baked), and everything
   else is treated as before:
-  - **Redact PDF** put such a PDF away as soon as it was opened, with "Couldn't open that PDF. It
-    may be damaged or unsupported.", because its preview could not be made, so nothing could be
-    boxed. Its preview and saved pictures now draw every comment, stamp and field but the damaged
+  - **Redact PDF** put such a PDF away as soon as it was opened (unless the damaged one was a
+    comment with no look of its own), with "Couldn't open that PDF. It may be damaged or
+    unsupported.", because its preview could not be made, so nothing could be boxed. Its preview
+    and saved pictures now draw every comment, stamp and field but the damaged
     one, and Find text works. It was a failure, not a leak: Redact PDF removes the comments and
     fields of a redacted page itself, entry by entry, so nothing of a redacted page stays in the
     saved PDF because of such an annotation (checked on a PDF whose damaged comments and fields
@@ -188,21 +198,22 @@ All notable changes to Usugami are listed here. The format is based on
     baked like a comment, and everything else is baked as before.
   - **Annotate PDF and Sign PDF** failed for the whole PDF as they saved, on a page you had placed
     something on, when a comment or field on it had a place that is a number or a name (even with
-    no look), and when one under what you placed had a look whose box is no list, or a list of
-    parts that is a number. One with no readable place is never under what you place, so it stays
-    on the page as it was; one under it whose look can't be used goes without being baked; the
-    others under it are baked as before. They were the only tools that failed for a comment with
-    no look of its own and a damaged place.
-  - **Merge PDF and Reorganize PDF** failed for the whole PDF when a PDF with a form was joined to
-    another and either held a form field PDFBox can't read (its list of parts is a number) or, for
-    the first PDF of a merge and the PDF you reorganize, a form field with no name. They also
-    failed, for a form that asks viewers to draw its fields, when one of its fields could not be
-    drawn (a place or a look box that is no list, an alignment that is a name, a value that is a
-    list of names, a check box whose look is empty). A field PDFBox can't read is now left out of
-    the joined PDF's form, and its widget stays on its page as a comment no field owns; the PDF
-    you reorganize keeps its own, and only the PDFs added to it lose theirs. A field with no name
-    stays where it was, with no name. A form that asks viewers to draw its fields is joined
-    without asking where PDFBox can't draw one of its fields, and the joined PDF's form asks again.
+    no look); and, where something lay under what you placed, when one under it had a look whose
+    box is no list, or the form had a field whose list of parts is a number. One with no readable
+    place is never under what you place, so it stays on the page as it was; one under it whose
+    look can't be used goes without being baked; the others under it are baked as before. They
+    were the only tools that failed for a comment with no look of its own and a damaged place.
+  - **Merge PDF and Reorganize PDF** failed for the whole PDF when two PDFs with a form were joined
+    and either held a form field PDFBox can't read (its list of parts is a number) or, in a PDF
+    already in the joined file (the first of a merge, say, or the PDF you reorganize), a form
+    field with no name. They also failed, for a form that asks viewers to draw its fields, when
+    one of its fields could not be drawn (a place or a look box that is no list, an alignment that
+    is a name, a value that is a list of names, a check box whose look is empty). A field PDFBox
+    can't read is now left out of the joined PDF's form, and its widget stays on its page as a
+    comment no field owns; the PDF you reorganize keeps its own, and only the PDFs added to it
+    lose theirs. A field with no name stays where it was, with no name. A form that asks viewers to
+    draw its fields is joined without asking where PDFBox can't draw one of its fields, and the
+    joined PDF's form asks again; a form that lists no fields of its own isn't tried this way.
 
 ## [4.1.0] - 2026-12-09
 
