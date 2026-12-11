@@ -4,6 +4,7 @@ import android.app.Activity
 import android.app.Instrumentation
 import android.content.Intent
 import android.net.Uri
+import android.os.Build
 import android.os.SystemClock
 import android.view.accessibility.AccessibilityNodeInfo
 import android.view.accessibility.AccessibilityNodeInfo.AccessibilityAction
@@ -69,7 +70,13 @@ class RatePromptDeviceTest {
         RatePrompts.reset(app)
     }
 
+    /**
+     * Every node in the window, as the screen has them now: the accessibility client keeps what it
+     * fetched until an event says the screen changed, and that event may not come, so a look at the
+     * screen starts with the kept nodes dropped, where Android has the call (as ScreensDeviceTest does).
+     */
     private fun nodes(): List<AccessibilityNodeInfo> {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) automation.clearCache()
         val all = ArrayList<AccessibilityNodeInfo>()
         fun walk(node: AccessibilityNodeInfo) {
             all += node
