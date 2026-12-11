@@ -701,8 +701,10 @@ old "PDFer".
   boxes look and copy out exactly as before, unless they keep part of what a box hides out of sight
   or you turn on **Save every page as a picture**.
 - **Black out the whole line** stretches every box along its line to the edges of the page, so the
-  size of a box can't give the hidden words away; **Save every page as a picture** turns the pages
-  without boxes into pictures too (their text can't be selected then, and the file is bigger).
+  length of a box can't give the hidden words away (it stays as thick as you drew it, so a box
+  thinner than its line leaves the rest of the line readable); **Save every page as a picture**
+  turns the pages without boxes into pictures too (their text can't be selected then, and the file
+  is bigger).
 - Also removes what could give the hidden text away elsewhere in the file: the title, author and
   other document details, bookmarks, accessibility tags, attached files, scripts the PDF runs by
   itself, the comments and form fields of the redacted pages, the names of layers and of the
@@ -1363,21 +1365,28 @@ text of the rest of that page (it is still there to read, as a picture).
   holds the text a redacted page typed for a letter that a page you didn't box shows: a letter set
   only inside text that stands for other text, or one that copies out as the text of a group of
   letters that a redacted page typed first (a letter and its accent typed apart, the letters of a
-  script that joins them). Numbering again can't change that. It doesn't change how cairo splits
-  a font with many letters into subsets, by when each letter was first used, and doesn't tell you
-  of it: which letters share a subset can still depend on the letters the redacted pages used
-  first. Turning on **Save every page as a picture** rules these out (so does a box on every
-  page): every page is then a picture, and the fonts the pages used are emptied.
+  script that joins them). Numbering again can't change that. LibreOffice writes a font with more
+  than 255 letters as several subsets of up to 255 letters, numbering the letters by when the
+  whole PDF first used them. Usugami can't move a letter from one subset to another, so where a
+  redacted page may have shaped that split it tells you of that too. Turning on **Save every page
+  as a picture** rules these out (so does a box on every page): every page is then a picture, and
+  the fonts the pages used are emptied. Left as it is, and not said: how another app, cairo for
+  one, splits a font into subsets; the name of a font Usugami cuts but doesn't number again
+  (cairo makes its six capital letters from the letters the font held, so they can depend on a
+  redacted page); and a font only redacted pages used, which is emptied but can stay in the lists
+  of fonts of the pages that stay. Where nearly all of a font's letters were taken out and the font
+  was numbered again, Poppler (one PDF reader) can also draw the edge pixels of a few letters on
+  the pages that stay a hair differently, at one zoom; the letters are the same.
 - **What a box can't hide:** anything you didn't box, on any page. The length of a black bar from
   Find text is the length of the text under it, so a short name and a long one look different:
   turn on **Black out the whole line** where that matters, and every box is saved from edge to
-  edge of the page, with the other words on its line hidden too (along writing that runs down the
-  page, from the top edge to the bottom one, for a box you drew as for one Find text made; a box
-  on writing that runs both ways is saved both ways; where Usugami can't tell which way the
-  writing runs, as in a scan with no text, from left to right). A box from Find text is as tall
-  as the font says its letters are, so in writing with very tall or deep strokes (Urdu in
-  Nastaliq, Khmer, Tibetan) a stroke can reach out of the box: check such a box and draw a bigger
-  one where needed.
+  edge of the page, at its own thickness, with the other words on its line hidden too (along writing
+  that runs down the page, from the top edge to the bottom one, for a box you drew as for one Find
+  text made; a box on writing that runs both ways is saved both ways; where Usugami can't tell
+  which way the writing runs, as in a scan with no text, from left to right). A box from Find
+  text is as tall as the font says its letters are, so in writing with very tall or deep strokes
+  (Urdu in Nastaliq, Khmer, Tibetan) a stroke can reach out of the box: check such a box and draw
+  a bigger one where needed.
 - **Your original file isn't changed.** Redact PDF saves a new PDF. Share that one, and delete the
   original yourself if nobody should find it.
 - **Find text** finds text the PDF stores as text, and what comments say (a comment that has it
