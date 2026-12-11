@@ -96,9 +96,10 @@ fun UsugamiTheme(appearance: Appearance = Appearance.SYSTEM, content: @Composabl
         Appearance.LIGHT -> false
         Appearance.DARK -> true
     }
-    val devanagari = LocalConfiguration.current.locales[0].language == "hi"
-    val typography = remember(devanagari) { usugamiTypography(devanagari) }
-    val type = remember(devanagari) { usugamiType(devanagari) }
+    // Hindi and Arabic: letters that join, which no tracking may pull apart, and taller lines.
+    val joined = LocalConfiguration.current.locales[0].language.let { it == "hi" || it == "ar" }
+    val typography = remember(joined) { usugamiTypography(joined) }
+    val type = remember(joined) { usugamiType(joined) }
     MaterialTheme(colorScheme = if (dark) DarkColors else LightColors, shapes = UsugamiShapes, typography = typography) {
         // Inside MaterialTheme's content: MaterialTheme provides an indication of its own, which
         // would overwrite one given outside it.

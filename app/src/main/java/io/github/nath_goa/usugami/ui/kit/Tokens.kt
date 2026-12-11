@@ -135,7 +135,7 @@ internal val DarkUsugamiColors = UsugamiColors(
 )
 
 val LocalUsugamiColors = staticCompositionLocalOf { LightUsugamiColors }
-val LocalUsugamiType = staticCompositionLocalOf { usugamiType(devanagari = false) }
+val LocalUsugamiType = staticCompositionLocalOf { usugamiType(joined = false) }
 
 /** Usugami's own colours and text styles, as [androidx.compose.material3.MaterialTheme] gives Material's. */
 object Usugami {

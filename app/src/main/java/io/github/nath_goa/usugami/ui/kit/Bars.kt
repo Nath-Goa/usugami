@@ -72,7 +72,7 @@ fun UsugamiTopBar(
     val onSurface = MaterialTheme.colorScheme.onSurface
     val height = if (subtitle) {
         val typography = MaterialTheme.typography
-        // Follows the font scale and Hindi's taller lines, so a title over a second line is not cut.
+        // Follows the font scale and Hindi's and Arabic's taller lines, so a title over a second line is not cut.
         val lines = with(LocalDensity.current) { typography.titleLarge.lineHeight.toDp() + typography.labelMedium.lineHeight.toDp() }
         max(60.dp, lines + 12.dp)
     } else {
