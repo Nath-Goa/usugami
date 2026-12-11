@@ -43,6 +43,6 @@
 <li>Libre et open source (GPL-3.0 ou ultérieure)</li>
 </ul>
 
-En français, anglais, espagnol, hindi, allemand, portugais du Brésil et indonésien, avec thèmes clair et sombre. Nécessite Android 8.0 ou plus récent.
+En français, anglais, espagnol, hindi, allemand, portugais du Brésil, indonésien, italien et arabe, avec thèmes clair et sombre. Nécessite Android 8.0 ou plus récent.
 
-Envie de scans recherchables ? <i>Usugami</i> a les mêmes outils et, en plus, une reconnaissance de texte (OCR) open source en sept langues. Usugami Lite est une application à part : les deux peuvent être installées côte à côte.
+Envie de scans recherchables ? <i>Usugami</i> a les mêmes outils et, en plus, une reconnaissance de texte (OCR) open source en huit langues. Usugami Lite est une application à part : les deux peuvent être installées côte à côte.
