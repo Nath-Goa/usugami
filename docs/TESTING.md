@@ -356,7 +356,13 @@ which needs python-docx and python-pptx), and check, with PDFBox text extraction
 - split: selected pages, separate ranges and combined output
 - merge: file order and page mode (reorder with buttons and by dragging, rotate, remove), with pages
   left out gone from the file, PDFs added still going at the end, and no copy, result or PDFBox
-  scratch file left once the tool is left
+  scratch file left once the tool is left; and a PDF with a form field PDFBox can't read (its list
+  of parts is a number), can't draw (a text alignment that is a name, a check box whose look is
+  empty, in a form that asks viewers to draw its fields) or that has no name, joined to another PDF
+  with a form in both orders: both PDFs' pages and the other PDF's fields are in the file
+  (`aDamagedFieldCostsMergeAndReorganizeNothingOfTheOtherPdfs`,
+  `aFieldPdfBoxCannotDrawCostsMergeNothingOfTheOtherPdf` and
+  `aFieldWithNoNameCostsMergeAndReorganizeNothingOfTheOtherPdf`)
 - reorganize: the new order, pages turned on top of the turn they had (an inherited one too) and
   keeping an inherited page size, pages from another PDF (one with a password too) put in after the
   last selected page, blank pages the size of the page before them as it shows, Undo, a page left
@@ -370,7 +376,10 @@ which needs python-docx and python-pptx), and check, with PDFBox text extraction
   second is removed, and a first PDF with no tags whose page lists a number among its annotations
   (and a link) saved with a page of a PDF with tags put before it, with the page order, the link
   and the tags of the added PDF all there
-  (`aMainPdfWhosePageHoldsANumberAmongItsAnnotationsIsReorganizedWithATaggedPdf`). The selected
+  (`aMainPdfWhosePageHoldsANumberAmongItsAnnotationsIsReorganizedWithATaggedPdf`), and a first PDF
+  with a field PDFBox can't read, or one with no name, saved with a page of a PDF with a form put
+  before it, keeping that field in its form (the first and the last of the three tests named under
+  merge). The selected
   pages are turned and removed together, one Undo step each, the last page is never removed, and
   the selection follows a page moved and survives the process being recreated, also 5,000 pages of
   it
@@ -380,7 +389,13 @@ which needs python-docx and python-pptx), and check, with PDFBox text extraction
   nothing to flatten reported (an XFA-only form too), a form and a PDF with only a comment, whose
   pages list a number and a name among their annotations, flattened all the same (fields, comment
   and ticked box baked in, only the link left:
-  `flattenIsNotStoppedByEntriesOfTheListOfAnnotationsThatAreNoAnnotations`), and cancelling
+  `flattenIsNotStoppedByEntriesOfTheListOfAnnotationsThatAreNoAnnotations`), a form with a field
+  whose place is a number, a ticked box whose look has no box, a comment whose place is a name and
+  a field whose list of parts is a number flattened all the same (the field with no look of its
+  own and the one with the damaged list baked in, the other three not drawn, no field left, only
+  the link left: `flattenPassesOverTheDamagedAnnotationsAndBakesTheOthers`), a drop-down and a
+  list box whose value is a list of names costing only themselves
+  (`aChoiceFieldWhoseValueIsAListOfNamesCostsFlattenOnlyItself`), and cancelling
   leaving nothing behind; several PDFs at once, each under its own name, with what flattening each
   says (what it says of several said once, naming them all), one with nothing to flatten left out
   and named (and no result when none has anything), and cancelling leaving nothing
@@ -430,7 +445,11 @@ which needs python-docx and python-pptx), and check, with PDFBox text extraction
   pages without items keep their content stream byte for byte; a form field or a comment under an
   item or a signature becomes part of the page under it and the others stay, also on a PDF whose
   page lists a number and a name among its annotations, which come out the same and without those
-  two (`PageEditsDeviceTest.itemsAndSignaturesCoverTheFieldsAndCommentsUnderThem`); Undo, Redo,
+  two (`PageEditsDeviceTest.itemsAndSignaturesCoverTheFieldsAndCommentsUnderThem`), and, on a PDF
+  with a field whose place is a number and a comment whose place is a name, boxes over those two
+  and over the field with no look of its own, and a signature over that field: the field becomes
+  part of the page and the damaged ones stay as they were, in the same order
+  (`PageEditsDeviceTest.damagedAnnotationsCostAnnotateAndSignNothingOfTheOthers`); Undo, Redo,
   drags as one change, and the items surviving a trip through a Parcel as Android saves them;
   cancelling leaves nothing behind
 - Word and PowerPoint to PDF, with the made-up report and deck and with small files the tests
@@ -495,7 +514,17 @@ which needs python-docx and python-pptx), and check, with PDFBox text extraction
   note by what it says, and after Redact PDF, for a boxed page and for every page as a picture, no
   string of the field or the note stays anywhere in the file (through PDFBox and in the file's
   inflated bytes), the page is a picture with no list of annotations, the comment square no box
-  covers is in the picture and the field's value is black
+  covers is in the picture and the field's value is black; and a PDF with four damaged annotations
+  (a field whose place is a number, a ticked box whose look has no box, a comment whose place is a
+  name and a field whose list of parts is a number, made by `withDamagedAnnotations` in
+  `TestPdfs.kt`) is redacted like any other
+  (`RedactionDeviceTest.aDamagedAnnotationCostsRedactPdfNothingOfThePagesOthers`): the preview is a
+  copy of its own with the field that has no look and the field whose list of parts is a number
+  drawn and the field whose place is a number and the comment whose place is a name not, Find text
+  finds what the preview shows, and after Redact PDF, for a boxed page and for every page as a
+  picture, none of the four texts searched for (those of three damaged annotations and of the
+  note) stays anywhere in the file (through PDFBox and in its inflated bytes) and the page is a
+  picture with no list of annotations
 - redact, fonts and the two switches (`FontCleanupDeviceTest`, `RedactionDeviceTest`): a font the
   redacted pages share with pages that stay forgets the letters only they used (TrueType, CFF,
   Type 1 and Type 3, checked in the file and with Android's own PDF reader); a font that numbers
@@ -504,32 +533,48 @@ which needs python-docx and python-pptx), and check, with PDFBox text extraction
   fonts without a space in their list, LibreOffice's emoji pictures, cairo's CFF fonts and
   LibreOffice's and cairo's Type 1 fonts, with two versions of the page that went coming out with
   the same font; a font that can't be numbered again stays as it was and is counted for the
-  message, and so are a font whose box still says what only a redacted page showed, and one a page
+  message, and so are a font whose box still says what only a redacted page showed, one a page
   that stays shows only inside text that stands for other text or bare while its entry in the list
-  for copying text is a group of letters; with **Save every page as a picture** or with a box on
-  every page the fonts are emptied, also one a form lists for a field no page shows; **Black out
-  the whole line** stretches a box to both edges of the page, from top to bottom for writing that
-  runs down the page, for a box drawn by hand too (the lines of the page are read for it, a box on
-  writing running both ways becomes two bands, and Redact waits until the pages with boxes are
-  read), and leaves the small box at the corner of a comment alone; both switches are off again
-  for another PDF. The device tests of the fonts are
+  for copying text is a group of letters, and the fonts of a face LibreOffice wrote as several
+  subsets of 255 letters where a page that goes may have shaped the split (a split of another
+  kind, such as cairo's or Chrome's, is not counted); with **Save every page as a picture** or
+  with a box on every page the fonts are emptied, also one a form lists for a field no page shows;
+  **Black out the whole line** stretches a box to both edges of the page, from top to bottom for
+  writing that runs down the page, for a box drawn by hand too (the lines of the page are read for
+  it, a box on writing running both ways becomes two bands, and Redact waits until the pages with
+  boxes are read), and leaves the small box at the corner of a comment alone; both switches are
+  off again for another PDF. The device tests of the fonts, in `FontCleanupDeviceTest`, are
   `aFormThatOnlyListsAFontIsNotWrittenInItSoTheFontIsNumberedAgain`,
   `aCairoFontWithNoSpaceInItsMapKeepsItsThirtySecondLetterSoItIsNumberedAgain`,
   `aFontWhoseBoxIsTheBoxOfALetterOnlyThePageThatWentShowedIsCountedNotNumberedAgain`,
-  `aLibreOfficeFontOfEmojiPicturesIsNumberedAgainSoTwoVersionsOfThePageThatGoesComeOutTheSame`,
+  `aLibreOfficeFontOfEmojiPicturesIsNumberedAgainSoTwoVersionsOfThePageThatGoesComeOutTheSame` (on
+  two documents LibreOffice for Windows 26.8.3 itself wrote with Noto Color Emoji),
   `aCodeAPageThatStaysShowsOnlyInATextReplacementIsCountedThoughTheFontIsNumberedAgain`,
   `aCodeAPageThatStaysShowsBareIsCountedWhereItsMapEntryIsAGroupOfLettersThePageThatWentTyped`,
   `aCairoFontOfACffProgramIsNumberedAgainSoTwoVersionsOfThePageThatGoesComeOutTheSame`,
   `aCairoTypeZeroFontOfACffProgramIsNumberedAgainSoTwoVersionsOfThePageThatGoesComeOutTheSame`,
-  `aLibreOfficeType1FontIsNumberedAgainSoTwoVersionsOfThePageThatGoesComeOutTheSame` and
-  `aCairoTypeOneFontOfALatinEncodingIsNumberedAgainWithItsCodesKeptSoTwoVersionsOfThePageThatGoesComeOutTheSame`
-  (in `FontCleanupDeviceTest`), and those of the whole line are
+  `aLibreOfficeType1FontIsNumberedAgainSoTwoVersionsOfThePageThatGoesComeOutTheSame`,
+  `aCairoTypeOneFontOfALatinEncodingIsNumberedAgainWithItsCodesKeptSoTwoVersionsOfThePageThatGoesComeOutTheSame`,
+  `aFaceLibreOfficeSplitAt255LettersIsCountedWhereAPageThatGoesMayHaveShapedTheSplit` (four small
+  PDFs written by a script, not by LibreOffice, named `split-subsets-lost`, `-order`, `-last` and
+  `-ordinary`: two subsets and three pages with no font program; the count is for the page that
+  goes first or last, for letters first shown in another order, for letters of the last subset
+  only, and for two subsets of fewer than 255 letters) and
+  `twoFullSubsetsThatBeginOnTheSamePageAreJudgedInTheOrderTheyWereBegunInEveryTime`
+  (`split-subsets-tied.pdf`, written by a script, with three subsets of which the first two begin
+  on one page: read fifteen times, counted three every time), and those of the whole line are
   `aHandDrawnBoxOnATurnedPageIsBlackedOutDownItsLine` and
   `wholeLinesWaitForThePagesLinesAndGoWithThePdf` (in `RedactionDeviceTest`). In the engine's JVM
-  tests (`CffReorderingTest` with 15 tests, `Type1ReorderingTest` with 17, `FontForgettingTest`,
-  `FontReorderingTest` and `ContentTokensTest`) the same rules run on made-up fonts and content,
-  and a font put in a new order has to hold exactly the letters that are left. `RedactionTest`
-  checks the whole line without the page's lines, a box stretched as before
+  tests (`CffReorderingTest` with 15 tests, `Type1ReorderingTest` with 17, `FontForgettingTest`
+  with 10, `FontReorderingTest` with 12 and `ContentTokensTest`) the same rules run on made-up fonts
+  and content, and a font put in a new order has to hold exactly the letters that are left. A new
+  name tag never begins with DF or DLC, which MuPDF takes for a DynaLab font and draws through the
+  font's own hinting (`FontReorderingTest.aTagNeverBeginsWithTheLettersMuPdfTakesForADynaLabFont`,
+  over 100,000 programs, and
+  `aNameIsDynaLabToMuPdfWhereItsRealPartOrItsTagSaysSoAndOnlyThenNamesAreNotAlike`), and a font's
+  list for copying text that loses a letter is written in one form whatever its parts were
+  (`FontForgettingTest.aMapThatLosesAnEntryIsWrittenAgainInOneFormWhateverItsSectionsWere`).
+  `RedactionTest` checks the whole line without the page's lines, a box stretched as before
   (`withoutLinesABoxIsStretchedAsBefore`), along every line a box lies on
   (`aBoxIsBlackedOutAlongEveryLineItLiesOn`), the wait for the lines of the pages with boxes
   (`pagesWithBoxesWaitForTheirLines`), and a raised letter or a note's number on a level line
@@ -1151,9 +1196,16 @@ On a phone or emulator, with the release APKs:
   emoji font, and one with Hebrew or Greek set in a font with PostScript outlines (David, Inter).
   Make each into three versions that differ only on the page to redact, redact that page of each,
   and check that the fonts of the pages that stay come out the same in the three results and that
-  those pages look and copy out in another PDF viewer as in the original. The emoji versions
-  checked so far were made by rewriting the numbering of a real LibreOffice PDF, not written by
-  LibreOffice, as the bitmap emoji font (Noto Color Emoji) wasn't on the machine.
+  those pages look and copy out in another PDF viewer as in the original. Include MuPDF among the
+  viewers (for example `mutool draw` at 100 and 300 dpi), for each page you redact in turn: the
+  pixels of every page that stays must equal the original's exactly, as MuPDF draws a TrueType
+  font whose name tag begins DF or DLC through the font's own hinting. The emoji documents of the
+  device test are LibreOffice's own (LibreOffice for Windows 26.8.3 with Noto Color Emoji). Also
+  take a LibreOffice document in which one face has more than 255 different letters (a long text
+  in a large script, or many emoji): redact its first page, and the message about fonts must
+  come (where pages that stay show at least two of the face's subsets); redact its last page, and
+  it must not. A pixel difference of the edge pixels of a few letters in Poppler at 250 or 300
+  dpi, where nearly all of a font's letters were taken out, is known and not a failure.
 - Sign PDF in landscape and in the dark theme: the pad fills the screen, drawing feels smooth, and
   dragging the signature doesn't scroll the screen (a swipe off it does).
 - Annotate, from the reader, on a page turned sideways: add text in Hindi, a photo and a PNG with
