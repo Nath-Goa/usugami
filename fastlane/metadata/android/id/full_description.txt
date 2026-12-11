@@ -5,7 +5,7 @@
 <li><b>Pindai dokumen:</b> ambil foto dengan aplikasi kamera ponsel Anda, atau impor gambar. Pangkas setiap halaman agar lurus (Usugami dapat menemukannya, bahkan halaman putih di atas meja putih), lalu pilih tampilannya: asli, dicerahkan, ditingkatkan, sangat ditingkatkan, skala abu-abu, hitam putih, atau hemat tinta.</li>
 <li><b>Kartu identitas:</b> sisi depan dan belakang kartu di satu halaman, dalam ukuran asli kartu.</li>
 <li><b>Gambar ke PDF:</b> gambar JPG, PNG, HEIC, AVIF, WebP, BMP, dan GIF, dipangkas dan dirapikan dengan cara yang sama jika Anda mau, dalam satu PDF atau satu PDF per gambar. Gambar selalu dikompres, dan lokasi serta metadata tersembunyi lainnya dihapus.</li>
-<li><b>Pengenalan teks (OCR)</b> membuat PDF dapat ditelusuri, dalam bahasa Inggris, Prancis, Spanyol, Hindi, Jerman, Portugis, dan Indonesia. Fitur ini open source dan bawaan aplikasi (model PP-OCRv5 dari PaddleOCR, dijalankan oleh ncnn dari Tencent), jadi selalu berfungsi offline.</li>
+<li><b>Pengenalan teks (OCR)</b> membuat PDF dapat ditelusuri, dalam bahasa Inggris, Prancis, Spanyol, Hindi, Jerman, Portugis, Indonesia, dan Italia. Fitur ini open source dan bawaan aplikasi (model PP-OCRv5 dari PaddleOCR, dijalankan oleh ncnn dari Tencent), jadi selalu berfungsi offline.</li>
 <li><b>Dokumen ke PDF:</b> file Word, PowerPoint, Excel, dan EPUB dikonversi di ponsel Anda, lengkap dengan gaya, tabel, dan gambarnya.</li>
 </ul>
 
@@ -44,6 +44,6 @@
 <li>Gratis dan open source (GPL-3.0-or-later)</li>
 </ul>
 
-Tersedia dalam bahasa Indonesia, Inggris, Prancis, Spanyol, Hindi, Jerman, dan Portugis Brasil, dengan tema terang dan gelap. Memerlukan Android 8.0 atau yang lebih baru.
+Tersedia dalam bahasa Indonesia, Inggris, Prancis, Spanyol, Hindi, Jerman, Portugis Brasil, Italia, dan Arab, dengan tema terang dan gelap. Memerlukan Android 8.0 atau yang lebih baru.
 
 Tidak memerlukan pengenalan teks? <i>Usugami Lite</i> memiliki semua alat lainnya dan ukurannya lebih kecil lagi.
