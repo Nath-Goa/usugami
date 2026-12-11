@@ -914,12 +914,20 @@ class PdfToolsEngine(private val context: Context) {
 
     /**
      * Redacts [input]: each page with [boxes] becomes a picture of itself with the boxes solid
-     * black, and what else could leak the hidden content is removed (see [Redactor]). [view] is its
-     * [previewView], if already made. [searched] is what Find text looked for in it: the form
-     * fields that hold it go, though no page shows them (see [Redactor.redact]). With [everyPage]
-     * the pages without boxes become pictures too. [fontsTell] is
-     * called once the PDF is made when a font of it numbers its letters in the order the document
-     * first showed them, with how many do: that order still tells something of the redacted pages.
+     * black, and what else could leak the hidden content is removed (see [Redactor]). The boxes are
+     * drawn as they are given: with "Black out the whole line" the screen has already stretched each
+     * along its line, a box on writing that runs down the page from the top edge to the bottom one
+     * (see [io.github.nath_goa.usugami.core.Redaction.wholeLines]). The letters only those pages
+     * showed, in the fonts they share with pages that stay, go from those fonts: a font that numbers
+     * its letters in the order the document first used them is numbered again, so that the order
+     * tells nothing of the redacted pages. [view] is its [previewView], if already made. [searched]
+     * is what Find text looked for in it: the form fields that hold it go, though no page shows them
+     * (see [Redactor.redact]). Pages that would keep some of the hidden content out of sight become
+     * pictures too, and with [everyPage] every page does. [fontsTell] is called once the PDF is made
+     * when a font that stays still holds traces of the redacted pages, with how many fonts do: one
+     * that couldn't be numbered again beyond doubt and so stays as it was, one that copies a letter
+     * out as the text of a group of letters a redacted page typed first, or one whose box still says
+     * how big a letter only a redacted page showed was.
      */
     fun redact(
         input: PdfInput,
