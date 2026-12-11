@@ -924,6 +924,7 @@
     <string name="ocr_german">Deutsch</string>
     <string name="ocr_portuguese">Portugiesisch</string>
     <string name="ocr_indonesian">Indonesisch</string>
+    <string name="ocr_italian">Italienisch</string>
     <string name="ocr_no_text">Es wurde kein Text erkannt. Das PDF wurde ohne Textebene erstellt.</string>
     <string name="ocr_failed">Die Texterkennung ist fehlgeschlagen, daher wurde das PDF ohne durchsuchbaren Text erstellt.</string>
     <string name="ocr_failed_no_space">Für durchsuchbaren Text war nicht genug freier Speicherplatz vorhanden, daher wurde das PDF ohne ihn erstellt.</string>

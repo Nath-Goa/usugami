@@ -933,6 +933,7 @@
     <string name="ocr_german">Allemand</string>
     <string name="ocr_portuguese">Portugais</string>
     <string name="ocr_indonesian">Indonésien</string>
+    <string name="ocr_italian">Italien</string>
     <string name="ocr_no_text">Aucun texte n\'a été reconnu. Le PDF a été créé sans couche de texte.</string>
     <string name="ocr_failed">La reconnaissance de texte a échoué. Le PDF a donc été créé sans texte recherchable.</string>
     <string name="ocr_failed_no_space">L\'espace de stockage disponible était insuffisant pour ajouter du texte recherchable. Le PDF a donc été créé sans ce texte.</string>

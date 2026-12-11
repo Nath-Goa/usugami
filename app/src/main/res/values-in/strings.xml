@@ -888,6 +888,7 @@
     <string name="ocr_german">Jerman</string>
     <string name="ocr_portuguese">Portugis</string>
     <string name="ocr_indonesian">Indonesia</string>
+    <string name="ocr_italian">Italia</string>
     <string name="ocr_no_text">Tidak ada teks yang dikenali. PDF dibuat tanpa lapisan teks.</string>
     <string name="ocr_failed">Pengenalan teks gagal, jadi PDF dibuat tanpa teks yang dapat ditelusuri.</string>
     <string name="ocr_failed_no_space">Ruang penyimpanan kosong tidak cukup untuk menambahkan teks yang dapat ditelusuri, jadi PDF dibuat tanpa teks tersebut.</string>

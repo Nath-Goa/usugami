@@ -933,6 +933,7 @@
     <string name="ocr_german">German</string>
     <string name="ocr_portuguese">Portuguese</string>
     <string name="ocr_indonesian">Indonesian</string>
+    <string name="ocr_italian">Italian</string>
     <string name="ocr_no_text">No text was recognized. The PDF was created without a text layer.</string>
     <string name="ocr_failed">Text recognition failed, so the PDF was created without searchable text.</string>
     <string name="ocr_failed_no_space">There wasn\'t enough free storage to add searchable text, so the PDF was created without it.</string>

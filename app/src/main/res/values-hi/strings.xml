@@ -897,6 +897,7 @@
     <string name="ocr_german">जर्मन</string>
     <string name="ocr_portuguese">पुर्तगाली</string>
     <string name="ocr_indonesian">इंडोनेशियाई</string>
+    <string name="ocr_italian">इतालवी</string>
     <string name="ocr_no_text">कोई टेक्स्ट नहीं पहचाना गया। PDF बिना टेक्स्ट लेयर के बनाई गई।</string>
     <string name="ocr_failed">टेक्स्ट पहचान काम नहीं कर पाई, इसलिए PDF बिना खोजने लायक टेक्स्ट के बनाई गई।</string>
     <string name="ocr_failed_no_space">खोजने लायक टेक्स्ट जोड़ने के लिए स्टोरेज में काफ़ी खाली जगह नहीं थी, इसलिए PDF उसके बिना बनाई गई।</string>
