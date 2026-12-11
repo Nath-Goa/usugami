@@ -43,6 +43,6 @@
 <li>Gratis dan open source (GPL-3.0-or-later)</li>
 </ul>
 
-Tersedia dalam bahasa Indonesia, Inggris, Prancis, Spanyol, Hindi, Jerman, dan Portugis Brasil, dengan tema terang dan gelap. Memerlukan Android 8.0 atau yang lebih baru.
+Tersedia dalam bahasa Indonesia, Inggris, Prancis, Spanyol, Hindi, Jerman, Portugis Brasil, Italia, dan Arab, dengan tema terang dan gelap. Memerlukan Android 8.0 atau yang lebih baru.
 
-Ingin hasil pindaian yang dapat ditelusuri? <i>Usugami</i> memiliki alat yang sama, ditambah pengenalan teks (OCR) open source dalam tujuh bahasa. Usugami Lite adalah aplikasi terpisah, jadi keduanya dapat diinstal berdampingan.
+Ingin hasil pindaian yang dapat ditelusuri? <i>Usugami</i> memiliki alat yang sama, ditambah pengenalan teks (OCR) open source dalam delapan bahasa. Usugami Lite adalah aplikasi terpisah, jadi keduanya dapat diinstal berdampingan.
