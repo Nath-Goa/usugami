@@ -702,6 +702,22 @@ class FontCleanupDeviceTest {
         assertEquals(fonts, typeThree(again))
     }
 
+    @Test fun aFaceLibreOfficeSplitAt255LettersIsCountedWhereAPageThatGoesMayHaveShapedTheSplit() {
+        // LibreOffice numbers the letters of a face 1 to 255 by first use over the whole PDF, then begins another subset
+        // (another font, the same name after its tag). Where a page that goes showed letters of the first subset, the letters
+        // of the pages that stay are split between the two as that page decided, and nothing here can move a letter from one
+        // to the other: the fonts of such a face are counted. The four PDFs are made by a script (two subsets, AAAAAA+Test and
+        // BBBBBB+Test, three pages, no font program), not by LibreOffice. A font with no program can't be numbered again, so
+        // where the first subset's codes start above 1 it is counted for that alone (the 1 that is there without the split).
+        fun told(name: String, going: Int) = forgetCounting(File(dir, name).also { file -> instrumentation.context.assets.open(name).use { input -> file.outputStream().use(input::copyTo) } }, "$going-$name", going = setOf(going), renumber = true).second
+        assertEquals("Page 1 alone showed letters of the first subset the pages that stay don't: both subsets are counted", 2, told("split-subsets-lost.pdf", 0))
+        assertEquals("The last page goes: it cannot have shaped a subset that was full before it", 0, told("split-subsets-lost.pdf", 2))
+        assertEquals("Page 1 showed letters the pages that stay show later, in the other order: counted", 2, told("split-subsets-order.pdf", 0))
+        assertEquals(0, told("split-subsets-order.pdf", 2))
+        assertEquals("The page that goes shows letters of the last subset only: the first one was full without it", 1, told("split-subsets-last.pdf", 1))
+        assertEquals("Two subsets that are not full are another maker's split: nothing added", 1, told("split-subsets-ordinary.pdf", 0))
+    }
+
     @Test fun aCodeAPageThatStaysShowsOnlyInATextReplacementIsCountedThoughTheFontIsNumberedAgain() {
         // 太郎 on page 2 keeps codes page 1 showed first. A font's map gives a glyph the text of the
         // group of letters that first used it, so where page 2 shows them under /ActualText, which

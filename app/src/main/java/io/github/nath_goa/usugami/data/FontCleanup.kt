@@ -102,7 +102,9 @@ internal object FontCleanup {
      *
      * Returns how many fonts still tell something of the pages that go by the order of their codes
      * or glyphs. Without [renumber], those [tellsOrder] finds: nothing here changes that. With it,
-     * those [tells] or [mayTellUnseen] finds that were not written again. The user is told.
+     * those [tells] or [mayTellUnseen] finds that were not written again, and the fonts of a face
+     * LibreOffice wrote as several subsets, split by first use, where a page that goes may have
+     * shaped the split ([splitFonts]). The user is told.
      */
     fun forget(doc: PDDocument, staying: Collection<PDPage>, going: Collection<PDPage>, everyFont: Boolean = false, cache: Cache = Cache.NONE, renumber: Boolean = false, check: () -> Unit = {}): Int {
         var telling = 0
@@ -542,7 +544,77 @@ internal object FontCleanup {
         } catch (_: StackOverflowError) {
             emptySet()
         }
-        telling(tellers.count { it !in done || it in unspokenFor } + unspokenFor.count { it !in tellers })
+        val told = identitySet<COSDictionary>()
+        for (font in tellers) if (font !in done || font in unspokenFor) told += font
+        for (font in unspokenFor) if (font !in tellers) told += font
+        told += splitFonts(hidden, shownThere, whole)
+        telling(told.size)
+    }
+
+    /** The tag that stands before the name of a font subset ("ABCDEF+DejaVuSans"). */
+    private val SUBSET_TAG = Regex("[A-Z]{6}\\+.+")
+
+    /** How many different codes (code 0 not counted) LibreOffice puts in a subset before it begins the next one. */
+    private const val SUBSET_CODES = 255
+
+    /** A font's name: /BaseFont, else its descriptor's /FontName, else its /Name. */
+    private fun nameOf(font: COSDictionary): String? =
+        (font.getDictionaryObject(COSName.BASE_FONT) as? COSName)?.name
+            ?: ((font.getDictionaryObject(COSName.FONT_DESC) as? COSDictionary)?.getDictionaryObject(COSName.FONT_NAME) as? COSName)?.name
+            ?: (font.getDictionaryObject(COSName.NAME) as? COSName)?.name
+
+    /**
+     * One font of a family of subsets: the places (of the page in the document) its codes were first shown at by pages that go
+     * ([gone]) and by pages that stay ([kept]), whether a font of the family was [unread], and whether a page that stays shows it
+     * and it is kept ([staying]).
+     */
+    private class Subset(val font: COSDictionary, val gone: Map<Int, Int>, val kept: Map<Int, Int>, val unread: Boolean, stays: Boolean) {
+        val codes = (gone.keys + kept.keys).filter { it != 0 }
+        private fun first(code: Int) = minOf(gone[code] ?: Int.MAX_VALUE, kept[code] ?: Int.MAX_VALUE)
+        val low = codes.minOfOrNull { first(it) } ?: Int.MAX_VALUE
+        val high = codes.maxOfOrNull { first(it) } ?: -1
+        val full = codes.size == SUBSET_CODES
+        val staying = kept.isNotEmpty() && stays
+    }
+
+    /**
+     * The fonts of a face that LibreOffice wrote as several subsets, numbering the letters of the whole PDF by first use and
+     * beginning a new subset at every 255 of them, where a page that goes may have shaped the split: the fonts of the subsets a
+     * page that stays shows are then counted, as nothing here can move a letter from one subset to another. A face is counted
+     * only where every subset before the last holds exactly 255 codes, one after the other in the order they were first shown,
+     * so PDFs from other makers, which split a face in other ways, are not.
+     */
+    private fun splitFonts(hidden: Reading, shownThere: Reading, whole: Set<COSBase>): Set<COSDictionary> {
+        val families = LinkedHashMap<String, MutableList<COSDictionary>>()
+        val fonts = identitySet<COSDictionary>().apply { addAll(hidden.shown.keys); addAll(shownThere.shown.keys) }
+        for (font in fonts) {
+            if (codeBytes(font) != 1) continue
+            val name = nameOf(font)?.takeIf { SUBSET_TAG.matches(it) } ?: continue
+            families.getOrPut(font.getCOSName(COSName.SUBTYPE)?.name + " " + name.substring(7)) { ArrayList() } += font
+        }
+        fun places(codes: Codes?) = codes?.firsts?.associate { (it and 0xFFFFFFFFL).toInt() to (it ushr 32).toInt() } ?: emptyMap()
+        val told = identitySet<COSDictionary>()
+        for (family in families.values) {
+            if (family.size < 2) continue
+            val subsets = family.map { font ->
+                val gone = hidden.shown[font]
+                val kept = shownThere.shown[font]
+                Subset(font, places(gone), places(kept), gone?.all == true || kept?.all == true, font !in whole)
+            }
+            // A font whose text isn't read is not judged here.
+            if (subsets.any { it.unread }) continue
+            val ordered = subsets.sortedWith(compareBy({ it.low }, { if (it.full) 0 else 1 }))
+            // Every subset but the last full, and each begun no earlier than the one before ended.
+            if (ordered.none { it.full } || (0 until ordered.size - 1).any { !ordered[it].full || ordered[it].high > ordered[it + 1].low }) continue
+            // A page that goes first showed a code of the face (before any page that stays did) at or before the page where
+            // a subset before the last had its last code shown first: which of the codes of a page came first isn't known, so
+            // a split that page may have shaped is counted wherever that can't be ruled out.
+            val earliest = subsets.flatMap { s -> s.gone.filter { (code, place) -> code != 0 && place < (s.kept[code] ?: Int.MAX_VALUE) }.values }.minOrNull()
+            if (earliest == null || earliest > ordered[ordered.size - 2].high) continue
+            val staying = ordered.filter { it.staying }
+            if (staying.size >= 2) staying.forEach { told += it.font }
+        }
+        return told
     }
 
     /**

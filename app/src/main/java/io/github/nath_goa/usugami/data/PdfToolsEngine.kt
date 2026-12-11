@@ -926,8 +926,9 @@ class PdfToolsEngine(private val context: Context) {
      * pictures too, and with [everyPage] every page does. [fontsTell] is called once the PDF is made
      * when a font that stays still holds traces of the redacted pages, with how many fonts do: one
      * that couldn't be numbered again beyond doubt and so stays as it was, one that copies a letter
-     * out as the text of a group of letters a redacted page typed first, or one whose box still says
-     * how big a letter only a redacted page showed was.
+     * out as the text of a group of letters a redacted page typed first, one whose box still says
+     * how big a letter only a redacted page showed was, or one of the several subsets LibreOffice
+     * wrote a face as (split by first use) where a redacted page may have shaped the split.
      */
     fun redact(
         input: PdfInput,
