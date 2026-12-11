@@ -6,6 +6,24 @@ All notable changes to Usugami are listed here. The format is based on
 
 ## [Unreleased]
 
+### Added
+
+- **Italian and Arabic**: pick one on the first-launch screen, in Settings → Language, or on
+  Android 13 and newer in the phone's own language settings for Usugami. Every screen and message
+  is translated, Home's search knows the words Italian and Arabic speakers use for each tool, and
+  the store texts come in both. Usugami now has nine languages. **Arabic screens read right to
+  left**: the screens turn round, and a PDF's pages, crop handles and pictures stay as they are.
+  Numbers follow the phone's own language.
+- **Text recognition in Italian**, accents included (à, è, é, ì, ò, ù): in Usugami with the same
+  download as English, French or German, in Usugami OCR built in, and it starts on the app's
+  language. The download sizes stay as they were.
+  - **Limit:** there is no text recognition in Arabic, because neither Google's ML Kit nor the
+    models inside Usugami OCR have an Arabic reader. A scanned page or a photo of Arabic writing is
+    not read, and Arabic is not in the text language menu: with the app in Arabic, text
+    recognition starts on English. Text that a PDF already holds as real text is not affected.
+- **Translate PDF** needed no change: it already offered Arabic and Italian, to translate from and
+  to, and its To menu starts on the app's language as it did.
+
 ## [4.2.0] - 2026-12-11
 
 ### Added
