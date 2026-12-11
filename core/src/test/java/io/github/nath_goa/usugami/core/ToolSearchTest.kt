@@ -143,6 +143,35 @@ class ToolSearchTest {
         assertEquals(listOf("Censurar PDF", "Compactar PDF"), find(portuguese, "imagens"))
     }
 
+    @Test fun keywordsInArabicAsPeopleTypeThem() {
+        val arabic = listOf(
+            Tool("دمج ملفات PDF", "ادمج الملفات ورتّب كل صفحة", "ضم، جمع، إلحاق، ضمّ"),
+            Tool("ضغط PDF", "صغّر الصور وأبقِ النص واضحًا", "تصغير، تقليص حجم الملف، أصغر"),
+            Tool("أرقام الصفحات", "رقّم الصفحات في أعلى الصفحة أو أسفلها", "ترقيم، تذييل، ترويسة"),
+        )
+        // Vowel marks, tatweel and the hamza are left out when typing: one alef stands for أ إ آ.
+        assertEquals(listOf("ضغط PDF"), find(arabic, "ضـغط"))
+        assertEquals(listOf("أرقام الصفحات"), find(arabic, "ارقام"))
+        assertEquals(listOf("أرقام الصفحات"), find(arabic, "أَرقام"))
+        assertEquals(listOf("دمج ملفات PDF"), find(arabic, "الحاق"))
+        assertEquals(listOf("دمج ملفات PDF"), find(arabic, "ضم"))
+        assertEquals(listOf("ضغط PDF"), find(arabic, "اصغر"))
+        // Ta marbuta and ha are one letter, alef maqsura and ya another.
+        assertEquals(listOf("دمج ملفات PDF", "أرقام الصفحات"), find(arabic, "صفحه"))
+        assertEquals(listOf("ضغط PDF"), find(arabic, "واضحا"))
+        // A word also counts without "ال": a bare noun finds the sentence that says "الملفات", "الصفحات".
+        assertEquals(listOf("دمج ملفات PDF"), find(arabic, "ملفات PDF"))
+        assertEquals(listOf("دمج ملفات PDF", "ضغط PDF"), find(arabic, "ملف"))
+        assertEquals(listOf("ضغط PDF"), find(arabic, "صور"))
+        assertEquals(listOf("أرقام الصفحات"), find(arabic, "صفحات"))
+        // Arabic letters are not Latin ones, and another word is none of them.
+        assertEquals(emptyList<String>(), find(arabic, "حذف"))
+        assertEquals(listOf("ا", "ا", "ا"), ToolSearch.words("أ إ آ"))
+        assertEquals(listOf("علي", "صفحه"), ToolSearch.words("على صفحة"))
+        // The Arabic comma separates words as the Latin one does.
+        assertEquals(listOf("ضم", "جمع"), ToolSearch.words("ضم، جمع"))
+    }
+
     @Test fun keywordsInIndonesian() {
         val indonesian = listOf(
             Tool("Gambar ke PDF", "Pindaian kamera dan gambar ke PDF, dengan pengenalan teks", "foto, gambar, pindai, scan, pemindai, kamera, galeri"),
