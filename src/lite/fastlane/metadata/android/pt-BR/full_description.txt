@@ -43,6 +43,6 @@ O <i>Usugami Lite</i> transforma fotos, digitalizações pela câmera, documento
 <li>Livre e de código aberto (GPL-3.0 ou posterior)</li>
 </ul>
 
-Em inglês, francês, espanhol, hindi, alemão, português do Brasil e indonésio, com temas claro e escuro. Requer Android 8.0 ou mais recente.
+Em inglês, francês, espanhol, hindi, alemão, português do Brasil, indonésio, italiano e árabe, com temas claro e escuro. Requer Android 8.0 ou mais recente.
 
-Quer digitalizações pesquisáveis? O <i>Usugami</i> tem as mesmas ferramentas e também reconhecimento de texto (OCR) de código aberto em sete idiomas. O Usugami Lite é um app separado, então os dois podem ser instalados lado a lado.
+Quer digitalizações pesquisáveis? O <i>Usugami</i> tem as mesmas ferramentas e também reconhecimento de texto (OCR) de código aberto em oito idiomas. O Usugami Lite é um app separado, então os dois podem ser instalados lado a lado.
