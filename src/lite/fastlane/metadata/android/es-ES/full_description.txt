@@ -43,6 +43,6 @@
 <li>Libre y de código abierto (GPL-3.0 o posterior)</li>
 </ul>
 
-En español, inglés, francés, hindi, alemán, portugués de Brasil e indonesio, con tema claro y oscuro. Requiere Android 8.0 o posterior.
+En español, inglés, francés, hindi, alemán, portugués de Brasil, indonesio, italiano y árabe, con tema claro y oscuro. Requiere Android 8.0 o posterior.
 
-¿Quieres escaneos en los que buscar? <i>Usugami</i> tiene las mismas herramientas y, además, reconocimiento de texto (OCR) de código abierto en siete idiomas. Usugami Lite es una aplicación aparte, así que puedes tener las dos instaladas.
+¿Quieres escaneos en los que buscar? <i>Usugami</i> tiene las mismas herramientas y, además, reconocimiento de texto (OCR) de código abierto en ocho idiomas. Usugami Lite es una aplicación aparte, así que puedes tener las dos instaladas.
