@@ -5,7 +5,7 @@
 <li><b>Escanear documento:</b> toma fotos con la aplicación de cámara de tu teléfono o importa imágenes. Recorta cada página bien recta (Usugami puede encontrarla, incluso una hoja blanca sobre una mesa blanca) y luego elige su aspecto: original, aclarado, mejorado, muy mejorado, escala de grises, blanco y negro o ahorro de tinta.</li>
 <li><b>Documento de identidad:</b> el anverso y el reverso de un documento en una página, a su tamaño real.</li>
 <li><b>Imágenes a PDF:</b> imágenes JPG, PNG, HEIC, AVIF, WebP, BMP y GIF, recortadas y mejoradas del mismo modo si quieres, en un solo PDF o uno por imagen. Las imágenes siempre se comprimen, y se eliminan su ubicación y otros metadatos ocultos.</li>
-<li><b>Reconocimiento de texto (OCR):</b> permite buscar en el PDF, en inglés, francés, español, hindi, alemán, portugués e indonesio. Es de código abierto y viene integrado (modelos PP-OCRv5 de PaddleOCR, ejecutados por ncnn de Tencent), así que funciona sin conexión, siempre.</li>
+<li><b>Reconocimiento de texto (OCR):</b> permite buscar en el PDF, en inglés, francés, español, hindi, alemán, portugués, indonesio e italiano. Es de código abierto y viene integrado (modelos PP-OCRv5 de PaddleOCR, ejecutados por ncnn de Tencent), así que funciona sin conexión, siempre.</li>
 <li><b>Documentos a PDF:</b> archivos de Word, PowerPoint, Excel y EPUB convertidos en tu teléfono, con sus estilos, tablas e imágenes.</li>
 </ul>
 
@@ -44,6 +44,6 @@
 <li>Libre y de código abierto (GPL-3.0 o posterior)</li>
 </ul>
 
-En español, inglés, francés, hindi, alemán, portugués de Brasil e indonesio, con tema claro y oscuro. Requiere Android 8.0 o posterior.
+En español, inglés, francés, hindi, alemán, portugués de Brasil, indonesio, italiano y árabe, con tema claro y oscuro. Requiere Android 8.0 o posterior.
 
 ¿No necesitas reconocimiento de texto? <i>Usugami Lite</i> tiene todas las demás herramientas y es aún más ligera.
