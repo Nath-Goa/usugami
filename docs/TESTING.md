@@ -1497,6 +1497,15 @@ Google ML Kit, check by hand that this still holds:
 - `adb logcat --pid` of the release app while it translates has no debug or info lines from ML
   Kit's Java code (R8 removes them, `app/proguard-standard.pro`). ML Kit's native code still logs
   the text it translates and the translation under the tag `native`.
+- On an emulator without a working radio (Pixel_8_3 has none), Wi-Fi off leaves no network at all
+  and the capture stays empty. Leave Wi-Fi on and read Usugami's uid in the `mAppUidStatsMap`
+  list of `adb shell dumpsys netstats --uid` before and after each run instead: it grows only while
+  the pack downloads (37 MB for Spanish), and the app's log shows ML Kit's request to
+  `firebaseinstallations.googleapis.com` refused with `Usugami's process makes no connections`.
+  The release APKs of Usugami and Usugami OCR carry only ARM libraries, so an x86_64 emulator runs
+  them translated as arm64. There Play services can't load its text recognition for Usugami (PDF
+  to images or text says "Text recognition failed" on a page that needs it, which a debug build
+  reads): try that on an ARM phone. Usugami OCR's own engine reads there, slowly.
 
 The F-Droid workflow (`.github/workflows/fdroid.yml`) builds Usugami (the OCR edition) and Usugami
 Lite the way F-Droid does, with fdroidserver and the recipes in `.fdroid.yml` and
