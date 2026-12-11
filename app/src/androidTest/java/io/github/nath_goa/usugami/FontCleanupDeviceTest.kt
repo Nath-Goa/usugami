@@ -48,8 +48,10 @@ import java.util.IdentityHashMap
  * FontCleanup: fonts forget the letters only the pages that go showed (their /ToUnicode map, their
  * widths and names, their glyphs where a code leads to its glyph beyond doubt), while every page
  * that stays looks and copies out as before; fonts not fully understood, and the fonts a page that
- * stays and can't be read can reach, are left whole. The PDFs are made here with PDFBox, but for
- * libreoffice-letter.pdf (LibreOffice Writer's own: page 1 says 山田太郎 様, page 2 太郎).
+ * stays and can't be read can reach, are left whole. The PDFs are made here with PDFBox, but for the
+ * assets: libreoffice-letter.pdf (LibreOffice Writer's own: page 1 says 山田太郎 様, page 2 太郎), the two
+ * libreoffice-emoji PDFs (LibreOffice for Windows 26.8.3's own, with Noto Color Emoji), and the four
+ * split-subsets PDFs (written by a script: two subsets of one face, no font program).
  */
 class FontCleanupDeviceTest {
     private val instrumentation = InstrumentationRegistry.getInstrumentation()
@@ -680,7 +682,8 @@ class FontCleanupDeviceTest {
         // by first use. Page 1 (that goes) shows other emoji in the two versions, so the codes of the
         // pages that stay differ too; numbered again by what each code stands for, and the procedures
         // naming their pictures by what the pictures are, the two come out the same, down to the font's
-        // name tag.
+        // name tag. The two documents are LibreOffice's own (LibreOffice for Windows 26.8.3, with the Noto
+        // Color Emoji font), not made here.
         fun asset(name: String) = File(dir, name).also { file -> instrumentation.context.assets.open(name).use { input -> file.outputStream().use(input::copyTo) } }
         val one = asset("libreoffice-emoji-v1.pdf")
         val two = asset("libreoffice-emoji-v2.pdf")
