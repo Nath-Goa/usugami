@@ -1,0 +1,5 @@
+• PDF to EPUB and PDF to Word keep web, e-mail and phone links as links
+• Redact PDF: Black out the whole line follows the writing under a box you draw, top to bottom for text in columns
+• Redact PDF numbers more kinds of font again, so the pages you keep give less away, and they no longer look slightly different in some PDF readers
+• A damaged comment or form field no longer makes Redact, Flatten, Sign, Merge, Reorganize PDF or Annotate fail
+• Newer build tools

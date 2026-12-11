@@ -1,0 +1,4 @@
+• PDF a EPUB y PDF a Word conservan los enlaces web, de correo y de teléfono
+• Censurar toda la línea sigue la escritura bajo un recuadro dibujado a mano, de arriba abajo en texto en columnas
+• Censurar PDF renumera más tipos de fuente: las páginas que se conservan delatan menos y ya no se ven ligeramente distintas en algunos lectores de PDF
+• Un comentario o campo de formulario dañado ya no hace fallar Censurar, Acoplar, Firmar, Unir, Reorganizar PDF ni Anotar

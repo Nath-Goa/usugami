@@ -1,0 +1,4 @@
+• PDF in EPUB und PDF in Word übernehmen Web-, E-Mail- und Telefonlinks als Links
+• „Ganze Zeile schwärzen“ folgt der Schrift unter selbst gezogenen Kästen, bei Text in Spalten von oben bis unten
+• „PDF schwärzen“ nummeriert mehr Schriftarten neu: Behaltene Seiten verraten weniger und sehen in manchen PDF-Readern nicht mehr leicht anders aus
+• Beschädigte Kommentare oder Formularfelder lassen Schwärzen, Glätten, Unterschreiben, Zusammenfügen, Neu anordnen und Annotieren nicht mehr scheitern

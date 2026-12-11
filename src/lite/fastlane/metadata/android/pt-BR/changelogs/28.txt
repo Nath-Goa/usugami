@@ -1,0 +1,4 @@
+• PDF para EPUB e PDF para Word mantêm links da web, de e-mail e de telefone como links
+• Censurar a linha inteira segue a escrita sob uma caixa desenhada à mão, de cima a baixo em texto em colunas
+• Censurar PDF renumera mais tipos de fonte: as páginas mantidas revelam menos e não aparecem mais um pouco diferentes em alguns leitores de PDF
+• Um comentário ou campo de formulário danificado não faz mais falhar Censurar, Achatar, Assinar, Juntar, Reorganizar PDF nem Anotar

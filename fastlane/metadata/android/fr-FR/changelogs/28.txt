@@ -1,0 +1,4 @@
+• PDF en EPUB et PDF en Word conservent les liens web, e-mail et téléphone comme liens
+• « Caviarder toute la ligne » suit l'écriture sous un cadre tracé à la main, de haut en bas pour le texte en colonnes
+• Caviarder un PDF renumérote plus de types de polices : les pages conservées en révèlent moins et ne s'affichent plus autrement dans certains lecteurs PDF
+• Un commentaire ou champ de formulaire abîmé ne fait plus échouer Caviarder, Aplatir, Signer, Fusionner, Réorganiser ni Annoter

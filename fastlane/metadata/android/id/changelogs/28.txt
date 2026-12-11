@@ -1,0 +1,4 @@
+• PDF ke EPUB dan PDF ke Word mempertahankan link web, email, dan telepon
+• Sensor seluruh baris mengikuti arah tulisan di bawah kotak yang digambar sendiri, dari atas ke bawah untuk teks berkolom
+• Sensor PDF menomori ulang lebih banyak jenis font: halaman yang tersisa membocorkan lebih sedikit dan tidak lagi tampak agak berbeda di beberapa pembaca PDF
+• Komentar atau kolom formulir yang rusak tidak lagi membuat Sensor, Ratakan, Tanda tangani, Gabungkan, Atur ulang PDF, atau Anotasi gagal
