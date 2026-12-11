@@ -128,10 +128,10 @@ All notable changes to Usugami are listed here. The format is based on
     the font was numbered again. The letters are the same.
 - **Build tools updated; nothing changes in the apps.** Usugami is now built with Kotlin 2.4 (it was
   2.2), the Android Gradle plugin 9.5 (9.2) and Gradle 9.9 (9.4), and uses kotlinx.coroutines 1.11
-  (1.10). Usugami, the edition with Google's text recognition, also uses its versions 19.0.2 and
-  16.0.2 (19.0.1 and 16.0.1; the second is the Devanagari one). The screens, the tools, the
-  permissions and the components the three apps declare are the same as before, and so are the
-  libraries inside them apart from these versions. About → Open-source licenses names the new
+  (1.10). Usugami, the edition with Google's text recognition, also uses version 19.0.2 of that
+  library (it was 19.0.1) and version 16.0.2 of its Devanagari model (it was 16.0.1). The screens,
+  the tools, the permissions and the components the three apps declare are the same as before, and
+  so are the libraries inside them apart from these versions. About → Open-source licenses names the new
   versions, and in Usugami it also lists five more components that Google's notices now name.
   - **Sizes of the release builds, before and after** (unsigned, so a signed APK is a little
     bigger): Usugami 19.49 and 19.49 MB, Usugami Lite 5.06 and 5.05 MB, Usugami OCR 16.38 and
