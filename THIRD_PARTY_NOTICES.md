@@ -509,7 +509,8 @@ By the PaddlePaddle Authors, https://github.com/PaddlePaddle/PaddleOCR. License:
 Version 2.0 (full text in section 7).
 
 - PP-OCRv5_mobile_det: finds the lines of text
-- latin_PP-OCRv5_mobile_rec: reads English, French, Spanish, German, Portuguese and Indonesian
+- latin_PP-OCRv5_mobile_rec: reads English, French, Spanish, German, Portuguese, Indonesian and
+  Italian
 - devanagari_PP-OCRv5_mobile_rec: reads Hindi, and English words in Hindi text
 
 Taken from PaddlePaddle's official ONNX exports on Hugging Face
@@ -546,10 +547,10 @@ Under the Android Software Development Kit License (https://developer.android.co
   play-services-tasks 18.2.0
 - com.google.android.odml: image 1.0.0-beta1
 
-The text-recognition models are not part of Usugami. Google Play services downloads each model
-(one for English, French, Spanish, German, Portuguese and Indonesian, one for Hindi) the first time
-it is used, under Google's own terms. Nor are the translation language packs: ML Kit downloads each
-language's pack (about 40 MB) the first time Translate PDF needs it, under Google's own terms.
+The text-recognition models are not part of Usugami. Google Play services downloads each model (one
+for English, French, Spanish, German, Portuguese, Indonesian and Italian, one for Hindi) the first
+time it is used, under Google's own terms. Nor are the translation language packs: ML Kit downloads
+each language's pack (about 40 MB) the first time Translate PDF needs it, under Google's own terms.
 English is built into the translation library, and so is the language identification's model.
 
 Google's API terms: https://developers.google.com/terms
