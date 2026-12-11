@@ -111,11 +111,11 @@ the edition.
 - Text recognition uses Google ML Kit, a library made by Google, and runs through Google Play
   services, a separate app from Google that is installed on most Android phones.
 - The first time you use a text language, Google Play services downloads Google's text-recognition
-  model for it (one model covers English, French, Spanish, German, Portuguese and Indonesian; Hindi
-  has its own). This needs an internet connection at that time. Google Play services then keeps the
-  model for later use; if it removes a model, it downloads it again the next time you use that
-  language. Google Play services does these downloads, not Usugami, and Google's Privacy Policy
-  applies to them: https://policies.google.com/privacy
+  model for it (one model covers English, French, Spanish, German, Italian, Portuguese and
+  Indonesian; Hindi has its own). This needs an internet connection at that time. Google Play
+  services then keeps the model for later use; if it removes a model, it downloads it again the
+  next time you use that language. Google Play services does these downloads, not Usugami, and
+  Google's Privacy Policy applies to them: https://policies.google.com/privacy
 - To download and run text recognition, Google's libraries inside Usugami talk to Google Play
   services on your phone. Google Play services may report to Google how these Google APIs were
   used (for example, whether a call succeeded).
