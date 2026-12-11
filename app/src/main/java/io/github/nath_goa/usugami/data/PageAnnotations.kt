@@ -23,7 +23,10 @@ import java.util.IdentityHashMap
  * as flattening a form (see [dropUnreadable]). And its readers of one annotation's parts fail with
  * a ClassCastException for the whole PDF when a part has the wrong kind of value (a /Rect or a
  * /BBox that is not an array, say): [rectangleOf], [lookOf] and [boxOf] give nothing for such a
- * part instead, so that the damaged annotation alone is passed over.
+ * part instead, so that the damaged annotation alone is passed over. The same goes for a form's
+ * fields: PDFBox's own tree of them fails for the whole form on one field whose /Kids is not a
+ * list, and [fieldsOf] and [dropUnreadableFields] leave that field alone out; [readable] tells
+ * whether PDFBox can read what it draws a widget's look from.
  */
 internal object PageAnnotations {
     /**
