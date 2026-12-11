@@ -269,7 +269,7 @@ in steps of 7 % down to a smallest size, past which it runs on); the colour a bl
 colour of its letters (a coloured band, white on dark, a rule through the ring left out, a contrast
 of at least 3:1 measured as WCAG does); and a translated page's picture at 150 dpi, a huge page kept
 in its shape within 12 million pixels. For Usugami OCR they also check that its Latin
-dictionary has every German, Italian and Portuguese letter (ä, ö, ü, ß, ã, õ, ç, à, è, ì, ò, ù and
+dictionary has every German, Portuguese and Italian letter (ä, ö, ü, ß, ã, õ, ç, à, è, ì, ò, ù and
 the other accented vowels, capitals too).
 
 For PDF to EPUB and PDF to Word they cover the document made of a PDF's lines (`FlowBuilderTest`):
@@ -753,8 +753,8 @@ opening Choose a tool;
 - the OCR text layer, in the editions with text recognition: Devanagari and Latin text together,
   and text that follows tilted lines
 - text recognition with Google ML Kit (Usugami only, `app/src/androidTestStandard`) in English,
-  French, Spanish and Hindi (French and Spanish accents kept), German, Italian and Portuguese text
-  with umlauts, ß, grave accents, tildes and cedillas, lines on a tilted page, an ID card's two
+  French, Spanish and Hindi (French and Spanish accents kept), German, Portuguese and Italian text
+  with umlauts, ß, tildes, cedillas and grave accents, lines on a tilted page, an ID card's two
   sides (the page reported once, a word of each side found lying over its own side), that a failed
   or cancelled recognition leaves the PDFs untouched, and that an image under 32 pixels on a side
   is read rather than refused
@@ -771,8 +771,8 @@ opening Choose a tool;
   its text layer turned to match, the native bridge answers bad input (wrong sizes, a recycled
   bitmap, a closed network, a missing model) with exceptions instead of crashing, every
   character the models' dictionaries hold is written into the text layer (circled digits too),
-  rather than as a space, German, Italian and Portuguese letters are read (umlauts, ß, grave
-  accents, tildes and cedillas), an ID card's two sides are each read onto their own side, and PDF
+  rather than as a space, German, Portuguese and Italian letters are read (umlauts, ß, tildes,
+  cedillas and grave accents), an ID card's two sides are each read onto their own side, and PDF
   to images or text reads a page that is only a picture of printed words for its text
 - Translate PDF's engine (Usugami only, `PdfTranslationDeviceTest`), with a made-up translator that
   writes a text's letters backwards, so a translation is easy to tell from its source: paragraphs
@@ -1270,9 +1270,9 @@ On a phone or emulator, with the release APKs:
   phone itself set to the other one: every screen, dialogs, the status and navigation bars, and the
   first-launch language screen follow; System default follows the phone again.
 - Usugami: the first OCR downloads the model through Google Play services (one for English, French,
-  Spanish, German, Italian, Portuguese and Indonesian, and one for Hindi). With Italian chosen as the
-  app's language, the text language starts on Italian and reads a printed page of Italian with its
-  accents.
+  Spanish, German, Portuguese, Indonesian and Italian, and one for Hindi). With Italian chosen as
+  the app's language, the text language starts on Italian and reads a printed page of Italian with
+  its accents.
 - Translate PDF in Usugami, freshly installed, on a phone with Google Play:
   - First use, a French PDF of a few pages: From says French with "Detected from the PDF's text",
     To the app's language, and the packs line names the French pack and about 40 MB. Translate PDF
