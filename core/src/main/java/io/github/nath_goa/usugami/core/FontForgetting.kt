@@ -32,11 +32,16 @@ object FontForgetting {
 
     /**
      * A /ToUnicode map's [text] without the codes [dropped] says to drop, or null when the map isn't
-     * fully understood. Only its bfchar and bfrange sections are written again, the entries that stay
-     * as they were written; a range that loses a code in its middle becomes two. A range that counts
-     * its letters up from one (rather than listing them) is only cut where that count stays within
-     * the last byte, where every viewer agrees what it gives. A string of an odd number of digits,
-     * which viewers read each their own way, leaves the map whole.
+     * fully understood. A map that loses nothing stays as it was written. Otherwise its bfchar and
+     * bfrange sections are written again as one block, the entries that stay as they were written and
+     * in their order; a range that loses a code in its middle becomes two. The block depends only
+     * on the entries that stay (sections of one kind that follow each other become one run, at most
+     * a hundred entries to a section, no emptied section leaves white space behind), so two maps
+     * that differ only in the codes that went give the same bytes. Where something other than white
+     * space stands between two sections, each section is written by itself instead. A range that
+     * counts its letters up from one (rather than listing them) is only cut where that count stays
+     * within the last byte, where every viewer agrees what it gives. A string of an odd number of
+     * digits, which viewers read each their own way, leaves the map whole.
      */
     fun withoutCodes(text: String, dropped: (Int) -> Boolean): Cut? {
         if (USECMAP.containsMatchIn(text)) return null
@@ -46,23 +51,76 @@ object FontForgetting {
         while (sections.find()) count++
         if (BEGIN.findAll(text).count() != count) return null
         sections.reset()
-        val out = StringBuilder(text.length)
-        var copied = 0
-        var changed = false
         val drop = { code: Long -> code <= Int.MAX_VALUE && dropped(code.toInt()) }
-        while (sections.find()) {
-            out.append(text, copied, sections.start())
-            copied = sections.end()
-            val cut = cutSection(sections, drop) ?: return null
-            out.append(cut.text)
-            changed = changed || cut.changed
+        val parts = ArrayList<Part>()
+        while (sections.find()) parts += cutSection(sections, drop) ?: return null
+        // A map that loses nothing stays as it was written.
+        if (parts.none { it.cut }) return Cut(text, false)
+        val plain = (1 until parts.size).all { i -> (parts[i - 1].end until parts[i].start).all { isSpace(text[it]) } }
+        val out = StringBuilder(text.length)
+        if (plain) {
+            // Where an entry goes, the sections are written again as one block, from where the first began to where the
+            // last ended: the entries that stay, in their order, a hundred to a section, as if the map had been written
+            // so. No section left empty leaves a line of white space, and how the entries fall into sections no longer
+            // says in which of them the entries that went stood.
+            out.append(text, 0, parts.first().start)
+            val live = parts.filter { it.entries.isNotEmpty() }
+            var from = 0
+            var first = true
+            while (from < live.size) {
+                var to = from
+                val entries = ArrayList<String>()
+                while (to < live.size && live[to].kind == live[from].kind) entries += live[to++].entries
+                for (i in entries.indices step 100) {
+                    if (!first) out.append('\n')
+                    first = false
+                    section(out, live[from].gap, live[from].kind, entries.subList(i, minOf(i + 100, entries.size)))
+                }
+                from = to
+            }
+            // With no entry left, the white space that followed the last section is not kept either: one run of it stands where there were two.
+            var tail = parts.last().end
+            if (first && out.isNotEmpty() && isSpace(out[out.length - 1])) while (tail < text.length && isSpace(text[tail])) tail++
+            out.append(text, tail, text.length)
+        } else {
+            // Something other than white space stands between two sections: each is written by itself.
+            var copied = 0
+            for (part in parts) {
+                out.append(text, copied, part.start)
+                copied = part.end
+                out.append(part.alone(text))
+            }
+            out.append(text, copied, text.length)
         }
-        out.append(text, copied, text.length)
-        return Cut(out.toString(), changed)
+        return Cut(out.toString(), true)
+    }
+
+    /** A section of [kind] (bfchar or bfrange) with [entries] and [gap] after its count, written at the end of [out]. */
+    private fun section(out: StringBuilder, gap: String, kind: String, entries: List<String>) {
+        out.append(entries.size).append(gap).append("begin").append(kind).append('\n')
+        entries.joinTo(out, "\n")
+        out.append("\nend").append(kind)
+    }
+
+    /**
+     * A section of a map as it was found: where it stood in the text, its [kind] (bfchar or bfrange), its [gap]
+     * after the count, the [entries] that stay, and whether it [cut] any.
+     */
+    private class Part(val start: Int, val end: Int, val kind: String, val gap: String, val entries: List<String>, val cut: Boolean) {
+        /** The section written by itself: as it was where it lost nothing, else the entries that stay, at most a hundred to a section. */
+        fun alone(text: String): String {
+            if (!cut) return text.substring(start, end)
+            val sections = StringBuilder()
+            for (i in entries.indices step 100) {
+                if (i > 0) sections.append('\n')
+                section(sections, gap, kind, entries.subList(i, minOf(i + 100, entries.size)))
+            }
+            return sections.toString()
+        }
     }
 
     /** The section [found] holds, without the codes [dropped]; null when it isn't understood. */
-    private fun cutSection(found: Matcher, dropped: (Long) -> Boolean): Cut? {
+    private fun cutSection(found: Matcher, dropped: (Long) -> Boolean): Part? {
         val gap = found.group(2)
         val kind = found.group(3)
         val body = found.group(4)
@@ -123,18 +181,7 @@ object FontForgetting {
                 from = to + 1
             }
         }
-        // A section that loses nothing stays as it was written.
-        if (!cutHere) return Cut(found.group(), false)
-        // At most a hundred entries to a section.
-        val sections = StringBuilder()
-        for (i in entries.indices step 100) {
-            val part = entries.subList(i, minOf(i + 100, entries.size))
-            if (i > 0) sections.append('\n')
-            sections.append(part.size).append(gap).append("begin").append(kind).append('\n')
-            part.joinTo(sections, "\n")
-            sections.append("\nend").append(kind)
-        }
-        return Cut(sections.toString(), true)
+        return Part(found.start(), found.end(), kind, gap, entries, cutHere)
     }
 
     /** Every word of a map that starts or ends a part of it: only those [letters] knows may be there. */

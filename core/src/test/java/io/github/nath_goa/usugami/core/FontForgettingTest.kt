@@ -35,7 +35,7 @@ class FontForgettingTest {
         )
         assertEquals(
             "A section left empty goes",
-            "${head}\n2 beginbfrange\n<10> <14> <0061>\n<20> <22> [<0031> <0032> <0033>]\nendbfrange\nendcmap",
+            "${head}2 beginbfrange\n<10> <14> <0061>\n<20> <22> [<0031> <0032> <0033>]\nendbfrange\nendcmap",
             cut(map, 0x01, 0x02, 0x03)!!.text,
         )
         // Counting up past the last byte, another map to build on, something that is no entry: not understood.
@@ -48,6 +48,60 @@ class FontForgettingTest {
         assertNull("A range counted up from an odd number of digits", cut("${head}1 beginbfrange\n<41> <45> <00410>\nendbfrange", 0x42))
         assertNull("A code of an odd number of digits", cut("${head}2 beginbfchar\n<41> <0041>\n<042> <0042>\nendbfchar", 0x41))
         assertNull("A letter listed with an odd number of digits", cut("${head}1 beginbfrange\n<41> <42> [<0041> <042>]\nendbfrange", 0x41))
+    }
+
+    @Test fun aMapThatLosesAnEntryIsWrittenAgainInOneFormWhateverItsSectionsWere() {
+        // LibreOffice puts a hundred entries in a section, in the order of first use: which section an entry that went stood in says
+        // where a page that went first showed letters. Two maps that keep the same entries give the same bytes.
+        val chars = { codes: IntRange -> codes.joinToString("\n") { "<%02X> <%04X>".format(it, 0x40 + it) } }
+        val threeAndThree = "${head}3 beginbfchar\n${chars(1..3)}\nendbfchar\n3 beginbfchar\n${chars(4..6)}\nendbfchar\nendcmap"
+        val fourAndFour = "${head}4 beginbfchar\n${chars(1..4)}\nendbfchar\n4 beginbfchar\n${chars(5..8)}\nendbfchar\nendcmap"
+        val left = "${head}4 beginbfchar\n<01> <0041>\n<03> <0043>\n<04> <0044>\n<06> <0046>\nendbfchar\nendcmap"
+        assertEquals(left, cut(threeAndThree, 0x02, 0x05)!!.text)
+        assertEquals(left, cut(fourAndFour, 0x02, 0x05, 0x07, 0x08)!!.text)
+
+        // The last section emptied leaves no blank line, nor does the first or one in the middle.
+        assertEquals(
+            "${head}3 beginbfchar\n<01> <0041>\n<02> <0042>\n<03> <D83DDE00>\nendbfchar\nendcmap",
+            cut(map, 0x10, 0x11, 0x12, 0x13, 0x14, 0x20, 0x21, 0x22)!!.text,
+        )
+        val three = "${head}2 beginbfchar\n<01> <0041>\n<02> <0042>\nendbfchar\n1 beginbfrange\n<10> <12> <0061>\nendbfrange\n2 beginbfchar\n<03> <0043>\n<04> <0044>\nendbfchar\nendcmap"
+        assertEquals("Sections of one kind that follow each other become one", "${head}4 beginbfchar\n<01> <0041>\n<02> <0042>\n<03> <0043>\n<04> <0044>\nendbfchar\nendcmap", cut(three, 0x10, 0x11, 0x12)!!.text)
+        assertEquals(
+            "${head}1 beginbfrange\n<10> <12> <0061>\nendbfrange\n2 beginbfchar\n<03> <0043>\n<04> <0044>\nendbfchar\nendcmap",
+            cut(three, 0x01, 0x02)!!.text,
+        )
+
+        // A hundred entries to a section, whatever the sections were; a map that loses nothing is left as it was.
+        val hundredAndTwenty = "${head}100 beginbfchar\n${(1..100).joinToString("\n") { "<%02X> <%04X>".format(it, 0x4E00 + it) }}\nendbfchar\n" +
+            "20 beginbfchar\n${(101..120).joinToString("\n") { "<%02X> <%04X>".format(it, 0x4E00 + it) }}\nendbfchar\nendcmap"
+        val cutTen = cut(hundredAndTwenty, *(1..10).toList().toIntArray())!!
+        assertEquals(listOf("100 beginbfchar", "10 beginbfchar"), Regex("\\d+ beginbfchar").findAll(cutTen.text).map { it.value }.toList())
+        assertFalse(cutTen.text.contains("\n\n"))
+        cut(hundredAndTwenty, 0xC9)!!.let {
+            assertFalse(it.changed)
+            assertEquals(hundredAndTwenty, it.text)
+        }
+
+        // Nothing left: no section, one run of white space.
+        assertEquals("${head}endcmap", cut(map, 0x01, 0x02, 0x03, 0x10, 0x11, 0x12, 0x13, 0x14, 0x20, 0x21, 0x22)!!.text)
+
+        // Something that is no white space between two sections: each is written by itself, what stands between them stays.
+        val between = "${head}1 beginbfchar\n<41> <0041>\nendbfchar\n/X 1 def\n1 beginbfchar\n<42> <0042>\nendbfchar"
+        assertEquals("${head}1 beginbfchar\n<41> <0041>\nendbfchar\n/X 1 def\n", cut(between, 0x42)!!.text)
+        assertEquals("${head}\n/X 1 def\n1 beginbfchar\n<42> <0042>\nendbfchar", cut(between, 0x41)!!.text)
+
+        // cairo's blank line between two sections and its single-range sections.
+        val cairo = "${head}2 beginbfchar\n<44> <0044>\n<65> <0065>\nendbfchar\n\n1 beginbfrange\n<20> <21> <0020>\nendbfrange\n" +
+            "1 beginbfrange\n<30> <31> [<0030> <d83dde00>]\nendbfrange\nendcmap"
+        val cairoCut = cut(cairo, 0x65)!!
+        assertFalse(cairoCut.text.contains("\n\n"))
+        assertEquals(1, Regex("2 beginbfrange").findAll(cairoCut.text).count())
+        // Cut a second time (nothing left to drop): the same text.
+        cut(cairoCut.text, 0x7F)!!.let {
+            assertFalse(it.changed)
+            assertEquals(cairoCut.text, it.text)
+        }
     }
 
     @Test fun aMapsLettersAreReadInTheOrderWrittenAndWrittenAgainInTheOrderOfTheirCodes() {
