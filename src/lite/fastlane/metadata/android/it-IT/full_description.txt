@@ -1,0 +1,48 @@
+<i>Usugami Lite</i> trasforma foto, scansioni con la fotocamera, documenti d'identità, documenti Word, diapositive PowerPoint, fogli di calcolo Excel ed e-book EPUB in PDF, apre PDF e documenti nel suo lettore e ha gli strumenti che servono per i PDF che hai già. Ha tutti gli strumenti di <i>Usugami</i> (薄紙, in giapponese “carta sottile”) tranne il riconoscimento del testo, quindi è ancora più piccolo. Tutto avviene sul tuo telefono: Usugami Lite non ha il permesso di accedere a internet, quindi non viene mai caricato nulla.
+
+<b>Crea PDF</b>
+<ul>
+<li><b>Scansiona documento:</b> scatta foto con l'app Fotocamera del telefono o importa immagini. Ritaglia e raddrizza ogni pagina (Usugami Lite la trova da solo, anche un foglio bianco su una scrivania bianca), poi scegli l'aspetto: originale, schiarisci, migliorato, super migliorato, scala di grigi, bianco e nero o risparmio inchiostro.</li>
+<li><b>Documento d'identità:</b> fronte e retro di un documento su una pagina, nelle sue dimensioni reali.</li>
+<li><b>Da immagini a PDF:</b> immagini JPG, PNG, HEIC, AVIF, WebP, BMP e GIF, ritagliate e migliorate allo stesso modo se vuoi, in un solo PDF o in un PDF per immagine. Le immagini vengono sempre compresse e ne vengono rimossi la posizione e gli altri metadati nascosti.</li>
+<li><b>Da documenti a PDF:</b> file Word, PowerPoint, Excel ed EPUB convertiti sul tuo telefono, con stili, tabelle e immagini.</li>
+</ul>
+
+<b>Leggi e annota</b>
+<ul>
+<li>Apri PDF e file Word, Excel, PowerPoint ed EPUB da qualsiasi app con “Apri con”</li>
+<li>Ingrandisci, cerca il testo, selezionalo e copialo, condividi e stampa</li>
+<li>Annota con testo, disegni, evidenziazioni, forme e immagini, salvando il risultato come nuovo PDF</li>
+</ul>
+
+<b>Strumenti PDF</b>
+<ul>
+<li>Dividi, unisci e riorganizza i PDF: sposta, ruota, elimina e aggiungi pagine</li>
+<li>Layout di pagina: ritaglia le pagine o mettine 2, 4, 6 o 9 su un foglio</li>
+<li>Comprimi i PDF o rendili in bianco e nero</li>
+<li>Firma e aggiungi numeri di pagina o una filigrana</li>
+<li>Appiattisci moduli e commenti</li>
+<li>Redigi PDF: ciò che sta sotto i riquadri neri viene rimosso davvero, non solo coperto</li>
+<li>Informazioni sul documento: vedi, cambia o rimuovi titolo, autore e altro</li>
+<li>Da PDF a immagini o testo: pagine come JPG o PNG, oppure il loro testo</li>
+<li>Da PDF a EPUB e da PDF a Word: un e-book o un documento modificabile, con testo, titoli, tabelle e immagini</li>
+<li>Stampa e apri PDF protetti da password</li>
+</ul>
+
+<b>Elaborazione in blocco:</b> comprimi, numera, aggiungi una filigrana, appiattisci o converti molti file in una volta sola, e salva o condividi i nuovi PDF come un unico file ZIP.
+
+<b>Condividi con Usugami Lite</b> da qualsiasi app e i file si aprono nello strumento giusto. <b>File recenti</b> tiene a portata di mano ciò che hai salvato, e tenendo premuta l'icona dell'app si aprono subito quattro strumenti.
+
+<b>Filigrana Usugami:</b> per sostenere l'app, un interruttore aggiunge una piccola scritta “Usugami” ai tuoi nuovi PDF. È disattivato finché non lo attivi.
+
+<b>Pensato per la privacy</b>
+<ul>
+<li>Nessun permesso di accesso a internet e nessun permesso da concedere</li>
+<li>Niente pubblicità, niente tracciamento, niente account</li>
+<li>Nessun codice di Google: Google Play Services non è necessario</li>
+<li>Gratuito e open source (GPL-3.0-or-later)</li>
+</ul>
+
+In inglese, francese, spagnolo, hindi, tedesco, portoghese brasiliano, indonesiano, italiano e arabo, con temi chiaro e scuro. Richiede Android 8.0 o versioni successive.
+
+Vuoi scansioni ricercabili? <i>Usugami</i> ha gli stessi strumenti più il riconoscimento del testo (OCR) open source in otto lingue. Usugami Lite è un'app separata, quindi puoi installarle entrambe sullo stesso telefono.

@@ -1,0 +1,8 @@
+• Lettore per PDF e documenti: zoom, ricerca, copia, stampa
+• Annota nel lettore sostituisce Modifica PDF
+• Nuovi: Da PDF a immagini o testo, Layout di pagina (ritaglio, pagine per foglio), Informazioni sul documento
+• Bianco e nero in Comprimi PDF e scansioni di documenti d'identità
+• Riorganizza PDF ruota ed elimina più pagine insieme
+• Stampa, scorciatoie e un'unica voce Da documenti a PDF
+• Tedesco, portoghese brasiliano e indonesiano
+• Redigi PDF trova testo cinese, giapponese e coreano
