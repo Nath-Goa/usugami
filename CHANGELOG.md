@@ -126,6 +126,21 @@ All notable changes to Usugami are listed here. The format is based on
     different anti-aliasing on their edges at some zoom levels (seen in a PDF from LibreOffice 24,
     at 250 and 300 dpi and not at 100), where nearly all of a font's letters were taken out and
     the font was numbered again. The letters are the same.
+- **Build tools updated; nothing changes in the apps.** Usugami is now built with Kotlin 2.4 (it was
+  2.2), the Android Gradle plugin 9.5 (9.2) and Gradle 9.9 (9.4), and uses kotlinx.coroutines 1.11
+  (1.10). Usugami, the edition with Google's text recognition, also uses its versions 19.0.2 and
+  16.0.2 (19.0.1 and 16.0.1; the second is the Devanagari one). The screens, the tools, the
+  permissions and the components the three apps declare are the same as before, and so are the
+  libraries inside them apart from these versions. About → Open-source licenses names the new
+  versions, and in Usugami it also lists five more components that Google's notices now name.
+  - **Sizes of the release builds, before and after** (unsigned, so a signed APK is a little
+    bigger): Usugami 19.49 and 19.49 MB, Usugami Lite 5.06 and 5.05 MB, Usugami OCR 16.38 and
+    16.36 MB. Usugami OCR's app bundle for Google Play went from 20.42 to 20.60 MB: the extra
+    0.18 MB is a longer map of the program's renamed parts that Google Play keeps to read crash
+    reports, and it isn't sent to phones.
+  - **Still the same file wherever it is built:** Usugami Lite and Usugami OCR, built in two
+    different folders and with two versions of Java (17 and 25), came out the same byte for byte,
+    as F-Droid needs. F-Droid's own check against the released file runs on GitHub after the tag.
 
 ### Fixed
 
