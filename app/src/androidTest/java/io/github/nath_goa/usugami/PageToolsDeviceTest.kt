@@ -43,7 +43,9 @@ import com.tom_roush.pdfbox.pdmodel.interactive.documentnavigation.destination.P
 import com.tom_roush.pdfbox.pdmodel.interactive.documentnavigation.outline.PDDocumentOutline
 import com.tom_roush.pdfbox.pdmodel.interactive.documentnavigation.outline.PDOutlineItem
 import com.tom_roush.pdfbox.pdmodel.interactive.form.PDAcroForm
+import com.tom_roush.pdfbox.pdmodel.interactive.form.PDChoice
 import com.tom_roush.pdfbox.pdmodel.interactive.form.PDComboBox
+import com.tom_roush.pdfbox.pdmodel.interactive.form.PDListBox
 import com.tom_roush.pdfbox.pdmodel.interactive.form.PDXFAResource
 import com.tom_roush.pdfbox.text.PDFTextStripper
 import io.github.nath_goa.usugami.data.Flattening
@@ -2080,6 +2082,36 @@ class PageToolsDeviceTest {
         val bitmap = render(flat, 0)
         assertTrue("The comment with no rectangle isn't drawn", count(bitmap, 360, 410, 490, 490, ::red) < 50)
         assertTrue("The ticked box with no look box isn't drawn", count(bitmap, 72, 520, 86, 534, ::blue) < 5)
+    }
+
+    /**
+     * A drop-down list and a list box whose value is a list of names, not of text, cost Flatten PDF only
+     * themselves, where PDFBox failed for the whole PDF as it read the value: the text field and the
+     * ticked box of the same form are baked as before.
+     */
+    @Test fun aChoiceFieldWhoseValueIsAListOfNamesCostsFlattenOnlyItself() {
+        val file = formPdf(made("odd_choices.pdf"))
+        PDDocument.load(file).use { doc ->
+            val form = doc.documentCatalog.acroForm
+            val page = doc.getPage(0)
+            for ((index, field) in listOf<PDChoice>(PDComboBox(form), PDListBox(form)).withIndex()) {
+                field.partialName = "choice$index"
+                field.options = listOf("a", "b")
+                val widget = field.widgets.single()
+                widget.rectangle = PDRectangle(72f, 440f - 40f * index, 150f, 20f)
+                widget.page = page
+                page.annotations = page.annotations + widget
+                form.fields.add(field)
+                field.cosObject.setItem(COSName.V, array(name("x")))
+            }
+            doc.save(file)
+        }
+        val flat = save(engine.flatten(import(file), "odd_choices_flattened").file.file, "odd_choices_flattened.pdf")
+        assertTrue("The text field is baked: ${text(flat)}", text(flat).contains("Jane Doe") && text(flat).contains("Lisbon"))
+        PDDocument.load(flat).use { doc ->
+            val form = doc.documentCatalog.acroForm
+            assertTrue("No fields left", form == null || form.fields.isEmpty())
+        }
     }
 
     /** The dictionaries of the form's own list of fields, read as they are: PDFBox's own readers fail on a field it can't read. */

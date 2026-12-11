@@ -174,7 +174,7 @@ internal object Flattening {
      * puts the value back; null when the value is the text shown.
      */
     private fun showChoiceText(field: PDComboBox): (() -> Unit)? {
-        val value = field.value.firstOrNull() ?: return null
+        val value = valuesOf(field).firstOrNull() ?: return null
         val shown = shownChoice(field, value)
         if (shown == value) return null
         val cos = field.cosObject
@@ -203,9 +203,12 @@ internal object Flattening {
 
     private fun hasValue(field: PDTerminalField) = when (field) {
         is PDTextField -> field.value.isNotEmpty()
-        is PDChoice -> field.value.isNotEmpty()
+        is PDChoice -> valuesOf(field).isNotEmpty()
         else -> false
     }
+
+    /** What [field] holds as its value, none where PDFBox can't read it (a /V that is a list holding anything but text makes its reader fail for the whole PDF). */
+    private fun valuesOf(field: PDChoice): List<String> = try { field.value } catch (_: RuntimeException) { emptyList() }
 
     private fun shown(annotation: PDAnnotation) = !annotation.isHidden && !annotation.isNoView
 
