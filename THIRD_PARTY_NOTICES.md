@@ -127,11 +127,11 @@ above and add no code of their own.
 
 ### Kotlin and kotlinx
 
-- Kotlin standard library (org.jetbrains.kotlin: kotlin-stdlib, kotlin-stdlib-common 2.2.21;
-  kotlin-stdlib-jdk7, kotlin-stdlib-jdk8 1.9.0) and kotlin-parcelize-runtime 2.2.21.
+- Kotlin standard library (org.jetbrains.kotlin: kotlin-stdlib, kotlin-stdlib-common 2.4.21;
+  kotlin-stdlib-jdk7, kotlin-stdlib-jdk8 1.9.0) and kotlin-parcelize-runtime 2.4.21.
   Copyright 2010-2025 JetBrains s.r.o. and Kotlin Programming Language contributors.
 - kotlinx.coroutines (org.jetbrains.kotlinx: kotlinx-coroutines-core, kotlinx-coroutines-core-jvm,
-  kotlinx-coroutines-android 1.10.2).
+  kotlinx-coroutines-android 1.11.0).
   Copyright 2000-2020 JetBrains s.r.o. and Kotlin Programming Language contributors.
 - kotlinx.serialization (org.jetbrains.kotlinx: kotlinx-serialization-core,
   kotlinx-serialization-core-jvm 1.7.3). Copyright 2017-2022 JetBrains s.r.o.
@@ -534,15 +534,15 @@ not endorse Usugami. Usugami Lite and Usugami OCR don't contain them.
 
 Under the ML Kit Terms of Service (https://developers.google.com/ml-kit/terms):
 
-- com.google.android.gms: play-services-mlkit-text-recognition 19.0.1,
-  play-services-mlkit-text-recognition-devanagari 16.0.1,
-  play-services-mlkit-text-recognition-common 19.1.0
+- com.google.android.gms: play-services-mlkit-text-recognition 19.0.2,
+  play-services-mlkit-text-recognition-devanagari 16.0.2,
+  play-services-mlkit-text-recognition-common 19.1.1
 - com.google.mlkit: common 18.11.0, language-id 17.0.6, language-id-common 16.1.0, translate 17.0.3,
   vision-common 17.3.0, vision-interfaces 16.3.0
 
 Under the Android Software Development Kit License (https://developer.android.com/studio/terms):
 
-- com.google.android.gms: play-services-base 18.5.0, play-services-basement 18.4.0,
+- com.google.android.gms: play-services-base 18.5.0, play-services-basement 18.9.0,
   play-services-tasks 18.2.0
 - com.google.android.odml: image 1.0.0-beta1
 
@@ -574,30 +574,31 @@ AndroidX annotation experimental library; AndroidX annotation jvm library;
 AndroidX annotation library; AndroidX architecture core common library;
 AndroidX architecture core library; AndroidX architecture core runtime library;
 AndroidX architecture library; AndroidX asynclayoutinflater library;
-AndroidX collection jvm library; AndroidX collection library; AndroidX concurrent futures library;
+AndroidX collection jvm library; AndroidX collection library;
+AndroidX compose runtime annotation library; AndroidX concurrent futures library;
 AndroidX coordinatorlayout library; AndroidX core ktx library; AndroidX core library;
-AndroidX cursoradapter library; AndroidX customview library; AndroidX documentfile library;
-AndroidX drawerlayout library; AndroidX exifinterface library; AndroidX fragment library;
-AndroidX interpolator library; AndroidX legacy coreui library; AndroidX legacy coreutils library;
-AndroidX legacy v4 library; AndroidX lifecycle common library;
+AndroidX core viewtree library; AndroidX cursoradapter library; AndroidX customview library;
+AndroidX documentfile library; AndroidX drawerlayout library; AndroidX exifinterface library;
+AndroidX fragment library; AndroidX interpolator library; AndroidX legacy coreui library;
+AndroidX legacy coreutils library; AndroidX legacy v4 library; AndroidX lifecycle common library;
 AndroidX lifecycle livedatacore library; AndroidX lifecycle runtime library;
 AndroidX lifecycle viewmodel library; AndroidX lifecycle viewmodel savedstate library;
 AndroidX loader library; AndroidX localbroadcastmanager library; AndroidX media base library;
-AndroidX print library; AndroidX savedstate library; AndroidX swiperefreshlayout library;
-AndroidX tracing library; AndroidX versionedparcelable library; AndroidX viewpager library;
-Animal Sniffer; apksig; Bazel Platforms; BoringSSL; Brotli; bzip2; c-ares;
-Checker Framework Annotations; cnpy; coremltools; cppitertools; cpu_features; cpuinfo;
+AndroidX navigationevent library; AndroidX print library; AndroidX savedstate library;
+AndroidX swiperefreshlayout library; AndroidX tracing library; AndroidX versionedparcelable library;
+AndroidX viewpager library; Animal Sniffer; apksig; Bazel Platforms; BoringSSL; Brotli; bzip2;
+c-ares; Checker Framework Annotations; cnpy; coremltools; cppitertools; cpu_features; cpuinfo;
 Crunchy Crypt; Dagger; Darts-clone; double-conversion; ecclesia; Edge TPU (0); Edge TPU (1);
 Edge TPU firmware callback; Eigen 3; Error Prone; Firebase; FlatBuffers; FP16; FXdiv; gemmlowp;
 Google Auto; gsfclient; Gson; Guava JDK5; Guava JDK7; HighwayHash; hwloc; ICU4C; J2ObjC;
 Jakarta Inject; java_annotations; JsInterop Annotations; JSpecify; JSR 250; JSR 305; JSR 330;
-KleidiAI; Kotlin; Kotlin coroutines; kotlinx_atomicfu; legacy_libcxx_sort; libexecinfo; libpfm4;
-liburing; MARISA v0.2.6; mecab; minizip; ml_dtypes; mobstore; Mosys; mozilla_psl;
-Nano Protocol Buffers; neon2sse; nsync; okhttp4; Okio; Ooura FFT; perfetto; program_image_remapper;
-Proto Converter; Protocol Buffers; pthreadpool; RE2; Riegeli; ruy; SafeParcelable library;
-sentencepiece; sha3; splitfile; TCMalloc; TensorFlow; TensorFlow Lite Support; TensorFlow Models;
-Tink; tz database; UTF; utf8_range; Web Tracing Framework C++ Bindings; XNNPACK; Zippy; zlib;
-Zstandard.
+KleidiAI; Kotlin; Kotlin coroutines; kotlinx_atomicfu; kotlinx_serialization; legacy_libcxx_sort;
+libexecinfo; libpfm4; liburing; MARISA v0.2.6; mecab; minizip; ml_dtypes; mobstore; Mosys;
+mozilla_psl; Nano Protocol Buffers; neon2sse; nsync; okhttp4; Okio; Ooura FFT; perfetto;
+program_image_remapper; Proto Converter; Protocol Buffers; Protocol Buffers for Java; pthreadpool;
+RE2; Riegeli; ruy; SafeParcelable library; sentencepiece; sha3; splitfile; TCMalloc; TensorFlow;
+TensorFlow Lite Support; TensorFlow Models; Tink; tz database; UTF; utf8_range;
+Web Tracing Framework C++ Bindings; XNNPACK; Zippy; zlib; Zstandard.
 
 
 ## 7. License texts
