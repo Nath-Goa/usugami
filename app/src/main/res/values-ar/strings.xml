@@ -8,7 +8,7 @@
     <string name="tool_images_detail">مسح بالكاميرا وتحويل الصور إلى PDF، مع التعرف على النص</string>
     <!-- The large card at the top of Home: take photos of a paper document, or pick images of one, then crop and clean up each page. -->
     <string name="scan_title">مسح مستند ضوئيًا</string>
-    <string name="scan_detail">التقط صورًا أو استورد صورًا، ثم اقتصها وحسن جودتها</string>
+    <string name="scan_detail">التقط صورًا أو استورد صورًا، ثم اقتصها وحسّن جودتها</string>
     <!-- Picks images from the phone's gallery: nothing leaves the phone. -->
     <string name="scan_upload">استيراد صور</string>
     <!-- The name of a page in Images to PDF that holds both sides of an identity document (an ID card, driving licence, bank card or passport page), one above the other. Stands for any identity document, not only a national ID card. -->
@@ -24,7 +24,7 @@
     <!-- A quieter button on Home's Scan document card, under Take photo and Upload images: scans the front and the back of an identity document (an ID card, driving licence, bank card or passport page) onto one page of the PDF. -->
     <string name="scan_id_card">بطاقة الهوية: الوجهان في صفحة واحدة</string>
     <!-- On the screen that asks for an ID card's front side, under the heading "Front side" (card_front). -->
-    <string name="card_front_hint">ضع البطاقة على سطح سادة داكن. أمسك الهاتف مستقيمًا فوقها وقريبًا بما يكفي لتملأ البطاقة معظم الصورة.</string>
+    <string name="card_front_hint">ضع البطاقة على سطح داكن بلا نقوش. أمسك الهاتف مستقيمًا فوقها، وقريبًا منها بما يكفي لتملأ البطاقة معظم الصورة.</string>
     <!-- A smaller note under card_front_hint: the PDF has one page with both sides of the card on it, each at the card's real size when printed. -->
     <string name="card_note">يوضع الوجهان في صفحة واحدة بالحجم الحقيقي للبطاقة.</string>
     <!-- On the screen that asks for an ID card's back side, under the heading "Back side" (card_back). "No back side" is the name of a button on the same screen (card_no_back): use the same words as there. -->
@@ -76,11 +76,11 @@
     <string name="pdf_import_failed">تعذر فتح ملف PDF هذا. قد يكون تالفًا أو غير مدعوم.</string>
     <!-- Said of several files at once, after their names (see file_problem): worded for all of them. Likewise the other strings ending in _many. -->
     <string name="pdf_import_failed_many">تعذر فتح ملفات PDF هذه. قد تكون تالفة أو غير مدعومة.</string>
-    <string name="open_no_space">لا توجد مساحة تخزين كافية لفتح هذا الملف. وفر بعض المساحة وحاول مرة أخرى.</string>
-    <string name="open_no_space_many">لا توجد مساحة تخزين كافية لفتح هذه الملفات. وفر بعض المساحة وحاول مرة أخرى.</string>
+    <string name="open_no_space">لا توجد مساحة تخزين كافية لفتح هذا الملف. أفرغ بعض المساحة وحاول مرة أخرى.</string>
+    <string name="open_no_space_many">لا توجد مساحة تخزين كافية لفتح هذه الملفات. أفرغ بعض المساحة وحاول مرة أخرى.</string>
     <string name="pdf_certificate_unsupported">هذا الملف محمي بشهادة (هوية رقمية). يستطيع Usugami فتح ملفات PDF المحمية بكلمة مرور فقط.</string>
     <string name="pdf_certificate_unsupported_many">هذه الملفات محمية بشهادة (هوية رقمية). يستطيع Usugami فتح ملفات PDF المحمية بكلمة مرور فقط.</string>
-    <string name="pdf_wrong_password">كلمة المرور هذه لا تفتح ملف PDF.</string>
+    <string name="pdf_wrong_password">كلمة المرور غير صحيحة. تعذر فتح ملف PDF.</string>
     <string name="pdf_password_title">كلمة مرور ملف PDF</string>
     <string name="pdf_password_body">الملف «%1$s» محمي. أدخل كلمة مروره للمتابعة.</string>
     <string name="pdf_password_hint">كلمة المرور</string>
@@ -89,7 +89,7 @@
     <string name="pdf_pages_format" tools:ignore="TypographyDashes">استخدم أرقام صفحات مثل \u200E1,3-5.</string>
     <string name="pdf_ranges_format" tools:ignore="TypographyDashes">استخدم نطاقات مثل \u200E1-3;5;7-9.</string>
     <!-- %1$d is the number of pages in the PDF: the highest page number allowed. -->
-    <string name="pdf_pages_range" tools:ignore="PluralsCandidate">يجب أن تكون الصفحات بين 1 و%1$d.</string>
+    <string name="pdf_pages_range" tools:ignore="PluralsCandidate">يجب أن تكون أرقام الصفحات بين 1 و%1$d.</string>
     <string name="pdf_pages_reversed" tools:ignore="TypographyDashes">اكتب النطاقات من الأصغر إلى الأكبر، مثل \u200E3-8.</string>
     <string name="pdf_pages_chunk" tools:ignore="PluralsCandidate">يجب أن يكون عدد الصفحات في كل ملف PDF بين 1 و%1$d.</string>
     <string name="pdf_process_failed">تعذرت معالجة ملف PDF هذا. تحقق من الملف ومن مساحة التخزين الفارغة.</string>
@@ -139,12 +139,12 @@
     <string name="pdf_file_mode">الملفات</string>
     <string name="pdf_page_mode">الصفحات</string>
     <string name="pdf_file_mode_hint">رتب ملفات PDF كاملة بالترتيب الذي تريده.</string>
-    <string name="pdf_page_mode_hint">رتب الصفحات المنفردة أو دورها أو أزلها.</string>
+    <string name="pdf_page_mode_hint">رتب الصفحات المنفردة أو أدرها أو أزلها.</string>
     <string name="pdf_sort_az">ترتيب أبجدي</string>
     <string name="pdf_sort_za">ترتيب أبجدي عكسي</string>
     <string name="pdf_reset_pages">إعادة ضبط الصفحات</string>
     <!-- A page in Merge PDF's page list: its place in the merged PDF, the PDF it is from, and its page number there. -->
-    <string name="merge_page_line">%1$d. %2$s، الصفحة %3$d</string>
+    <string name="merge_page_line">%1$d. %2$s، الصفحة\u00A0%3$d</string>
     <string name="pdf_selected">الصفحات المحددة</string>
     <!-- The examples use the hyphen people type, not an en dash. -->
     <string name="pdf_selected_hint" tools:ignore="TypographyDashes">مثال: \u200E1,3,5-8. اضغط على معاينات الصفحات لتحديدها.</string>
@@ -183,7 +183,7 @@
     </plurals>
     <string name="pdf_compress_note">يبقى النص والرسومات واضحين، ويتم تصغير الصور حيثما كان ذلك يوفر مساحة.</string>
     <string name="compression_for_all">الضغط لكل ملفات PDF</string>
-    <string name="compression_for_all_hint">غير المستوى لأحد الملفات أدناه ليحصل على مستوى خاص به.</string>
+    <string name="compression_for_all_hint">اختر مستوى مختلفًا لأحد الملفات أدناه ليحصل على مستوى خاص به.</string>
     <!-- Shown under a PDF that Compress PDF couldn't make smaller. -->
     <string name="original_kept">مضغوط بالفعل: تم الإبقاء على الأصل</string>
     <!-- Compress PDF: a switch under the levels. The PDF comes out in shades of gray, not in pure black and white. Not the scanner's "Black & white" look. -->
@@ -305,7 +305,7 @@
     <string name="sign_change">تغيير التوقيع</string>
     <string name="sign_note">يُضاف توقيعك إلى الصفحة كصورة. وهذا ليس توقيعًا رقميًا معتمدًا.</string>
     <string name="sign_pad">لوحة التوقيع</string>
-    <string name="sign_pad_hint">وقع فوق الخط بإصبعك.</string>
+    <string name="sign_pad_hint">ضع توقيعك فوق الخط بإصبعك.</string>
     <string name="sign_ink">الحبر</string>
     <string name="sign_clear">مسح</string>
     <string name="sign_done">تم</string>
@@ -332,7 +332,7 @@
     <string name="redact_find_failed">تعذر البحث في ملف PDF هذا.</string>
     <string name="redact_name_changed">كان اسم الملف يحتوي على ما بحثت عنه، لذا سُمّي ملف PDF المنقح %1$s.</string>
     <!-- Shown once a redacted PDF is made, when one of its fonts still tells something of the pages with boxes: a font left as it was that gives its letters numbers in the order the document first used them (PDFs from LibreOffice do), or a font numbered again that still tells through the text a letter copies out as, or through its box (the size of its largest letter). The text names those three. The switch it quotes at the end is redact_every_page. -->
-    <string name="redact_font_order">لا يزال أحد الخطوط في ملف PDF هذا يحتفظ بآثار من الصفحات التي نقحتها: الترتيب الذي استخدم به المستند أحرفه أول مرة، أو النص الذي يُنسخ عند نسخ حرف، أو حجم أكبر حرف فيه. قد تكشف هذه الآثار بعض أحرف تلك الصفحات. لاستبعاد ذلك، نقح ملف PDF مرة أخرى مع تشغيل «حفظ كل صفحة كصورة».</string>
+    <string name="redact_font_order">لا يزال أحد الخطوط في ملف PDF هذا يحتفظ بآثار من الصفحات التي نقحتها: الترتيب الذي استخدم به المستند أحرفه أول مرة، أو النص الذي يُنسخ عند نسخ حرف، أو حجم أكبر حرف فيه. قد تكشف هذه الآثار بعض أحرف تلك الصفحات. لاستبعاد ذلك، نقّح ملف PDF مرة أخرى مع تشغيل «حفظ كل صفحة كصورة».</string>
     <!-- Under Find text, once a search met text it can't read (a font that doesn't say which letters its shapes stand for). Counts the pages, so never 0; %1$s lists them as page lists are typed, such as "3" or "2, 5-7". -->
     <plurals name="redact_find_unread">
         <item quantity="zero">لا يستطيع «البحث عن نص» قراءة بعض النص في الصفحات \u200E%1$s. افحص تلك الصفحات بنفسك وارسم مربعات حيث يلزم.</item>
@@ -409,9 +409,9 @@
          the name of the e-book format: keep them as they are. -->
     <string name="tool_documents_detail">تحويل ملفات Word وPowerPoint وExcel وEPUB على هذا الهاتف</string>
     <string name="tool_word">Word إلى PDF</string>
-    <string name="tool_word_detail">تحويل المستندات (‎.docx) على هذا الهاتف</string>
+    <string name="tool_word_detail">تحويل المستندات (\u200E.docx) على هذا الهاتف</string>
     <string name="tool_powerpoint">PowerPoint إلى PDF</string>
-    <string name="tool_powerpoint_detail">العروض التقديمية (‎.pptx)، كل شريحة في صفحة</string>
+    <string name="tool_powerpoint_detail">العروض التقديمية (\u200E.pptx)، كل شريحة في صفحة</string>
     <string name="pick_word">اختيار ملفات Word</string>
     <string name="pick_powerpoint">اختيار ملفات PowerPoint</string>
     <string name="add_word">إضافة ملفات Word</string>
@@ -420,16 +420,16 @@
     <string name="document_powerpoint">عرض تقديمي PowerPoint</string>
     <string name="office_note_word">يتم تحويل النص والعناوين والقوائم والجداول والصور. تحل خطوط هاتفك محل خطوط المستند، لذا قد تنكسر بعض الأسطر بشكل مختلف.</string>
     <string name="office_note_powerpoint">تتحول كل شريحة إلى صفحة، وتُستبعد الشرائح المخفية. تحل خطوط هاتفك محل خطوط العرض التقديمي، وتظهر المخططات على شكل مربعات رمادية.</string>
-    <string name="office_legacy_word">هذا ملف Word قديم (‎.doc). احفظه بصيغة ‎.docx في Word أو في تطبيق آخر، ثم حاول مرة أخرى.</string>
-    <string name="office_legacy_word_many">هذه ملفات Word قديمة (‎.doc). احفظها بصيغة ‎.docx في Word أو في تطبيق آخر، ثم حاول مرة أخرى.</string>
-    <string name="office_legacy_powerpoint">هذا ملف PowerPoint قديم (‎.ppt). احفظه بصيغة ‎.pptx في PowerPoint أو في تطبيق آخر، ثم حاول مرة أخرى.</string>
-    <string name="office_legacy_powerpoint_many">هذه ملفات PowerPoint قديمة (‎.ppt). احفظها بصيغة ‎.pptx في PowerPoint أو في تطبيق آخر، ثم حاول مرة أخرى.</string>
+    <string name="office_legacy_word">هذا ملف Word قديم (\u200E.doc). احفظه بصيغة \u200E.docx في Word أو في تطبيق آخر، ثم حاول مرة أخرى.</string>
+    <string name="office_legacy_word_many">هذه ملفات Word قديمة (\u200E.doc). احفظها بصيغة \u200E.docx في Word أو في تطبيق آخر، ثم حاول مرة أخرى.</string>
+    <string name="office_legacy_powerpoint">هذا ملف PowerPoint قديم (\u200E.ppt). احفظه بصيغة \u200E.pptx في PowerPoint أو في تطبيق آخر، ثم حاول مرة أخرى.</string>
+    <string name="office_legacy_powerpoint_many">هذه ملفات PowerPoint قديمة (\u200E.ppt). احفظها بصيغة \u200E.pptx في PowerPoint أو في تطبيق آخر، ثم حاول مرة أخرى.</string>
     <string name="office_encrypted">هذا الملف محمي بكلمة مرور. أزل كلمة المرور في Word أو PowerPoint، واحفظ الملف، ثم حاول مرة أخرى.</string>
     <string name="office_encrypted_many">هذه الملفات محمية بكلمة مرور. أزل كلمة المرور في Word أو PowerPoint، واحفظ الملفات، ثم حاول مرة أخرى.</string>
-    <string name="office_not_word">هذا ليس مستند Word (‎.docx)، أو أنه تالف.</string>
-    <string name="office_not_word_many">هذه ليست مستندات Word (‎.docx)، أو أنها تالفة.</string>
-    <string name="office_not_powerpoint">هذا ليس عرضًا تقديميًا من PowerPoint (‎.pptx)، أو أنه تالف.</string>
-    <string name="office_not_powerpoint_many">هذه ليست عروضًا تقديمية من PowerPoint (‎.pptx)، أو أنها تالفة.</string>
+    <string name="office_not_word">هذا ليس مستند Word (\u200E.docx)، أو أنه تالف.</string>
+    <string name="office_not_word_many">هذه ليست مستندات Word (\u200E.docx)، أو أنها تالفة.</string>
+    <string name="office_not_powerpoint">هذا ليس عرضًا تقديميًا من PowerPoint (\u200E.pptx)، أو أنه تالف.</string>
+    <string name="office_not_powerpoint_many">هذه ليست عروضًا تقديمية من PowerPoint (\u200E.pptx)، أو أنها تالفة.</string>
     <string name="office_no_slides">لا توجد في هذا العرض التقديمي شرائح لتحويلها. تُستبعد الشرائح المخفية.</string>
     <string name="office_no_slides_many">لا توجد في هذه العروض التقديمية شرائح لتحويلها. تُستبعد الشرائح المخفية.</string>
     <string name="office_embedded_content">يحتفظ هذا المستند بنصه كصفحة ويب أو ملف RTF داخله، ولا يستطيع Usugami تحويله. افتحه في Word واحفظه، ثم حاول مرة أخرى.</string>
@@ -446,17 +446,17 @@
     <!-- Excel to PDF. Excel is the name of Microsoft's app, kept as it is; .xlsx and .xls are file
          extensions. A workbook is an Excel file; a sheet is one of its tabs. -->
     <string name="tool_excel">Excel إلى PDF</string>
-    <string name="tool_excel_detail">جداول البيانات (‎.xlsx)، ورقة تلو الأخرى</string>
+    <string name="tool_excel_detail">جداول البيانات (\u200E.xlsx)، ورقة تلو الأخرى</string>
     <string name="pick_excel">اختيار ملفات Excel</string>
     <string name="add_excel">إضافة ملفات Excel</string>
     <string name="document_excel">مصنف Excel</string>
     <string name="office_note_excel">تبدأ كل ورقة صفحة جديدة كما يطبعها Excel، وتُستبعد الأوراق المخفية. تحل خطوط هاتفك محل خطوط المصنف، وتُستبعد المخططات.</string>
-    <string name="office_legacy_excel">هذا ملف Excel قديم (‎.xls). احفظه بصيغة ‎.xlsx في Excel أو في تطبيق آخر، ثم حاول مرة أخرى.</string>
-    <string name="office_legacy_excel_many">هذه ملفات Excel قديمة (‎.xls). احفظها بصيغة ‎.xlsx في Excel أو في تطبيق آخر، ثم حاول مرة أخرى.</string>
+    <string name="office_legacy_excel">هذا ملف Excel قديم (\u200E.xls). احفظه بصيغة \u200E.xlsx في Excel أو في تطبيق آخر، ثم حاول مرة أخرى.</string>
+    <string name="office_legacy_excel_many">هذه ملفات Excel قديمة (\u200E.xls). احفظها بصيغة \u200E.xlsx في Excel أو في تطبيق آخر، ثم حاول مرة أخرى.</string>
     <string name="office_encrypted_excel">هذا الملف محمي بكلمة مرور. أزل كلمة المرور في Excel، واحفظ الملف، ثم حاول مرة أخرى.</string>
     <string name="office_encrypted_excel_many">هذه الملفات محمية بكلمة مرور. أزل كلمة المرور في Excel، واحفظ الملفات، ثم حاول مرة أخرى.</string>
-    <string name="office_not_excel">هذا ليس مصنف Excel (‎.xlsx)، أو أنه تالف.</string>
-    <string name="office_not_excel_many">هذه ليست مصنفات Excel (‎.xlsx)، أو أنها تالفة.</string>
+    <string name="office_not_excel">هذا ليس مصنف Excel (\u200E.xlsx)، أو أنه تالف.</string>
+    <string name="office_not_excel_many">هذه ليست مصنفات Excel (\u200E.xlsx)، أو أنها تالفة.</string>
     <string name="office_no_sheets">لا يحتوي هذا المصنف على شيء لتحويله. تُستبعد الأوراق المخفية.</string>
     <string name="office_no_sheets_many">لا تحتوي هذه المصنفات على شيء لتحويله. تُستبعد الأوراق المخفية.</string>
     <string name="office_too_large">هذا المصنف كبير جدًا بحيث لا يمكن تحويله على الهاتف. حدد منطقة طباعة للجزء الذي تحتاج إليه في Excel أو في تطبيق آخر، ثم حاول مرة أخرى.</string>
@@ -467,13 +467,13 @@
     <string name="sheet_fit_width_on">تُصغَّر الأوراق العريضة لتتسع أعمدتها في عرض الصفحة، لكن لا يقل الحجم عن النصف.</string>
     <string name="sheet_fit_width_off">تنتقل الأعمدة التي لا تتسع إلى صفحات إضافية، كما يطبعها Excel.</string>
     <string name="sheet_gridlines">خطوط الشبكة</string>
-    <string name="sheet_gridlines_detail">خطوط رمادية فاتحة بين الخلايا كما تظهر على الشاشة. وتظهر دائمًا الحدود وخطوط الشبكة التي تُضبط الورقة على طباعتها.</string>
+    <string name="sheet_gridlines_detail">خطوط رمادية فاتحة بين الخلايا كما تظهر على الشاشة. وتظهر الحدود دائمًا، وكذلك خطوط الشبكة إذا كانت الورقة مضبوطة على طباعتها.</string>
     <!-- Reorganize PDF and Flatten PDF. "Flatten" makes form fields and comments part of the page. -->
     <string name="tool_reorganize">إعادة ترتيب صفحات PDF</string>
     <string name="tool_reorganize_detail">نقل الصفحات وتدويرها وحذفها وإضافتها</string>
     <string name="tool_flatten">تسطيح ملف PDF</string>
     <string name="tool_flatten_detail">جعل النماذج والتعليقات جزءًا من الصفحة</string>
-    <string name="reorganize_pages_hint" tools:ignore="TypographyDashes">مثال: ‎2,5-7. أو اضغط على الصفحات أدناه.</string>
+    <string name="reorganize_pages_hint" tools:ignore="TypographyDashes">مثال: \u200E2,5-7. أو اضغط على الصفحات أدناه.</string>
     <string name="pdf_reorganize_action">حفظ ملف PDF</string>
     <string name="reorganize_add">إضافة صفحات</string>
     <string name="reorganize_add_pdf">صفحات من ملف PDF</string>
@@ -574,7 +574,7 @@
     <string name="layout_pages_all">كل الصفحات</string>
     <string name="layout_pages_some">بعض الصفحات</string>
     <string name="layout_pages_field">الصفحات</string>
-    <string name="layout_pages_hint" tools:ignore="TypographyDashes">مثال: ‎2,5-7</string>
+    <string name="layout_pages_hint" tools:ignore="TypographyDashes">مثال: \u200E2,5-7</string>
     <string name="pdf_layout_crop_action">اقتصاص ملف PDF</string>
     <!-- Pages per sheet. A4 and US Letter (existing size_a4, size_letter) are the papers. -->
     <string name="layout_sheets_paper">حجم الورق</string>
@@ -674,7 +674,7 @@
     <string name="export_kind_text">نص</string>
     <!-- A field for the page numbers to convert. -->
     <string name="export_pages">الصفحات</string>
-    <string name="export_pages_hint" tools:ignore="TypographyDashes">اتركه فارغًا لتحويل كل الصفحات. أو اكتب بعضها، مثل ‎1,3,5-8، أو اضغط على المعاينات.</string>
+    <string name="export_pages_hint" tools:ignore="TypographyDashes">اتركه فارغًا لتحويل كل الصفحات. أو اكتب بعضها، مثل \u200E1,3,5-8، أو اضغط على المعاينات.</string>
     <!-- Under the pages field while it is empty: every page is converted. -->
     <string name="export_pages_all">المراد تحويله: كل الصفحات</string>
     <!-- %1$d pages are chosen, out of the %2$d pages in the PDF. -->
@@ -699,7 +699,7 @@
     <!-- The button that makes the pages into images. -->
     <string name="export_images_action">تحويل إلى صور</string>
     <!-- .txt is the ending of a text file's name: keep it as it is. -->
-    <string name="export_text_note">تحصل على نص الصفحات بترتيب القراءة، لتنسخه أو تحفظه كملف ‎.txt.</string>
+    <string name="export_text_note">تحصل على نص الصفحات بترتيب القراءة، لتنسخه أو تحفظه كملف \u200E.txt.</string>
     <!-- A switch: pages that are pictures of text (scans) are read with text recognition. -->
     <string name="export_text_read_scans">قراءة الصفحات التي لا تحتوي على نص</string>
     <string name="export_text_read_scans_detail">تُقرأ الصفحات الممسوحة ضوئيًا بالتعرف على النص.</string>
@@ -724,7 +724,7 @@
     <string name="export_none_failed">فشل التعرف على النص، لذا تعذرت قراءة هذه الصفحات. حاول مرة أخرى.</string>
     <!-- %1$d is a page number. -->
     <string name="export_page_failed" tools:ignore="PluralsCandidate">تعذر رسم الصفحة %1$d. استبعدها وحاول مرة أخرى.</string>
-    <string name="export_no_space">لا توجد مساحة تخزين كافية. وفر بعض المساحة، أو اختر صفحات أقل أو حجمًا أصغر.</string>
+    <string name="export_no_space">لا توجد مساحة تخزين كافية. أفرغ بعض المساحة، أو اختر صفحات أقل أو حجمًا أصغر.</string>
 
     <!-- The last line of the "Text recognition isn't available" dialog over PDF to images or text. "Read pages without text" is a switch: use its own words. -->
     <string name="export_text_ocr_retry">للحصول على النص القابل للنسخ فقط، أوقف «قراءة الصفحات التي لا تحتوي على نص» وحاول مرة أخرى.</string>
@@ -752,57 +752,57 @@
 
     <!-- Notes on the result. %1$d counts the pages (never 0), %2$s lists them, such as 3,5-7. Usugami Lite is the app's name: keep it as it is. -->
     <plurals name="export_no_text_lite" tools:ignore="ImpliedQuantity">
-        <item quantity="zero">لا يوجد نص يمكن نسخه في %1$d صفحة: ‎%2$s. قد تكون ممسوحة ضوئيًا، وهذا ما لا يستطيع Usugami Lite قراءته.</item>
-        <item quantity="one">لا يوجد في الصفحة ‎%2$s نص يمكن نسخه. قد تكون ممسوحة ضوئيًا، وهذا ما لا يستطيع Usugami Lite قراءته.</item>
-        <item quantity="two">لا يوجد في الصفحتين ‎%2$s نص يمكن نسخه. قد تكونان ممسوحتين ضوئيًا، وهذا ما لا يستطيع Usugami Lite قراءته.</item>
-        <item quantity="few">لا يوجد نص يمكن نسخه في %1$d صفحات: ‎%2$s. قد تكون ممسوحة ضوئيًا، وهذا ما لا يستطيع Usugami Lite قراءته.</item>
-        <item quantity="many">لا يوجد نص يمكن نسخه في %1$d صفحةً: ‎%2$s. قد تكون ممسوحة ضوئيًا، وهذا ما لا يستطيع Usugami Lite قراءته.</item>
-        <item quantity="other">لا يوجد نص يمكن نسخه في %1$d صفحة: ‎%2$s. قد تكون ممسوحة ضوئيًا، وهذا ما لا يستطيع Usugami Lite قراءته.</item>
+        <item quantity="zero">لا يوجد نص يمكن نسخه في %1$d صفحة: \u200E%2$s. قد تكون ممسوحة ضوئيًا، وهذا ما لا يستطيع Usugami Lite قراءته.</item>
+        <item quantity="one">لا يوجد في الصفحة \u200E%2$s نص يمكن نسخه. قد تكون ممسوحة ضوئيًا، وهذا ما لا يستطيع Usugami Lite قراءته.</item>
+        <item quantity="two">لا يوجد في الصفحتين \u200E%2$s نص يمكن نسخه. قد تكونان ممسوحتين ضوئيًا، وهذا ما لا يستطيع Usugami Lite قراءته.</item>
+        <item quantity="few">لا يوجد نص يمكن نسخه في %1$d صفحات: \u200E%2$s. قد تكون ممسوحة ضوئيًا، وهذا ما لا يستطيع Usugami Lite قراءته.</item>
+        <item quantity="many">لا يوجد نص يمكن نسخه في %1$d صفحةً: \u200E%2$s. قد تكون ممسوحة ضوئيًا، وهذا ما لا يستطيع Usugami Lite قراءته.</item>
+        <item quantity="other">لا يوجد نص يمكن نسخه في %1$d صفحة: \u200E%2$s. قد تكون ممسوحة ضوئيًا، وهذا ما لا يستطيع Usugami Lite قراءته.</item>
     </plurals>
     <!-- %1$d counts the pages (never 0), %2$s lists them, such as 3,5-7. -->
     <plurals name="export_no_text_off" tools:ignore="ImpliedQuantity">
-        <item quantity="zero">لا يوجد نص يمكن نسخه في %1$d صفحة، لذا تم استبعادها: ‎%2$s.</item>
-        <item quantity="one">لا يوجد في الصفحة ‎%2$s نص يمكن نسخه، لذا تم استبعادها.</item>
-        <item quantity="two">لا يوجد في الصفحتين ‎%2$s نص يمكن نسخه، لذا تم استبعادهما.</item>
-        <item quantity="few">لا يوجد نص يمكن نسخه في %1$d صفحات، لذا تم استبعادها: ‎%2$s.</item>
-        <item quantity="many">لا يوجد نص يمكن نسخه في %1$d صفحةً، لذا تم استبعادها: ‎%2$s.</item>
-        <item quantity="other">لا يوجد نص يمكن نسخه في %1$d صفحة، لذا تم استبعادها: ‎%2$s.</item>
+        <item quantity="zero">لا يوجد نص يمكن نسخه في %1$d صفحة، لذا تم استبعادها: \u200E%2$s.</item>
+        <item quantity="one">لا يوجد في الصفحة \u200E%2$s نص يمكن نسخه، لذا تم استبعادها.</item>
+        <item quantity="two">لا يوجد في الصفحتين \u200E%2$s نص يمكن نسخه، لذا تم استبعادهما.</item>
+        <item quantity="few">لا يوجد نص يمكن نسخه في %1$d صفحات، لذا تم استبعادها: \u200E%2$s.</item>
+        <item quantity="many">لا يوجد نص يمكن نسخه في %1$d صفحةً، لذا تم استبعادها: \u200E%2$s.</item>
+        <item quantity="other">لا يوجد نص يمكن نسخه في %1$d صفحة، لذا تم استبعادها: \u200E%2$s.</item>
     </plurals>
     <!-- %1$d counts the pages (never 0), %2$s lists them, such as 3,5-7. -->
     <plurals name="export_no_text_found" tools:ignore="ImpliedQuantity">
-        <item quantity="zero">لم يُعثر على نص في %1$d صفحة: ‎%2$s.</item>
-        <item quantity="one">لم يُعثر على نص في الصفحة ‎%2$s.</item>
-        <item quantity="two">لم يُعثر على نص في الصفحتين ‎%2$s.</item>
-        <item quantity="few">لم يُعثر على نص في %1$d صفحات: ‎%2$s.</item>
-        <item quantity="many">لم يُعثر على نص في %1$d صفحةً: ‎%2$s.</item>
-        <item quantity="other">لم يُعثر على نص في %1$d صفحة: ‎%2$s.</item>
+        <item quantity="zero">لم يُعثر على نص في %1$d صفحة: \u200E%2$s.</item>
+        <item quantity="one">لم يُعثر على نص في الصفحة \u200E%2$s.</item>
+        <item quantity="two">لم يُعثر على نص في الصفحتين \u200E%2$s.</item>
+        <item quantity="few">لم يُعثر على نص في %1$d صفحات: \u200E%2$s.</item>
+        <item quantity="many">لم يُعثر على نص في %1$d صفحةً: \u200E%2$s.</item>
+        <item quantity="other">لم يُعثر على نص في %1$d صفحة: \u200E%2$s.</item>
     </plurals>
     <!-- %1$d counts the pages (never 0), %2$s lists them, such as 3,5-7. -->
     <plurals name="export_ocr_failed_pages" tools:ignore="ImpliedQuantity">
-        <item quantity="zero">فشل التعرف على النص في %1$d صفحة، لذا تم استبعادها: ‎%2$s.</item>
-        <item quantity="one">فشل التعرف على النص في الصفحة ‎%2$s، لذا تم استبعادها.</item>
-        <item quantity="two">فشل التعرف على النص في الصفحتين ‎%2$s، لذا تم استبعادهما.</item>
-        <item quantity="few">فشل التعرف على النص في %1$d صفحات، لذا تم استبعادها: ‎%2$s.</item>
-        <item quantity="many">فشل التعرف على النص في %1$d صفحةً، لذا تم استبعادها: ‎%2$s.</item>
-        <item quantity="other">فشل التعرف على النص في %1$d صفحة، لذا تم استبعادها: ‎%2$s.</item>
+        <item quantity="zero">فشل التعرف على النص في %1$d صفحة، لذا تم استبعادها: \u200E%2$s.</item>
+        <item quantity="one">فشل التعرف على النص في الصفحة \u200E%2$s، لذا تم استبعادها.</item>
+        <item quantity="two">فشل التعرف على النص في الصفحتين \u200E%2$s، لذا تم استبعادهما.</item>
+        <item quantity="few">فشل التعرف على النص في %1$d صفحات، لذا تم استبعادها: \u200E%2$s.</item>
+        <item quantity="many">فشل التعرف على النص في %1$d صفحةً، لذا تم استبعادها: \u200E%2$s.</item>
+        <item quantity="other">فشل التعرف على النص في %1$d صفحة، لذا تم استبعادها: \u200E%2$s.</item>
     </plurals>
     <!-- %1$d counts the pages (never 0), %2$s lists them, such as 3,5-7. -->
     <plurals name="export_scans_read" tools:ignore="ImpliedQuantity">
-        <item quantity="zero">قُرئت %1$d صفحة بالتعرف على النص، وهو قد يرتكب أخطاء: ‎%2$s.</item>
-        <item quantity="one">قُرئت الصفحة ‎%2$s بالتعرف على النص، وهو قد يرتكب أخطاء.</item>
-        <item quantity="two">قُرئت الصفحتان ‎%2$s بالتعرف على النص، وهو قد يرتكب أخطاء.</item>
-        <item quantity="few">قُرئت %1$d صفحات بالتعرف على النص، وهو قد يرتكب أخطاء: ‎%2$s.</item>
-        <item quantity="many">قُرئت %1$d صفحةً بالتعرف على النص، وهو قد يرتكب أخطاء: ‎%2$s.</item>
-        <item quantity="other">قُرئت %1$d صفحة بالتعرف على النص، وهو قد يرتكب أخطاء: ‎%2$s.</item>
+        <item quantity="zero">قُرئت %1$d صفحة بالتعرف على النص، وهو قد يرتكب أخطاء: \u200E%2$s.</item>
+        <item quantity="one">قُرئت الصفحة \u200E%2$s بالتعرف على النص، وهو قد يرتكب أخطاء.</item>
+        <item quantity="two">قُرئت الصفحتان \u200E%2$s بالتعرف على النص، وهو قد يرتكب أخطاء.</item>
+        <item quantity="few">قُرئت %1$d صفحات بالتعرف على النص، وهو قد يرتكب أخطاء: \u200E%2$s.</item>
+        <item quantity="many">قُرئت %1$d صفحةً بالتعرف على النص، وهو قد يرتكب أخطاء: \u200E%2$s.</item>
+        <item quantity="other">قُرئت %1$d صفحة بالتعرف على النص، وهو قد يرتكب أخطاء: \u200E%2$s.</item>
     </plurals>
     <!-- %1$d counts the pages (never 0), %2$s lists them, such as 3,5-7. -->
     <plurals name="export_images_reduced" tools:ignore="ImpliedQuantity">
-        <item quantity="zero">%1$d صفحة كبيرة جدًا، لذا تحتوي صورها على بكسلات أقل مما يمنحه هذا الحجم: ‎%2$s.</item>
-        <item quantity="one">الصفحة ‎%2$s كبيرة جدًا، لذا تحتوي صورتها على بكسلات أقل مما يمنحه هذا الحجم.</item>
-        <item quantity="two">الصفحتان ‎%2$s كبيرتان جدًا، لذا تحتوي صورتاهما على بكسلات أقل مما يمنحه هذا الحجم.</item>
-        <item quantity="few">%1$d صفحات كبيرة جدًا، لذا تحتوي صورها على بكسلات أقل مما يمنحه هذا الحجم: ‎%2$s.</item>
-        <item quantity="many">%1$d صفحةً كبيرة جدًا، لذا تحتوي صورها على بكسلات أقل مما يمنحه هذا الحجم: ‎%2$s.</item>
-        <item quantity="other">%1$d صفحة كبيرة جدًا، لذا تحتوي صورها على بكسلات أقل مما يمنحه هذا الحجم: ‎%2$s.</item>
+        <item quantity="zero">%1$d صفحة كبيرة جدًا، لذا تحتوي صورها على بكسلات أقل مما يمنحه هذا الحجم: \u200E%2$s.</item>
+        <item quantity="one">الصفحة \u200E%2$s كبيرة جدًا، لذا تحتوي صورتها على بكسلات أقل مما يمنحه هذا الحجم.</item>
+        <item quantity="two">الصفحتان \u200E%2$s كبيرتان جدًا، لذا تحتوي صورتاهما على بكسلات أقل مما يمنحه هذا الحجم.</item>
+        <item quantity="few">%1$d صفحات كبيرة جدًا، لذا تحتوي صورها على بكسلات أقل مما يمنحه هذا الحجم: \u200E%2$s.</item>
+        <item quantity="many">%1$d صفحةً كبيرة جدًا، لذا تحتوي صورها على بكسلات أقل مما يمنحه هذا الحجم: \u200E%2$s.</item>
+        <item quantity="other">%1$d صفحة كبيرة جدًا، لذا تحتوي صورها على بكسلات أقل مما يمنحه هذا الحجم: \u200E%2$s.</item>
     </plurals>
     <!-- PDF to EPUB and PDF to Word -->
     <!-- A tool's name on Home and at the top of its screen: it makes an e-book of a PDF. EPUB is the name of a file format for e-books: keep it as it is. -->
@@ -812,7 +812,7 @@
     <!-- A tool's name on Home and at the top of its screen: it makes a Word document of a PDF. Name Word as "Word to PDF" does. -->
     <string name="tool_pdf_to_word">PDF إلى Word</string>
     <!-- What the tool does, under its name on Home. .docx is the ending of a Word document's name: keep it as it is. -->
-    <string name="tool_pdf_to_word_detail">إنشاء مستند (‎.docx) يمكنك تحريره</string>
+    <string name="tool_pdf_to_word_detail">إنشاء مستند (\u200E.docx) يمكنك تحريره</string>
     <!-- The button that makes the e-book or the Word document. -->
     <string name="pdf_to_document_action">تحويل</string>
     <!-- Above the choices of PDF to EPUB: what the e-book has. -->
@@ -833,7 +833,7 @@
     <string name="pdf_to_word_progress_writing">جارٍ كتابة المستند…</string>
     <!-- No page chosen has anything to put in the file: they are blank. -->
     <string name="pdf_to_document_none">لا يوجد في هذه الصفحات ما يمكن تحويله.</string>
-    <string name="pdf_to_document_no_space">لا توجد مساحة تخزين كافية. وفر بعض المساحة، أو اختر صفحات أقل.</string>
+    <string name="pdf_to_document_no_space">لا توجد مساحة تخزين كافية. أفرغ بعض المساحة، أو اختر صفحات أقل.</string>
     <!-- The last line of the "Text recognition isn't available" dialog over PDF to EPUB and PDF to Word. "Read pages without text" is a switch: use its own words. -->
     <string name="pdf_to_document_ocr_retry">للتحويل الآن، أوقف «قراءة الصفحات التي لا تحتوي على نص» وحاول مرة أخرى. وعندها تُضاف الصفحات التي لا تحتوي على نص كصور.</string>
     <!-- The heading of the result of PDF to EPUB: one e-book, or several. -->
@@ -847,48 +847,48 @@
     <string name="msg_no_word_app">لا يوجد على هذا الهاتف تطبيق يفتح مستندات Word.</string>
     <!-- Notes on the result of PDF to EPUB and PDF to Word. %1$d counts the pages (never 0), %2$s lists them, such as 3,5-7. Each such page is in the file as a picture of itself. Usugami Lite is the app's name: keep it as it is. -->
     <plurals name="pdf_to_document_pictures_lite" tools:ignore="ImpliedQuantity">
-        <item quantity="zero">لا يوجد نص يمكن نسخه في %1$d صفحة، لذا أُضيفت كصور: ‎%2$s. قد تكون ممسوحة ضوئيًا، وهذا ما لا يستطيع Usugami Lite قراءته.</item>
-        <item quantity="one">لا يوجد في الصفحة ‎%2$s نص يمكن نسخه، لذا أُضيفت كصورة. قد تكون ممسوحة ضوئيًا، وهذا ما لا يستطيع Usugami Lite قراءته.</item>
-        <item quantity="two">لا يوجد في الصفحتين ‎%2$s نص يمكن نسخه، لذا أُضيفتا كصورتين. قد تكونان ممسوحتين ضوئيًا، وهذا ما لا يستطيع Usugami Lite قراءته.</item>
-        <item quantity="few">لا يوجد نص يمكن نسخه في %1$d صفحات، لذا أُضيفت كصور: ‎%2$s. قد تكون ممسوحة ضوئيًا، وهذا ما لا يستطيع Usugami Lite قراءته.</item>
-        <item quantity="many">لا يوجد نص يمكن نسخه في %1$d صفحةً، لذا أُضيفت كصور: ‎%2$s. قد تكون ممسوحة ضوئيًا، وهذا ما لا يستطيع Usugami Lite قراءته.</item>
-        <item quantity="other">لا يوجد نص يمكن نسخه في %1$d صفحة، لذا أُضيفت كصور: ‎%2$s. قد تكون ممسوحة ضوئيًا، وهذا ما لا يستطيع Usugami Lite قراءته.</item>
+        <item quantity="zero">لا يوجد نص يمكن نسخه في %1$d صفحة، لذا أُضيفت كصور: \u200E%2$s. قد تكون ممسوحة ضوئيًا، وهذا ما لا يستطيع Usugami Lite قراءته.</item>
+        <item quantity="one">لا يوجد في الصفحة \u200E%2$s نص يمكن نسخه، لذا أُضيفت كصورة. قد تكون ممسوحة ضوئيًا، وهذا ما لا يستطيع Usugami Lite قراءته.</item>
+        <item quantity="two">لا يوجد في الصفحتين \u200E%2$s نص يمكن نسخه، لذا أُضيفتا كصورتين. قد تكونان ممسوحتين ضوئيًا، وهذا ما لا يستطيع Usugami Lite قراءته.</item>
+        <item quantity="few">لا يوجد نص يمكن نسخه في %1$d صفحات، لذا أُضيفت كصور: \u200E%2$s. قد تكون ممسوحة ضوئيًا، وهذا ما لا يستطيع Usugami Lite قراءته.</item>
+        <item quantity="many">لا يوجد نص يمكن نسخه في %1$d صفحةً، لذا أُضيفت كصور: \u200E%2$s. قد تكون ممسوحة ضوئيًا، وهذا ما لا يستطيع Usugami Lite قراءته.</item>
+        <item quantity="other">لا يوجد نص يمكن نسخه في %1$d صفحة، لذا أُضيفت كصور: \u200E%2$s. قد تكون ممسوحة ضوئيًا، وهذا ما لا يستطيع Usugami Lite قراءته.</item>
     </plurals>
     <!-- %1$d counts the pages (never 0), %2$s lists them, such as 3,5-7. The switch "Read pages without text" was off. -->
     <plurals name="pdf_to_document_pictures_off" tools:ignore="ImpliedQuantity">
-        <item quantity="zero">لا يوجد نص يمكن نسخه في %1$d صفحة، لذا أُضيفت كصور: ‎%2$s.</item>
-        <item quantity="one">لا يوجد في الصفحة ‎%2$s نص يمكن نسخه، لذا أُضيفت كصورة.</item>
-        <item quantity="two">لا يوجد في الصفحتين ‎%2$s نص يمكن نسخه، لذا أُضيفتا كصورتين.</item>
-        <item quantity="few">لا يوجد نص يمكن نسخه في %1$d صفحات، لذا أُضيفت كصور: ‎%2$s.</item>
-        <item quantity="many">لا يوجد نص يمكن نسخه في %1$d صفحةً، لذا أُضيفت كصور: ‎%2$s.</item>
-        <item quantity="other">لا يوجد نص يمكن نسخه في %1$d صفحة، لذا أُضيفت كصور: ‎%2$s.</item>
+        <item quantity="zero">لا يوجد نص يمكن نسخه في %1$d صفحة، لذا أُضيفت كصور: \u200E%2$s.</item>
+        <item quantity="one">لا يوجد في الصفحة \u200E%2$s نص يمكن نسخه، لذا أُضيفت كصورة.</item>
+        <item quantity="two">لا يوجد في الصفحتين \u200E%2$s نص يمكن نسخه، لذا أُضيفتا كصورتين.</item>
+        <item quantity="few">لا يوجد نص يمكن نسخه في %1$d صفحات، لذا أُضيفت كصور: \u200E%2$s.</item>
+        <item quantity="many">لا يوجد نص يمكن نسخه في %1$d صفحةً، لذا أُضيفت كصور: \u200E%2$s.</item>
+        <item quantity="other">لا يوجد نص يمكن نسخه في %1$d صفحة، لذا أُضيفت كصور: \u200E%2$s.</item>
     </plurals>
     <!-- %1$d counts the pages (never 0), %2$s lists them, such as 3,5-7. Text recognition read them and found no text. -->
     <plurals name="pdf_to_document_pictures_found" tools:ignore="ImpliedQuantity">
-        <item quantity="zero">لم يُعثر على نص في %1$d صفحة، لذا أُضيفت كصور: ‎%2$s.</item>
-        <item quantity="one">لم يُعثر على نص في الصفحة ‎%2$s، لذا أُضيفت كصورة.</item>
-        <item quantity="two">لم يُعثر على نص في الصفحتين ‎%2$s، لذا أُضيفتا كصورتين.</item>
-        <item quantity="few">لم يُعثر على نص في %1$d صفحات، لذا أُضيفت كصور: ‎%2$s.</item>
-        <item quantity="many">لم يُعثر على نص في %1$d صفحةً، لذا أُضيفت كصور: ‎%2$s.</item>
-        <item quantity="other">لم يُعثر على نص في %1$d صفحة، لذا أُضيفت كصور: ‎%2$s.</item>
+        <item quantity="zero">لم يُعثر على نص في %1$d صفحة، لذا أُضيفت كصور: \u200E%2$s.</item>
+        <item quantity="one">لم يُعثر على نص في الصفحة \u200E%2$s، لذا أُضيفت كصورة.</item>
+        <item quantity="two">لم يُعثر على نص في الصفحتين \u200E%2$s، لذا أُضيفتا كصورتين.</item>
+        <item quantity="few">لم يُعثر على نص في %1$d صفحات، لذا أُضيفت كصور: \u200E%2$s.</item>
+        <item quantity="many">لم يُعثر على نص في %1$d صفحةً، لذا أُضيفت كصور: \u200E%2$s.</item>
+        <item quantity="other">لم يُعثر على نص في %1$d صفحة، لذا أُضيفت كصور: \u200E%2$s.</item>
     </plurals>
     <!-- %1$d counts the pages (never 0), %2$s lists them, such as 3,5-7. -->
     <plurals name="pdf_to_document_ocr_failed" tools:ignore="ImpliedQuantity">
-        <item quantity="zero">فشل التعرف على النص في %1$d صفحة، لذا أُضيفت كصور: ‎%2$s.</item>
-        <item quantity="one">فشل التعرف على النص في الصفحة ‎%2$s، لذا أُضيفت كصورة.</item>
-        <item quantity="two">فشل التعرف على النص في الصفحتين ‎%2$s، لذا أُضيفتا كصورتين.</item>
-        <item quantity="few">فشل التعرف على النص في %1$d صفحات، لذا أُضيفت كصور: ‎%2$s.</item>
-        <item quantity="many">فشل التعرف على النص في %1$d صفحةً، لذا أُضيفت كصور: ‎%2$s.</item>
-        <item quantity="other">فشل التعرف على النص في %1$d صفحة، لذا أُضيفت كصور: ‎%2$s.</item>
+        <item quantity="zero">فشل التعرف على النص في %1$d صفحة، لذا أُضيفت كصور: \u200E%2$s.</item>
+        <item quantity="one">فشل التعرف على النص في الصفحة \u200E%2$s، لذا أُضيفت كصورة.</item>
+        <item quantity="two">فشل التعرف على النص في الصفحتين \u200E%2$s، لذا أُضيفتا كصورتين.</item>
+        <item quantity="few">فشل التعرف على النص في %1$d صفحات، لذا أُضيفت كصور: \u200E%2$s.</item>
+        <item quantity="many">فشل التعرف على النص في %1$d صفحةً، لذا أُضيفت كصور: \u200E%2$s.</item>
+        <item quantity="other">فشل التعرف على النص في %1$d صفحة، لذا أُضيفت كصور: \u200E%2$s.</item>
     </plurals>
     <!-- %1$d counts the pages (never 0), %2$s lists them, such as 3,5-7. They have no text, and no picture of them could be made either: nothing of them is in the file. -->
     <plurals name="pdf_to_document_pages_left_out" tools:ignore="ImpliedQuantity">
-        <item quantity="zero">تعذرت قراءة %1$d صفحة أو رسمها، لذا تم استبعادها: ‎%2$s.</item>
-        <item quantity="one">تعذرت قراءة الصفحة ‎%2$s أو رسمها، لذا تم استبعادها.</item>
-        <item quantity="two">تعذرت قراءة الصفحتين ‎%2$s أو رسمهما، لذا تم استبعادهما.</item>
-        <item quantity="few">تعذرت قراءة %1$d صفحات أو رسمها، لذا تم استبعادها: ‎%2$s.</item>
-        <item quantity="many">تعذرت قراءة %1$d صفحةً أو رسمها، لذا تم استبعادها: ‎%2$s.</item>
-        <item quantity="other">تعذرت قراءة %1$d صفحة أو رسمها، لذا تم استبعادها: ‎%2$s.</item>
+        <item quantity="zero">تعذرت قراءة %1$d صفحة أو رسمها، لذا تم استبعادها: \u200E%2$s.</item>
+        <item quantity="one">تعذرت قراءة الصفحة \u200E%2$s أو رسمها، لذا تم استبعادها.</item>
+        <item quantity="two">تعذرت قراءة الصفحتين \u200E%2$s أو رسمهما، لذا تم استبعادهما.</item>
+        <item quantity="few">تعذرت قراءة %1$d صفحات أو رسمها، لذا تم استبعادها: \u200E%2$s.</item>
+        <item quantity="many">تعذرت قراءة %1$d صفحةً أو رسمها، لذا تم استبعادها: \u200E%2$s.</item>
+        <item quantity="other">تعذرت قراءة %1$d صفحة أو رسمها، لذا تم استبعادها: \u200E%2$s.</item>
     </plurals>
     <!-- %1$d counts the pictures on the pages (never 0) that couldn't be taken into the file. -->
     <plurals name="pdf_to_document_pictures_left_out" tools:ignore="ImpliedQuantity">
@@ -900,7 +900,7 @@
         <item quantity="other">تعذرت قراءة %1$d صورة، لذا تم استبعادها.</item>
     </plurals>
     <!-- A note on the result: the lines at the top and bottom of the pages that repeat on many of them (a book's title, a chapter's name, the page numbers) aren't in the file. -->
-    <string name="pdf_to_document_running_left_out">تم استبعاد الترويسات والتذييلات وأرقام الصفحات المتكررة في الصفحات.</string>
+    <string name="pdf_to_document_running_left_out">تم استبعاد رؤوس الصفحات وتذييلاتها وأرقام الصفحات التي تتكرر في الصفحات.</string>
     <!-- The last note on the result of PDF to EPUB and PDF to Word: what neither ever carries over. -->
     <string name="pdf_to_document_limits">لا تُنقل الألوان ولا الخطوط الدقيقة ولا الرسومات المكونة من خطوط وأشكال، مثل المخططات. وقد يظهر الجدول على شكل أسطر من النص.</string>
     <!-- Read and annotate -->
@@ -1037,13 +1037,13 @@
     <string name="color_white">أبيض</string>
     <string name="edit_cover_hint">الشكل المملوء يغطي ما تحته فقط، ويبقى ذلك في الملف. لإزالته نهائيًا، استخدم «تنقيح ملف PDF».</string>
     <string name="edit_picture_failed">تعذرت قراءة هذه الصورة.</string>
-    <string name="edit_full">لا يمكن لملف PDF هذا استيعاب مزيد من الإضافات. احفظه، ثم حرر ملف PDF الجديد لإضافة المزيد.</string>
+    <string name="edit_full">لا يمكن لملف PDF هذا استيعاب مزيد من الإضافات. احفظه، ثم حرّر ملف PDF الجديد لإضافة المزيد.</string>
     <!-- Said by a screen reader for a page in the row of pages that has something added to it. -->
     <string name="edit_page_edited">معدلة</string>
     <!-- EPUB to PDF. EPUB is the name of the e-book format, kept as it is; .epub is its file extension.
          DRM is the copy protection stores put on many books they sell. A5 and A4 are paper sizes. -->
     <string name="tool_epub">EPUB إلى PDF</string>
-    <string name="tool_epub_detail">الكتب الإلكترونية (‎.epub)، مرتبة على شكل صفحات</string>
+    <string name="tool_epub_detail">الكتب الإلكترونية (\u200E.epub)، مرتبة على شكل صفحات</string>
     <string name="pick_epub">اختيار ملفات EPUB</string>
     <string name="add_epub">إضافة ملفات EPUB</string>
     <string name="document_epub">كتاب إلكتروني بصيغة EPUB</string>
@@ -1077,7 +1077,7 @@
     <string name="ocr_problem_no_play_services">خدمات Google Play غير متاحة على هذا الهاتف.</string>
     <string name="ocr_problem_outdated">يجب أولًا تحديث خدمات Google Play على هذا الهاتف.</string>
     <string name="ocr_problem_download">تعذر تنزيل ميزة التعرف على النص. تحقق من اتصالك بالإنترنت وحاول مرة أخرى.</string>
-    <string name="ocr_problem_storage">لا توجد مساحة تخزين كافية لتنزيل ميزة التعرف على النص. وفر بعض المساحة وحاول مرة أخرى.</string>
+    <string name="ocr_problem_storage">لا توجد مساحة تخزين كافية لتنزيل ميزة التعرف على النص. أفرغ بعض المساحة وحاول مرة أخرى.</string>
     <string name="ocr_problem_failed">تعذر بدء التعرف على النص بسبب خطأ غير متوقع. إذا تكرر ذلك، فأبلغ عنه على github.com/Nath-Goa/usugami.</string>
     <string name="ocr_problem_help">في هذا الإصدار من Usugami، يأتي التعرف على النص من خدمات Google Play، التي تنزله أول مرة تستخدم فيها كل لغة. ويتطلب ذلك اتصالًا بالإنترنت. أما إصدار Usugami OCR فيتضمنه مدمجًا.</string>
     <string name="ocr_problem_retry">لإنشاء ملف PDF الآن، أوقف OCR وحاول مرة أخرى.</string>
@@ -1111,7 +1111,7 @@
     <string name="donate_open_github">فتح GitHub</string>
     <string name="donate_github_step_sponsor">اضغط على «Sponsor» (رعاية)، ثم على «Sponsor» بجوار Nath-Goa.</string>
     <string name="donate_github_step_amount">اختر «Monthly» (شهريًا) أو «One-time» (مرة واحدة)، ثم المبلغ الذي تريده.</string>
-    <string name="donate_github_step_pay">سجل الدخول إلى GitHub إذا طُلب منك ذلك، ثم ادفع.</string>
+    <string name="donate_github_step_pay">سجّل الدخول إلى GitHub إذا طُلب منك ذلك، ثم ادفع.</string>
 
     <!-- About -->
     <string name="about">حول Usugami</string>
@@ -1119,8 +1119,8 @@
     <string name="about_version">الإصدار %1$s</string>
     <!-- Under the edition's name (Usugami, Usugami Lite or Usugami OCR) on the About screen. -->
     <string name="about_edition_standard">التعرف على النص عبر خدمات Google Play</string>
-    <string name="about_edition_lite">بلا تعرف على النص، وبلا أي شيفرة من Google</string>
-    <string name="about_edition_ocr">تعرف على النص مفتوح المصدر ومدمج، ويعمل دون اتصال بالإنترنت</string>
+    <string name="about_edition_lite">بدون التعرف على النص، وبدون أي شيفرة من Google</string>
+    <string name="about_edition_ocr">التعرف على النص مفتوح المصدر مدمج في التطبيق، ويعمل دون اتصال بالإنترنت</string>
     <string name="about_privacy">بلا إعلانات ولا تتبع ولا حساب. لا يملك Usugami إذن الوصول إلى الإنترنت، ولا تغادر ملفاتك هاتفك أبدًا.</string>
     <string name="about_privacy_standard">يأتي التعرف على النص من خدمات Google Play، التي تنزل النموذج الخاص بكل لغة أول مرة تستخدمها. وقد ترسل خدمات Google Play إلى Google إحصاءات عن كيفية استخدام التعرف على النص، لكنها لا ترسل صورك ولا النص الذي تم التعرف عليه أبدًا. أما Usugami Lite وUsugami OCR فلا يستخدمان خدمات Google Play.</string>
     <string name="about_privacy_policy">سياسة الخصوصية</string>
@@ -1135,7 +1135,7 @@
     <!-- Editor -->
     <string name="editor_title">صور إلى PDF</string>
     <string name="empty_title">حوّل الصور إلى ملف PDF</string>
-    <string name="empty_body">اختر صورك ورتبها ثم حولها. كل شيء يتم على هذا الهاتف، ولا يُرفع أي شيء.</string>
+    <string name="empty_body">اختر صورك ورتبها ثم حوّلها. كل شيء يتم على هذا الهاتف، ولا يُرفع أي شيء.</string>
     <string name="empty_share_hint">نصيحة: يمكنك أيضًا مشاركة الصور مع Usugami من معرض الصور.</string>
     <string name="add_from_photos">الصور</string>
     <string name="add_from_files">الملفات</string>

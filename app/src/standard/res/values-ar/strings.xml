@@ -52,7 +52,7 @@
         <item quantity="other">يتطلب حزم %1$s، نحو 40 ميغابايت لكل منها. يتم تنزيلها مرة واحدة، وبعد ذلك لا تحتاج الترجمة إلى الإنترنت.</item>
     </plurals>
     <!-- The pages field, as in PDF to images or text: its hint, said for translating. -->
-    <string name="translate_pages_hint" tools:ignore="TypographyDashes">اتركه فارغًا لترجمة كل الصفحات. أو اكتب بعضها، مثل ‎1,3,5-8، أو اضغط على المعاينات.</string>
+    <string name="translate_pages_hint" tools:ignore="TypographyDashes">اتركه فارغًا لترجمة كل الصفحات. أو اكتب بعضها، مثل \u200E1,3,5-8، أو اضغط على المعاينات.</string>
     <!-- Under the pages field while it is empty: every page is translated. -->
     <string name="translate_pages_all">المراد ترجمته: كل الصفحات</string>
     <!-- %1$d pages are chosen, out of the %2$d pages in the PDF. -->
@@ -97,13 +97,13 @@
     <string name="translate_downloading">جارٍ تنزيل حزم اللغات…</string>
     <string name="translate_download_note">يحدث هذا مرة واحدة، ويتطلب اتصالًا بالإنترنت.</string>
     <!-- Under the bar while the pages are translated: the page being translated (%1$d) and how many there are (%2$d). -->
-    <string name="translate_progress_page" tools:ignore="PluralsCandidate">جارٍ ترجمة الصفحة %1$d من %2$d</string>
+    <string name="translate_progress_page" tools:ignore="PluralsCandidate">جارٍ ترجمة الصفحة\u00A0%1$d من %2$d</string>
 
     <!-- A dialog's title when translating can't start; its text says why. -->
     <string name="translate_problem_title">تعذرت الترجمة الآن</string>
     <string name="translate_problem_no_internet">يجب تنزيل حزم اللغات اللازمة لذلك، وهذا الهاتف غير متصل بالإنترنت. اتصل بالإنترنت وحاول مرة أخرى.</string>
     <string name="translate_problem_download">تعذر تنزيل حزم اللغات. تحقق من اتصالك بالإنترنت وحاول مرة أخرى.</string>
-    <string name="translate_problem_storage">لا توجد مساحة تخزين كافية لحزم اللغات. وفر بعض المساحة وحاول مرة أخرى.</string>
+    <string name="translate_problem_storage">لا توجد مساحة تخزين كافية لحزم اللغات. أفرغ بعض المساحة وحاول مرة أخرى.</string>
     <string name="translate_problem_failed">تعذر بدء الترجمة. حاول مرة أخرى.</string>
     <!-- The last line of the "Text recognition isn't available" dialog over Translate PDF. "Pages" is the pages field: use its own word. -->
     <string name="translate_ocr_retry">لترجمة الصفحات التي تحتوي على نص الآن، اختر هذه الصفحات فقط في «الصفحات» وحاول مرة أخرى.</string>
@@ -115,38 +115,38 @@
 
     <!-- The result of Translate PDF: notes on pages left as they were in the new PDF. %1$d counts the pages (never 0), %2$s lists them, such as 3,5-7. -->
     <plurals name="translate_note_no_text" tools:ignore="ImpliedQuantity">
-        <item quantity="zero">لم يكن في %1$d صفحة نص للترجمة، وبقيت كما كانت: ‎%2$s.</item>
-        <item quantity="one">لم يكن في الصفحة ‎%2$s نص للترجمة، وبقيت كما كانت.</item>
-        <item quantity="two">لم يكن في الصفحتين ‎%2$s نص للترجمة، وبقيتا كما كانتا.</item>
-        <item quantity="few">لم يكن في %1$d صفحات نص للترجمة، وبقيت كما كانت: ‎%2$s.</item>
-        <item quantity="many">لم يكن في %1$d صفحةً نص للترجمة، وبقيت كما كانت: ‎%2$s.</item>
-        <item quantity="other">لم يكن في %1$d صفحة نص للترجمة، وبقيت كما كانت: ‎%2$s.</item>
+        <item quantity="zero">لم يكن في %1$d صفحة نص للترجمة، وبقيت كما كانت: \u200E%2$s.</item>
+        <item quantity="one">لم يكن في الصفحة \u200E%2$s نص للترجمة، وبقيت كما كانت.</item>
+        <item quantity="two">لم يكن في الصفحتين \u200E%2$s نص للترجمة، وبقيتا كما كانتا.</item>
+        <item quantity="few">لم يكن في %1$d صفحات نص للترجمة، وبقيت كما كانت: \u200E%2$s.</item>
+        <item quantity="many">لم يكن في %1$d صفحةً نص للترجمة، وبقيت كما كانت: \u200E%2$s.</item>
+        <item quantity="other">لم يكن في %1$d صفحة نص للترجمة، وبقيت كما كانت: \u200E%2$s.</item>
     </plurals>
     <!-- %1$d counts the pages (never 0), %2$s lists them. Text recognition can't read the PDF's language (its alphabet). -->
     <plurals name="translate_note_unread_language" tools:ignore="ImpliedQuantity">
-        <item quantity="zero">تبدو %1$d صفحة ممسوحة ضوئيًا وبقيت كما كانت، لأن التعرف على النص لا يقرأ هذه اللغة: ‎%2$s.</item>
-        <item quantity="one">تبدو الصفحة ‎%2$s ممسوحة ضوئيًا وبقيت كما كانت، لأن التعرف على النص لا يقرأ هذه اللغة.</item>
-        <item quantity="two">تبدو الصفحتان ‎%2$s ممسوحتين ضوئيًا وبقيتا كما كانتا، لأن التعرف على النص لا يقرأ هذه اللغة.</item>
-        <item quantity="few">تبدو %1$d صفحات ممسوحة ضوئيًا وبقيت كما كانت، لأن التعرف على النص لا يقرأ هذه اللغة: ‎%2$s.</item>
-        <item quantity="many">تبدو %1$d صفحةً ممسوحة ضوئيًا وبقيت كما كانت، لأن التعرف على النص لا يقرأ هذه اللغة: ‎%2$s.</item>
-        <item quantity="other">تبدو %1$d صفحة ممسوحة ضوئيًا وبقيت كما كانت، لأن التعرف على النص لا يقرأ هذه اللغة: ‎%2$s.</item>
+        <item quantity="zero">تبدو %1$d صفحة ممسوحة ضوئيًا وبقيت كما كانت، لأن التعرف على النص لا يقرأ هذه اللغة: \u200E%2$s.</item>
+        <item quantity="one">تبدو الصفحة \u200E%2$s ممسوحة ضوئيًا وبقيت كما كانت، لأن التعرف على النص لا يقرأ هذه اللغة.</item>
+        <item quantity="two">تبدو الصفحتان \u200E%2$s ممسوحتين ضوئيًا وبقيتا كما كانتا، لأن التعرف على النص لا يقرأ هذه اللغة.</item>
+        <item quantity="few">تبدو %1$d صفحات ممسوحة ضوئيًا وبقيت كما كانت، لأن التعرف على النص لا يقرأ هذه اللغة: \u200E%2$s.</item>
+        <item quantity="many">تبدو %1$d صفحةً ممسوحة ضوئيًا وبقيت كما كانت، لأن التعرف على النص لا يقرأ هذه اللغة: \u200E%2$s.</item>
+        <item quantity="other">تبدو %1$d صفحة ممسوحة ضوئيًا وبقيت كما كانت، لأن التعرف على النص لا يقرأ هذه اللغة: \u200E%2$s.</item>
     </plurals>
     <!-- %1$d counts the pages (never 0), %2$s lists them. Text recognition failed on them. -->
     <plurals name="translate_note_unread_failed" tools:ignore="ImpliedQuantity">
-        <item quantity="zero">تبدو %1$d صفحة ممسوحة ضوئيًا وبقيت كما كانت، لأن التعرف على النص تعذرت عليه قراءتها: ‎%2$s.</item>
-        <item quantity="one">تبدو الصفحة ‎%2$s ممسوحة ضوئيًا وبقيت كما كانت، لأن التعرف على النص تعذرت عليه قراءتها.</item>
-        <item quantity="two">تبدو الصفحتان ‎%2$s ممسوحتين ضوئيًا وبقيتا كما كانتا، لأن التعرف على النص تعذرت عليه قراءتهما.</item>
-        <item quantity="few">تبدو %1$d صفحات ممسوحة ضوئيًا وبقيت كما كانت، لأن التعرف على النص تعذرت عليه قراءتها: ‎%2$s.</item>
-        <item quantity="many">تبدو %1$d صفحةً ممسوحة ضوئيًا وبقيت كما كانت، لأن التعرف على النص تعذرت عليه قراءتها: ‎%2$s.</item>
-        <item quantity="other">تبدو %1$d صفحة ممسوحة ضوئيًا وبقيت كما كانت، لأن التعرف على النص تعذرت عليه قراءتها: ‎%2$s.</item>
+        <item quantity="zero">تبدو %1$d صفحة ممسوحة ضوئيًا وبقيت كما كانت، لأن التعرف على النص تعذرت عليه قراءتها: \u200E%2$s.</item>
+        <item quantity="one">تبدو الصفحة \u200E%2$s ممسوحة ضوئيًا وبقيت كما كانت، لأن التعرف على النص تعذرت عليه قراءتها.</item>
+        <item quantity="two">تبدو الصفحتان \u200E%2$s ممسوحتين ضوئيًا وبقيتا كما كانتا، لأن التعرف على النص تعذرت عليه قراءتهما.</item>
+        <item quantity="few">تبدو %1$d صفحات ممسوحة ضوئيًا وبقيت كما كانت، لأن التعرف على النص تعذرت عليه قراءتها: \u200E%2$s.</item>
+        <item quantity="many">تبدو %1$d صفحةً ممسوحة ضوئيًا وبقيت كما كانت، لأن التعرف على النص تعذرت عليه قراءتها: \u200E%2$s.</item>
+        <item quantity="other">تبدو %1$d صفحة ممسوحة ضوئيًا وبقيت كما كانت، لأن التعرف على النص تعذرت عليه قراءتها: \u200E%2$s.</item>
     </plurals>
     <!-- %1$d counts the pages (never 0), %2$s lists them. Some paragraphs were left in the PDF's own language. -->
     <plurals name="translate_note_partly" tools:ignore="ImpliedQuantity">
-        <item quantity="zero">في %1$d صفحة، بقي بعض النص كما كان، لأنه تعذرت ترجمته أو لأن هذا الهاتف لا يملك خطًا لهذه اللغة: ‎%2$s.</item>
-        <item quantity="one">في الصفحة ‎%2$s، بقي بعض النص كما كان: تعذرت ترجمته، أو لا يملك هذا الهاتف خطًا لهذه اللغة.</item>
-        <item quantity="two">في الصفحتين ‎%2$s، بقي بعض النص كما كان، لأنه تعذرت ترجمته أو لأن هذا الهاتف لا يملك خطًا لهذه اللغة.</item>
-        <item quantity="few">في %1$d صفحات، بقي بعض النص كما كان، لأنه تعذرت ترجمته أو لأن هذا الهاتف لا يملك خطًا لهذه اللغة: ‎%2$s.</item>
-        <item quantity="many">في %1$d صفحةً، بقي بعض النص كما كان، لأنه تعذرت ترجمته أو لأن هذا الهاتف لا يملك خطًا لهذه اللغة: ‎%2$s.</item>
-        <item quantity="other">في %1$d صفحة، بقي بعض النص كما كان، لأنه تعذرت ترجمته أو لأن هذا الهاتف لا يملك خطًا لهذه اللغة: ‎%2$s.</item>
+        <item quantity="zero">في %1$d صفحة، بقي بعض النص كما كان، لأنه تعذرت ترجمته أو لأن هذا الهاتف لا يملك خطًا لهذه اللغة: \u200E%2$s.</item>
+        <item quantity="one">في الصفحة \u200E%2$s، بقي بعض النص كما كان: تعذرت ترجمته، أو لا يملك هذا الهاتف خطًا لهذه اللغة.</item>
+        <item quantity="two">في الصفحتين \u200E%2$s، بقي بعض النص كما كان، لأنه تعذرت ترجمته أو لأن هذا الهاتف لا يملك خطًا لهذه اللغة.</item>
+        <item quantity="few">في %1$d صفحات، بقي بعض النص كما كان، لأنه تعذرت ترجمته أو لأن هذا الهاتف لا يملك خطًا لهذه اللغة: \u200E%2$s.</item>
+        <item quantity="many">في %1$d صفحةً، بقي بعض النص كما كان، لأنه تعذرت ترجمته أو لأن هذا الهاتف لا يملك خطًا لهذه اللغة: \u200E%2$s.</item>
+        <item quantity="other">في %1$d صفحة، بقي بعض النص كما كان، لأنه تعذرت ترجمته أو لأن هذا الهاتف لا يملك خطًا لهذه اللغة: \u200E%2$s.</item>
     </plurals>
 </resources>
