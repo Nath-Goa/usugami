@@ -1,0 +1,1672 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources xmlns:tools="http://schemas.android.com/tools">
+    <string name="back">رجوع</string>
+
+    <!-- Home and PDF tools -->
+    <string name="home_subtitle">تبقى ملفاتك على هذا الهاتف. بلا إعلانات ولا حساب ولا رفع للملفات.</string>
+    <string name="tool_images">صور إلى PDF</string>
+    <string name="tool_images_detail">مسح بالكاميرا وتحويل الصور إلى PDF، مع التعرف على النص</string>
+    <!-- The large card at the top of Home: take photos of a paper document, or pick images of one, then crop and clean up each page. -->
+    <string name="scan_title">مسح مستند ضوئيًا</string>
+    <string name="scan_detail">التقط صورًا أو استورد صورًا، ثم اقتصها وحسن جودتها</string>
+    <!-- Picks images from the phone's gallery: nothing leaves the phone. -->
+    <string name="scan_upload">استيراد صور</string>
+    <!-- The name of a page in Images to PDF that holds both sides of an identity document (an ID card, driving licence, bank card or passport page), one above the other. Stands for any identity document, not only a national ID card. -->
+    <string name="card_title">بطاقة الهوية</string>
+    <!-- One of the two sides of an ID card: the side with the photo and name. -->
+    <string name="card_front">الوجه الأمامي</string>
+    <!-- The other side of an ID card. -->
+    <string name="card_back">الوجه الخلفي</string>
+    <!-- A menu item on an ID card's page: opens the crop screen for the card's front side. -->
+    <string name="card_crop_front">اقتصاص الوجه الأمامي</string>
+    <!-- A menu item on an ID card's page: opens the crop screen for the card's back side. -->
+    <string name="card_crop_back">اقتصاص الوجه الخلفي</string>
+    <!-- A quieter button on Home's Scan document card, under Take photo and Upload images: scans the front and the back of an identity document (an ID card, driving licence, bank card or passport page) onto one page of the PDF. -->
+    <string name="scan_id_card">بطاقة الهوية: الوجهان في صفحة واحدة</string>
+    <!-- On the screen that asks for an ID card's front side, under the heading "Front side" (card_front). -->
+    <string name="card_front_hint">ضع البطاقة على سطح سادة داكن. أمسك الهاتف مستقيمًا فوقها وقريبًا بما يكفي لتملأ البطاقة معظم الصورة.</string>
+    <!-- A smaller note under card_front_hint: the PDF has one page with both sides of the card on it, each at the card's real size when printed. -->
+    <string name="card_note">يوضع الوجهان في صفحة واحدة بالحجم الحقيقي للبطاقة.</string>
+    <!-- On the screen that asks for an ID card's back side, under the heading "Back side" (card_back). "No back side" is the name of a button on the same screen (card_no_back): use the same words as there. -->
+    <string name="card_back_hint">اقلب البطاقة وافعل الشيء نفسه. وإذا كانت البطاقة بوجه واحد، فاختر «بلا وجه خلفي».</string>
+    <!-- A button on the screens that ask for an ID card's sides: picks one image of the side from the phone, in place of taking a photo. -->
+    <string name="card_choose_image">اختيار صورة</string>
+    <!-- A button on the screen that asks for an ID card's back side (also the description of its close button): the card is kept with its front side alone. Quoted in card_back_hint. -->
+    <string name="card_no_back">بلا وجه خلفي</string>
+    <!-- Beside a progress ring on the screens that ask for an ID card's sides, while the photo just taken or the image chosen is being added. -->
+    <string name="card_adding">جارٍ إضافة الصورة…</string>
+    <!-- Above the photo on the crop screen of an ID card's side, when Usugami found the card on it. -->
+    <string name="card_crop_found">عثر Usugami على البطاقة. اسحب الزوايا أو الجوانب لضبطها.</string>
+    <!-- Above the photo on the crop screen of an ID card's side, when Usugami didn't find the card on it. -->
+    <string name="card_crop_not_found">اسحب الزوايا أو الجوانب إلى حواف البطاقة.</string>
+    <!-- On the crop screen of an ID card's side, in place of the hint, while the four corners dragged don't make the outline of a card. -->
+    <string name="card_crop_not_a_card">الزوايا لا تشكل بطاقة: ضع كل زاوية على زاوية من زوايا البطاقة.</string>
+    <!-- A button on an ID card's page in Images to PDF, when the card has its front side only: asks for its back side. -->
+    <string name="card_add_back">إضافة الوجه الخلفي</string>
+    <string name="tool_split">تقسيم ملف PDF</string>
+    <string name="tool_split_detail">استخراج صفحات أو تقسيم الملف إلى ملفات أصغر</string>
+    <string name="tool_merge">دمج ملفات PDF</string>
+    <string name="tool_merge_detail">جمع الملفات معًا وترتيب كل صفحة على حدة</string>
+    <string name="tool_compress">ضغط ملف PDF</string>
+    <string name="tool_compress_detail">تصغير الصور مع إبقاء النص واضحًا</string>
+    <!-- A heading on Home, first of all, over the tool that opens a file to read it. -->
+    <string name="home_section_view">عرض</string>
+    <string name="home_section_create">إنشاء PDF</string>
+    <string name="home_section_edit">التحرير والتوقيع</string>
+    <string name="home_section_organize">التنظيم</string>
+    <string name="home_section_optimize">التحسين والحماية</string>
+    <!-- A heading on Home, over the tools that make other files of a PDF. -->
+    <string name="home_section_from_pdf">التحويل من PDF</string>
+    <string name="tool_page_numbers">ترقيم الصفحات</string>
+    <string name="tool_page_numbers_detail">أرقام في أعلى الصفحات أو أسفلها</string>
+    <string name="tool_watermark">إضافة علامة مائية</string>
+    <string name="tool_watermark_detail">ختم نص على كل صفحة</string>
+    <string name="tool_sign">توقيع ملف PDF</string>
+    <string name="tool_sign_detail">ارسم توقيعك وضعه حيث تريد</string>
+    <string name="tool_redact">تنقيح ملف PDF</string>
+    <string name="tool_redact_detail">تغطية النصوص والصور بالأسود نهائيًا</string>
+    <string name="pick_pdf">اختيار ملف PDF</string>
+    <string name="add_pdfs">إضافة ملفات PDF</string>
+    <string name="pick_pdfs">اختيار ملفات PDF</string>
+    <string name="pick_several_hint">يمكنك اختيار عدة ملفات دفعة واحدة.</string>
+    <!-- %1$s is a file name. -->
+    <string name="move_file_earlier">تقديم %1$s في الترتيب</string>
+    <string name="move_file_later">تأخير %1$s في الترتيب</string>
+    <string name="remove_file">إزالة %1$s</string>
+    <string name="pdf_import_failed">تعذر فتح ملف PDF هذا. قد يكون تالفًا أو غير مدعوم.</string>
+    <!-- Said of several files at once, after their names (see file_problem): worded for all of them. Likewise the other strings ending in _many. -->
+    <string name="pdf_import_failed_many">تعذر فتح ملفات PDF هذه. قد تكون تالفة أو غير مدعومة.</string>
+    <string name="open_no_space">لا توجد مساحة تخزين كافية لفتح هذا الملف. وفر بعض المساحة وحاول مرة أخرى.</string>
+    <string name="open_no_space_many">لا توجد مساحة تخزين كافية لفتح هذه الملفات. وفر بعض المساحة وحاول مرة أخرى.</string>
+    <string name="pdf_certificate_unsupported">هذا الملف محمي بشهادة (هوية رقمية). يستطيع Usugami فتح ملفات PDF المحمية بكلمة مرور فقط.</string>
+    <string name="pdf_certificate_unsupported_many">هذه الملفات محمية بشهادة (هوية رقمية). يستطيع Usugami فتح ملفات PDF المحمية بكلمة مرور فقط.</string>
+    <string name="pdf_wrong_password">كلمة المرور هذه لا تفتح ملف PDF.</string>
+    <string name="pdf_password_title">كلمة مرور ملف PDF</string>
+    <string name="pdf_password_body">الملف «%1$s» محمي. أدخل كلمة مروره للمتابعة.</string>
+    <string name="pdf_password_hint">كلمة المرور</string>
+    <string name="pdf_unlock">فتح ملف PDF</string>
+    <string name="pdf_invalid_pages">تحقق من أرقام الصفحات وحاول مرة أخرى.</string>
+    <string name="pdf_pages_format" tools:ignore="TypographyDashes">استخدم أرقام صفحات مثل \u200E1,3-5.</string>
+    <string name="pdf_ranges_format" tools:ignore="TypographyDashes">استخدم نطاقات مثل \u200E1-3;5;7-9.</string>
+    <!-- %1$d is the number of pages in the PDF: the highest page number allowed. -->
+    <string name="pdf_pages_range" tools:ignore="PluralsCandidate">يجب أن تكون الصفحات بين 1 و%1$d.</string>
+    <string name="pdf_pages_reversed" tools:ignore="TypographyDashes">اكتب النطاقات من الأصغر إلى الأكبر، مثل \u200E3-8.</string>
+    <string name="pdf_pages_chunk" tools:ignore="PluralsCandidate">يجب أن يكون عدد الصفحات في كل ملف PDF بين 1 و%1$d.</string>
+    <string name="pdf_process_failed">تعذرت معالجة ملف PDF هذا. تحقق من الملف ومن مساحة التخزين الفارغة.</string>
+    <string name="pdf_saved_downloads">تم الحفظ في التنزيلات</string>
+    <string name="pdf_working">جارٍ العمل على ملف PDF…</string>
+    <string name="pdf_working_many">جارٍ العمل على ملفات PDF…</string>
+    <!-- A tool working on several PDFs, one after another: which one it is on, and how many there are. -->
+    <string name="batch_progress" tools:ignore="PluralsCandidate">ملف PDF %1$d من %2$d</string>
+    <!-- %1$d counts the files that failed (never 0), %2$s lists their names. -->
+    <plurals name="batch_failed" tools:ignore="ImpliedQuantity">
+        <item quantity="zero">تعذرت معالجة %1$d ملف: %2$s. تحقق من الملفات ومن مساحة التخزين الفارغة.</item>
+        <item quantity="one">تعذرت معالجة %2$s. تحقق من الملف ومن مساحة التخزين الفارغة.</item>
+        <item quantity="two">تعذرت معالجة ملفين: %2$s. تحقق من الملفين ومن مساحة التخزين الفارغة.</item>
+        <item quantity="few">تعذرت معالجة %1$d ملفات: %2$s. تحقق من الملفات ومن مساحة التخزين الفارغة.</item>
+        <item quantity="many">تعذرت معالجة %1$d ملفًا: %2$s. تحقق من الملفات ومن مساحة التخزين الفارغة.</item>
+        <item quantity="other">تعذرت معالجة %1$d ملف: %2$s. تحقق من الملفات ومن مساحة التخزين الفارغة.</item>
+    </plurals>
+    <!-- A file's name, then what is wrong with it or what happened to it, as said of one file. %1$s may also list several names. -->
+    <string name="file_problem">%1$s: %2$s</string>
+    <!-- A list of file names cut short, in place of the names in a message: %1$s lists the first few, %2$d counts the rest (always 2 or more). -->
+    <plurals name="names_and_more">
+        <item quantity="zero">%1$s و%2$d ملف آخر</item>
+        <item quantity="one">%1$s و%2$d ملف آخر</item>
+        <item quantity="two">%1$s و%2$d ملفين آخرين</item>
+        <item quantity="few">%1$s و%2$d ملفات أخرى</item>
+        <item quantity="many">%1$s و%2$d ملفًا آخر</item>
+        <item quantity="other">%1$s و%2$d ملف آخر</item>
+    </plurals>
+    <!-- Add page numbers with several PDFs: %1$d counts the PDFs whose every page was to be skipped (never 0), %2$s lists their names. -->
+    <plurals name="batch_nothing_to_number" tools:ignore="ImpliedQuantity">
+        <item quantity="zero">لم تبق أي صفحة للترقيم في %1$d من ملفات PDF، لذا تم استبعادها: %2$s.</item>
+        <item quantity="one">لم تبق أي صفحة للترقيم في %2$s، لذا تم استبعاده.</item>
+        <item quantity="two">لم تبق أي صفحة للترقيم في ملفي PDF، لذا تم استبعادهما: %2$s.</item>
+        <item quantity="few">لم تبق أي صفحة للترقيم في %1$d من ملفات PDF، لذا تم استبعادها: %2$s.</item>
+        <item quantity="many">لم تبق أي صفحة للترقيم في %1$d من ملفات PDF، لذا تم استبعادها: %2$s.</item>
+        <item quantity="other">لم تبق أي صفحة للترقيم في %1$d من ملفات PDF، لذا تم استبعادها: %2$s.</item>
+    </plurals>
+    <!-- Flatten PDF with several PDFs: %1$d counts the PDFs with nothing to flatten (never 0), %2$s lists their names. -->
+    <plurals name="batch_nothing_to_flatten" tools:ignore="ImpliedQuantity">
+        <item quantity="zero">لا تحتوي %1$d من ملفات PDF على حقول نماذج أو تعليقات للتسطيح، لذا تم استبعادها: %2$s.</item>
+        <item quantity="one">لا يحتوي %2$s على حقول نماذج أو تعليقات للتسطيح، لذا تم استبعاده.</item>
+        <item quantity="two">لا يحتوي ملفا PDF على حقول نماذج أو تعليقات للتسطيح، لذا تم استبعادهما: %2$s.</item>
+        <item quantity="few">لا تحتوي %1$d من ملفات PDF على حقول نماذج أو تعليقات للتسطيح، لذا تم استبعادها: %2$s.</item>
+        <item quantity="many">لا تحتوي %1$d من ملفات PDF على حقول نماذج أو تعليقات للتسطيح، لذا تم استبعادها: %2$s.</item>
+        <item quantity="other">لا تحتوي %1$d من ملفات PDF على حقول نماذج أو تعليقات للتسطيح، لذا تم استبعادها: %2$s.</item>
+    </plurals>
+    <string name="pdf_file_mode">الملفات</string>
+    <string name="pdf_page_mode">الصفحات</string>
+    <string name="pdf_file_mode_hint">رتب ملفات PDF كاملة بالترتيب الذي تريده.</string>
+    <string name="pdf_page_mode_hint">رتب الصفحات المنفردة أو دورها أو أزلها.</string>
+    <string name="pdf_sort_az">ترتيب أبجدي</string>
+    <string name="pdf_sort_za">ترتيب أبجدي عكسي</string>
+    <string name="pdf_reset_pages">إعادة ضبط الصفحات</string>
+    <!-- A page in Merge PDF's page list: its place in the merged PDF, the PDF it is from, and its page number there. -->
+    <string name="merge_page_line">%1$d. %2$s، الصفحة %3$d</string>
+    <string name="pdf_selected">الصفحات المحددة</string>
+    <!-- The examples use the hyphen people type, not an en dash. -->
+    <string name="pdf_selected_hint" tools:ignore="TypographyDashes">مثال: \u200E1,3,5-8. اضغط على معاينات الصفحات لتحديدها.</string>
+    <string name="pdf_custom">نطاقات مخصصة</string>
+    <string name="pdf_custom_hint" tools:ignore="TypographyDashes">مثال: \u200E1-3;5-7;9</string>
+    <string name="pdf_fixed">أجزاء ثابتة الحجم</string>
+    <string name="pdf_fixed_hint">عدد الصفحات في كل ملف PDF</string>
+    <string name="pdf_fixed_example">مثال: 5</string>
+    <string name="pdf_every_page">كل صفحة</string>
+    <string name="pdf_page_mode_switch">ترتيب الصفحات المنفردة</string>
+    <string name="pdf_page_number">الصفحة %1$d</string>
+    <string name="pdf_combine_selected">دمج الصفحات المحددة في ملف PDF واحد</string>
+    <string name="pdf_combine_ranges">دمج كل النطاقات في ملف PDF واحد</string>
+    <string name="pdf_split_action">تقسيم ملف PDF</string>
+    <string name="pdf_merge_action">دمج ملفات PDF</string>
+    <string name="pdf_compress_action">ضغط ملف PDF</string>
+    <plurals name="pdf_compress_action_many">
+        <item quantity="zero">ضغط ملفات PDF (%d)</item>
+        <item quantity="one">ضغط ملفات PDF (%d)</item>
+        <item quantity="two">ضغط ملفات PDF (%d)</item>
+        <item quantity="few">ضغط ملفات PDF (%d)</item>
+        <item quantity="many">ضغط ملفات PDF (%d)</item>
+        <item quantity="other">ضغط ملفات PDF (%d)</item>
+    </plurals>
+    <string name="pdf_no_reduction">هذا الملف مضغوط بالفعل، لذا تم الإبقاء على حجمه الأصلي.</string>
+    <!-- Compress PDF with a PDF that had a password, or with the Usugami watermark on: it couldn't keep the original, and the new PDF is no smaller. -->
+    <string name="pdf_not_smaller">تعذر تصغير حجم ملف PDF هذا أكثر.</string>
+    <!-- Compress PDF with several PDFs: %1$d counts those that had a password, or got the Usugami watermark, and came out no smaller (never 0), %2$s lists their names. -->
+    <plurals name="batch_not_smaller" tools:ignore="ImpliedQuantity">
+        <item quantity="zero">تعذر تصغير حجم %1$d من ملفات PDF أكثر: %2$s.</item>
+        <item quantity="one">تعذر تصغير حجم %2$s أكثر.</item>
+        <item quantity="two">تعذر تصغير حجم ملفي PDF أكثر: %2$s.</item>
+        <item quantity="few">تعذر تصغير حجم %1$d ملفات PDF أكثر: %2$s.</item>
+        <item quantity="many">تعذر تصغير حجم %1$d ملفًا بصيغة PDF أكثر: %2$s.</item>
+        <item quantity="other">تعذر تصغير حجم %1$d ملف PDF أكثر: %2$s.</item>
+    </plurals>
+    <string name="pdf_compress_note">يبقى النص والرسومات واضحين، ويتم تصغير الصور حيثما كان ذلك يوفر مساحة.</string>
+    <string name="compression_for_all">الضغط لكل ملفات PDF</string>
+    <string name="compression_for_all_hint">غير المستوى لأحد الملفات أدناه ليحصل على مستوى خاص به.</string>
+    <!-- Shown under a PDF that Compress PDF couldn't make smaller. -->
+    <string name="original_kept">مضغوط بالفعل: تم الإبقاء على الأصل</string>
+    <!-- Compress PDF: a switch under the levels. The PDF comes out in shades of gray, not in pure black and white. Not the scanner's "Black & white" look. -->
+    <string name="compress_gray">أبيض وأسود</string>
+    <string name="compress_gray_detail">تحويل الألوان إلى درجات الرمادي</string>
+    <!-- The same, with several PDFs picked. -->
+    <string name="compress_gray_detail_many">تحويل ألوان كل ملفات PDF إلى درجات الرمادي</string>
+    <!-- Compress PDF with Black and white on: the new PDF is gray, and no smaller than the PDF picked. -->
+    <string name="pdf_gray_not_smaller">أصبح ملف PDF هذا بالأبيض والأسود، لكن تعذر تصغير حجمه أكثر.</string>
+    <!-- The same with several PDFs: %1$d counts them (never 0), %2$s lists their names. -->
+    <plurals name="batch_gray_not_smaller" tools:ignore="ImpliedQuantity">
+        <item quantity="zero">أصبح %1$d من ملفات PDF بالأبيض والأسود، لكن تعذر تصغير حجمها أكثر: %2$s.</item>
+        <item quantity="one">أصبح %2$s بالأبيض والأسود، لكن تعذر تصغير حجمه أكثر.</item>
+        <item quantity="two">أصبح ملفا PDF بالأبيض والأسود، لكن تعذر تصغير حجمهما أكثر: %2$s.</item>
+        <item quantity="few">أصبحت %1$d ملفات PDF بالأبيض والأسود، لكن تعذر تصغير حجمها أكثر: %2$s.</item>
+        <item quantity="many">أصبح %1$d من ملفات PDF بالأبيض والأسود، لكن تعذر تصغير حجمها أكثر: %2$s.</item>
+        <item quantity="other">أصبح %1$d من ملفات PDF بالأبيض والأسود، لكن تعذر تصغير حجمها أكثر: %2$s.</item>
+    </plurals>
+    <!-- Compress PDF with Black and white on: a picture or drawing in the PDF couldn't be turned gray, and was left as it was. -->
+    <string name="pdf_gray_partial">تعذر تحويل بعض أجزاء ملف PDF هذا إلى الرمادي، وما زالت بالألوان.</string>
+    <!-- The same with several PDFs: %1$d counts the PDFs it happened to (never 0), %2$s lists their names. -->
+    <plurals name="batch_gray_partial" tools:ignore="ImpliedQuantity">
+        <item quantity="zero">تعذر تحويل بعض أجزاء %1$d من ملفات PDF إلى الرمادي، وما زالت بالألوان: %2$s.</item>
+        <item quantity="one">تعذر تحويل بعض أجزاء %2$s إلى الرمادي، وما زالت بالألوان.</item>
+        <item quantity="two">تعذر تحويل بعض أجزاء ملفي PDF إلى الرمادي، وما زالت بالألوان: %2$s.</item>
+        <item quantity="few">تعذر تحويل بعض أجزاء %1$d ملفات PDF إلى الرمادي، وما زالت بالألوان: %2$s.</item>
+        <item quantity="many">تعذر تحويل بعض أجزاء %1$d من ملفات PDF إلى الرمادي، وما زالت بالألوان: %2$s.</item>
+        <item quantity="other">تعذر تحويل بعض أجزاء %1$d من ملفات PDF إلى الرمادي، وما زالت بالألوان: %2$s.</item>
+    </plurals>
+    <!-- Under such a PDF on the result screen: %1$d counts its pages that still have color (never 0), %2$s lists them, such as 2,5-7. -->
+    <plurals name="gray_color_left" tools:ignore="ImpliedQuantity">
+        <item quantity="zero">ما زالت %1$d صفحة ملونة جزئيًا: \u200E%2$s</item>
+        <item quantity="one">ما زالت الصفحة \u200E%2$s ملونة جزئيًا</item>
+        <item quantity="two">ما زالت صفحتان ملونتين جزئيًا: \u200E%2$s</item>
+        <item quantity="few">ما زالت %1$d صفحات ملونة جزئيًا: \u200E%2$s</item>
+        <item quantity="many">ما زالت %1$d صفحةً ملونة جزئيًا: \u200E%2$s</item>
+        <item quantity="other">ما زالت %1$d صفحة ملونة جزئيًا: \u200E%2$s</item>
+    </plurals>
+    <!-- Counts PDFs, so never 0: in French and Hindi "one" may leave the number out. -->
+    <plurals name="pdf_password_removed">
+        <item quantity="zero">ملفات PDF الجديدة بلا كلمة مرور.</item>
+        <item quantity="one">ملف PDF الجديد بلا كلمة مرور.</item>
+        <item quantity="two">ملفا PDF الجديدان بلا كلمة مرور.</item>
+        <item quantity="few">ملفات PDF الجديدة بلا كلمة مرور.</item>
+        <item quantity="many">ملفات PDF الجديدة بلا كلمة مرور.</item>
+        <item quantity="other">ملفات PDF الجديدة بلا كلمة مرور.</item>
+    </plurals>
+    <string name="pdf_need_two">أضف ملفي PDF على الأقل للدمج.</string>
+    <string name="pdf_need_page">احتفظ بصفحة واحدة على الأقل.</string>
+    <string name="pdf_discard_title">تجاهل ملف PDF هذا؟</string>
+    <string name="tool_discard_title">تجاهل تغييراتك؟</string>
+    <string name="pdf_discard_shared_body">الصور التي شاركتها جاهزة للتحويل، لكن ملف PDF هذا لم يُحفظ بعد. احفظه أولًا إن أردت الاحتفاظ به.</string>
+    <string name="pdf_discard_shared_changes">الصور التي شاركتها جاهزة للتحويل. سيؤدي فتحها إلى تجاهل تغييراتك على ملف PDF هذا.</string>
+    <string name="share_discard_body">الملفات التي شاركتها جاهزة للفتح، لكن ملف PDF هذا لم يُحفظ بعد. احفظه أولًا إن أردت الاحتفاظ به.</string>
+    <string name="share_discard_changes">الملفات التي شاركتها جاهزة للفتح. سيؤدي فتحها إلى تجاهل تغييراتك على ملف PDF هذا.</string>
+    <string name="share_waits">ستُفتح الملفات التي شاركتها عند انتهاء هذه العملية.</string>
+    <!-- The screen that opens with PDFs shared to Usugami from another app, listing the tools that take them. -->
+    <string name="share_title">اختر أداة</string>
+    <string name="share_several_hint">ادمجها، أو اعمل على كل ملف منها في وقت واحد. أما بقية الأدوات فتعمل على ملف PDF واحد فقط.</string>
+    <!-- Turned pages, page numbers and watermark -->
+    <string name="pdf_page_numbers_action">إضافة أرقام الصفحات</string>
+    <string name="pdf_watermark_action">إضافة علامة مائية</string>
+    <!-- The buttons of Add page numbers and Add watermark with several PDFs (never fewer than 2). -->
+    <plurals name="pdf_page_numbers_action_many">
+        <item quantity="zero">إضافة أرقام الصفحات إلى ملفات PDF (%d)</item>
+        <item quantity="one">إضافة أرقام الصفحات إلى ملفات PDF (%d)</item>
+        <item quantity="two">إضافة أرقام الصفحات إلى ملفات PDF (%d)</item>
+        <item quantity="few">إضافة أرقام الصفحات إلى ملفات PDF (%d)</item>
+        <item quantity="many">إضافة أرقام الصفحات إلى ملفات PDF (%d)</item>
+        <item quantity="other">إضافة أرقام الصفحات إلى ملفات PDF (%d)</item>
+    </plurals>
+    <plurals name="pdf_watermark_action_many">
+        <item quantity="zero">إضافة علامة مائية إلى ملفات PDF (%d)</item>
+        <item quantity="one">إضافة علامة مائية إلى ملفات PDF (%d)</item>
+        <item quantity="two">إضافة علامة مائية إلى ملفات PDF (%d)</item>
+        <item quantity="few">إضافة علامة مائية إلى ملفات PDF (%d)</item>
+        <item quantity="many">إضافة علامة مائية إلى ملفات PDF (%d)</item>
+        <item quantity="other">إضافة علامة مائية إلى ملفات PDF (%d)</item>
+    </plurals>
+    <string name="rotated_right">مدارة إلى اليمين</string>
+    <string name="rotated_left">مدارة إلى اليسار</string>
+    <string name="rotated_upside_down">مقلوبة رأسًا على عقب</string>
+    <string name="page_numbers_position">الموضع</string>
+    <string name="position_top_left">أعلى اليسار</string>
+    <string name="position_top_center">أعلى الوسط</string>
+    <string name="position_top_right">أعلى اليمين</string>
+    <string name="position_bottom_left">أسفل اليسار</string>
+    <string name="position_bottom_center">أسفل الوسط</string>
+    <string name="position_bottom_right">أسفل اليمين</string>
+    <string name="page_numbers_size">الحجم</string>
+    <string name="number_size_small">صغير</string>
+    <string name="number_size_medium">متوسط</string>
+    <string name="number_size_large">كبير</string>
+    <string name="page_numbers_skip">الصفحات المراد تخطيها</string>
+    <string name="page_numbers_skip_hint" tools:ignore="TypographyDashes">اختياري. مثال: \u200E1 أو \u200E1-2,5</string>
+    <string name="page_numbers_note">تحتفظ كل صفحة برقمها: إذا تخطيت الصفحة 1، تحمل الصفحة 2 الرقم 2.</string>
+    <string name="page_numbers_all_skipped">اترك صفحة واحدة على الأقل لترقيمها.</string>
+    <string name="page_numbers_for_all_hint">يُرقَّم كل ملف PDF بالطريقة نفسها. وتُتخطى الصفحات المحددة في كل ملف توجد فيه.</string>
+    <string name="watermark_text">نص العلامة المائية</string>
+    <string name="watermark_text_hint">يُكتب بحجم كبير في منتصف كل صفحة</string>
+    <string name="watermark_color">اللون</string>
+    <string name="color_gray">رمادي</string>
+    <string name="color_black">أسود</string>
+    <string name="color_red">أحمر</string>
+    <string name="color_blue">أزرق</string>
+    <string name="color_green">أخضر</string>
+    <string name="watermark_opacity">العتامة</string>
+    <string name="opacity_translucent">شفاف</string>
+    <string name="opacity_semi">شبه معتم</string>
+    <string name="opacity_opaque">معتم</string>
+    <string name="watermark_preview">معاينة</string>
+    <string name="watermark_preview_description">الصفحة 1 مع العلامة المائية</string>
+    <string name="watermark_for_all_hint">تُضاف هذه العلامة المائية إلى كل ملف PDF. وتعرض المعاينة أول ملف.</string>
+    <string name="watermark_no_font">لا يحتوي هذا الهاتف على خط لبعض هذه الأحرف. جرب نصًا آخر.</string>
+    <!-- Sign PDF: a picture of a handwritten signature, never a certified digital one -->
+    <string name="pdf_sign_action">توقيع ملف PDF</string>
+    <string name="sign_signature">التوقيع</string>
+    <string name="sign_draw">ارسم توقيعك</string>
+    <string name="sign_change">تغيير التوقيع</string>
+    <string name="sign_note">يُضاف توقيعك إلى الصفحة كصورة. وهذا ليس توقيعًا رقميًا معتمدًا.</string>
+    <string name="sign_pad">لوحة التوقيع</string>
+    <string name="sign_pad_hint">وقع فوق الخط بإصبعك.</string>
+    <string name="sign_ink">الحبر</string>
+    <string name="sign_clear">مسح</string>
+    <string name="sign_done">تم</string>
+    <string name="sign_page">الصفحة المراد توقيعها</string>
+    <string name="sign_place">ضع توقيعك</string>
+    <string name="sign_place_hint">اسحب التوقيع، أو اضغط على المكان الذي تريده.</string>
+    <string name="sign_preview_description">توقيعك على الصفحة %1$d</string>
+    <string name="sign_size">الحجم</string>
+    <string name="sign_size_description">حجم التوقيع</string>
+    <string name="sign_move_left">تحريك التوقيع إلى اليسار</string>
+    <string name="sign_move_up">تحريك التوقيع إلى الأعلى</string>
+    <string name="sign_move_down">تحريك التوقيع إلى الأسفل</string>
+    <string name="sign_move_right">تحريك التوقيع إلى اليمين</string>
+    <!-- Redact PDF: what is boxed is removed for good, as the redacted pages become pictures -->
+    <string name="pdf_redact_action">تنقيح ملف PDF</string>
+    <string name="redact_note">تُحفظ الصفحات المنقحة كصور، لذا لا يمكن تحديد نصها بعد الآن.</string>
+    <string name="redact_find">البحث عن نص</string>
+    <string name="redact_find_hint">يوضع مربع على كل تطابق في كل صفحة لتراجعه.</string>
+    <string name="redact_find_action">بحث</string>
+    <string name="redact_find_none">لم يُعثر على شيء. لا يمكن البحث في النص الموجود داخل المسوحات الضوئية والصور: ارسم مربعات فوقه بدلًا من ذلك.</string>
+    <!-- %1$d is the most boxes Usugami keeps (2000). -->
+    <string name="redact_find_too_many" tools:ignore="PluralsCandidate">عدد التطابقات كبير جدًا: يحتفظ Usugami بحد أقصى %1$d مربع. جرب عبارة أطول.</string>
+    <string name="redact_too_many" tools:ignore="PluralsCandidate">يحتفظ Usugami بحد أقصى %1$d مربع.</string>
+    <string name="redact_find_failed">تعذر البحث في ملف PDF هذا.</string>
+    <string name="redact_name_changed">كان اسم الملف يحتوي على ما بحثت عنه، لذا سُمّي ملف PDF المنقح %1$s.</string>
+    <!-- Shown once a redacted PDF is made, when one of its fonts still tells something of the pages with boxes: a font left as it was that gives its letters numbers in the order the document first used them (PDFs from LibreOffice do), or a font numbered again that still tells through the text a letter copies out as, or through its box (the size of its largest letter). The text names those three. The switch it quotes at the end is redact_every_page. -->
+    <string name="redact_font_order">لا يزال أحد الخطوط في ملف PDF هذا يحتفظ بآثار من الصفحات التي نقحتها: الترتيب الذي استخدم به المستند أحرفه أول مرة، أو النص الذي يُنسخ عند نسخ حرف، أو حجم أكبر حرف فيه. قد تكشف هذه الآثار بعض أحرف تلك الصفحات. لاستبعاد ذلك، نقح ملف PDF مرة أخرى مع تشغيل «حفظ كل صفحة كصورة».</string>
+    <!-- Under Find text, once a search met text it can't read (a font that doesn't say which letters its shapes stand for). Counts the pages, so never 0; %1$s lists them as page lists are typed, such as "3" or "2, 5-7". -->
+    <plurals name="redact_find_unread">
+        <item quantity="zero">لا يستطيع «البحث عن نص» قراءة بعض النص في الصفحات \u200E%1$s. افحص تلك الصفحات بنفسك وارسم مربعات حيث يلزم.</item>
+        <item quantity="one">لا يستطيع «البحث عن نص» قراءة بعض النص في الصفحة \u200E%1$s. افحص تلك الصفحة بنفسك وارسم مربعات حيث يلزم.</item>
+        <item quantity="two">لا يستطيع «البحث عن نص» قراءة بعض النص في الصفحتين \u200E%1$s. افحص هاتين الصفحتين بنفسك وارسم مربعات حيث يلزم.</item>
+        <item quantity="few">لا يستطيع «البحث عن نص» قراءة بعض النص في الصفحات \u200E%1$s. افحص تلك الصفحات بنفسك وارسم مربعات حيث يلزم.</item>
+        <item quantity="many">لا يستطيع «البحث عن نص» قراءة بعض النص في الصفحات \u200E%1$s. افحص تلك الصفحات بنفسك وارسم مربعات حيث يلزم.</item>
+        <item quantity="other">لا يستطيع «البحث عن نص» قراءة بعض النص في الصفحات \u200E%1$s. افحص تلك الصفحات بنفسك وارسم مربعات حيث يلزم.</item>
+    </plurals>
+    <!-- The same, when it is so on every page of the PDF. -->
+    <string name="redact_find_unread_all">لا يستطيع «البحث عن نص» قراءة بعض النص في ملف PDF هذا. افحص كل صفحة بنفسك وارسم مربعات حيث يلزم.</string>
+    <plurals name="redact_found">
+        <item quantity="zero">تم العثور على %1$d تطابق ووضع مربعات عليها. راجعها قبل الحفظ.</item>
+        <item quantity="one">تم العثور على %1$d تطابق ووضع مربع عليه. راجعه قبل الحفظ.</item>
+        <item quantity="two">تم العثور على %1$d تطابقين ووضع مربعين عليهما. راجعهما قبل الحفظ.</item>
+        <item quantity="few">تم العثور على %1$d تطابقات ووضع مربعات عليها. راجعها قبل الحفظ.</item>
+        <item quantity="many">تم العثور على %1$d تطابقًا ووضع مربعات عليها. راجعها قبل الحفظ.</item>
+        <item quantity="other">تم العثور على %1$d تطابق ووضع مربعات عليها. راجعها قبل الحفظ.</item>
+    </plurals>
+    <string name="redact_page">الصفحة</string>
+    <string name="redact_page_marked">تحتوي على مربعات</string>
+    <string name="redact_mark">حدد ما تريد إخفاءه</string>
+    <string name="redact_mark_hint">اسحب على الصفحة لرسم مربع. اضغط على مربع لتعديله.</string>
+    <string name="redact_page_failed">تعذر عرض هذه الصفحة، لذا لا يمكن تنقيحها.</string>
+    <!-- %1$d is a page number, %2$d the number of boxes on it. -->
+    <plurals name="redact_preview_description">
+        <item quantity="zero">الصفحة %1$d، %2$d مربع</item>
+        <item quantity="one">الصفحة %1$d، %2$d مربع</item>
+        <item quantity="two">الصفحة %1$d، %2$d مربعان</item>
+        <item quantity="few">الصفحة %1$d، %2$d مربعات</item>
+        <item quantity="many">الصفحة %1$d، %2$d مربعًا</item>
+        <item quantity="other">الصفحة %1$d، %2$d مربع</item>
+    </plurals>
+    <!-- %1$d is the box's number, %2$d how many boxes the page has. -->
+    <string name="redact_box_chosen" tools:ignore="PluralsCandidate">تم اختيار المربع %1$d من %2$d</string>
+    <string name="redact_next_box">اختيار المربع التالي</string>
+    <string name="redact_add_box">إضافة مربع</string>
+    <string name="redact_remove_all">إزالة الكل</string>
+    <string name="redact_remove_all_title">إزالة كل المربعات؟</string>
+    <!-- Counts boxes, so never 0: the question is only asked when there are some. In French and Hindi "one" may leave the number out. -->
+    <plurals name="redact_remove_all_body" tools:ignore="ImpliedQuantity">
+        <item quantity="zero">ستتم إزالة جميع المربعات، وعددها %1$d، من كل الصفحات.</item>
+        <item quantity="one">ستتم إزالة المربع.</item>
+        <item quantity="two">ستتم إزالة المربعين من كل الصفحات.</item>
+        <item quantity="few">ستتم إزالة جميع المربعات، وعددها %1$d، من كل الصفحات.</item>
+        <item quantity="many">ستتم إزالة جميع المربعات، وعددها %1$d، من كل الصفحات.</item>
+        <item quantity="other">ستتم إزالة جميع المربعات، وعددها %1$d، من كل الصفحات.</item>
+    </plurals>
+    <string name="redact_move_left">تحريك المربع إلى اليسار</string>
+    <string name="redact_move_up">تحريك المربع إلى الأعلى</string>
+    <string name="redact_move_down">تحريك المربع إلى الأسفل</string>
+    <string name="redact_move_right">تحريك المربع إلى اليمين</string>
+    <string name="redact_width">العرض</string>
+    <string name="redact_height">الارتفاع</string>
+    <string name="redact_narrower">تضييق المربع</string>
+    <string name="redact_wider">توسيع المربع</string>
+    <string name="redact_shorter">تقصير المربع</string>
+    <string name="redact_taller">إطالة المربع</string>
+    <string name="redact_delete_box">حذف المربع</string>
+    <!-- Heading over two switches of Redact PDF that hide more than the boxes alone. -->
+    <string name="redact_more">إخفاء المزيد</string>
+    <!-- A switch: every box is saved from the left edge of its page to the right edge, as high as it was drawn, so the whole line it is on is blacked out (a box on writing that runs down the page, whoever drew it, goes from the top edge to the bottom one instead, and one on writing running both ways goes both ways). The hint must say that the other words of the line are hidden too. -->
+    <string name="redact_whole_lines">تغطية السطر بالكامل بالأسود</string>
+    <string name="redact_whole_lines_hint">يُمدَّد كل مربع إلى حافتي الصفحة، فتُخفى الكلمات الأخرى في سطره أيضًا. وبهذا لا يستطيع أحد تخمين الكلمات المخفية من حجم المربع.</string>
+    <!-- A switch: the pages without boxes are saved as pictures too. Its name is quoted in redact_font_order. -->
+    <string name="redact_every_page">حفظ كل صفحة كصورة</string>
+    <string name="redact_every_page_hint">تتحول الصفحات التي لا تحتوي على مربعات إلى صور أيضًا، فلا يبقى في الملف شيء تشترك فيه مع الصفحات المنقحة. لا يمكن بعد ذلك تحديد نصوصها، ويزداد حجم الملف.</string>
+    <!-- Word and PowerPoint to PDF. Word and PowerPoint are the names of Microsoft's apps, kept as they are;
+         .docx, .pptx, .doc and .ppt are file extensions. -->
+    <!-- A tool's name on Home: the one tile for Word, PowerPoint, Excel and EPUB files, which opens the
+         converter for the files picked (Word to PDF and the others). -->
+    <string name="tool_documents">مستندات إلى PDF</string>
+    <!-- What the tile takes. Word, PowerPoint and Excel are the names of Microsoft's apps, and EPUB
+         the name of the e-book format: keep them as they are. -->
+    <string name="tool_documents_detail">تحويل ملفات Word وPowerPoint وExcel وEPUB على هذا الهاتف</string>
+    <string name="tool_word">Word إلى PDF</string>
+    <string name="tool_word_detail">تحويل المستندات (‎.docx) على هذا الهاتف</string>
+    <string name="tool_powerpoint">PowerPoint إلى PDF</string>
+    <string name="tool_powerpoint_detail">العروض التقديمية (‎.pptx)، كل شريحة في صفحة</string>
+    <string name="pick_word">اختيار ملفات Word</string>
+    <string name="pick_powerpoint">اختيار ملفات PowerPoint</string>
+    <string name="add_word">إضافة ملفات Word</string>
+    <string name="add_powerpoint">إضافة ملفات PowerPoint</string>
+    <string name="document_word">مستند Word</string>
+    <string name="document_powerpoint">عرض تقديمي PowerPoint</string>
+    <string name="office_note_word">يتم تحويل النص والعناوين والقوائم والجداول والصور. تحل خطوط هاتفك محل خطوط المستند، لذا قد تنكسر بعض الأسطر بشكل مختلف.</string>
+    <string name="office_note_powerpoint">تتحول كل شريحة إلى صفحة، وتُستبعد الشرائح المخفية. تحل خطوط هاتفك محل خطوط العرض التقديمي، وتظهر المخططات على شكل مربعات رمادية.</string>
+    <string name="office_legacy_word">هذا ملف Word قديم (‎.doc). احفظه بصيغة ‎.docx في Word أو في تطبيق آخر، ثم حاول مرة أخرى.</string>
+    <string name="office_legacy_word_many">هذه ملفات Word قديمة (‎.doc). احفظها بصيغة ‎.docx في Word أو في تطبيق آخر، ثم حاول مرة أخرى.</string>
+    <string name="office_legacy_powerpoint">هذا ملف PowerPoint قديم (‎.ppt). احفظه بصيغة ‎.pptx في PowerPoint أو في تطبيق آخر، ثم حاول مرة أخرى.</string>
+    <string name="office_legacy_powerpoint_many">هذه ملفات PowerPoint قديمة (‎.ppt). احفظها بصيغة ‎.pptx في PowerPoint أو في تطبيق آخر، ثم حاول مرة أخرى.</string>
+    <string name="office_encrypted">هذا الملف محمي بكلمة مرور. أزل كلمة المرور في Word أو PowerPoint، واحفظ الملف، ثم حاول مرة أخرى.</string>
+    <string name="office_encrypted_many">هذه الملفات محمية بكلمة مرور. أزل كلمة المرور في Word أو PowerPoint، واحفظ الملفات، ثم حاول مرة أخرى.</string>
+    <string name="office_not_word">هذا ليس مستند Word (‎.docx)، أو أنه تالف.</string>
+    <string name="office_not_word_many">هذه ليست مستندات Word (‎.docx)، أو أنها تالفة.</string>
+    <string name="office_not_powerpoint">هذا ليس عرضًا تقديميًا من PowerPoint (‎.pptx)، أو أنه تالف.</string>
+    <string name="office_not_powerpoint_many">هذه ليست عروضًا تقديمية من PowerPoint (‎.pptx)، أو أنها تالفة.</string>
+    <string name="office_no_slides">لا توجد في هذا العرض التقديمي شرائح لتحويلها. تُستبعد الشرائح المخفية.</string>
+    <string name="office_no_slides_many">لا توجد في هذه العروض التقديمية شرائح لتحويلها. تُستبعد الشرائح المخفية.</string>
+    <string name="office_embedded_content">يحتفظ هذا المستند بنصه كصفحة ويب أو ملف RTF داخله، ولا يستطيع Usugami تحويله. افتحه في Word واحفظه، ثم حاول مرة أخرى.</string>
+    <string name="office_embedded_content_many">تحتفظ هذه المستندات بنصوصها كصفحات ويب أو ملفات RTF داخلها، ولا يستطيع Usugami تحويلها. افتحها في Word واحفظها، ثم حاول مرة أخرى.</string>
+    <string name="office_convert_failed">تعذر تحويل هذا الملف. تحقق من الملف ومن مساحة التخزين الفارغة.</string>
+    <plurals name="progress_slides">
+        <item quantity="zero">الشريحة %1$d من %2$d</item>
+        <item quantity="one">الشريحة %1$d من %2$d</item>
+        <item quantity="two">الشريحة %1$d من %2$d</item>
+        <item quantity="few">الشريحة %1$d من %2$d</item>
+        <item quantity="many">الشريحة %1$d من %2$d</item>
+        <item quantity="other">الشريحة %1$d من %2$d</item>
+    </plurals>
+    <!-- Excel to PDF. Excel is the name of Microsoft's app, kept as it is; .xlsx and .xls are file
+         extensions. A workbook is an Excel file; a sheet is one of its tabs. -->
+    <string name="tool_excel">Excel إلى PDF</string>
+    <string name="tool_excel_detail">جداول البيانات (‎.xlsx)، ورقة تلو الأخرى</string>
+    <string name="pick_excel">اختيار ملفات Excel</string>
+    <string name="add_excel">إضافة ملفات Excel</string>
+    <string name="document_excel">مصنف Excel</string>
+    <string name="office_note_excel">تبدأ كل ورقة صفحة جديدة كما يطبعها Excel، وتُستبعد الأوراق المخفية. تحل خطوط هاتفك محل خطوط المصنف، وتُستبعد المخططات.</string>
+    <string name="office_legacy_excel">هذا ملف Excel قديم (‎.xls). احفظه بصيغة ‎.xlsx في Excel أو في تطبيق آخر، ثم حاول مرة أخرى.</string>
+    <string name="office_legacy_excel_many">هذه ملفات Excel قديمة (‎.xls). احفظها بصيغة ‎.xlsx في Excel أو في تطبيق آخر، ثم حاول مرة أخرى.</string>
+    <string name="office_encrypted_excel">هذا الملف محمي بكلمة مرور. أزل كلمة المرور في Excel، واحفظ الملف، ثم حاول مرة أخرى.</string>
+    <string name="office_encrypted_excel_many">هذه الملفات محمية بكلمة مرور. أزل كلمة المرور في Excel، واحفظ الملفات، ثم حاول مرة أخرى.</string>
+    <string name="office_not_excel">هذا ليس مصنف Excel (‎.xlsx)، أو أنه تالف.</string>
+    <string name="office_not_excel_many">هذه ليست مصنفات Excel (‎.xlsx)، أو أنها تالفة.</string>
+    <string name="office_no_sheets">لا يحتوي هذا المصنف على شيء لتحويله. تُستبعد الأوراق المخفية.</string>
+    <string name="office_no_sheets_many">لا تحتوي هذه المصنفات على شيء لتحويله. تُستبعد الأوراق المخفية.</string>
+    <string name="office_too_large">هذا المصنف كبير جدًا بحيث لا يمكن تحويله على الهاتف. حدد منطقة طباعة للجزء الذي تحتاج إليه في Excel أو في تطبيق آخر، ثم حاول مرة أخرى.</string>
+    <string name="office_too_large_many">هذه المصنفات كبيرة جدًا بحيث لا يمكن تحويلها على الهاتف. حدد منطقة طباعة للجزء الذي تحتاج إليه في Excel أو في تطبيق آخر، ثم حاول مرة أخرى.</string>
+    <!-- Excel to PDF's choices. "As in the file" keeps the paper size or orientation each sheet was set to print on. -->
+    <string name="sheet_as_file">كما في الملف</string>
+    <string name="sheet_fit_width">ملاءمة الأعمدة لعرض الصفحة</string>
+    <string name="sheet_fit_width_on">تُصغَّر الأوراق العريضة لتتسع أعمدتها في عرض الصفحة، لكن لا يقل الحجم عن النصف.</string>
+    <string name="sheet_fit_width_off">تنتقل الأعمدة التي لا تتسع إلى صفحات إضافية، كما يطبعها Excel.</string>
+    <string name="sheet_gridlines">خطوط الشبكة</string>
+    <string name="sheet_gridlines_detail">خطوط رمادية فاتحة بين الخلايا كما تظهر على الشاشة. وتظهر دائمًا الحدود وخطوط الشبكة التي تُضبط الورقة على طباعتها.</string>
+    <!-- Reorganize PDF and Flatten PDF. "Flatten" makes form fields and comments part of the page. -->
+    <string name="tool_reorganize">إعادة ترتيب صفحات PDF</string>
+    <string name="tool_reorganize_detail">نقل الصفحات وتدويرها وحذفها وإضافتها</string>
+    <string name="tool_flatten">تسطيح ملف PDF</string>
+    <string name="tool_flatten_detail">جعل النماذج والتعليقات جزءًا من الصفحة</string>
+    <string name="reorganize_pages_hint" tools:ignore="TypographyDashes">مثال: ‎2,5-7. أو اضغط على الصفحات أدناه.</string>
+    <string name="pdf_reorganize_action">حفظ ملف PDF</string>
+    <string name="reorganize_add">إضافة صفحات</string>
+    <string name="reorganize_add_pdf">صفحات من ملف PDF</string>
+    <string name="reorganize_add_blank">صفحة فارغة</string>
+    <!-- On a blank page's picture in the page grid. -->
+    <string name="reorganize_blank">فارغة</string>
+    <!-- %1$d is the page's place in the new PDF, %2$s the name of the PDF it comes from. -->
+    <string name="reorganize_page_from">الصفحة %1$d، من %2$s</string>
+    <string name="reorganize_page_blank">الصفحة %1$d، فارغة</string>
+    <string name="undo">تراجع</string>
+    <!-- Reorganize PDF: a button beside the page count that selects every page in the grid. -->
+    <string name="reorganize_select_all">تحديد الكل</string>
+    <!-- The same button while every page is selected: it takes them all out of the selection. -->
+    <string name="reorganize_select_none">إلغاء التحديد</string>
+    <!-- The label of a field where the selected pages are typed as numbers and ranges, like 2,5-7. -->
+    <string name="reorganize_pages_field">الصفحات المحددة</string>
+    <!-- Read by a screen reader: the button at the end of that field, which empties it and the selection. -->
+    <string name="reorganize_pages_clear">مسح الصفحات المحددة</string>
+    <!-- In the bar above the pages while none is selected. -->
+    <string name="reorganize_tap_pages">اضغط على الصفحات لتحديدها</string>
+    <!-- In the same bar while two or more pages are selected: %1$d pages are selected, out of the %2$d pages in the list. -->
+    <string name="reorganize_selected_count">المحدد: %1$d من %2$d</string>
+    <!-- Under the pages. Pages added with "Add pages" go after the selected page that comes last. -->
+    <string name="reorganize_move_hint">اضغط مطولًا على صفحة واسحبها لنقلها. وتُضاف الصفحات التي تضيفها بعد آخر صفحة محددة.</string>
+    <!-- Read by a screen reader: buttons in the bar that turn every selected page a quarter turn. -->
+    <string name="rotate_selected_left">تدوير الصفحات المحددة إلى اليسار</string>
+    <string name="rotate_selected_right">تدوير الصفحات المحددة إلى اليمين</string>
+    <!-- Read by a screen reader: the button in the bar that takes the selected pages out (never fewer than 2). -->
+    <plurals name="remove_selected_pages">
+        <item quantity="zero">إزالة الصفحات المحددة (%d)</item>
+        <item quantity="one">إزالة الصفحات المحددة (%d)</item>
+        <item quantity="two">إزالة الصفحات المحددة (%d)</item>
+        <item quantity="few">إزالة الصفحات المحددة (%d)</item>
+        <item quantity="many">إزالة الصفحات المحددة (%d)</item>
+        <item quantity="other">إزالة الصفحات المحددة (%d)</item>
+    </plurals>
+    <string name="pdf_flatten_action">تسطيح ملف PDF</string>
+    <plurals name="pdf_flatten_action_many">
+        <item quantity="zero">تسطيح ملفات PDF (%d)</item>
+        <item quantity="one">تسطيح ملفات PDF (%d)</item>
+        <item quantity="two">تسطيح ملفات PDF (%d)</item>
+        <item quantity="few">تسطيح ملفات PDF (%d)</item>
+        <item quantity="many">تسطيح ملفات PDF (%d)</item>
+        <item quantity="other">تسطيح ملفات PDF (%d)</item>
+    </plurals>
+    <string name="flatten_note">تصبح حقول النماذج والتعليقات والرسومات جزءًا من الصفحة، فلا يمكن تغييرها أو ملؤها بعد الآن. وتظل الروابط تعمل.</string>
+    <string name="flatten_nothing">لا يحتوي ملف PDF هذا على حقول نماذج أو تعليقات للتسطيح.</string>
+    <!-- XFA is a kind of PDF form; keep the name. -->
+    <string name="flatten_xfa_only">نموذج ملف PDF هذا هو نموذج XFA ديناميكي، ولا يستطيع Usugami تسطيحه.</string>
+    <string name="flatten_xfa_only_many">نماذج ملفات PDF هذه هي نماذج XFA ديناميكية، ولا يستطيع Usugami تسطيحها.</string>
+    <string name="flatten_xfa_dropped">كان في ملف PDF هذا نموذج XFA ديناميكي، وقد أُزيل. أما حقول النماذج والتعليقات الأخرى فيه فتم تسطيحها.</string>
+    <string name="flatten_xfa_dropped_many">كان في ملفات PDF هذه نموذج XFA ديناميكي، وقد أُزيل. أما حقول النماذج والتعليقات الأخرى فيها فتم تسطيحها.</string>
+    <!-- After Flatten PDF: fields whose text the form's own font can't draw (Hindi or the rupee sign in a Latin-only font, say) are left as fields rather than come out blank. -->
+    <plurals name="flatten_fields_kept">
+        <item quantity="zero">تُركت %d من حقول النماذج قابلة للتعبئة، لأن Usugami لا يستطيع رسم نصها بخطها، وبذلك بقي النص.</item>
+        <item quantity="one">تُرك حقل نموذج واحد (%d) قابلًا للتعبئة، لأن Usugami لا يستطيع رسم نصه بخطه، وبذلك بقي النص.</item>
+        <item quantity="two">تُرك حقلا نموذج (%d) قابلين للتعبئة، لأن Usugami لا يستطيع رسم نصيهما بخطيهما، وبذلك بقي النص.</item>
+        <item quantity="few">تُركت %d من حقول النماذج قابلة للتعبئة، لأن Usugami لا يستطيع رسم نصها بخطها، وبذلك بقي النص.</item>
+        <item quantity="many">تُركت %d من حقول النماذج قابلة للتعبئة، لأن Usugami لا يستطيع رسم نصها بخطها، وبذلك بقي النص.</item>
+        <item quantity="other">تُركت %d من حقول النماذج قابلة للتعبئة، لأن Usugami لا يستطيع رسم نصها بخطها، وبذلك بقي النص.</item>
+    </plurals>
+    <string name="flatten_fields_kept_many">تُركت بعض حقول النماذج قابلة للتعبئة، لأن Usugami لا يستطيع رسم نصها بخطها، وبذلك بقي النص.</string>
+    <!-- Page layout -->
+    <!-- A tool's name on Home and at the top of its screen. -->
+    <string name="tool_page_layout">تخطيط الصفحة</string>
+    <!-- Not "several": that word finds the tools that work on several files at once. -->
+    <string name="tool_page_layout_detail">اقتصاص الصفحات، أو وضع صفحتين أو أكثر على ورقة واحدة</string>
+    <!-- The button that saves the PDF with its pages laid out as chosen. -->
+    <string name="pdf_page_layout_action">حفظ ملف PDF</string>
+    <!-- The two things Page layout does (crop pages: choose the part of each page that shows; or put several pages on one sheet of paper), on a two-part switch at its top. -->
+    <string name="layout_mode_crop">اقتصاص</string>
+    <string name="layout_mode_sheets">صفحات في كل ورقة</string>
+    <string name="layout_crop_note">يخفي الاقتصاص ما هو خارج المربع فقط، ويبقى في الملف. لإزالته نهائيًا، استخدم «تنقيح ملف PDF».</string>
+    <!-- Over the row of pages: the page tapped is the one the preview shows. -->
+    <string name="layout_crop_page">الصفحة المعروضة</string>
+    <string name="layout_crop_box">مربع الاقتصاص</string>
+    <string name="layout_crop_box_hint">اسحب جوانب المربع أو زواياه. يأخذ المربع النسبة نفسها من كل صفحة تقتصها.</string>
+    <!-- Read out by screen readers for the preview. %1$d is a page number (1 or more). -->
+    <string name="layout_crop_preview_description" tools:ignore="PluralsCandidate">الصفحة %1$d مع مربع الاقتصاص</string>
+    <!-- Read out by screen readers for the preview. %1$d and %2$d are percentages from 5 to 100; %% is the percent sign. -->
+    <string name="layout_crop_preview_state">يبقي %1$d%% من العرض و%2$d%% من الارتفاع</string>
+    <!-- The four sides of the crop box, each with a button to crop more and one to crop less. -->
+    <string name="layout_crop_left">اليسار</string>
+    <string name="layout_crop_top">الأعلى</string>
+    <string name="layout_crop_right">اليمين</string>
+    <string name="layout_crop_bottom">الأسفل</string>
+    <string name="layout_crop_more_left">اقتصاص المزيد من اليسار</string>
+    <string name="layout_crop_less_left">اقتصاص أقل من اليسار</string>
+    <string name="layout_crop_more_top">اقتصاص المزيد من الأعلى</string>
+    <string name="layout_crop_less_top">اقتصاص أقل من الأعلى</string>
+    <string name="layout_crop_more_right">اقتصاص المزيد من اليمين</string>
+    <string name="layout_crop_less_right">اقتصاص أقل من اليمين</string>
+    <string name="layout_crop_more_bottom">اقتصاص المزيد من الأسفل</string>
+    <string name="layout_crop_less_bottom">اقتصاص أقل من الأسفل</string>
+    <!-- Puts the crop box back round the whole page. -->
+    <string name="layout_crop_whole">الصفحة كاملة</string>
+    <string name="layout_crop_pages">الصفحات المراد اقتصاصها</string>
+    <string name="layout_pages_all">كل الصفحات</string>
+    <string name="layout_pages_some">بعض الصفحات</string>
+    <string name="layout_pages_field">الصفحات</string>
+    <string name="layout_pages_hint" tools:ignore="TypographyDashes">مثال: ‎2,5-7</string>
+    <string name="pdf_layout_crop_action">اقتصاص ملف PDF</string>
+    <!-- Pages per sheet. A4 and US Letter (existing size_a4, size_letter) are the papers. -->
+    <string name="layout_sheets_paper">حجم الورق</string>
+    <string name="layout_sheets_auto_note">يدير Usugami الورقة إلى الاتجاه الذي تخرج فيه الصفحات أكبر حجمًا.</string>
+    <string name="layout_sheets_border">إطار حول كل صفحة</string>
+    <string name="layout_sheets_preview">الورقة الأولى</string>
+    <string name="layout_sheets_note">يبقى النص واضحًا ويمكن تحديده والبحث فيه. وتُرسم التعليقات وحقول النماذج المملوءة كما تبدو. لا تعمل الروابط والإشارات المرجعية وحقول النماذج على هذه الأوراق.</string>
+    <!-- Read out for each choice of how many pages go on a sheet: %d is 2, 4, 6 or 9, never 0 or 1. -->
+    <plurals name="layout_sheets_count">
+        <item quantity="zero">%d صفحة في كل ورقة</item>
+        <item quantity="one">%d صفحة في كل ورقة</item>
+        <item quantity="two">%d صفحتان في كل ورقة</item>
+        <item quantity="few">%d صفحات في كل ورقة</item>
+        <item quantity="many">%d صفحةً في كل ورقة</item>
+        <item quantity="other">%d صفحة في كل ورقة</item>
+    </plurals>
+    <!-- Under the preview: how many sheets the new PDF will have. %d is 1 or more, never 0. -->
+    <plurals name="layout_sheets_made">
+        <item quantity="zero">سيتألف ملف PDF من %d ورقة.</item>
+        <item quantity="one">سيتألف ملف PDF من %d ورقة.</item>
+        <item quantity="two">سيتألف ملف PDF من %d ورقتين.</item>
+        <item quantity="few">سيتألف ملف PDF من %d أوراق.</item>
+        <item quantity="many">سيتألف ملف PDF من %d ورقةً.</item>
+        <item quantity="other">سيتألف ملف PDF من %d ورقة.</item>
+    </plurals>
+    <!-- Read out by screen readers for the preview of the first sheet. %d is the number of pages on it, 1 to 9, never 0. -->
+    <plurals name="layout_sheets_preview_description">
+        <item quantity="zero">الورقة الأولى، وفيها %d صفحة</item>
+        <item quantity="one">الورقة الأولى، وفيها %d صفحة</item>
+        <item quantity="two">الورقة الأولى، وفيها %d صفحتان</item>
+        <item quantity="few">الورقة الأولى، وفيها %d صفحات</item>
+        <item quantity="many">الورقة الأولى، وفيها %d صفحةً</item>
+        <item quantity="other">الورقة الأولى، وفيها %d صفحة</item>
+    </plurals>
+    <!-- Document info -->
+    <!-- A tool's name on Home and at the top of its screen. -->
+    <string name="tool_document_info">معلومات المستند</string>
+    <!-- Under the tool's name on Home. In French, no word that begins with "supprimer": Home's search
+         finds Reorganize PDF alone with it ("effacer" or "retirer" can say it here). -->
+    <string name="tool_document_info_detail">عرض العنوان والمؤلف وغيرهما، أو تغييرها، أو إزالتها</string>
+    <!-- The button that saves the PDF with its title, author and the like as chosen. -->
+    <string name="pdf_document_info_action">حفظ ملف PDF</string>
+
+    <!-- Shown under a progress bar for the moment it takes to read the PDF's title, author and the like. -->
+    <string name="docinfo_reading">جارٍ قراءة معلومات ملف PDF هذا…</string>
+    <!-- Labels of the four fields that can be changed: the PDF's title, its author (a person's or
+         an organisation's name), its subject (what it is about) and its keywords. -->
+    <string name="docinfo_title">العنوان</string>
+    <string name="docinfo_author">المؤلف</string>
+    <string name="docinfo_subject">الموضوع</string>
+    <string name="docinfo_keywords">الكلمات المفتاحية</string>
+    <!-- Under the Keywords field. -->
+    <string name="docinfo_keywords_hint">افصل بين الكلمات المفتاحية بفواصل.</string>
+    <!-- Under a field whose value in the PDF is longer than the field shows: left alone, the whole
+         value stays in the new PDF; changed, only what the field shows is kept. -->
+    <string name="docinfo_cut">هذا النص أطول من أن يُعرض كاملًا. إذا غيّرته، فلن يبقى سوى ما تراه هنا.</string>
+    <!-- Heading over what else the PDF says of itself, which can't be changed here. -->
+    <string name="docinfo_about">حول ملف PDF هذا</string>
+    <!-- Labels of the rows under "About this PDF": when the PDF was made, when it was last changed. -->
+    <string name="docinfo_created">تاريخ الإنشاء</string>
+    <string name="docinfo_changed">تاريخ التعديل</string>
+    <!-- Label of the row naming the apps that made the PDF (such as "Microsoft Word · macOS Quartz PDFContext"). -->
+    <string name="docinfo_made_with">أُنشئ باستخدام</string>
+    <!-- Label of the row giving the number of pages. -->
+    <string name="docinfo_pages">الصفحات</string>
+    <!-- Label of the row giving the PDF's version, such as 1.7. -->
+    <string name="docinfo_version">إصدار PDF</string>
+    <!-- Label of the row giving how much storage the PDF takes, such as 2.4 MB. -->
+    <string name="docinfo_size">حجم الملف</string>
+    <!-- In a row under "About this PDF" when the PDF doesn't say it. -->
+    <string name="docinfo_not_set">غير محدد</string>
+    <!-- A button. Nothing is removed until the PDF is saved. -->
+    <string name="docinfo_remove_all">إزالة كل المعلومات</string>
+    <!-- Under the Remove all info button. -->
+    <string name="docinfo_remove_all_hint">يزيل العنوان والمؤلف والموضوع والكلمات المفتاحية والتواريخ وأسماء التطبيقات، والمعلومات المخفية التي تحتفظ بها التطبيقات الأخرى في ملف PDF. وتبقى الصفحات والتعليقات وحقول النماذج والتواقيع.</string>
+    <!-- In the Created, Changed and Made with rows once Remove all info is chosen, in place of their value. -->
+    <string name="docinfo_will_be_removed">ستُزال</string>
+    <!-- Replaces the Remove all info button once it is tapped, above an Undo button. -->
+    <string name="docinfo_removing">ستتم إزالة كل المعلومات عند الحفظ. ويمكنك مع ذلك كتابة عنوان أو مؤلف أو موضوع أو كلمات مفتاحية جديدة.</string>
+    <!-- Above the fields, for a PDF with a digital signature that still holds. -->
+    <string name="docinfo_signed_note">ملف PDF هذا موقع رقميًا. يؤدي الحفظ إلى إنشاء ملف PDF جديد لن يكون التوقيع صالحًا فيه. أما ملفك الأصلي فلا يتغير.</string>
+    <!-- Said after saving, when part of the PDF's info (its XMP metadata) was damaged or in a form
+         Usugami can't read, and so isn't in the new PDF. -->
+    <string name="docinfo_xmp_dropped">تعذرت قراءة بعض المعلومات الإضافية في ملف PDF هذا، لذا لا توجد في ملف PDF الجديد.</string>
+    <!-- PDF to images or text -->
+    <!-- A tool's name on Home and at the top of its screen. -->
+    <string name="tool_pdf_to_images_or_text">PDF إلى صور أو نص</string>
+    <!-- JPG and PNG are names of image formats: keep them as they are. -->
+    <string name="tool_pdf_to_images_or_text_detail">حفظ الصفحات بصيغة JPG أو PNG، أو نسخ النص</string>
+    <!-- The button that makes the images or the text. -->
+    <string name="pdf_to_images_or_text_action">تحويل</string>
+    <!-- The options of PDF to images or text. A heading over two choices: what the PDF's pages become. -->
+    <string name="export_kind_title">تحويل إلى</string>
+    <!-- The pages become pictures, one for each page. -->
+    <string name="export_kind_images">صور</string>
+    <!-- The pages' text becomes a text file. -->
+    <string name="export_kind_text">نص</string>
+    <!-- A field for the page numbers to convert. -->
+    <string name="export_pages">الصفحات</string>
+    <string name="export_pages_hint" tools:ignore="TypographyDashes">اتركه فارغًا لتحويل كل الصفحات. أو اكتب بعضها، مثل ‎1,3,5-8، أو اضغط على المعاينات.</string>
+    <!-- Under the pages field while it is empty: every page is converted. -->
+    <string name="export_pages_all">المراد تحويله: كل الصفحات</string>
+    <!-- %1$d pages are chosen, out of the %2$d pages in the PDF. -->
+    <string name="export_pages_count">المراد تحويله: %1$d من %2$d</string>
+    <!-- A heading over the image formats to choose from. -->
+    <string name="export_format">الصيغة</string>
+    <!-- What JPG images are good for, under the choice. -->
+    <string name="export_format_jpg_summary">ملفات أصغر. الأفضل للصور الفوتوغرافية والمسوحات الضوئية.</string>
+    <!-- What PNG images are good for, under the choice. -->
+    <string name="export_format_png_summary">أوضح نص ورسومات. ملفات أكبر.</string>
+    <!-- A heading over the image sizes to choose from. -->
+    <string name="export_size">حجم الصورة</string>
+    <string name="export_size_small">صغير</string>
+    <string name="export_size_medium">متوسط</string>
+    <string name="export_size_large">كبير</string>
+    <!-- Under the size chosen. dpi (dots per inch) says how sharp the images are: keep it as it is. -->
+    <string name="export_size_small_summary">مناسب للشاشة، وأصغر الملفات (100 dpi)</string>
+    <string name="export_size_medium_summary">واضح على الشاشة وفي الطباعة (200 dpi)</string>
+    <string name="export_size_large_summary">الأفضل للطباعة والتكبير، وأكبر الملفات (300 dpi)</string>
+    <!-- Under the file name field. %1$s is the name a page's image gets, such as Report_p3.jpg: it is made from the name typed. -->
+    <string name="export_images_name_hint">تضيف كل صورة رقم صفحتها: %1$s</string>
+    <!-- The button that makes the pages into images. -->
+    <string name="export_images_action">تحويل إلى صور</string>
+    <!-- .txt is the ending of a text file's name: keep it as it is. -->
+    <string name="export_text_note">تحصل على نص الصفحات بترتيب القراءة، لتنسخه أو تحفظه كملف ‎.txt.</string>
+    <!-- A switch: pages that are pictures of text (scans) are read with text recognition. -->
+    <string name="export_text_read_scans">قراءة الصفحات التي لا تحتوي على نص</string>
+    <string name="export_text_read_scans_detail">تُقرأ الصفحات الممسوحة ضوئيًا بالتعرف على النص.</string>
+    <!-- Shown in Usugami Lite in place of the switch "Read pages without text". Usugami Lite is the app's name: keep it as it is. -->
+    <string name="export_text_lite_note">لا يتضمن Usugami Lite ميزة التعرف على النص، لذا لا يستطيع قراءة الصفحات الممسوحة ضوئيًا.</string>
+    <!-- The button that makes the pages' text into a text file. -->
+    <string name="export_text_action">تحويل إلى نص</string>
+
+    <!-- Under the bar while the images are made: the one being made (%1$d) and how many there are (%2$d). -->
+    <string name="export_progress_image" tools:ignore="PluralsCandidate">الصورة %1$d من %2$d</string>
+    <!-- Under the bar while the pages' text is read: the page being read (%1$d) and how many there are (%2$d). -->
+    <string name="export_progress_text" tools:ignore="PluralsCandidate">جارٍ استخراج النص: الصفحة %1$d من %2$d</string>
+    <!-- Under the bar while pages without text are read with text recognition: the one being read (%1$d) and how many there are (%2$d). -->
+    <string name="export_progress_scans" tools:ignore="PluralsCandidate">جارٍ قراءة الصفحات التي لا تحتوي على نص: %1$d من %2$d</string>
+
+    <!-- No page chosen has text that can be copied, in Usugami Lite. Usugami Lite is the app's name: keep it as it is. -->
+    <string name="export_none_lite">لا يوجد في هذه الصفحات نص يمكن نسخه. قد تكون ممسوحة ضوئيًا، وهذا ما لا يستطيع Usugami Lite قراءته.</string>
+    <!-- No page chosen has text, and the switch "Read pages without text" is off: use that switch's own words. -->
+    <string name="export_none_off">لا يوجد في هذه الصفحات نص يمكن نسخه. شغّل «قراءة الصفحات التي لا تحتوي على نص» لقراءتها.</string>
+    <!-- Text recognition read the pages and found no text on any of them. -->
+    <string name="export_none_found">لم يُعثر على نص في هذه الصفحات.</string>
+    <string name="export_none_failed">فشل التعرف على النص، لذا تعذرت قراءة هذه الصفحات. حاول مرة أخرى.</string>
+    <!-- %1$d is a page number. -->
+    <string name="export_page_failed" tools:ignore="PluralsCandidate">تعذر رسم الصفحة %1$d. استبعدها وحاول مرة أخرى.</string>
+    <string name="export_no_space">لا توجد مساحة تخزين كافية. وفر بعض المساحة، أو اختر صفحات أقل أو حجمًا أصغر.</string>
+
+    <!-- The last line of the "Text recognition isn't available" dialog over PDF to images or text. "Read pages without text" is a switch: use its own words. -->
+    <string name="export_text_ocr_retry">للحصول على النص القابل للنسخ فقط، أوقف «قراءة الصفحات التي لا تحتوي على نص» وحاول مرة أخرى.</string>
+    <!-- Said when Usugami opens again after Android closed it while it was making images or a text file of a PDF. -->
+    <string name="export_interrupted">أُغلق Usugami قبل أن ينتهي. حاول مرة أخرى.</string>
+
+    <!-- The result screen of PDF to images or text. The title of a card showing the text of the text file made. -->
+    <string name="result_text_title">نص</string>
+    <!-- A button on that card: puts the text on the clipboard. -->
+    <string name="copy">نسخ</string>
+    <!-- What a screen reader says for the Copy button. -->
+    <string name="copy_text">نسخ النص</string>
+    <!-- Under the first lines of the text: shows the rest of it. -->
+    <string name="show_more">عرض المزيد</string>
+    <!-- Under the whole text: shows only its first lines again. -->
+    <string name="show_less">عرض أقل</string>
+    <!-- At the end of the text shown, when the file has more of it than the card shows. -->
+    <string name="result_text_more">هذه بداية النص فقط. يحتوي الملف على النص كاملًا.</string>
+    <!-- Said once the text is on the clipboard (Android 13 and later say so themselves). -->
+    <string name="msg_text_copied">تم نسخ النص</string>
+    <string name="msg_text_too_long">هذا النص أطول من أن يُنسخ دفعة واحدة. افتح الملف أو شاركه أو احفظه بدلًا من ذلك.</string>
+    <string name="msg_copy_failed">تعذر نسخ النص. افتح الملف أو شاركه أو احفظه بدلًا من ذلك.</string>
+    <!-- A note on the result: what the text file leaves out. Flatten PDF is a tool's name: use its name in this language. -->
+    <string name="export_forms_left_out">لا يشمل الملف النص الموجود في حقول النماذج والتعليقات. لتضمين ما تعرضه الصفحات منه، استخدم «تسطيح ملف PDF» أولًا.</string>
+
+    <!-- Notes on the result. %1$d counts the pages (never 0), %2$s lists them, such as 3,5-7. Usugami Lite is the app's name: keep it as it is. -->
+    <plurals name="export_no_text_lite" tools:ignore="ImpliedQuantity">
+        <item quantity="zero">لا يوجد نص يمكن نسخه في %1$d صفحة: ‎%2$s. قد تكون ممسوحة ضوئيًا، وهذا ما لا يستطيع Usugami Lite قراءته.</item>
+        <item quantity="one">لا يوجد في الصفحة ‎%2$s نص يمكن نسخه. قد تكون ممسوحة ضوئيًا، وهذا ما لا يستطيع Usugami Lite قراءته.</item>
+        <item quantity="two">لا يوجد في الصفحتين ‎%2$s نص يمكن نسخه. قد تكونان ممسوحتين ضوئيًا، وهذا ما لا يستطيع Usugami Lite قراءته.</item>
+        <item quantity="few">لا يوجد نص يمكن نسخه في %1$d صفحات: ‎%2$s. قد تكون ممسوحة ضوئيًا، وهذا ما لا يستطيع Usugami Lite قراءته.</item>
+        <item quantity="many">لا يوجد نص يمكن نسخه في %1$d صفحةً: ‎%2$s. قد تكون ممسوحة ضوئيًا، وهذا ما لا يستطيع Usugami Lite قراءته.</item>
+        <item quantity="other">لا يوجد نص يمكن نسخه في %1$d صفحة: ‎%2$s. قد تكون ممسوحة ضوئيًا، وهذا ما لا يستطيع Usugami Lite قراءته.</item>
+    </plurals>
+    <!-- %1$d counts the pages (never 0), %2$s lists them, such as 3,5-7. -->
+    <plurals name="export_no_text_off" tools:ignore="ImpliedQuantity">
+        <item quantity="zero">لا يوجد نص يمكن نسخه في %1$d صفحة، لذا تم استبعادها: ‎%2$s.</item>
+        <item quantity="one">لا يوجد في الصفحة ‎%2$s نص يمكن نسخه، لذا تم استبعادها.</item>
+        <item quantity="two">لا يوجد في الصفحتين ‎%2$s نص يمكن نسخه، لذا تم استبعادهما.</item>
+        <item quantity="few">لا يوجد نص يمكن نسخه في %1$d صفحات، لذا تم استبعادها: ‎%2$s.</item>
+        <item quantity="many">لا يوجد نص يمكن نسخه في %1$d صفحةً، لذا تم استبعادها: ‎%2$s.</item>
+        <item quantity="other">لا يوجد نص يمكن نسخه في %1$d صفحة، لذا تم استبعادها: ‎%2$s.</item>
+    </plurals>
+    <!-- %1$d counts the pages (never 0), %2$s lists them, such as 3,5-7. -->
+    <plurals name="export_no_text_found" tools:ignore="ImpliedQuantity">
+        <item quantity="zero">لم يُعثر على نص في %1$d صفحة: ‎%2$s.</item>
+        <item quantity="one">لم يُعثر على نص في الصفحة ‎%2$s.</item>
+        <item quantity="two">لم يُعثر على نص في الصفحتين ‎%2$s.</item>
+        <item quantity="few">لم يُعثر على نص في %1$d صفحات: ‎%2$s.</item>
+        <item quantity="many">لم يُعثر على نص في %1$d صفحةً: ‎%2$s.</item>
+        <item quantity="other">لم يُعثر على نص في %1$d صفحة: ‎%2$s.</item>
+    </plurals>
+    <!-- %1$d counts the pages (never 0), %2$s lists them, such as 3,5-7. -->
+    <plurals name="export_ocr_failed_pages" tools:ignore="ImpliedQuantity">
+        <item quantity="zero">فشل التعرف على النص في %1$d صفحة، لذا تم استبعادها: ‎%2$s.</item>
+        <item quantity="one">فشل التعرف على النص في الصفحة ‎%2$s، لذا تم استبعادها.</item>
+        <item quantity="two">فشل التعرف على النص في الصفحتين ‎%2$s، لذا تم استبعادهما.</item>
+        <item quantity="few">فشل التعرف على النص في %1$d صفحات، لذا تم استبعادها: ‎%2$s.</item>
+        <item quantity="many">فشل التعرف على النص في %1$d صفحةً، لذا تم استبعادها: ‎%2$s.</item>
+        <item quantity="other">فشل التعرف على النص في %1$d صفحة، لذا تم استبعادها: ‎%2$s.</item>
+    </plurals>
+    <!-- %1$d counts the pages (never 0), %2$s lists them, such as 3,5-7. -->
+    <plurals name="export_scans_read" tools:ignore="ImpliedQuantity">
+        <item quantity="zero">قُرئت %1$d صفحة بالتعرف على النص، وهو قد يرتكب أخطاء: ‎%2$s.</item>
+        <item quantity="one">قُرئت الصفحة ‎%2$s بالتعرف على النص، وهو قد يرتكب أخطاء.</item>
+        <item quantity="two">قُرئت الصفحتان ‎%2$s بالتعرف على النص، وهو قد يرتكب أخطاء.</item>
+        <item quantity="few">قُرئت %1$d صفحات بالتعرف على النص، وهو قد يرتكب أخطاء: ‎%2$s.</item>
+        <item quantity="many">قُرئت %1$d صفحةً بالتعرف على النص، وهو قد يرتكب أخطاء: ‎%2$s.</item>
+        <item quantity="other">قُرئت %1$d صفحة بالتعرف على النص، وهو قد يرتكب أخطاء: ‎%2$s.</item>
+    </plurals>
+    <!-- %1$d counts the pages (never 0), %2$s lists them, such as 3,5-7. -->
+    <plurals name="export_images_reduced" tools:ignore="ImpliedQuantity">
+        <item quantity="zero">%1$d صفحة كبيرة جدًا، لذا تحتوي صورها على بكسلات أقل مما يمنحه هذا الحجم: ‎%2$s.</item>
+        <item quantity="one">الصفحة ‎%2$s كبيرة جدًا، لذا تحتوي صورتها على بكسلات أقل مما يمنحه هذا الحجم.</item>
+        <item quantity="two">الصفحتان ‎%2$s كبيرتان جدًا، لذا تحتوي صورتاهما على بكسلات أقل مما يمنحه هذا الحجم.</item>
+        <item quantity="few">%1$d صفحات كبيرة جدًا، لذا تحتوي صورها على بكسلات أقل مما يمنحه هذا الحجم: ‎%2$s.</item>
+        <item quantity="many">%1$d صفحةً كبيرة جدًا، لذا تحتوي صورها على بكسلات أقل مما يمنحه هذا الحجم: ‎%2$s.</item>
+        <item quantity="other">%1$d صفحة كبيرة جدًا، لذا تحتوي صورها على بكسلات أقل مما يمنحه هذا الحجم: ‎%2$s.</item>
+    </plurals>
+    <!-- PDF to EPUB and PDF to Word -->
+    <!-- A tool's name on Home and at the top of its screen: it makes an e-book of a PDF. EPUB is the name of a file format for e-books: keep it as it is. -->
+    <string name="tool_pdf_to_epub">PDF إلى EPUB</string>
+    <!-- What the tool does, under its name on Home: the e-book's text flows to fit the screen it is read on. -->
+    <string name="tool_pdf_to_epub_detail">إنشاء كتاب إلكتروني يتكيف نصه مع أي شاشة</string>
+    <!-- A tool's name on Home and at the top of its screen: it makes a Word document of a PDF. Name Word as "Word to PDF" does. -->
+    <string name="tool_pdf_to_word">PDF إلى Word</string>
+    <!-- What the tool does, under its name on Home. .docx is the ending of a Word document's name: keep it as it is. -->
+    <string name="tool_pdf_to_word_detail">إنشاء مستند (‎.docx) يمكنك تحريره</string>
+    <!-- The button that makes the e-book or the Word document. -->
+    <string name="pdf_to_document_action">تحويل</string>
+    <!-- Above the choices of PDF to EPUB: what the e-book has. -->
+    <string name="pdf_to_epub_note">تحصل على النص بترتيب القراءة، مع عناوينه وقوائمه وجداوله وصوره، في كتاب إلكتروني يتكيف نصه مع أي شاشة.</string>
+    <!-- Above the choices of PDF to Word: what the document has. -->
+    <string name="pdf_to_word_note">تحصل على النص بترتيب القراءة، مع عناوينه وقوائمه وجداوله وصوره، في مستند يمكنك تحريره.</string>
+    <!-- Under the switch "Read pages without text", in PDF to EPUB and PDF to Word: what it does, and what happens to those pages when it is off. -->
+    <string name="pdf_to_document_read_scans_detail">تُقرأ الصفحات الممسوحة ضوئيًا بالتعرف على النص. وعند إيقاف هذا الخيار، تُضاف كصور.</string>
+    <!-- Shown in Usugami Lite in place of that switch. Usugami Lite is the app's name: keep it as it is. -->
+    <string name="pdf_to_document_lite_note">لا يتضمن Usugami Lite ميزة التعرف على النص، لذا تُضاف الصفحات الممسوحة ضوئيًا كصور.</string>
+    <!-- Under the bar while the pages are read: the page being read (%1$d) and how many there are (%2$d). -->
+    <string name="pdf_to_document_progress_page" tools:ignore="PluralsCandidate">جارٍ قراءة الصفحة %1$d من %2$d</string>
+    <!-- Under the bar once the pages are read, while the pages without text, or that text recognition couldn't read, go in as pictures of themselves: the page being added (%1$d) and how many there are (%2$d). -->
+    <string name="pdf_to_document_progress_pictures" tools:ignore="PluralsCandidate">جارٍ إضافة الصفحات كصور: %1$d من %2$d</string>
+    <!-- Under the bar once the pages are read, while the e-book's file is written. -->
+    <string name="pdf_to_epub_progress_writing">جارٍ كتابة الكتاب الإلكتروني…</string>
+    <!-- Under the bar once the pages are read, while the document's file is written. -->
+    <string name="pdf_to_word_progress_writing">جارٍ كتابة المستند…</string>
+    <!-- No page chosen has anything to put in the file: they are blank. -->
+    <string name="pdf_to_document_none">لا يوجد في هذه الصفحات ما يمكن تحويله.</string>
+    <string name="pdf_to_document_no_space">لا توجد مساحة تخزين كافية. وفر بعض المساحة، أو اختر صفحات أقل.</string>
+    <!-- The last line of the "Text recognition isn't available" dialog over PDF to EPUB and PDF to Word. "Read pages without text" is a switch: use its own words. -->
+    <string name="pdf_to_document_ocr_retry">للتحويل الآن، أوقف «قراءة الصفحات التي لا تحتوي على نص» وحاول مرة أخرى. وعندها تُضاف الصفحات التي لا تحتوي على نص كصور.</string>
+    <!-- The heading of the result of PDF to EPUB: one e-book, or several. -->
+    <string name="result_heading_epub_one">كتابك الإلكتروني جاهز</string>
+    <string name="result_heading_epub_many">كتبك الإلكترونية جاهزة</string>
+    <!-- The heading of the result of PDF to Word: one document, or several. -->
+    <string name="result_heading_word_one">مستندك جاهز</string>
+    <string name="result_heading_word_many">مستنداتك جاهزة</string>
+    <!-- Said when no app on the phone opens the e-book made, as "No app on this phone can open PDFs." is for PDFs. -->
+    <string name="msg_no_epub_app">لا يوجد على هذا الهاتف تطبيق يفتح الكتب الإلكترونية.</string>
+    <string name="msg_no_word_app">لا يوجد على هذا الهاتف تطبيق يفتح مستندات Word.</string>
+    <!-- Notes on the result of PDF to EPUB and PDF to Word. %1$d counts the pages (never 0), %2$s lists them, such as 3,5-7. Each such page is in the file as a picture of itself. Usugami Lite is the app's name: keep it as it is. -->
+    <plurals name="pdf_to_document_pictures_lite" tools:ignore="ImpliedQuantity">
+        <item quantity="zero">لا يوجد نص يمكن نسخه في %1$d صفحة، لذا أُضيفت كصور: ‎%2$s. قد تكون ممسوحة ضوئيًا، وهذا ما لا يستطيع Usugami Lite قراءته.</item>
+        <item quantity="one">لا يوجد في الصفحة ‎%2$s نص يمكن نسخه، لذا أُضيفت كصورة. قد تكون ممسوحة ضوئيًا، وهذا ما لا يستطيع Usugami Lite قراءته.</item>
+        <item quantity="two">لا يوجد في الصفحتين ‎%2$s نص يمكن نسخه، لذا أُضيفتا كصورتين. قد تكونان ممسوحتين ضوئيًا، وهذا ما لا يستطيع Usugami Lite قراءته.</item>
+        <item quantity="few">لا يوجد نص يمكن نسخه في %1$d صفحات، لذا أُضيفت كصور: ‎%2$s. قد تكون ممسوحة ضوئيًا، وهذا ما لا يستطيع Usugami Lite قراءته.</item>
+        <item quantity="many">لا يوجد نص يمكن نسخه في %1$d صفحةً، لذا أُضيفت كصور: ‎%2$s. قد تكون ممسوحة ضوئيًا، وهذا ما لا يستطيع Usugami Lite قراءته.</item>
+        <item quantity="other">لا يوجد نص يمكن نسخه في %1$d صفحة، لذا أُضيفت كصور: ‎%2$s. قد تكون ممسوحة ضوئيًا، وهذا ما لا يستطيع Usugami Lite قراءته.</item>
+    </plurals>
+    <!-- %1$d counts the pages (never 0), %2$s lists them, such as 3,5-7. The switch "Read pages without text" was off. -->
+    <plurals name="pdf_to_document_pictures_off" tools:ignore="ImpliedQuantity">
+        <item quantity="zero">لا يوجد نص يمكن نسخه في %1$d صفحة، لذا أُضيفت كصور: ‎%2$s.</item>
+        <item quantity="one">لا يوجد في الصفحة ‎%2$s نص يمكن نسخه، لذا أُضيفت كصورة.</item>
+        <item quantity="two">لا يوجد في الصفحتين ‎%2$s نص يمكن نسخه، لذا أُضيفتا كصورتين.</item>
+        <item quantity="few">لا يوجد نص يمكن نسخه في %1$d صفحات، لذا أُضيفت كصور: ‎%2$s.</item>
+        <item quantity="many">لا يوجد نص يمكن نسخه في %1$d صفحةً، لذا أُضيفت كصور: ‎%2$s.</item>
+        <item quantity="other">لا يوجد نص يمكن نسخه في %1$d صفحة، لذا أُضيفت كصور: ‎%2$s.</item>
+    </plurals>
+    <!-- %1$d counts the pages (never 0), %2$s lists them, such as 3,5-7. Text recognition read them and found no text. -->
+    <plurals name="pdf_to_document_pictures_found" tools:ignore="ImpliedQuantity">
+        <item quantity="zero">لم يُعثر على نص في %1$d صفحة، لذا أُضيفت كصور: ‎%2$s.</item>
+        <item quantity="one">لم يُعثر على نص في الصفحة ‎%2$s، لذا أُضيفت كصورة.</item>
+        <item quantity="two">لم يُعثر على نص في الصفحتين ‎%2$s، لذا أُضيفتا كصورتين.</item>
+        <item quantity="few">لم يُعثر على نص في %1$d صفحات، لذا أُضيفت كصور: ‎%2$s.</item>
+        <item quantity="many">لم يُعثر على نص في %1$d صفحةً، لذا أُضيفت كصور: ‎%2$s.</item>
+        <item quantity="other">لم يُعثر على نص في %1$d صفحة، لذا أُضيفت كصور: ‎%2$s.</item>
+    </plurals>
+    <!-- %1$d counts the pages (never 0), %2$s lists them, such as 3,5-7. -->
+    <plurals name="pdf_to_document_ocr_failed" tools:ignore="ImpliedQuantity">
+        <item quantity="zero">فشل التعرف على النص في %1$d صفحة، لذا أُضيفت كصور: ‎%2$s.</item>
+        <item quantity="one">فشل التعرف على النص في الصفحة ‎%2$s، لذا أُضيفت كصورة.</item>
+        <item quantity="two">فشل التعرف على النص في الصفحتين ‎%2$s، لذا أُضيفتا كصورتين.</item>
+        <item quantity="few">فشل التعرف على النص في %1$d صفحات، لذا أُضيفت كصور: ‎%2$s.</item>
+        <item quantity="many">فشل التعرف على النص في %1$d صفحةً، لذا أُضيفت كصور: ‎%2$s.</item>
+        <item quantity="other">فشل التعرف على النص في %1$d صفحة، لذا أُضيفت كصور: ‎%2$s.</item>
+    </plurals>
+    <!-- %1$d counts the pages (never 0), %2$s lists them, such as 3,5-7. They have no text, and no picture of them could be made either: nothing of them is in the file. -->
+    <plurals name="pdf_to_document_pages_left_out" tools:ignore="ImpliedQuantity">
+        <item quantity="zero">تعذرت قراءة %1$d صفحة أو رسمها، لذا تم استبعادها: ‎%2$s.</item>
+        <item quantity="one">تعذرت قراءة الصفحة ‎%2$s أو رسمها، لذا تم استبعادها.</item>
+        <item quantity="two">تعذرت قراءة الصفحتين ‎%2$s أو رسمهما، لذا تم استبعادهما.</item>
+        <item quantity="few">تعذرت قراءة %1$d صفحات أو رسمها، لذا تم استبعادها: ‎%2$s.</item>
+        <item quantity="many">تعذرت قراءة %1$d صفحةً أو رسمها، لذا تم استبعادها: ‎%2$s.</item>
+        <item quantity="other">تعذرت قراءة %1$d صفحة أو رسمها، لذا تم استبعادها: ‎%2$s.</item>
+    </plurals>
+    <!-- %1$d counts the pictures on the pages (never 0) that couldn't be taken into the file. -->
+    <plurals name="pdf_to_document_pictures_left_out" tools:ignore="ImpliedQuantity">
+        <item quantity="zero">تعذرت قراءة %1$d صورة، لذا تم استبعادها.</item>
+        <item quantity="one">تعذرت قراءة صورة، لذا تم استبعادها.</item>
+        <item quantity="two">تعذرت قراءة صورتين، لذا تم استبعادهما.</item>
+        <item quantity="few">تعذرت قراءة %1$d صور، لذا تم استبعادها.</item>
+        <item quantity="many">تعذرت قراءة %1$d صورةً، لذا تم استبعادها.</item>
+        <item quantity="other">تعذرت قراءة %1$d صورة، لذا تم استبعادها.</item>
+    </plurals>
+    <!-- A note on the result: the lines at the top and bottom of the pages that repeat on many of them (a book's title, a chapter's name, the page numbers) aren't in the file. -->
+    <string name="pdf_to_document_running_left_out">تم استبعاد الترويسات والتذييلات وأرقام الصفحات المتكررة في الصفحات.</string>
+    <!-- The last note on the result of PDF to EPUB and PDF to Word: what neither ever carries over. -->
+    <string name="pdf_to_document_limits">لا تُنقل الألوان ولا الخطوط الدقيقة ولا الرسومات المكونة من خطوط وأشكال، مثل المخططات. وقد يظهر الجدول على شكل أسطر من النص.</string>
+    <!-- Read and annotate -->
+    <!-- A tool's name on Home and at the top of its screen: it opens a PDF, or a Word, Excel, PowerPoint or EPUB file, to read it and to add to it. -->
+    <string name="tool_reader">القراءة والتعليق التوضيحي</string>
+    <!-- What the tool does, under its name on Home. -->
+    <string name="tool_reader_detail">فتح ملف PDF أو مستند للبحث ونسخ النص والرسم والتمييز</string>
+    <!-- Shown in the middle of the screen while a file opened is copied in and read, with a moving bar and Cancel. -->
+    <string name="reader_opening">جارٍ الفتح…</string>
+    <!-- %1$s is the file's name, as it is (for example "notes.txt"). -->
+    <string name="reader_cant_open">لا يستطيع Usugami فتح %1$s. إنه يفتح ملفات PDF وWord وExcel وPowerPoint وEPUB.</string>
+    <string name="reader_unreadable">تعذرت قراءة هذا الملف في Usugami. افتحه مرة أخرى.</string>
+    <!-- Said when a file is opened while Usugami makes a PDF: the file opens once the PDF is made. -->
+    <string name="reader_open_waits">سيُفتح ملفك عند انتهاء هذه العملية.</string>
+    <!-- Under "Discard your changes?", when a file was opened while a tool's PDF had changes not saved. -->
+    <string name="reader_open_discard_changes">الملف الذي فتحته جاهز. سيؤدي فتحه إلى تجاهل تغييراتك على ملف PDF هذا.</string>
+    <!-- Under "Discard this PDF?", when a file was opened while a PDF made by a tool wasn't saved yet. -->
+    <string name="reader_open_discard_body">الملف الذي فتحته جاهز، لكن ملف PDF هذا لم يُحفظ بعد. احفظه أولًا إن أردت الاحتفاظ به.</string>
+    <!-- Under "Discard what you made?", when a file was opened while images or a text file made from a PDF weren't saved yet. -->
+    <string name="reader_open_discard_files">الملف الذي فتحته جاهز، لكن ما أنشأته للتو لم يُحفظ بعد. احفظه أولًا إن أردت الاحتفاظ به.</string>
+    <string name="reader_open_interrupted">أُغلق Usugami قبل أن يفتح ملفك. افتحه مرة أخرى.</string>
+    <!-- On a small label at the bottom of the reader: the page showing (%1$d) of how many pages (%2$d), as in "3 of 12". -->
+    <string name="reader_page_of">%1$d من %2$d</string>
+    <!-- What a screen reader says of a page, and of that label: "Page 3 of 12". -->
+    <string name="reader_page_of_spoken">الصفحة %1$d من %2$d</string>
+    <!-- On that label when several pages show at once (zoomed out): the first (%1$d) and last (%2$d) of the pages showing, of how many pages (%3$d), as in "1-3 of 12". -->
+    <string name="reader_pages_of">%1$d-%2$d من %3$d</string>
+    <!-- What a screen reader says of that label then: "Pages 1 to 3 of 12". -->
+    <string name="reader_pages_of_spoken">الصفحات من %1$d إلى %2$d من %3$d</string>
+    <!-- On a page Android couldn't draw, in place of the page. -->
+    <string name="reader_page_failed">تعذر عرض هذه الصفحة.</string>
+    <!-- The title of a small window that asks for a page number and shows that page; also what tapping the page label at the bottom of the reader does, as a screen reader says it. -->
+    <string name="reader_go_to_page">الانتقال إلى صفحة</string>
+    <!-- The label of the page number field in "Go to page". %1$d is the PDF's number of pages (at least 1): "Page number, 1 to 12". -->
+    <string name="reader_page_field">رقم الصفحة، من 1 إلى %1$d</string>
+    <!-- The button in "Go to page" that shows the page typed. -->
+    <string name="reader_go">انتقال</string>
+    <!-- Actions a screen reader offers on a page of the reader: they make the pages larger or smaller, as pinching does. -->
+    <string name="reader_zoom_in">تكبير</string>
+    <string name="reader_zoom_out">تصغير</string>
+    <!-- Find text in the reader: the hint in the search field that takes the reader's top bar. -->
+    <string name="reader_find_hint">البحث في هذا الملف</string>
+    <!-- Buttons beside the search field: they move to the match before or after the one marked, and close the search. -->
+    <string name="reader_find_previous">التطابق السابق</string>
+    <string name="reader_find_next">التطابق التالي</string>
+    <string name="reader_find_close">إغلاق البحث</string>
+    <!-- Beside the search field: the match marked (%1$d) of how many were found (%2$d), as in "3 of 17". -->
+    <string name="reader_find_count">%1$d من %2$d</string>
+    <!-- What a screen reader says of that count: "Match 3 of 17". -->
+    <string name="reader_find_count_spoken">التطابق %1$d من %2$d</string>
+    <string name="reader_find_none">لم يُعثر على شيء. لا يمكن البحث في النص الموجود داخل المسوحات الضوئية والصور.</string>
+    <!-- %1$d is the most matches the reader keeps (2000): there were more. -->
+    <string name="reader_find_capped" tools:ignore="PluralsCandidate">يعرض أول %1$d تطابق. جرب عبارة أطول.</string>
+    <!-- After a search, when some pages' text couldn't be read (a font that doesn't say which letters its shapes stand for). Counts the pages, so never 0. -->
+    <plurals name="reader_find_unread">
+        <item quantity="zero">تعذرت قراءة النص في %d صفحة، لذا لم يتم البحث فيه.</item>
+        <item quantity="one">تعذرت قراءة النص في %d صفحة، لذا لم يتم البحث فيه.</item>
+        <item quantity="two">تعذرت قراءة النص في %d صفحتين، لذا لم يتم البحث فيه.</item>
+        <item quantity="few">تعذرت قراءة النص في %d صفحات، لذا لم يتم البحث فيه.</item>
+        <item quantity="many">تعذرت قراءة النص في %d صفحةً، لذا لم يتم البحث فيه.</item>
+        <item quantity="other">تعذرت قراءة النص في %d صفحة، لذا لم يتم البحث فيه.</item>
+    </plurals>
+    <!-- The reader's menu of more actions (three dots at the top), as a screen reader names its button. -->
+    <string name="reader_more">المزيد</string>
+    <!-- The title of a window that shows while a Word, Excel, PowerPoint or EPUB file opened in the reader is made into a PDF, with how far it has got and Cancel. -->
+    <string name="reader_converting">جارٍ إنشاء ملف PDF من هذا الملف لعرضه…</string>
+    <!-- In the reader's menu: leaves the reader for the list of tools, with this PDF in it. -->
+    <string name="reader_tools">الأدوات</string>
+    <!-- In the reader's menu: Android's list of the other apps that open this file. -->
+    <string name="reader_open_elsewhere">الفتح بتطبيق آخر</string>
+    <!-- A note under the reader's top bar for a Word, Excel, PowerPoint or EPUB file, which the reader shows as a PDF Usugami made of it. %1$s is the file's name, as it is (for example "Report.docx"). -->
+    <string name="reader_converted_note">هذا هو %1$s كما يرتبه Usugami في ملف PDF. قد يبدو مختلفًا في التطبيق الذي أنشأه.</string>
+    <!-- A button in that note, and in the reader's menu: makes the PDF shown a file of its own, to share or save. -->
+    <string name="reader_save_as_pdf">حفظ بصيغة PDF</string>
+    <!-- A button at the top of the reader, and the title of the screen it opens: text, drawings, highlights, shapes and pictures are added to the PDF's pages there. -->
+    <string name="reader_annotate">تعليق توضيحي</string>
+    <!-- What a screen reader calls the arrow at the top of Annotate: it returns to reading the PDF, with what was added drawn on its pages. -->
+    <string name="reader_back_to_reading">العودة إلى القراءة</string>
+    <!-- Under Annotate's page and controls, above the name of the PDF it saves. -->
+    <string name="reader_save_note">يؤدي الحفظ إلى إنشاء ملف PDF جديد يتضمن ما أضفته. أما الملف الذي فتحته فيبقى كما هو.</string>
+    <!-- The one button in a bar under the reader's pages while text is selected on them: puts the text selected on the clipboard. -->
+    <string name="reader_copy">نسخ</string>
+    <!-- What a screen reader offers on a page of the reader: copies all the text of that page, with no selecting. -->
+    <string name="reader_copy_page">نسخ نص هذه الصفحة</string>
+    <!-- When the text selected in the reader is too long to copy. "PDF to images or text" is the name of one of Usugami's tools, as Home shows it: keep it as that tool is called. -->
+    <string name="reader_copy_too_long">هذا النص أطول من أن يُنسخ دفعة واحدة. حدد جزءًا أقل، أو استخدم «PDF إلى صور أو نص» للحصول عليه كاملًا.</string>
+    <!-- When Copy is tapped in the reader and the text selected runs over a page whose text couldn't be read (a font that doesn't say which letters its shapes stand for): nothing is copied, so that no page is missing from the text. %1$d is that page's number, from 1. -->
+    <string name="reader_copy_unread">تعذرت قراءة النص في الصفحة %1$d، لذا لم يتم نسخ شيء.</string>
+    <!-- After a long press on a page of the reader that has no text in it, only a picture of a page (a scan, a photo). "PDF to images or text" is the name of one of Usugami's tools, as Home shows it: keep it as that tool is called. -->
+    <string name="reader_no_text">لا يوجد في هذه الصفحة نص لتحديده. وإذا كانت ممسوحة ضوئيًا، فاستخدم «PDF إلى صور أو نص» لقراءتها.</string>
+    <!-- Edit PDF was a tool until 2.0.0; it is now Annotate in Read and annotate: text, drawings,
+         highlights, shapes and pictures put on top of a PDF's pages, with the strings below. "Redact
+         PDF" is the name of another tool. Edit PDF's name, description (the next two strings) and
+         hidden words (search_keywords_edit) are never shown: they are kept as hidden words that find
+         Read and annotate in Home's search, so translate them as what people would type to find it. -->
+    <string name="tool_edit">تحرير ملف PDF</string>
+    <string name="tool_edit_detail">إضافة نص ورسومات وأشكال وصور</string>
+    <string name="pdf_edit_action">حفظ ملف PDF</string>
+    <!-- The five tool buttons share one row: keep them short. -->
+    <string name="edit_text">نص</string>
+    <string name="edit_draw">رسم</string>
+    <string name="edit_highlight">تمييز</string>
+    <string name="edit_shape">شكل</string>
+    <string name="edit_picture">صورة</string>
+    <string name="redo">إعادة</string>
+    <string name="edit_hint_start">أضف نصًا أو رسمًا أو شكلًا أو صورة إلى هذه الصفحة.</string>
+    <string name="edit_hint_select">اضغط على ما أضفته لتحريكه أو تغييره.</string>
+    <string name="edit_hint_selected">اسحبه، أو حركه بالأزرار أدناه.</string>
+    <string name="edit_hint_draw">ارسم بإصبعك. وللتمرير، اسحب بجانب الصفحة.</string>
+    <!-- %1$d is the page number. -->
+    <string name="edit_preview_description">الصفحة %1$d، مع ما أضفته</string>
+    <string name="edit_text_add">إضافة نص</string>
+    <string name="edit_text_change">تعديل النص</string>
+    <!-- What a screen reader calls each thing added to a page. %1$s is the text itself. -->
+    <string name="edit_item_text">نص: %1$s</string>
+    <string name="edit_item_drawing">رسم</string>
+    <string name="edit_item_highlight">تمييز</string>
+    <string name="edit_item_rectangle">مستطيل</string>
+    <string name="edit_item_filled_rectangle">مستطيل مملوء</string>
+    <string name="edit_item_ellipse">شكل بيضاوي</string>
+    <string name="edit_item_filled_ellipse">شكل بيضاوي مملوء</string>
+    <string name="edit_item_line">خط</string>
+    <string name="edit_item_arrow">سهم</string>
+    <!-- %1$s is what is chosen, such as "Rectangle" or "Text: Hello". -->
+    <string name="edit_selected">المحدد: %1$s</string>
+    <string name="edit_delete">حذف</string>
+    <string name="edit_move_left">تحريك إلى اليسار</string>
+    <string name="edit_move_up">تحريك إلى الأعلى</string>
+    <string name="edit_move_down">تحريك إلى الأسفل</string>
+    <string name="edit_move_right">تحريك إلى اليمين</string>
+    <string name="edit_thickness">السماكة</string>
+    <string name="edit_fill">مملوء</string>
+    <string name="color_yellow">أصفر</string>
+    <string name="color_white">أبيض</string>
+    <string name="edit_cover_hint">الشكل المملوء يغطي ما تحته فقط، ويبقى ذلك في الملف. لإزالته نهائيًا، استخدم «تنقيح ملف PDF».</string>
+    <string name="edit_picture_failed">تعذرت قراءة هذه الصورة.</string>
+    <string name="edit_full">لا يمكن لملف PDF هذا استيعاب مزيد من الإضافات. احفظه، ثم حرر ملف PDF الجديد لإضافة المزيد.</string>
+    <!-- Said by a screen reader for a page in the row of pages that has something added to it. -->
+    <string name="edit_page_edited">معدلة</string>
+    <!-- EPUB to PDF. EPUB is the name of the e-book format, kept as it is; .epub is its file extension.
+         DRM is the copy protection stores put on many books they sell. A5 and A4 are paper sizes. -->
+    <string name="tool_epub">EPUB إلى PDF</string>
+    <string name="tool_epub_detail">الكتب الإلكترونية (‎.epub)، مرتبة على شكل صفحات</string>
+    <string name="pick_epub">اختيار ملفات EPUB</string>
+    <string name="add_epub">إضافة ملفات EPUB</string>
+    <string name="document_epub">كتاب إلكتروني بصيغة EPUB</string>
+    <string name="office_note_epub">يتم تحويل الفصول والعناوين وأنماط النص والقوائم والجداول والصور، ويصبح جدول المحتويات إشارات مرجعية. وتُستخدم خطوط هاتفك.</string>
+    <string name="book_page_note">يقارب حجم A5 حجم الكتاب الورقي، ويناسب حجم A4 الطباعة.</string>
+    <string name="epub_protected">هذا الكتاب محمي بتقنية DRM (حماية النسخ)، لذا لا يستطيع Usugami قراءته. لا تُحوَّل إلا الكتب الخالية من DRM.</string>
+    <string name="epub_protected_many">هذه الكتب محمية بتقنية DRM (حماية النسخ)، لذا لا يستطيع Usugami قراءتها. لا تُحوَّل إلا الكتب الخالية من DRM.</string>
+    <string name="epub_not_recognized">هذا ليس كتابًا إلكترونيًا بصيغة EPUB، أو أنه تالف.</string>
+    <string name="epub_not_recognized_many">هذه ليست كتبًا إلكترونية بصيغة EPUB، أو أنها تالفة.</string>
+    <string name="epub_empty">لا يوجد في هذا الكتاب ما يمكن تحويله.</string>
+    <string name="epub_empty_many">لا يوجد في هذه الكتب ما يمكن تحويله.</string>
+    <string name="progress_chapter">الفصل %1$d من %2$d</string>
+
+    <string name="ocr_title">جعل النص قابلًا للبحث (OCR)</string>
+    <string name="ocr_detail">التعرف على الكلمات في هذه الصور وإضافة نص قابل للبحث إلى ملف PDF.</string>
+    <string name="ocr_language">لغة النص</string>
+    <string name="ocr_english">الإنجليزية</string>
+    <string name="ocr_french">الفرنسية</string>
+    <string name="ocr_spanish">الإسبانية</string>
+    <string name="ocr_hindi">الهندية</string>
+    <!-- Names of text-recognition languages, shown in the app's language. -->
+    <string name="ocr_german">الألمانية</string>
+    <string name="ocr_portuguese">البرتغالية</string>
+    <string name="ocr_indonesian">الإندونيسية</string>
+    <string name="ocr_italian">الإيطالية</string>
+    <string name="ocr_no_text">لم يتم التعرف على أي نص. تم إنشاء ملف PDF بدون طبقة نصية.</string>
+    <string name="ocr_failed">فشل التعرف على النص، لذا تم إنشاء ملف PDF بدون نص قابل للبحث.</string>
+    <string name="ocr_failed_no_space">لم تكن هناك مساحة تخزين كافية لإضافة نص قابل للبحث، لذا تم إنشاء ملف PDF بدونه.</string>
+    <string name="ocr_not_ready">لم يكن التعرف على النص جاهزًا، لذا تم إنشاء ملف PDF بدون نص قابل للبحث. حاول مرة أخرى.</string>
+    <string name="ocr_problem_title">التعرف على النص غير متاح</string>
+    <string name="ocr_problem_no_play_services">خدمات Google Play غير متاحة على هذا الهاتف.</string>
+    <string name="ocr_problem_outdated">يجب أولًا تحديث خدمات Google Play على هذا الهاتف.</string>
+    <string name="ocr_problem_download">تعذر تنزيل ميزة التعرف على النص. تحقق من اتصالك بالإنترنت وحاول مرة أخرى.</string>
+    <string name="ocr_problem_storage">لا توجد مساحة تخزين كافية لتنزيل ميزة التعرف على النص. وفر بعض المساحة وحاول مرة أخرى.</string>
+    <string name="ocr_problem_failed">تعذر بدء التعرف على النص بسبب خطأ غير متوقع. إذا تكرر ذلك، فأبلغ عنه على github.com/Nath-Goa/usugami.</string>
+    <string name="ocr_problem_help">في هذا الإصدار من Usugami، يأتي التعرف على النص من خدمات Google Play، التي تنزله أول مرة تستخدم فيها كل لغة. ويتطلب ذلك اتصالًا بالإنترنت. أما إصدار Usugami OCR فيتضمنه مدمجًا.</string>
+    <string name="ocr_problem_retry">لإنشاء ملف PDF الآن، أوقف OCR وحاول مرة أخرى.</string>
+
+    <!-- Language and settings. The language names themselves are written in each language, in code. -->
+    <string name="language_title">اختر لغتك</string>
+    <string name="language_subtitle">يمكنك تغييرها لاحقًا من الإعدادات.</string>
+    <string name="settings">الإعدادات</string>
+    <string name="settings_language">اللغة</string>
+    <string name="settings_appearance">المظهر</string>
+    <string name="appearance_system">افتراضي النظام</string>
+    <string name="appearance_light">فاتح</string>
+    <string name="appearance_dark">داكن</string>
+    <string name="settings_github">الشيفرة المصدرية على GitHub</string>
+    <string name="settings_donate">التبرع</string>
+    <string name="settings_about_detail">الإصدار وسياسة الخصوصية والتراخيص</string>
+
+    <!-- Donate: how to donate through Buy Me a Coffee. Its page is in English, with its Support button, unless the
+         visitor chooses another language at the foot of it. -->
+    <string name="donate_intro">Usugami مجاني وبلا إعلانات. إذا وجدته مفيدًا، يمكنك دعمه عبر Buy Me a Coffee:</string>
+    <string name="donate_coffee_step_open">انتقل إلى صفحة Usugami على Buy Me a Coffee:</string>
+    <string name="donate_open_coffee">فتح Buy Me a Coffee</string>
+    <string name="donate_coffee_step_amount">اختر عدد القهوات التي تريد شراءها.</string>
+    <string name="donate_coffee_step_message">أضف اسمك ورسالة، إن أردت.</string>
+    <string name="donate_coffee_step_pay">اضغط على «Support» (دعم)، ثم ادفع.</string>
+    <string name="donate_thanks">شكرًا لك!</string>
+    <string name="donate_github_instead">التبرع عبر GitHub Sponsors بدلًا من ذلك</string>
+
+    <string name="donate_github_intro">Usugami مجاني وبلا إعلانات. إذا وجدته مفيدًا، يمكنك دعمه عبر GitHub Sponsors:</string>
+    <string name="donate_github_step_open">انتقل إلى صفحة Usugami على GitHub:</string>
+    <string name="donate_open_github">فتح GitHub</string>
+    <string name="donate_github_step_sponsor">اضغط على «Sponsor» (رعاية)، ثم على «Sponsor» بجوار Nath-Goa.</string>
+    <string name="donate_github_step_amount">اختر «Monthly» (شهريًا) أو «One-time» (مرة واحدة)، ثم المبلغ الذي تريده.</string>
+    <string name="donate_github_step_pay">سجل الدخول إلى GitHub إذا طُلب منك ذلك، ثم ادفع.</string>
+
+    <!-- About -->
+    <string name="about">حول Usugami</string>
+    <string name="about_title">حول</string>
+    <string name="about_version">الإصدار %1$s</string>
+    <!-- Under the edition's name (Usugami, Usugami Lite or Usugami OCR) on the About screen. -->
+    <string name="about_edition_standard">التعرف على النص عبر خدمات Google Play</string>
+    <string name="about_edition_lite">بلا تعرف على النص، وبلا أي شيفرة من Google</string>
+    <string name="about_edition_ocr">تعرف على النص مفتوح المصدر ومدمج، ويعمل دون اتصال بالإنترنت</string>
+    <string name="about_privacy">بلا إعلانات ولا تتبع ولا حساب. لا يملك Usugami إذن الوصول إلى الإنترنت، ولا تغادر ملفاتك هاتفك أبدًا.</string>
+    <string name="about_privacy_standard">يأتي التعرف على النص من خدمات Google Play، التي تنزل النموذج الخاص بكل لغة أول مرة تستخدمها. وقد ترسل خدمات Google Play إلى Google إحصاءات عن كيفية استخدام التعرف على النص، لكنها لا ترسل صورك ولا النص الذي تم التعرف عليه أبدًا. أما Usugami Lite وUsugami OCR فلا يستخدمان خدمات Google Play.</string>
+    <string name="about_privacy_policy">سياسة الخصوصية</string>
+    <string name="about_licenses">تراخيص المصادر المفتوحة</string>
+    <string name="about_licenses_detail">المكتبات والخطوط التي بُني بها Usugami</string>
+    <string name="about_license">الترخيص</string>
+    <string name="about_license_detail">GNU GPL v3 أو أحدث</string>
+    <string name="about_source">الشيفرة المصدرية</string>
+    <string name="about_document_missing">هذا النص غير مضمّن في هذه النسخة من Usugami. يمكنك قراءته على github.com/Nath-Goa/usugami.</string>
+    <string name="msg_no_browser">لا يوجد على هذا الهاتف تطبيق يفتح روابط الويب.</string>
+
+    <!-- Editor -->
+    <string name="editor_title">صور إلى PDF</string>
+    <string name="empty_title">حوّل الصور إلى ملف PDF</string>
+    <string name="empty_body">اختر صورك ورتبها ثم حولها. كل شيء يتم على هذا الهاتف، ولا يُرفع أي شيء.</string>
+    <string name="empty_share_hint">نصيحة: يمكنك أيضًا مشاركة الصور مع Usugami من معرض الصور.</string>
+    <string name="add_from_photos">الصور</string>
+    <string name="add_from_files">الملفات</string>
+    <string name="add_from_camera">التقاط صورة</string>
+    <!-- Beside "Convert to PDF" on a phone-wide bar; a translation can be just the verb ("Add"). -->
+    <string name="add_images">إضافة صور</string>
+    <string name="add_more">إضافة المزيد</string>
+    <string name="convert">تحويل إلى PDF</string>
+    <!-- Word, PowerPoint, Excel or EPUB to PDF with several files (never fewer than 2). -->
+    <plurals name="convert_many">
+        <item quantity="zero">تحويل ملفات إلى PDF (%d)</item>
+        <item quantity="one">تحويل ملفات إلى PDF (%d)</item>
+        <item quantity="two">تحويل ملفات إلى PDF (%d)</item>
+        <item quantity="few">تحويل ملفات إلى PDF (%d)</item>
+        <item quantity="many">تحويل ملفات إلى PDF (%d)</item>
+        <item quantity="other">تحويل ملفات إلى PDF (%d)</item>
+    </plurals>
+    <string name="reorder_hint">اضغط مطولًا على صفحة واسحبها لإعادة ترتيبها</string>
+    <string name="adding_images">جارٍ إضافة الصور…</string>
+    <string name="sort">ترتيب</string>
+    <string name="sort_name_az">الاسم (تصاعديًا)</string>
+    <string name="sort_name_za">الاسم (تنازليًا)</string>
+    <string name="sort_reverse">عكس الترتيب</string>
+    <string name="clear_all">إزالة الكل</string>
+    <!-- %1$d is a page number, not a count, so these are not plurals. -->
+    <string name="rotate_page_left" tools:ignore="PluralsCandidate">تدوير الصفحة %1$d إلى اليسار</string>
+    <string name="rotate_page_right" tools:ignore="PluralsCandidate">تدوير الصفحة %1$d إلى اليمين</string>
+    <string name="remove_page">إزالة الصفحة %1$d</string>
+    <string name="crop_page" tools:ignore="PluralsCandidate">اقتصاص الصفحة %1$d</string>
+    <string name="cropping_page" tools:ignore="PluralsCandidate">جارٍ اقتصاص الصفحة %1$d…</string>
+    <string name="move_page_earlier" tools:ignore="PluralsCandidate">تقديم الصفحة %1$d في الترتيب</string>
+    <string name="move_page_later" tools:ignore="PluralsCandidate">تأخير الصفحة %1$d في الترتيب</string>
+    <plurals name="image_count">
+        <item quantity="zero">%d صورة</item>
+        <item quantity="one">%d صورة</item>
+        <item quantity="two">%d صورتان</item>
+        <item quantity="few">%d صور</item>
+        <item quantity="many">%d صورةً</item>
+        <item quantity="other">%d صورة</item>
+    </plurals>
+
+    <!-- Cropping a page out of a photo -->
+    <string name="crop_title">اقتصاص الصفحة</string>
+    <!-- Above the photo when the page was found on it automatically. -->
+    <string name="crop_found">عثر Usugami على الصفحة. اسحب الزوايا أو الجوانب لضبطها.</string>
+    <string name="crop_not_found">اسحب الزوايا أو الجوانب إلى حواف الصفحة.</string>
+    <string name="crop_not_a_page">الزوايا لا تشكل صفحة: ضع كل زاوية على زاوية من زوايا الصفحة.</string>
+    <string name="crop_reset">إعادة ضبط</string>
+    <string name="crop_whole">الصورة كاملة</string>
+    <!-- Finishes the screen: a page cropped again, an ID card. On a scan's Photos screen it goes on to cropping the photos taken. -->
+    <string name="crop_done">تم</string>
+    <!-- On a scan's Photos screen: opens the camera for the next page. -->
+    <string name="crop_take_another">التقاط صورة أخرى</string>
+    <!-- During a scan of photos: takes the photo shown out of the scan. For an ID card's side: the close button, which discards the photo just taken. -->
+    <string name="crop_discard">تجاهل الصورة</string>
+    <string name="crop_image_description">الصورة، مع حدود الصفحة</string>
+    <!-- The handles a screen reader names; each is moved with the "Move left" etc. actions. -->
+    <string name="crop_corner_top_left">الزاوية العلوية اليسرى</string>
+    <string name="crop_corner_top_right">الزاوية العلوية اليمنى</string>
+    <string name="crop_corner_bottom_right">الزاوية السفلية اليمنى</string>
+    <string name="crop_corner_bottom_left">الزاوية السفلية اليسرى</string>
+    <!-- Handles in the middle of each side of the page's outline: dragging one moves that whole side. -->
+    <string name="crop_side_top">الجانب العلوي</string>
+    <string name="crop_side_right">الجانب الأيمن</string>
+    <string name="crop_side_bottom">الجانب السفلي</string>
+    <string name="crop_side_left">الجانب الأيسر</string>
+    <!-- Turn the image (and the page's outline on it) a quarter turn. -->
+    <string name="crop_rotate_left">تدوير إلى اليسار</string>
+    <string name="crop_rotate_right">تدوير إلى اليمين</string>
+    <!-- Goes on to the next step: from cropping a page to choosing its look; during a scan, from each image to the next, and from the last to the filters; for an ID card's front, on to its back. -->
+    <string name="crop_next">التالي</string>
+    <!-- While uploaded images are cropped one after another: the images not cropped yet stay as they are, and every image goes on to the filters. -->
+    <string name="crop_stop">إيقاف الاقتصاص</string>
+    <string name="crop_failed">تعذر اقتصاص الصفحة. تم الإبقاء عليها كما كانت.</string>
+    <!-- Choosing pages' look, brightness and contrast: the second step of cropping a page again or an ID card's side, and the last screen of a scan, for all its pages. -->
+    <string name="filter_title">الفلاتر</string>
+    <string name="filter_preview_description">الصفحة كما ستكون في ملف PDF</string>
+    <string name="filter_brightness">السطوع</string>
+    <string name="filter_contrast">التباين</string>
+    <!-- Puts the slider back in the middle, at 0. -->
+    <string name="filter_reset_brightness">إعادة ضبط السطوع</string>
+    <string name="filter_reset_contrast">إعادة ضبط التباين</string>
+    <!-- Under the title while a scan's images are cropped one after another, and on its Filters screen for the page shown large, e.g. "Page 2 of 5". -->
+    <string name="scan_place">الصفحة %1$d من %2$d</string>
+    <!-- What a screen reader says as each image of a scan, or each side of an ID card, comes in: the step's name (Crop page, or Filters), then which image or side it is, e.g. "Crop page, Page 2 of 5". -->
+    <string name="scan_pane_title">%1$s، %2$s</string>
+    <!-- How the page looks in the PDF, chosen on the filters step: a heading over the looks. -->
+    <string name="look_title">نمط الصفحة</string>
+    <string name="look_original">الأصلي</string>
+    <!-- The paper made white and the print darker, in colour. -->
+    <string name="look_enhanced">محسّن</string>
+    <string name="look_grayscale">درجات الرمادي</string>
+    <string name="look_black_white">أبيض وأسود</string>
+    <!-- Brighter, with shadows softened and the colours kept close to the photo's. -->
+    <string name="look_lighten">تفتيح</string>
+    <!-- The strongest clean-up: whiter paper, richer colours, darker and crisper print. -->
+    <string name="look_super_enhanced">تحسين فائق</string>
+    <!-- Black and white that prints lighter, to save ink or toner: thin print, large dark areas left hollow. -->
+    <string name="look_ink_saver">توفير الحبر</string>
+    <!-- On the look step of a page cropped again or of an ID card's side: every page in the list takes the look, brightness and contrast chosen. -->
+    <string name="look_all_pages">تطبيق على كل الصفحات</string>
+
+    <!-- A scan's Photos and Filters screens -->
+    <!-- The title of a scan's first screen: the photos taken so far, before they are cropped. -->
+    <string name="scan_photos_title">الصور</string>
+    <!-- Under the title of that screen. "Done" is the name of the button at its foot (crop_done): use the same word as there. -->
+    <string name="scan_photos_hint">التقط صورة لكل صفحة بالترتيب، ثم اضغط على «تم» لاقتصاصها.</string>
+    <!-- What a screen reader says for the place of a photo just taken while it is being added to that screen. -->
+    <string name="scan_adding_photo">جارٍ إضافة الصورة…</string>
+    <!-- Asked on leaving that screen with photos taken: Discard (discard) deletes them and ends the scan, Keep (keep) stays. -->
+    <string name="scan_discard_title">تجاهل هذه الصور؟</string>
+    <string name="scan_discard_body">ستُحذف الصور التي التقطتها لهذا المسح الضوئي.</string>
+    <!-- A switch on a scan's Filters screen (filter_title). On: the look, brightness and contrast chosen go to every page of the scan, and turning it on gives every page those of the page shown. Off: to the page shown only. -->
+    <string name="scan_same_look">الفلتر نفسه لكل الصفحات</string>
+
+    <!-- Options -->
+    <!-- An option and its current value on the editor's chips, e.g. "Margin: Small". -->
+    <string name="option_value">%1$s: %2$s</string>
+    <string name="option_page_size">حجم الصفحة</string>
+    <string name="option_orientation">الاتجاه</string>
+    <string name="option_margin">الهامش</string>
+    <string name="size_fit">ملاءمة (مثل الصورة)</string>
+    <string name="size_fit_short">ملاءمة</string>
+    <string name="size_letter">US Letter</string>
+    <string name="size_legal">US Legal</string>
+    <string name="orientation_auto">تلقائي</string>
+    <string name="orientation_portrait">عمودي</string>
+    <string name="orientation_landscape">أفقي</string>
+    <string name="orientation_fit_note">مثل الصورة</string>
+    <string name="margin_none">بلا هامش</string>
+    <string name="margin_small">صغير</string>
+    <string name="margin_big">كبير</string>
+    <string name="margin_small_long">هامش صغير</string>
+    <string name="margin_big_long">هامش كبير</string>
+
+    <!-- Convert sheet -->
+    <string name="convert_title">إنشاء ملف PDF</string>
+    <string name="merge_title">دمج كل الصور في ملف PDF واحد</string>
+    <string name="merge_on_summary">ملف PDF واحد بصفحة لكل صورة</string>
+    <string name="merge_off_summary">ملف PDF منفصل لكل صورة، يحمل اسمها</string>
+    <string name="file_name">اسم الملف</string>
+    <string name="create_pdf">إنشاء ملف PDF</string>
+    <string name="compression_title">الضغط</string>
+    <string name="compression_less">أقل</string>
+    <string name="compression_recommended">موصى به</string>
+    <string name="compression_extreme">أقصى</string>
+    <string name="compression_less_summary">أفضل جودة، وملف أصغر (200 dpi)</string>
+    <string name="compression_recommended_summary">جودة جيدة، وملف أصغر بكثير (150 dpi)</string>
+    <string name="compression_extreme_summary">أصغر ملف، وبجودة أقل (100 dpi)</string>
+    <string name="compressed_from">تم الضغط من %1$s (أصغر بنسبة %2$d%%)</string>
+    <plurals name="create_pdfs">
+        <item quantity="zero">إنشاء ملفات PDF (%d)</item>
+        <item quantity="one">إنشاء ملفات PDF (%d)</item>
+        <item quantity="two">إنشاء ملفات PDF (%d)</item>
+        <item quantity="few">إنشاء ملفات PDF (%d)</item>
+        <item quantity="many">إنشاء ملفات PDF (%d)</item>
+        <item quantity="other">إنشاء ملفات PDF (%d)</item>
+    </plurals>
+
+    <!-- Progress -->
+    <string name="creating_pdf">جارٍ إنشاء ملف PDF وضغطه…</string>
+    <string name="creating_pdfs">جارٍ إنشاء ملفات PDF وضغطها…</string>
+    <plurals name="progress_images">
+        <item quantity="zero">الصورة %1$d من %2$d</item>
+        <item quantity="one">الصورة %1$d من %2$d</item>
+        <item quantity="two">الصورة %1$d من %2$d</item>
+        <item quantity="few">الصورة %1$d من %2$d</item>
+        <item quantity="many">الصورة %1$d من %2$d</item>
+        <item quantity="other">الصورة %1$d من %2$d</item>
+    </plurals>
+    <string name="ocr_downloading">جارٍ تنزيل ميزة التعرف على النص…</string>
+    <string name="ocr_download_percent">تم تنزيل %1$d%%</string>
+    <string name="ocr_download_note">يحدث هذا أول مرة تستخدم فيها كل لغة، ويتطلب اتصالًا بالإنترنت.</string>
+    <string name="ocr_reading">جارٍ قراءة النص…</string>
+    <string name="ocr_adding_text">جارٍ إضافة النص القابل للبحث…</string>
+    <plurals name="progress_pages">
+        <item quantity="zero">الصفحة %1$d من %2$d</item>
+        <item quantity="one">الصفحة %1$d من %2$d</item>
+        <item quantity="two">الصفحة %1$d من %2$d</item>
+        <item quantity="few">الصفحة %1$d من %2$d</item>
+        <item quantity="many">الصفحة %1$d من %2$d</item>
+        <item quantity="other">الصفحة %1$d من %2$d</item>
+    </plurals>
+    <plurals name="progress_files">
+        <item quantity="zero">الملف %1$d من %2$d</item>
+        <item quantity="one">الملف %1$d من %2$d</item>
+        <item quantity="two">الملف %1$d من %2$d</item>
+        <item quantity="few">الملف %1$d من %2$d</item>
+        <item quantity="many">الملف %1$d من %2$d</item>
+        <item quantity="other">الملف %1$d من %2$d</item>
+    </plurals>
+    <string name="cancel">إلغاء</string>
+    <string name="cancelling">جارٍ الإلغاء…</string>
+
+    <!-- Result -->
+    <string name="result_title">تم</string>
+    <string name="result_heading_one">ملف PDF جاهز</string>
+    <string name="result_heading_many">ملفات PDF جاهزة</string>
+    <plurals name="page_count">
+        <item quantity="zero">%d صفحة</item>
+        <item quantity="one">%d صفحة</item>
+        <item quantity="two">%d صفحتان</item>
+        <item quantity="few">%d صفحات</item>
+        <item quantity="many">%d صفحةً</item>
+        <item quantity="other">%d صفحة</item>
+    </plurals>
+    <string name="open">فتح</string>
+    <string name="open_file">فتح %1$s</string>
+    <string name="share_file">مشاركة %1$s</string>
+    <string name="save_file">حفظ %1$s</string>
+    <!-- Saves a file. Also ends a scan's Filters screen: the pages go to the page list with their looks. -->
+    <string name="save">حفظ</string>
+    <string name="share">مشاركة</string>
+    <string name="share_all">مشاركة الكل</string>
+    <string name="save_to_downloads">حفظ في التنزيلات</string>
+    <string name="save_as">حفظ باسم…</string>
+    <string name="save_all_to_folder">حفظ في مجلد…</string>
+    <string name="zip_button">مشاركة أو حفظ كملف ZIP</string>
+    <string name="zip_share">مشاركة ملف ZIP</string>
+    <string name="zip_save">حفظ ملف ZIP باسم…</string>
+    <string name="zip_making">جارٍ إنشاء ملف ZIP…</string>
+    <string name="back_to_editing">العودة إلى التحرير</string>
+    <string name="start_over">البدء من جديد</string>
+    <string name="start_over_title">البدء من جديد؟</string>
+    <string name="not_saved_note">لم يُحفظ بعد. سيؤدي البدء من جديد إلى حذفه، لذا احفظه أولًا إن أردت الاحتفاظ به.</string>
+    <!-- The Usugami watermark on the result screen: a switch that puts a small "Usugami" on the PDFs' pages, and an arrow on its row that opens its size and opacity. "Usugami" is the app's name and stays as it is in every language. -->
+    <string name="mark_title">علامة Usugami المائية</string>
+    <string name="mark_detail">تضيف كلمة «Usugami» صغيرة في زاوية كل صفحة، لدعم التطبيق.</string>
+    <string name="mark_adjust">حجم العلامة المائية وعتامتها</string>
+    <string name="mark_size">الحجم</string>
+    <string name="mark_opacity">العتامة</string>
+    <!-- A slider's value, such as "20%". -->
+    <string name="mark_percent">%1$d%%</string>
+    <string name="mark_preview_description">الصفحة 1 مع علامة Usugami المائية</string>
+    <string name="mark_working">جارٍ تحديث العلامة المائية…</string>
+    <!-- Over the progress bar once the PDFs are made, while the watermark goes on them. -->
+    <string name="mark_adding">جارٍ إضافة علامة Usugami المائية…</string>
+    <string name="mark_failed">تعذر تغيير علامة Usugami المائية. تأكد من وجود مساحة تخزين كافية.</string>
+    <!-- Once, when the watermark can't go on PDFs whose digital signature allows no changes at all (a certification): they are left as they are. -->
+    <plurals name="mark_refused" tools:ignore="ImpliedQuantity">
+        <item quantity="zero">لا تحمل %d من ملفات PDF علامة Usugami المائية، لأن توقيعها الرقمي لا يسمح بأي تغيير.</item>
+        <item quantity="one">لا يحمل ملف PDF هذا علامة Usugami المائية، لأن توقيعه الرقمي لا يسمح بأي تغيير.</item>
+        <item quantity="two">لا يحمل ملفا PDF علامة Usugami المائية، لأن توقيعهما الرقمي لا يسمح بأي تغيير.</item>
+        <item quantity="few">لا تحمل %d من ملفات PDF علامة Usugami المائية، لأن توقيعها الرقمي لا يسمح بأي تغيير.</item>
+        <item quantity="many">لا تحمل %d من ملفات PDF علامة Usugami المائية، لأن توقيعها الرقمي لا يسمح بأي تغيير.</item>
+        <item quantity="other">لا تحمل %d من ملفات PDF علامة Usugami المائية، لأن توقيعها الرقمي لا يسمح بأي تغيير.</item>
+    </plurals>
+    <!-- The heading over what a tool made, when it made pictures (JPG or PNG files) from a PDF's pages: one picture. -->
+    <string name="result_heading_image_one">صورتك جاهزة</string>
+    <!-- The same, for several pictures. -->
+    <string name="result_heading_image_many">صورك جاهزة</string>
+    <!-- The heading over what a tool made, when it made a plain text file (.txt) from a PDF: one file. -->
+    <string name="result_heading_text_one">ملفك النصي جاهز</string>
+    <!-- The same, for several text files. -->
+    <string name="result_heading_text_many">ملفاتك النصية جاهزة</string>
+    <string name="msg_no_image_app">لا يوجد على هذا الهاتف تطبيق يفتح الصور.</string>
+    <string name="msg_no_text_app">لا يوجد على هذا الهاتف تطبيق يفتح الملفات النصية.</string>
+    <!-- Said when images or text files were to be shared, as "No app on this phone can share PDFs." is for PDFs. -->
+    <string name="msg_no_share_app_files">لا يوجد على هذا الهاتف تطبيق يشارك الملفات.</string>
+    <!-- Said when images or text files couldn't be saved, as "Couldn't save the PDF…" is for PDFs. -->
+    <string name="msg_save_failed_files">تعذر الحفظ. تأكد من وجود مساحة تخزين كافية.</string>
+    <!-- Counts images or text files, so never 0: in French and Hindi "one" may leave the number out. -->
+    <plurals name="msg_result_files_cleared">
+        <item quantity="zero">تم مسح الملفات من التخزين المؤقت. أنشئها مرة أخرى.</item>
+        <item quantity="one">تم مسح الملف من التخزين المؤقت. أنشئه مرة أخرى.</item>
+        <item quantity="two">تم مسح الملفين من التخزين المؤقت. أنشئهما مرة أخرى.</item>
+        <item quantity="few">تم مسح الملفات من التخزين المؤقت. أنشئها مرة أخرى.</item>
+        <item quantity="many">تم مسح الملفات من التخزين المؤقت. أنشئها مرة أخرى.</item>
+        <item quantity="other">تم مسح الملفات من التخزين المؤقت. أنشئها مرة أخرى.</item>
+    </plurals>
+    <!-- Asked when files are shared to Usugami while images or a text file it made aren't saved yet. "What you made" is those files. -->
+    <string name="files_discard_title">تجاهل ما أنشأته؟</string>
+    <!-- Under that question when the files shared are PDFs, Word, PowerPoint, Excel or EPUB files. -->
+    <string name="share_discard_body_files">الملفات التي شاركتها جاهزة للفتح، لكن ما أنشأته للتو لم يُحفظ بعد. احفظه أولًا إن أردت الاحتفاظ به.</string>
+    <!-- Under that question when the files shared are images. -->
+    <string name="files_discard_shared_body">الصور التي شاركتها جاهزة للتحويل، لكن ما أنشأته للتو لم يُحفظ بعد. احفظه أولًا إن أردت الاحتفاظ به.</string>
+    <!-- A button and a menu item for a PDF, on the result screen and in Recent files: opens Android's
+         own print screen (preview, printer, copies, paper size, "Save as PDF") with the PDF. -->
+    <string name="print">طباعة</string>
+    <!-- The screen reader's label for one PDF's own Print button, among several PDFs, like
+         "Open %1$s" and "Share %1$s". %1$s is the PDF's file name, such as "Report.pdf". -->
+    <string name="print_file">طباعة %1$s</string>
+    <!-- Shown when the phone has printing but it can't be started (its print service is turned off,
+         for example). -->
+    <string name="msg_no_printing">الطباعة غير متاحة على هذا الهاتف.</string>
+    <!-- Shown by Android's print screen when the PDF being printed can't be read. -->
+    <string name="print_failed">تعذر إرسال ملف PDF هذا إلى الطباعة. ربما نُقل أو حُذف، أو ربما امتلأت مساحة تخزين الهاتف.</string>
+
+    <!-- Dialogs -->
+    <string name="discard_title">تجاهل هذه الصور؟</string>
+    <string name="discard_body">ستُمسح الصور التي اخترتها وترتيبها. ولا تتأثر صورك الأصلية.</string>
+    <string name="discard">تجاهل</string>
+    <string name="clear_title">إزالة كل الصور؟</string>
+    <string name="keep">إبقاء</string>
+    <string name="ok">حسنًا</string>
+
+    <!-- Usugami's request to be rated, asked over a result once it was saved or shared. A copy installed by Google
+         Play asks for a rating there (rate_play_*); every other copy asks for a star on GitHub (rate_github_*).
+         The three answers are buttons one under the other. -->
+    <string name="rate_play_title">تقييم Usugami؟</string>
+    <string name="rate_play_body">Usugami مجاني وبلا إعلانات. تقييمك على Google Play يساعد الآخرين على العثور عليه.</string>
+    <string name="rate_play_button">التقييم على Google Play</string>
+    <string name="rate_github_title">إضافة نجمة إلى Usugami على GitHub؟</string>
+    <string name="rate_github_body">Usugami مجاني وبلا إعلانات. نجمة على GitHub تساعد الآخرين على العثور عليه.</string>
+    <string name="rate_github_button">إضافة نجمة على GitHub</string>
+    <string name="rate_later">ليس الآن</string>
+    <string name="rate_never">عدم السؤال مرة أخرى</string>
+
+    <!-- Messages -->
+    <!-- The images Android 12 and later can read. -->
+    <plurals name="msg_skipped_unsupported">
+        <item quantity="zero">تم تخطي %d ملف: الصور المدعومة هي JPG وPNG وHEIC وAVIF وWebP وBMP وGIF فقط.</item>
+        <item quantity="one">تم تخطي %d ملف: الصور المدعومة هي JPG وPNG وHEIC وAVIF وWebP وBMP وGIF فقط.</item>
+        <item quantity="two">تم تخطي %d ملفين: الصور المدعومة هي JPG وPNG وHEIC وAVIF وWebP وBMP وGIF فقط.</item>
+        <item quantity="few">تم تخطي %d ملفات: الصور المدعومة هي JPG وPNG وHEIC وAVIF وWebP وBMP وGIF فقط.</item>
+        <item quantity="many">تم تخطي %d ملفًا: الصور المدعومة هي JPG وPNG وHEIC وAVIF وWebP وBMP وGIF فقط.</item>
+        <item quantity="other">تم تخطي %d ملف: الصور المدعومة هي JPG وPNG وHEIC وAVIF وWebP وBMP وGIF فقط.</item>
+    </plurals>
+    <!-- Android 9 to 11 can't read AVIF images. -->
+    <plurals name="msg_skipped_unsupported_no_avif">
+        <item quantity="zero">تم تخطي %d ملف: الصور المدعومة في إصدار Android هذا هي JPG وPNG وHEIC وWebP وBMP وGIF فقط.</item>
+        <item quantity="one">تم تخطي %d ملف: الصور المدعومة في إصدار Android هذا هي JPG وPNG وHEIC وWebP وBMP وGIF فقط.</item>
+        <item quantity="two">تم تخطي %d ملفين: الصور المدعومة في إصدار Android هذا هي JPG وPNG وHEIC وWebP وBMP وGIF فقط.</item>
+        <item quantity="few">تم تخطي %d ملفات: الصور المدعومة في إصدار Android هذا هي JPG وPNG وHEIC وWebP وBMP وGIF فقط.</item>
+        <item quantity="many">تم تخطي %d ملفًا: الصور المدعومة في إصدار Android هذا هي JPG وPNG وHEIC وWebP وBMP وGIF فقط.</item>
+        <item quantity="other">تم تخطي %d ملف: الصور المدعومة في إصدار Android هذا هي JPG وPNG وHEIC وWebP وBMP وGIF فقط.</item>
+    </plurals>
+    <!-- Android 8 can't read HEIC or AVIF images. -->
+    <plurals name="msg_skipped_unsupported_no_heic">
+        <item quantity="zero">تم تخطي %d ملف: الصور المدعومة في إصدار Android هذا هي JPG وPNG وWebP وBMP وGIF فقط.</item>
+        <item quantity="one">تم تخطي %d ملف: الصور المدعومة في إصدار Android هذا هي JPG وPNG وWebP وBMP وGIF فقط.</item>
+        <item quantity="two">تم تخطي %d ملفين: الصور المدعومة في إصدار Android هذا هي JPG وPNG وWebP وBMP وGIF فقط.</item>
+        <item quantity="few">تم تخطي %d ملفات: الصور المدعومة في إصدار Android هذا هي JPG وPNG وWebP وBMP وGIF فقط.</item>
+        <item quantity="many">تم تخطي %d ملفًا: الصور المدعومة في إصدار Android هذا هي JPG وPNG وWebP وBMP وGIF فقط.</item>
+        <item quantity="other">تم تخطي %d ملف: الصور المدعومة في إصدار Android هذا هي JPG وPNG وWebP وBMP وGIF فقط.</item>
+    </plurals>
+    <plurals name="msg_failed_import">
+        <item quantity="zero">تعذرت قراءة %d صورة.</item>
+        <item quantity="one">تعذرت قراءة %d صورة.</item>
+        <item quantity="two">تعذرت قراءة %d صورتين.</item>
+        <item quantity="few">تعذرت قراءة %d صور.</item>
+        <item quantity="many">تعذرت قراءة %d صورةً.</item>
+        <item quantity="other">تعذرت قراءة %d صورة.</item>
+    </plurals>
+    <plurals name="msg_import_no_space">
+        <item quantity="zero">تعذرت إضافة %d صورة: لا توجد مساحة تخزين كافية.</item>
+        <item quantity="one">تعذرت إضافة %d صورة: لا توجد مساحة تخزين كافية.</item>
+        <item quantity="two">تعذرت إضافة %d صورتين: لا توجد مساحة تخزين كافية.</item>
+        <item quantity="few">تعذرت إضافة %d صور: لا توجد مساحة تخزين كافية.</item>
+        <item quantity="many">تعذرت إضافة %d صورةً: لا توجد مساحة تخزين كافية.</item>
+        <item quantity="other">تعذرت إضافة %d صورة: لا توجد مساحة تخزين كافية.</item>
+    </plurals>
+    <!-- Files shared to Usugami that it can't use: %1$d counts them (never 0), %2$s lists their names. -->
+    <plurals name="share_unsupported" tools:ignore="ImpliedQuantity">
+        <item quantity="zero">لا يستطيع Usugami فتح %1$d ملف، لذا تم استبعادها: %2$s.</item>
+        <item quantity="one">لا يستطيع Usugami فتح %2$s، لذا تم استبعاده.</item>
+        <item quantity="two">لا يستطيع Usugami فتح ملفين، لذا تم استبعادهما: %2$s.</item>
+        <item quantity="few">لا يستطيع Usugami فتح %1$d ملفات، لذا تم استبعادها: %2$s.</item>
+        <item quantity="many">لا يستطيع Usugami فتح %1$d ملفًا، لذا تم استبعادها: %2$s.</item>
+        <item quantity="other">لا يستطيع Usugami فتح %1$d ملف، لذا تم استبعادها: %2$s.</item>
+    </plurals>
+    <!-- Files shared to Usugami together with more files of another kind, which it took instead: %1$d counts them (never 0), %2$s lists their names. -->
+    <plurals name="share_other_kind" tools:ignore="ImpliedQuantity">
+        <item quantity="zero">تم استبعاد %1$d ملف: %2$s. يفتح Usugami ملفات من نوع واحد في كل مرة.</item>
+        <item quantity="one">تم استبعاد %2$s: يفتح Usugami ملفات من نوع واحد في كل مرة.</item>
+        <item quantity="two">تم استبعاد ملفين: %2$s. يفتح Usugami ملفات من نوع واحد في كل مرة.</item>
+        <item quantity="few">تم استبعاد %1$d ملفات: %2$s. يفتح Usugami ملفات من نوع واحد في كل مرة.</item>
+        <item quantity="many">تم استبعاد %1$d ملفًا: %2$s. يفتح Usugami ملفات من نوع واحد في كل مرة.</item>
+        <item quantity="other">تم استبعاد %1$d ملف: %2$s. يفتح Usugami ملفات من نوع واحد في كل مرة.</item>
+    </plurals>
+    <plurals name="msg_share_unreadable">
+        <item quantity="zero">تعذرت قراءة %d ملف مشارك.</item>
+        <item quantity="one">تعذرت قراءة %d ملف مشارك.</item>
+        <item quantity="two">تعذرت قراءة %d ملفين مشاركين.</item>
+        <item quantity="few">تعذرت قراءة %d ملفات مشاركة.</item>
+        <item quantity="many">تعذرت قراءة %d ملفًا مشاركًا.</item>
+        <item quantity="other">تعذرت قراءة %d ملف مشارك.</item>
+    </plurals>
+    <!-- Android stopped Usugami in the background while it was copying in files shared to it, which are gone. -->
+    <string name="msg_share_interrupted">أُغلق Usugami قبل أن يتمكن من استلام الملفات التي شاركتها. شاركها مرة أخرى.</string>
+    <string name="msg_picks_interrupted">أُغلق Usugami قبل أن يضيف كل صورك. أضف الصور الناقصة مرة أخرى.</string>
+    <string name="msg_making_interrupted">أُغلق Usugami قبل أن ينتهي ملف PDF. حاول مرة أخرى.</string>
+    <string name="msg_saved_downloads">تم الحفظ في التنزيلات باسم %1$s</string>
+    <plurals name="msg_saved_downloads_many">
+        <item quantity="zero">تم حفظ ملفات PDF في التنزيلات (%d)</item>
+        <item quantity="one">تم حفظ ملف PDF في التنزيلات (%d)</item>
+        <item quantity="two">تم حفظ ملفي PDF في التنزيلات (%d)</item>
+        <item quantity="few">تم حفظ ملفات PDF في التنزيلات (%d)</item>
+        <item quantity="many">تم حفظ ملفات PDF في التنزيلات (%d)</item>
+        <item quantity="other">تم حفظ ملفات PDF في التنزيلات (%d)</item>
+    </plurals>
+    <string name="msg_saved">تم الحفظ</string>
+    <string name="msg_not_saved">لم يتم الحفظ</string>
+    <plurals name="msg_saved_folder">
+        <item quantity="zero">تم حفظ ملفات PDF في المجلد (%d)</item>
+        <item quantity="one">تم حفظ ملف PDF في المجلد (%d)</item>
+        <item quantity="two">تم حفظ ملفي PDF في المجلد (%d)</item>
+        <item quantity="few">تم حفظ ملفات PDF في المجلد (%d)</item>
+        <item quantity="many">تم حفظ ملفات PDF في المجلد (%d)</item>
+        <item quantity="other">تم حفظ ملفات PDF في المجلد (%d)</item>
+    </plurals>
+    <string name="msg_save_failed">تعذر حفظ ملف PDF. تأكد من وجود مساحة تخزين كافية.</string>
+    <string name="zip_failed">تعذر إنشاء ملف ZIP. تأكد من وجود مساحة تخزين كافية.</string>
+    <string name="zip_busy">يجري إنشاء ملف ZIP بالفعل. حاول مرة أخرى بعد أن ينتهي.</string>
+    <string name="msg_convert_failed">تعذر إنشاء ملف PDF: %1$s</string>
+    <string name="msg_image_unreadable">تعذرت قراءة «%1$s»</string>
+    <string name="msg_out_of_memory">لا توجد ذاكرة كافية لصورة بهذا الحجم الكبير</string>
+    <string name="msg_out_of_space">لا توجد مساحة تخزين كافية</string>
+    <string name="msg_unknown_error">حدث خطأ غير متوقع</string>
+    <string name="msg_no_pdf_app">لا يوجد على هذا الهاتف تطبيق يفتح ملفات PDF.</string>
+    <string name="msg_no_zip_app">لا يوجد على هذا الهاتف تطبيق يفتح ملفات ZIP.</string>
+    <string name="msg_no_share_app">لا يوجد على هذا الهاتف تطبيق يشارك ملفات PDF.</string>
+    <string name="msg_no_file_picker">لا يتوفر على هذا الهاتف منتقي ملفات للحفظ.</string>
+    <string name="msg_no_picker">لا يتوفر على هذا الهاتف تطبيق لاختيار الملفات.</string>
+    <string name="msg_no_camera">لا يتوفر على هذا الهاتف تطبيق كاميرا لالتقاط الصور.</string>
+    <plurals name="msg_files_cleared">
+        <item quantity="zero">تمت إزالة %d ملف لأن نسخته المؤقتة مُسحت. أضفه مرة أخرى.</item>
+        <item quantity="one">تمت إزالة %d ملف لأن نسخته المؤقتة مُسحت. أضفه مرة أخرى.</item>
+        <item quantity="two">تمت إزالة %d ملفين لأن نسختيهما المؤقتتين مُسحتا. أضفهما مرة أخرى.</item>
+        <item quantity="few">تمت إزالة %d ملفات لأن نسخها المؤقتة مُسحت. أضفها مرة أخرى.</item>
+        <item quantity="many">تمت إزالة %d ملفًا لأن نسخها المؤقتة مُسحت. أضفها مرة أخرى.</item>
+        <item quantity="other">تمت إزالة %d ملف لأن نسخها المؤقتة مُسحت. أضفها مرة أخرى.</item>
+    </plurals>
+    <!-- Counts PDFs, so never 0: in French and Hindi "one" may leave the number out. -->
+    <plurals name="msg_result_cleared">
+        <item quantity="zero">تم مسح ملفات PDF من التخزين المؤقت. أنشئها مرة أخرى.</item>
+        <item quantity="one">تم مسح ملف PDF من التخزين المؤقت. أنشئه مرة أخرى.</item>
+        <item quantity="two">تم مسح ملفي PDF من التخزين المؤقت. أنشئهما مرة أخرى.</item>
+        <item quantity="few">تم مسح ملفات PDF من التخزين المؤقت. أنشئها مرة أخرى.</item>
+        <item quantity="many">تم مسح ملفات PDF من التخزين المؤقت. أنشئها مرة أخرى.</item>
+        <item quantity="other">تم مسح ملفات PDF من التخزين المؤقت. أنشئها مرة أخرى.</item>
+    </plurals>
+
+    <!-- Recent files: the files saved with Usugami, newest first, on Home under Scan document and on a screen of their own, to open or share again. -->
+    <string name="recent_title">الملفات الأخيرة</string>
+    <string name="recent_see_all">عرض الكل</string>
+    <!-- Takes a file off the list. The file itself isn't deleted. -->
+    <string name="recent_remove">إزالة من القائمة</string>
+    <string name="recent_clear">مسح القائمة</string>
+    <string name="recent_clear_title">مسح القائمة؟</string>
+    <string name="recent_clear_body">تبقى الملفات في المكان الذي حفظتها فيه. تُمسح هذه القائمة فقط.</string>
+    <string name="recent_empty">تظهر هنا الملفات التي تحفظها، لتتمكن من فتحها ومشاركتها مرة أخرى.</string>
+    <!-- A listed file Usugami can no longer reach: its access to the file has ended, or the place it is in (an SD card, say) is out of reach. %1$s is the file's name. -->
+    <string name="recent_lost_title">تعذر فتح هذا الملف</string>
+    <string name="recent_lost_body">لم يعد Usugami قادرًا على فتح %1$s. إذا كان الملف لا يزال موجودًا، فيمكنك العثور عليه من تطبيق «الملفات» في هاتفك.</string>
+
+    <!-- Launcher shortcuts -->
+    <!-- The short labels of the four shortcuts a long-press on Usugami's icon shows; their long labels
+         are the names of Home's tiles. -->
+    <!-- The shortcut that opens the camera for a new scan, as Scan document does. Under a shortcut's
+         icon on the phone's home screen: one word, at most about 10 letters. -->
+    <string name="shortcut_scan">مسح</string>
+    <!-- The shortcut that opens Images to PDF. Under a shortcut's icon on the phone's home screen: one
+         word, at most about 10 letters. -->
+    <string name="shortcut_images">صور</string>
+    <!-- The shortcut that opens Merge PDF. Under a shortcut's icon on the phone's home screen: one
+         word, at most about 10 letters. -->
+    <string name="shortcut_merge">دمج</string>
+    <!-- The shortcut that opens Compress PDF. Under a shortcut's icon on the phone's home screen: one
+         word, at most about 10 letters. -->
+    <string name="shortcut_compress">ضغط</string>
+    <!-- Said when a launcher shortcut is used while Usugami is still making something (a PDF, images, a
+         text file): nothing opens and the work goes on. "Usugami" is the app's name, kept as it is. -->
+    <string name="shortcut_busy">ما زال Usugami يعمل. استخدم الاختصار مرة أخرى بعد انتهاء العمل.</string>
+    <!-- Under "Discard this PDF?", asked when a launcher shortcut is used while a tool shows a PDF it
+         made that isn't saved yet. Discard opens the shortcut's tool; Keep stays with the PDF. -->
+    <string name="shortcut_discard_body">لم يُحفظ ملف PDF هذا بعد. احفظه أولًا إن أردت الاحتفاظ به.</string>
+    <!-- Under "Discard your changes?", asked when a launcher shortcut is used while a tool has changes to
+         its PDF that aren't saved yet. Discard opens the shortcut's tool; Keep stays with the changes. -->
+    <string name="shortcut_discard_changes">سيؤدي فتح أداة أخرى إلى تجاهل تغييراتك على ملف PDF هذا.</string>
+    <!-- Under "Discard what you made?", asked when a launcher shortcut is used while a tool shows images or
+         a text file it made (no PDF) that aren't saved yet. "What you just made" is those files. Discard
+         opens the shortcut's tool; Keep stays with them. -->
+    <string name="shortcut_discard_files">ما أنشأته للتو لم يُحفظ بعد. احفظه أولًا إن أردت الاحتفاظ به.</string>
+
+    <!-- Searching for a tool on Home -->
+    <string name="home_search_hint">البحث في الأدوات</string>
+    <string name="home_search_clear">مسح البحث</string>
+    <!-- Over the tools a search found, and read out by screen readers as the user types. Never 0. -->
+    <plurals name="home_search_results">
+        <item quantity="zero">تم العثور على %d أداة</item>
+        <item quantity="one">تم العثور على %d أداة</item>
+        <item quantity="two">تم العثور على %d أداتين</item>
+        <item quantity="few">تم العثور على %d أدوات</item>
+        <item quantity="many">تم العثور على %d أداةً</item>
+        <item quantity="other">تم العثور على %d أداة</item>
+    </plurals>
+    <string name="home_search_none">لا توجد أدوات تطابق «%1$s»</string>
+    <!-- Hidden words that also find a tool when searched for on Home, separated by commas. They are
+         never shown: use the words people would type in this language for what the tool does. -->
+    <string name="search_keywords_images">صورة, صور, فوتو, JPEG, JPG, PNG, HEIC, WebP, مسح ضوئي, ماسح ضوئي, سكانر, كاميرا, معرض الصور, مستند, أبيض وأسود, ابيض واسود, التعرف على النص, OCR, photo, image, scan</string>
+    <string name="search_keywords_scan">مسح ضوئي, ماسح ضوئي, سكانر, CamScanner, كاميرا, صورة, مستند, ورقة, إيصال, فاتورة, اقتصاص, تحسين, فلتر, سطوع, تباين, أبيض وأسود, ابيض واسود, بطاقة هوية, هوية, جواز سفر, رخصة قيادة, scan, scanner, document, receipt, ID card, passport</string>
+    <string name="search_keywords_word">doc, docx, مستند, ورد, Word, Office, أوفيس, تحويل, convert</string>
+    <string name="search_keywords_powerpoint">ppt, pptx, شرائح, عرض تقديمي, عروض تقديمية, باوربوينت, PowerPoint, Office, أوفيس, تحويل, convert</string>
+    <!-- For the Excel to PDF card, which joins Home in this release. -->
+    <string name="search_keywords_excel">xls, xlsx, جدول بيانات, جداول بيانات, جدول, ورقة, مصنف, خلايا, إكسل, اكسل, Excel, Office, أوفيس, Google Sheets, تحويل, convert</string>
+    <string name="search_keywords_merge">ضم, دمج, جمع, إلحاق, ربط, توحيد, ضم الملفات, merge, join, combine</string>
+    <string name="search_keywords_split">فصل, قص, تقسيم, تجزئة, استخراج, تفكيك, split, extract</string>
+    <string name="search_keywords_reorganize">ترتيب, إعادة ترتيب, نقل, إدراج, صفحة فارغة, تدوير, قلب, أفقي, عمودي, اتجاه, حذف, إزالة, مسح, إلغاء, reorder, rotate, delete, remove</string>
+    <string name="search_keywords_edit">تحرير, تعديل, تعليق, تعليق توضيحي, كتابة, نص, قلم, رسم, تمييز, تظليل, ملاحظة, سهم, صورة, edit, annotate, draw, highlight, markup, arrow</string>
+    <string name="search_keywords_sign">توقيع, إمضاء, توقيع إلكتروني, أحرف أولى, sign, signature, e-sign, initials</string>
+    <string name="search_keywords_page_numbers">ترقيم, أرقام الصفحات, رقم الصفحة, تذييل, ترويسة, رأس الصفحة, تذييل الصفحة, numbering, footer, header</string>
+    <string name="search_keywords_watermark">ختم, علامة مائية, سري, مسودة, حقوق النشر, طبقة, watermark, stamp, confidential, draft</string>
+    <string name="search_keywords_compress">ضغط, تصغير, تقليل الحجم, أصغر, تحسين, حجم الملف, بريد إلكتروني, أبيض وأسود, رمادي, تدرج رمادي, compress, shrink, email, grayscale</string>
+    <string name="search_keywords_flatten">تسطيح, نموذج, حقول, تعليقات توضيحية, تعليقات, قفل, قابل للتعبئة, flatten, form, fields</string>
+    <!-- For the EPUB to PDF and Redact PDF cards, which join Home in this release. -->
+    <string name="search_keywords_epub">epub, كتاب إلكتروني, كتاب, رواية, كيندل, ebook</string>
+    <string name="search_keywords_redact">تنقيح, تعتيم, إخفاء, حجب, طمس, خاص, حساس, سري, redact, black out, hide, censor</string>
+    <!-- Hidden words that also find Read and annotate when searched for on Home, separated by commas.
+         They are never shown: use the words people would type in this language for what the tool
+         does. No word that begins with batch, many, several, multiple or bulk: those find the tools
+         that work on several files at once. -->
+    <string name="search_keywords_reader">فتح, عرض, قارئ, قراءة, عارض, اطلع, تحرير, تعليق, ملاحظة, كتابة, قلم, تمييز, شكل, سهم, صورة, تحديد, بحث, تكبير, open, view, reader, edit, annotate, search, zoom</string>
+    <!-- Hidden words that also find Page layout when searched for on Home, separated by commas. They
+         are never shown: use the words people would type in this language for what the tool does.
+         No word that begins with batch, many, several, multiple or bulk: those find the tools that
+         work on several files at once. -->
+    <string name="search_keywords_page_layout">اقتصاص, قص, تقليم, هوامش, حواف, إطار, صفحات في كل ورقة, جنبا إلى جنب, طباعة, ورق, كتيب, crop, trim, margins, n-up, print, paper</string>
+    <!-- Hidden words that also find Document info when searched for on Home, separated by commas.
+         They are never shown: use the words people would type in this language for what the tool
+         does. No word that begins with batch, many, several, multiple or bulk: those find the tools
+         that work on several files at once. In French, no word that begins with "supprimer": Home's
+         search finds Reorganize PDF alone with it ("effacer" or "retirer" can say it here). -->
+    <string name="search_keywords_document_info">بيانات وصفية, خصائص, تفاصيل, عنوان, مؤلف, موضوع, كلمات مفتاحية, وسوم, منشئ, تاريخ, خصوصية, مجهول, تنظيف, إزالة المعلومات, metadata, properties, XMP, author, title</string>
+    <!-- Hidden words that also find PDF to images or text when searched for on Home, separated by
+         commas. They are never shown: use the words people would type in this language for what the
+         tool does. No word that begins with batch, many, several, multiple or bulk: those find the
+         tools that work on several files at once. -->
+    <string name="search_keywords_pdf_to_images_or_text">JPG, JPEG, PNG, صورة, صور, تصدير, استخراج, تحويل, نص, txt, نسخ, كلمات, لقطة شاشة, image, export, extract, text, copy</string>
+    <string name="search_keywords_pdf_to_epub">epub, كتاب إلكتروني, كيندل, كتاب, قارئ, رواية, تحويل, ebook, Kindle, convert</string>
+    <string name="search_keywords_pdf_to_word">Word, docx, doc, مستند, ورد, تحرير, قابل للتعديل, مايكروسوفت, أوفيس, تحويل, Microsoft, Office, edit, convert</string>
+    <!-- Also find the tools that work on several files at once. -->
+    <string name="search_keywords_batch">دفعة, دفعات, عدة, كثير, متعدد, متعددة, جماعي, بالجملة, معا, batch, many, several, multiple, bulk</string>
+</resources>
