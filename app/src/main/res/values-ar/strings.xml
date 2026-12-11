@@ -1587,7 +1587,7 @@
          are the names of Home's tiles. -->
     <!-- The shortcut that opens the camera for a new scan, as Scan document does. Under a shortcut's
          icon on the phone's home screen: one word, at most about 10 letters. -->
-    <string name="shortcut_scan">مسح</string>
+    <string name="shortcut_scan">مسح ضوئي</string>
     <!-- The shortcut that opens Images to PDF. Under a shortcut's icon on the phone's home screen: one
          word, at most about 10 letters. -->
     <string name="shortcut_images">صور</string>
