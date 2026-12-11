@@ -8,6 +8,7 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.ByteArrayOutputStream
+import java.security.MessageDigest
 import kotlin.random.Random
 
 class FontReorderingTest {
@@ -421,6 +422,36 @@ class FontReorderingTest {
         assertTrue(tag.length == 6 && tag.all { it in 'A'..'Z' })
         assertEquals(tag, FontReordering.tag(byteArrayOf(1, 2, 3)))
         assertFalse(tag == FontReordering.tag(byteArrayOf(1, 2, 4)))
+    }
+
+    @Test fun aTagNeverBeginsWithTheLettersMuPdfTakesForADynaLabFont() {
+        fun program(number: Int) = byteArrayOf((number shr 24).toByte(), (number shr 16).toByte(), (number shr 8).toByte(), number.toByte())
+        fun plain(program: ByteArray) = MessageDigest.getInstance("SHA-256").digest(program).let { digest -> String(CharArray(6) { 'A' + ((digest[it].toInt() and 0xFF) % 26) }) }
+        for (number in 0 until 100_000) {
+            val tag = FontReordering.tag(program(number))
+            assertTrue("Six capitals: $tag", tag.length == 6 && tag.all { it in 'A'..'Z' })
+            assertFalse("Not DynaLab: $tag", tag.startsWith("DF") || tag.startsWith("DLC"))
+        }
+        // A program whose plain hash would begin DF gets another tag, the same one every time; any other keeps its plain tag.
+        val unlucky = (0 until 1_000_000).first { plain(program(it)).startsWith("DF") }
+        assertFalse(plain(program(unlucky)) == FontReordering.tag(program(unlucky)))
+        assertEquals(FontReordering.tag(program(unlucky)), FontReordering.tag(program(unlucky)))
+        val lucky = (0 until 1_000_000).first { plain(program(it)).let { letters -> !letters.startsWith("DF") && !letters.startsWith("DLC") } }
+        assertEquals(plain(program(lucky)), FontReordering.tag(program(lucky)))
+    }
+
+    @Test fun aNameIsDynaLabToMuPdfWhereItsRealPartOrItsTagSaysSoAndOnlyThenNamesAreNotAlike() {
+        // Word for word MuPDF's is_dynalab: case counts, DF and DLC at the start or after the plus, HuaTian and MingLi anywhere.
+        for (name in listOf("DFAAAA+DejaVuSans", "DLCAAA+DejaVuSans", "BAAAAA+DFDejaVuSans", "BAAAAA+DLCDejaVuSans", "BAAAAA+DejaVuSansHuaTian", "BAAAAA+MingLiU", "DF", "DFDejaVuSans")) {
+            assertTrue(name, FontReordering.dynaLab(name))
+        }
+        for (name in listOf("DLAAAA+DejaVuSans", "ADFAAA+DejaVuSans", "DEAAAA+DejaVuSans", "FDAAAA+DejaVuSans", "dfDejaVuSans", "HUATIA+DejaVuSans", "MINGLI+DejaVuSans", "XYZABC+DejaVuSans", "DejaVuSans")) {
+            assertFalse(name, FontReordering.dynaLab(name))
+        }
+        assertFalse(FontReordering.namesAlike("DFAAAA+DejaVuSans", "XYZABC+DejaVuSans"))
+        assertFalse(FontReordering.namesAlike("XYZABC+DejaVuSans", "DFAAAA+DejaVuSans"))
+        assertTrue(FontReordering.namesAlike("ABCDEF+DFKaiShu", "GHIJKL+DFKaiShu"))
+        assertTrue(FontReordering.namesAlike("ABCDEF+DejaVuSans", "GHIJKL+DejaVuSans"))
     }
 
     @Test fun namesThatRiseAndStayUnderTheCountAreTheOrder() {

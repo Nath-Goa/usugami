@@ -1110,6 +1110,7 @@ internal object FontRenumbering {
         if (plan.kind == Kind.CFF_NAMED) return verifiedCffNamed(plan, item, check)
         if (plan.kind == Kind.CFF_CID) return verifiedCffCid(plan, item, check)
         if (plan.kind == Kind.TYPE1_CODED || plan.kind == Kind.TYPE1_NAMED) return verifiedType1(plan, item, check)
+        if (!namesAlike(plan)) return false
         val font = plan.font
         // The font as it would be: copies of its dictionaries with the new entries.
         val copies = IdentityHashMap<COSDictionary, COSDictionary>()
@@ -1146,6 +1147,22 @@ internal object FontRenumbering {
             if (!sameGlyph(oldProgram, glyphOf(before, code), newProgram, glyphOf(now, to), budget)) return false
         }
         if (item.spaces.unmapped && spaceWidths(font, plan.descendant) != spaceWidths(after, plan.descendant?.let { copies.getValue(it) })) return false
+        return true
+    }
+
+    /**
+     * Whether every /BaseFont and /FontName [plan] writes is taken for a DynaLab font by MuPDF exactly when the name it
+     * replaces was ([FontReordering.dynaLab]): MuPDF draws a TrueType font it takes for one through the font's own hinting
+     * instructions, so a name that changes that changes how the same letters are drawn. The new tags never begin DF or DLC
+     * ([FontReordering.tag]), so this refuses the font whose old tag does; it is then left as it is.
+     */
+    private fun namesAlike(plan: Plan): Boolean {
+        for ((dictionary, key, value) in plan.entries) {
+            if (key != COSName.BASE_FONT && key != COSName.FONT_NAME) continue
+            val before = (dictionary.getDictionaryObject(key) as? COSName)?.name ?: continue
+            val after = (value as? COSName)?.name ?: return false
+            if (!FontReordering.namesAlike(before, after)) return false
+        }
         return true
     }
 

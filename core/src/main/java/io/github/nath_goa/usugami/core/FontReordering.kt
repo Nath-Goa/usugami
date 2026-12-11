@@ -737,11 +737,33 @@ object FontReordering {
      * Six capital letters for a subset of [program], as the tag before a font's name (ABCDEF+Name):
      * from its SHA-256, so they say nothing but which program it is. cairo's are a hash of the
      * glyphs in the order it first used them, LibreOffice's count the fonts in that order.
+     * Never one [dynaLab] would take for a DynaLab font by its tag (it begins DF or DLC): the hash
+     * is taken again until it isn't, so the same program still always gives the same tag.
      */
     fun tag(program: ByteArray): String {
-        val digest = MessageDigest.getInstance("SHA-256").digest(program)
-        return String(CharArray(6) { 'A' + ((digest[it].toInt() and 0xFF) % 26) })
+        var digest = MessageDigest.getInstance("SHA-256").digest(program)
+        var letters = lettersOf(digest)
+        while (letters.startsWith("DF") || letters.startsWith("DLC")) {
+            digest = MessageDigest.getInstance("SHA-256").digest(digest)
+            letters = lettersOf(digest)
+        }
+        return letters
     }
+
+    private fun lettersOf(digest: ByteArray) = String(CharArray(6) { 'A' + ((digest[it].toInt() and 0xFF) % 26) })
+
+    /**
+     * Whether MuPDF (pdf-font.c, is_dynalab, version 1.28.2) takes a font named [name] for a DynaLab
+     * font: one whose name holds HuaTian or MingLi, or begins with DF or DLC (a tag does, too: +DF, +DLC).
+     * It then sets FreeType's "tricky" flag on a TrueType font, and FreeType draws its glyphs through the
+     * font's own hinting instructions whatever the caller asks, so the same program under another name
+     * is drawn a little differently (the edges of the letters, by up to a few thousandths of an em).
+     */
+    fun dynaLab(name: String): Boolean =
+        "HuaTian" in name || "MingLi" in name || name.startsWith("DF") || "+DF" in name || name.startsWith("DLC") || "+DLC" in name
+
+    /** Whether a viewer that goes by [dynaLab] draws a font named [after] as it drew one named [before]: both DynaLab or neither. */
+    fun namesAlike(before: String, after: String): Boolean = dynaLab(before) == dynaLab(after)
 
     private fun hex(bytes: ByteArray): String {
         val out = CharArray(2 * bytes.size)
