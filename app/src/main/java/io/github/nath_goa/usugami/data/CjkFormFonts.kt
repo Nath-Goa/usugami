@@ -144,12 +144,11 @@ internal object CjkFormFonts {
 
     /**
      * Whether PDFBox fails drawing [form]'s fields again, as it does for the whole PDF when it joins
-     * one that asks viewers to draw its fields: on a part of a field that is not what it should be
+     * one that asks viewers to draw its fields, on a part of a field that is not what it should be
      * (an alignment that is a name, a value that is a list of names, a list of choices that holds
-     * numbers, a check box with an empty /AP). It is tried, which draws the fields once more than
-     * PDFBox's own joining will: what it draws is what PDFBox draws, and it keeps nothing the form
-     * doesn't ask viewers to draw again. Where PDFBox itself goes on after a failure of its own
-     * kind (an IOException, an IllegalArgumentException), so does this.
+     * numbers, a check box with an empty /AP). It is found out by drawing them: PDFBox then draws
+     * them a second time as it joins, with the same result. A failure of the kind PDFBox's own
+     * joining goes on after (an IOException, an IllegalArgumentException) is none here either.
      */
     private fun redrawFails(form: PDAcroForm): Boolean = try {
         form.refreshAppearances()
