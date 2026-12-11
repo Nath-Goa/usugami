@@ -132,13 +132,25 @@ internal object CjkFormFonts {
     }
 
     /**
+     * Whether PDFBox, redrawing all of [form]'s fields, would fail on one: a field it can't read, or
+     * one with a widget whose rectangle or look's box it can't read (see [PageAnnotations.readable]);
+     * either stops it for the whole PDF.
+     */
+    private fun unreadableWidgets(form: PDAcroForm): Boolean = try {
+        form.fieldTree.any { field -> field is PDTerminalField && field.widgets.any { !PageAnnotations.readable(it) } }
+    } catch (_: RuntimeException) {
+        true
+    }
+
+    /**
      * Stops [doc]'s form asking for its fields to be redrawn (NeedAppearances), if PDFBox, which
      * redraws them all when asked, would draw with one: a field's, or, in a form that lists no
-     * fields, a widget's on a page, of which PDFBox then makes the fields. Returns whether it did ask.
+     * fields, a widget's on a page, of which PDFBox then makes the fields; or would fail on a
+     * widget it can't read (see [unreadableWidgets]). Returns whether it did ask.
      */
     fun silence(doc: PDDocument): Boolean {
         val form = doc.documentCatalog.getAcroForm(null) ?: return false
-        if (!form.needAppearances || !(within(form) || widgetsWithin(doc, form))) return false
+        if (!form.needAppearances || !(within(form) || widgetsWithin(doc, form) || unreadableWidgets(form))) return false
         form.needAppearances = false
         return true
     }

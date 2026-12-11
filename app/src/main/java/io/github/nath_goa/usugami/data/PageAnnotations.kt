@@ -74,6 +74,18 @@ internal object PageAnnotations {
     }
 
     /**
+     * Whether PDFBox can read what it draws [annotation] from, its rectangle and its look's box: when
+     * it can't (a /Rect or a /BBox that is not an array), its own drawing of the annotation, such as
+     * its redrawing of a form's fields, fails with an exception.
+     */
+    fun readable(annotation: PDAnnotation): Boolean = try {
+        listOf(annotation.rectangle, annotation.normalAppearanceStream?.bBox)
+        true
+    } catch (_: RuntimeException) {
+        false
+    }
+
+    /**
      * The fields of [form], each before the fields below it, as PDFBox's own tree of them
      * ([PDAcroForm.getFieldTree]) lists them, but entry by entry: PDFBox fails for the whole form
      * on a field whose /Kids is not a list, and this leaves that field out, with whatever is below

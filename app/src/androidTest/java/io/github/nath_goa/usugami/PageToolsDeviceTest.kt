@@ -2081,4 +2081,40 @@ class PageToolsDeviceTest {
         assertTrue("The comment with no rectangle isn't drawn", count(bitmap, 360, 410, 490, 490, ::red) < 50)
         assertTrue("The ticked box with no look box isn't drawn", count(bitmap, 72, 520, 86, 534, ::blue) < 5)
     }
+
+    /** The dictionaries of the form's own list of fields, read as they are: PDFBox's own readers fail on a field it can't read. */
+    private fun listedFields(doc: PDDocument): List<COSDictionary> {
+        val fields = (doc.documentCatalog.cosObject.getDictionaryObject(COSName.ACRO_FORM) as? COSDictionary)?.getDictionaryObject(COSName.FIELDS) as? COSArray ?: return emptyList()
+        return (0 until fields.size()).mapNotNull { fields.getObject(it) as? COSDictionary }
+    }
+
+    /**
+     * A damaged field costs Merge PDF and Reorganize PDF nothing of the other PDFs or pages: a PDF
+     * whose form asks viewers to draw its fields (NeedAppearances) and holds a field whose rectangle
+     * is a number and one whose list of kids is a number joins a PDF with a form of its own, whichever
+     * comes first, where PDFBox failed for the whole PDF, and, as the main PDF in Reorganize, keeps
+     * the field it can't read in its form.
+     */
+    @Test fun aDamagedFieldCostsMergeAndReorganizeNothingOfTheOtherPdfs() {
+        val damagedFile = withDamagedAnnotations(formPdf(made("damaged_join.pdf"), name = "FIELDSECRET"))
+        PDDocument.load(damagedFile).use { doc ->
+            (doc.documentCatalog.cosObject.getDictionaryObject(COSName.ACRO_FORM) as COSDictionary).setBoolean(COSName.NEED_APPEARANCES, true)
+            doc.save(damagedFile)
+        }
+        val damaged = import(damagedFile)
+        val clean = import(formPdf(made("clean_join.pdf")))
+        for (damagedFirst in listOf(true, false)) {
+            val joined = save(engine.merge(if (damagedFirst) listOf(damaged, clean) else listOf(clean, damaged), null, "joined").file, "damaged_joined_$damagedFirst.pdf")
+            PDDocument.load(joined).use { doc ->
+                assertEquals(2, doc.numberOfPages)
+                assertTrue("The other PDF's form is in the joined one", listedFields(doc).any { (it.getDictionaryObject(COSName.V) as? COSString)?.string == "Jane Doe" })
+            }
+        }
+        val reorganized = save(engine.reorganize(damaged, listOf(clean), listOf(PdfPageRef(clean.id, 0), PdfPageRef(damaged.id, 0)), "damaged_reorganized").file, "damaged_reorganized.pdf")
+        PDDocument.load(reorganized).use { doc ->
+            assertEquals(2, doc.numberOfPages)
+            val names = listedFields(doc).mapNotNull { it.getString(COSName.T) }
+            assertTrue("The main PDF keeps the field PDFBox can't read: $names", "extra" in names && "name" in names)
+        }
+    }
 }
