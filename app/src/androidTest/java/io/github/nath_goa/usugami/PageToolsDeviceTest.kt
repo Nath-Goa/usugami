@@ -2148,4 +2148,28 @@ class PageToolsDeviceTest {
             }
         }
     }
+
+    /**
+     * A field with no name (PDFBox fails on it as it joins a PDF to a form that has it: the first PDF of a
+     * merge, the main PDF of a reorganize) costs Merge PDF and Reorganize PDF nothing of the other PDF, and
+     * stays in its form.
+     */
+    @Test fun aFieldWithNoNameCostsMergeAndReorganizeNothingOfTheOtherPdf() {
+        val clean = import(formPdf(made("clean_named.pdf")))
+        val unnamed = import(withFieldChanged(formPdf(made("unnamed.pdf"), name = "Bob"), "name") { it.removeItem(COSName.T) })
+        for (unnamedFirst in listOf(true, false)) {
+            val joined = save(engine.merge(if (unnamedFirst) listOf(unnamed, clean) else listOf(clean, unnamed), null, "unnamed_joined").file, "unnamed_joined_$unnamedFirst.pdf")
+            PDDocument.load(joined).use { doc ->
+                assertEquals(2, doc.numberOfPages)
+                val fields = listedFields(doc)
+                assertEquals("The six fields of the two PDFs are there", 6, fields.size)
+                assertEquals("The field with no name keeps none", 1, fields.count { it.getString(COSName.T) == null })
+            }
+        }
+        val reorganized = save(engine.reorganize(unnamed, listOf(clean), listOf(PdfPageRef(clean.id, 0), PdfPageRef(unnamed.id, 0)), "unnamed_reorganized").file, "unnamed_reorganized.pdf")
+        PDDocument.load(reorganized).use { doc ->
+            assertEquals(2, doc.numberOfPages)
+            assertEquals("The main PDF keeps its field with no name", 1, listedFields(doc).count { it.getString(COSName.T) == null })
+        }
+    }
 }

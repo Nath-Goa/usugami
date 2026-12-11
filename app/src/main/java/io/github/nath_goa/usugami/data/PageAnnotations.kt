@@ -122,9 +122,11 @@ internal object PageAnnotations {
      * of fields, flattening it, joining it to another) fail for the whole PDF on one. The widget of a
      * field taken out stays on its page, as an annotation no field owns. Returns what puts each
      * field back where it was, for a tool that saves the form as it was (call it once, when PDFBox's
-     * reader is done); one that flattens the form has no use for it.
+     * reader is done); one that flattens the form has no use for it. A field with no name (no /T,
+     * or one that is no text) is taken out too where [nameless]: PDFBox, joining a PDF to this
+     * form, asks every field of it for its name and fails for the whole PDF on one with none.
      */
-    fun dropUnreadableFields(form: PDAcroForm): () -> Unit {
+    fun dropUnreadableFields(form: PDAcroForm, nameless: Boolean = false): () -> Unit {
         val dropped = ArrayList<Triple<COSArray, Int, COSBase>>()
         val seen: MutableSet<COSDictionary> = Collections.newSetFromMap(IdentityHashMap())
         fun walk(entries: COSArray?, parent: PDNonTerminalField?) {
@@ -132,9 +134,15 @@ internal object PageAnnotations {
             for (index in entries.size() - 1 downTo 0) {
                 val entry = entries.getObject(index) as? COSDictionary ?: continue
                 if (!seen.add(entry)) continue
+                var drop = false
                 val field = try {
                     PDFieldFactory.createField(form, entry, parent)
                 } catch (_: RuntimeException) {
+                    drop = true
+                    null
+                }
+                if (nameless && field != null && field.partialName == null) drop = true
+                if (drop) {
                     dropped += Triple(entries, index, entries.get(index))
                     entries.remove(index)
                     continue

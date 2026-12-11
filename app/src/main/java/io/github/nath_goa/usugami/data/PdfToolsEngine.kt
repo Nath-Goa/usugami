@@ -455,9 +455,10 @@ class PdfToolsEngine(private val context: Context) {
         // Joining goes over the fields of the forms, to join them or, when a form asks viewers to
         // draw its fields, to draw them, and PDFBox fails for the whole PDF on one it can't read (its
         // /Kids is not a list, say): the one in [source] is left out of its form, the one in [dest]
-        // while the two are joined.
+        // while the two are joined. PDFBox also asks each field of [dest] for its name, and fails
+        // on one that has none: such a field of [dest] is out of its form while the two are joined too.
         source.documentCatalog.getAcroForm(null)?.let { PageAnnotations.dropUnreadableFields(it) }
-        val putBack = dest.documentCatalog.getAcroForm(null)?.let { PageAnnotations.dropUnreadableFields(it) }
+        val putBack = dest.documentCatalog.getAcroForm(null)?.let { PageAnnotations.dropUnreadableFields(it, nameless = true) }
         try {
             CjkFormFonts.append(merger, dest, source)
         } finally {
