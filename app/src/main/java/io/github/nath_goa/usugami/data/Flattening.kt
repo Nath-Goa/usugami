@@ -54,7 +54,11 @@ internal object Flattening {
         // Without PDFBox's fix-ups, which would redraw every field at once and give up on the
         // first it can't draw; the fields are redrawn one at a time below instead.
         val form: PDAcroForm? = catalog.getAcroForm(null)
-        val fields: List<PDField> = form?.fieldTree?.toList().orEmpty()
+        // A field PDFBox can't read (its /Kids is not a list, say) fails each of its readers of the
+        // form, flattening it too: it is taken out of the form, and its widget, which stays on its
+        // page, is baked there with the other annotations no field owns.
+        if (form != null) PageAnnotations.dropUnreadableFields(form)
+        val fields: List<PDField> = form?.let(PageAnnotations::fieldsOf).orEmpty()
         val hasXfa = form?.hasXFA() == true
         // A dynamic XFA form draws the pages itself; its AcroForm part, if it has one, is a stand-in.
         val dynamicXfa = hasXfa && (catalog.cosObject.getBoolean(NEEDS_RENDERING, false) || fields.isEmpty())
@@ -86,6 +90,15 @@ internal object Flattening {
                 // on a list that holds an entry that isn't one (a number, say), which viewers pass over:
                 // such an entry, which has nothing to draw, is taken out.
                 for (page in doc.pages) PageAnnotations.dropUnreadable(page)
+                // A widget with a look that can't be placed on its page (its rectangle, or the look's box
+                // or matrix, is damaged) fails PDFBox's flatten as well, where nothing of it can be
+                // drawn: it is taken off its page, as every widget of the fields flattened is.
+                val unplaceable = identitySet()
+                for (field in fields) {
+                    if (field !is PDTerminalField || field.cosObject in keep) continue
+                    for (widget in field.widgets) if (unplaced(widget)) unplaceable += widget.cosObject
+                }
+                takeOff(doc, unplaceable)
                 // When a widget of the fields it flattens doesn't say which page it is on (its /P,
                 // which is optional), PDFBox flattens every widget on every page, the kept fields'
                 // too: they are off their pages meanwhile.
@@ -403,6 +416,25 @@ internal object Flattening {
             floatArrayOf(form.scaleX, form.shearY, form.shearX, form.scaleY, form.translateX, form.translateY),
         )
         return m.takeIf { numbers -> numbers.all { it.isFinite() } }
+    }
+
+    /**
+     * Whether [widget] has a look PDFBox can't fit to its rectangle when it flattens the widget's
+     * field, and fails for the whole PDF: a look [placement] can't place, or one whose box has no
+     * width or height once the look's matrix has turned it (PDFBox divides by them). Such a look
+     * shows nothing in a viewer either.
+     */
+    private fun unplaced(widget: PDAnnotationWidget): Boolean {
+        val look = PageAnnotations.lookOf(widget) ?: return false
+        if (placement(widget, look) == null) return true
+        val box = PageAnnotations.boxOf(look) ?: return true
+        val form = try { look.matrix } catch (_: RuntimeException) { return true }
+        val corners = listOf(box.lowerLeftX to box.lowerLeftY, box.upperRightX to box.lowerLeftY, box.lowerLeftX to box.upperRightY, box.upperRightX to box.upperRightY)
+        val xs = corners.map { (x, y) -> form.scaleX * x + form.shearX * y + form.translateX }
+        val ys = corners.map { (x, y) -> form.shearY * x + form.scaleY * y + form.translateY }
+        val width = xs.max() - xs.min()
+        val height = ys.max() - ys.min()
+        return !(width.isFinite() && width > 0f && height.isFinite() && height > 0f)
     }
 
     /** Draws [appearance], what [appearanceOf] gave for [annotation], into [content] where the annotation is. */

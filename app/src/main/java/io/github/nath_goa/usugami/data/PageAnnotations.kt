@@ -1,6 +1,7 @@
 package io.github.nath_goa.usugami.data
 
 import com.tom_roush.pdfbox.cos.COSArray
+import com.tom_roush.pdfbox.cos.COSBase
 import com.tom_roush.pdfbox.cos.COSDictionary
 import com.tom_roush.pdfbox.cos.COSName
 import com.tom_roush.pdfbox.pdmodel.PDPage
@@ -98,6 +99,36 @@ internal object PageAnnotations {
         }
         walk(form.cosObject.getDictionaryObject(COSName.FIELDS) as? COSArray, null)
         return fields
+    }
+
+    /**
+     * Takes out of [form]'s list of fields, and out of the lists of kids of the fields in it, each
+     * field PDFBox can't make a field of (see [fieldsOf]): PDFBox's own readers of the form (its tree
+     * of fields, flattening it, joining it to another) fail for the whole PDF on one. The widget of a
+     * field taken out stays on its page, as an annotation no field owns. Returns what puts each
+     * field back where it was, for a tool that saves the form as it was (call it once, when PDFBox's
+     * reader is done); one that flattens the form has no use for it.
+     */
+    fun dropUnreadableFields(form: PDAcroForm): () -> Unit {
+        val dropped = ArrayList<Triple<COSArray, Int, COSBase>>()
+        val seen: MutableSet<COSDictionary> = Collections.newSetFromMap(IdentityHashMap())
+        fun walk(entries: COSArray?, parent: PDNonTerminalField?) {
+            if (entries == null) return
+            for (index in entries.size() - 1 downTo 0) {
+                val entry = entries.getObject(index) as? COSDictionary ?: continue
+                if (!seen.add(entry)) continue
+                val field = try {
+                    PDFieldFactory.createField(form, entry, parent)
+                } catch (_: RuntimeException) {
+                    dropped += Triple(entries, index, entries.get(index))
+                    entries.remove(index)
+                    continue
+                }
+                if (field is PDNonTerminalField) walk(entry.getDictionaryObject(COSName.KIDS) as? COSArray, field)
+            }
+        }
+        walk(form.cosObject.getDictionaryObject(COSName.FIELDS) as? COSArray, null)
+        return { for ((entries, index, entry) in dropped.asReversed()) entries.add(minOf(index, entries.size()), entry) }
     }
 
     /**

@@ -2058,4 +2058,27 @@ class PageToolsDeviceTest {
             assertTrue("The tags came along", doc.documentCatalog.structureTreeRoot != null)
         }
     }
+
+    /**
+     * Damaged annotations (see [withDamagedAnnotations]) cost Flatten PDF only themselves, where PDFBox
+     * failed for the whole PDF: the field whose rectangle is a number, the ticked box whose look has no
+     * box and the comment whose rectangle is a name have nothing to bake and go, while the field with
+     * no look of its own and the field whose list of kids is a number (it has a look) are part of the
+     * page, and only the link stays.
+     */
+    @Test fun flattenPassesOverTheDamagedAnnotationsAndBakesTheOthers() {
+        val source = import(withDamagedAnnotations(formPdf(made("damaged_parts.pdf"), name = "FIELDSECRET")))
+        val flat = save(engine.flatten(source, "damaged_parts_flattened").file.file, "damaged_parts_flattened.pdf")
+        val content = text(flat)
+        assertTrue("The field with no look and the field whose kids are a number are part of the page: $content", content.contains("Lisbon") && content.contains("KIDSSECRET"))
+        assertFalse("The field with no rectangle is passed over: $content", content.contains("FIELDSECRET"))
+        PDDocument.load(flat).use { doc ->
+            assertTrue("Only the link stays", doc.getPage(0).annotations.single() is PDAnnotationLink)
+            val form = doc.documentCatalog.acroForm
+            assertTrue("No fields left", form == null || form.fields.isEmpty())
+        }
+        val bitmap = render(flat, 0)
+        assertTrue("The comment with no rectangle isn't drawn", count(bitmap, 360, 410, 490, 490, ::red) < 50)
+        assertTrue("The ticked box with no look box isn't drawn", count(bitmap, 72, 520, 86, 534, ::blue) < 5)
+    }
 }
