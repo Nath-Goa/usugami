@@ -37,7 +37,7 @@ being saved and restored. For
 Home's search they cover words being matched whatever their case and accents (and the Devanagari
 nukta and candrabindu), split at punctuation, each word typed having to begin a word of the tool's
 name, description or hidden words, in any order, tools named by the word coming first, and hidden
-words in each of the app's languages (Hindi in Devanagari and Latin letters), the words for
+words in each of the app's nine languages (Hindi in Devanagari and Latin letters), the words for
 working on several files at once ("batch", "plusieurs", "varios", "कई") finding only the tools that
 do, and Reorganize PDF, and only it, found by the words of the two tools it replaced ("rotate",
 "turn", "delete", "remove"). For files shared to Usugami they cover what kind each is, from its
@@ -269,8 +269,8 @@ in steps of 7 % down to a smallest size, past which it runs on); the colour a bl
 colour of its letters (a coloured band, white on dark, a rule through the ring left out, a contrast
 of at least 3:1 measured as WCAG does); and a translated page's picture at 150 dpi, a huge page kept
 in its shape within 12 million pixels. For Usugami OCR they also check that its Latin
-dictionary has every German and Portuguese letter (ä, ö, ü, ß, ã, õ, ç and the accented vowels,
-capitals too).
+dictionary has every German, Italian and Portuguese letter (ä, ö, ü, ß, ã, õ, ç, à, è, ì, ò, ù and
+the other accented vowels, capitals too).
 
 For PDF to EPUB and PDF to Word they cover the document made of a PDF's lines (`FlowBuilderTest`):
 headings by their size, where a bold line at the body size is none, the short paragraphs of a page
@@ -305,8 +305,9 @@ for the edition Google Play has, when Google Play installed it, and a star on Gi
 copy; the question due once a result was saved or shared, not over a result left before it was
 asked nor for a save that ended after its result was left, once while Usugami runs, and never after
 an answer for good. The translations are checked as well (`TranslationsTest`): each language has
-every English text and no other, with the same placeholders, plural forms and line breaks,
-apostrophes and quotes escaped, and the store texts of both apps within F-Droid's limits.
+every English text and no other (the nine languages include Arabic, with its six plural forms),
+with the same placeholders, plural forms and line breaks, apostrophes and quotes escaped, and the
+store texts of both apps within F-Droid's limits.
 
 ## 2. Device tests (Android)
 
@@ -752,11 +753,11 @@ opening Choose a tool;
 - the OCR text layer, in the editions with text recognition: Devanagari and Latin text together,
   and text that follows tilted lines
 - text recognition with Google ML Kit (Usugami only, `app/src/androidTestStandard`) in English,
-  French, Spanish and Hindi (French and Spanish accents kept), German and Portuguese text with
-  umlauts, ß, tildes and cedillas, lines on a tilted page, an ID card's two sides (the page reported
-  once, a word of each side found lying over its own side), that a failed or cancelled recognition
-  leaves the PDFs untouched, and that an image under 32 pixels on a side is read rather than
-  refused
+  French, Spanish and Hindi (French and Spanish accents kept), German, Italian and Portuguese text
+  with umlauts, ß, grave accents, tildes and cedillas, lines on a tilted page, an ID card's two
+  sides (the page reported once, a word of each side found lying over its own side), that a failed
+  or cancelled recognition leaves the PDFs untouched, and that an image under 32 pixels on a side
+  is read rather than refused
 - in both editions with text recognition, a photo of a printed page (stored sideways with an EXIF
   orientation, then turned in the editor) made into a PDF at Extreme: its small print, too small to
   read in the PDF's 100-dpi copy, is read from the photo as picked, and the text of a known word
@@ -770,9 +771,9 @@ opening Choose a tool;
   its text layer turned to match, the native bridge answers bad input (wrong sizes, a recycled
   bitmap, a closed network, a missing model) with exceptions instead of crashing, every
   character the models' dictionaries hold is written into the text layer (circled digits too),
-  rather than as a space, German and Portuguese letters are read (umlauts, ß, tildes and
-  cedillas), an ID card's two sides are each read onto their own side, and PDF to images or text
-  reads a page that is only a picture of printed words for its text
+  rather than as a space, German, Italian and Portuguese letters are read (umlauts, ß, grave
+  accents, tildes and cedillas), an ID card's two sides are each read onto their own side, and PDF
+  to images or text reads a page that is only a picture of printed words for its text
 - Translate PDF's engine (Usugami only, `PdfTranslationDeviceTest`), with a made-up translator that
   writes a text's letters backwards, so a translation is easy to tell from its source: paragraphs
   replaced by their translation as real text, an amount left on the picture; only the pages chosen,
@@ -816,10 +817,10 @@ opening Choose a tool;
   own on the phone's loopback address, which a plain socket reaches), also with a proxy set for the
   phone, and ML Kit's own request to Firebase refused the same way
 - the editions: text recognition (an engine, the text layer's font, the OCR switch in the
-  Convert sheet with its text-language menu, and Home's words for Images to PDF in all seven
+  Convert sheet with its text-language menu, and Home's words for Images to PDF in all nine
   languages) in Usugami and Usugami OCR and nowhere in Usugami Lite, the Google notices only in
   Usugami, Translate PDF only in Usugami (`TranslateAbsentDeviceTest`: in Usugami Lite and Usugami
-  OCR no such tool and no text of it, and Home neither lists nor finds it), and each of the seven
+  OCR no such tool and no text of it, and Home neither lists nor finds it), and each of the nine
   languages known from its phone's locale (Portuguese from Portugal, German from Austria and
   Indonesian written "in" too), a language Usugami lacks falling back to English
 - the request to rate Usugami (`RatePromptDeviceTest`), on the real screens with the share screen
@@ -998,7 +999,7 @@ opening Choose a tool;
   PDF it couldn't fully turn gray; an ID card scanned front and back from Home's button onto one
   tile, and Cancel from the front going Home, No back side and Add back side (in Usugami and Usugami
   Lite); Redact PDF's notice naming the page Find text couldn't read; the three new tools opening from
-  Home and taking a PDF; and the first-launch screen and Settings scrolling to all seven languages,
+  Home and taking a PDF; and the first-launch screen and Settings scrolling to all nine languages,
   German picked from the Convert sheet's text-language menu
 
 Usugami gets its text-recognition model from Google Play services, so its OCR tests need a device
@@ -1033,12 +1034,21 @@ sizes are right, and that MuPDF renders every page like the expected layout.
 
 On a phone or emulator, with the release APKs:
 
-- First launch: the language screen with its seven languages, then Home; Settings → Language
+- First launch: the language screen with its nine languages, then Home; Settings → Language
   switches every screen (also on Android 12 or older, where Usugami applies the language itself).
-  On Android 13 and newer, the phone's own language settings for Usugami list the seven too; a
-  phone set to Portuguese (Portugal) gets the Portuguese texts. German, Portuguese and Indonesian
-  at the default and the largest font: Home, a tool, a result, the Convert sheet and the editor
-  have nothing cut off.
+  On Android 13 and newer, the phone's own language settings for Usugami list the nine too; a
+  phone set to Portuguese (Portugal) gets the Portuguese texts. German, Portuguese, Indonesian and
+  Italian at the default and the largest font: Home, a tool, a result, the Convert sheet and the
+  editor have nothing cut off.
+- Arabic, the one right-to-left language: the first-launch language screen, Home, one tool from its
+  first screen to its result, and Settings → Language, each reading from the right, with nothing
+  cut off or overlapping at the default and the largest font. Back arrows and other arrows that
+  point somewhere turn round; a PDF's pages, the order of the pages in a strip, crop handles and
+  pictures are not mirrored. A file name in Latin letters inside an Arabic sentence, and the
+  numbers (shown as the phone's language shows them), stay in a sensible order. Sliders, swiping
+  and dragging a page to a new place still work. Text recognition starts on English, and the text
+  language menu has no Arabic. Translate PDF in Arabic (Usugami only): the language list names
+  Arabic, and a translation into Arabic reads right to left in the new PDF.
 - Home's search in each language with TalkBack on: type a few words, hear how many tools were
   found, clear it with the button and with Back.
 - Images to PDF from Photos, Files and a share from the gallery, with OCR on in each language.
@@ -1260,7 +1270,9 @@ On a phone or emulator, with the release APKs:
   phone itself set to the other one: every screen, dialogs, the status and navigation bars, and the
   first-launch language screen follow; System default follows the phone again.
 - Usugami: the first OCR downloads the model through Google Play services (one for English, French,
-  Spanish, German, Portuguese and Indonesian, and one for Hindi).
+  Spanish, German, Italian, Portuguese and Indonesian, and one for Hindi). With Italian chosen as the
+  app's language, the text language starts on Italian and reads a printed page of Italian with its
+  accents.
 - Translate PDF in Usugami, freshly installed, on a phone with Google Play:
   - First use, a French PDF of a few pages: From says French with "Detected from the PDF's text",
     To the app's language, and the packs line names the French pack and about 40 MB. Translate PDF
