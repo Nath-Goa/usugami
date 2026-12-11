@@ -603,7 +603,10 @@ internal object FontCleanup {
             }
             // A font whose text isn't read is not judged here.
             if (subsets.any { it.unread }) continue
-            val ordered = subsets.sortedWith(compareBy({ it.low }, { if (it.full) 0 else 1 }))
+            // The order the subsets were begun in: by the first page they show a code on, a full one before one that isn't,
+            // and one that ended earlier before one that ended later (two full subsets can begin on a page that shows more
+            // than 255 different letters; their order in the family, which comes from a set, is not an order to rely on).
+            val ordered = subsets.sortedWith(compareBy({ it.low }, { if (it.full) 0 else 1 }, { it.high }))
             // Every subset but the last full, and each begun no earlier than the one before ended.
             if (ordered.none { it.full } || (0 until ordered.size - 1).any { !ordered[it].full || ordered[it].high > ordered[it + 1].low }) continue
             // A page that goes first showed a code of the face (before any page that stays did) at or before the page where

@@ -50,8 +50,8 @@ import java.util.IdentityHashMap
  * that stays looks and copies out as before; fonts not fully understood, and the fonts a page that
  * stays and can't be read can reach, are left whole. The PDFs are made here with PDFBox, but for the
  * assets: libreoffice-letter.pdf (LibreOffice Writer's own: page 1 says 山田太郎 様, page 2 太郎), the two
- * libreoffice-emoji PDFs (LibreOffice for Windows 26.8.3's own, with Noto Color Emoji), and the four
- * split-subsets PDFs (written by a script: two subsets of one face, no font program).
+ * libreoffice-emoji PDFs (LibreOffice for Windows 26.8.3's own, with Noto Color Emoji), and the five
+ * split-subsets PDFs (written by a script: two or three subsets of one face, no font program).
  */
 class FontCleanupDeviceTest {
     private val instrumentation = InstrumentationRegistry.getInstrumentation()
@@ -719,6 +719,16 @@ class FontCleanupDeviceTest {
         assertEquals(0, told("split-subsets-order.pdf", 2))
         assertEquals("The page that goes shows letters of the last subset only: the first one was full without it", 1, told("split-subsets-last.pdf", 1))
         assertEquals("Two subsets that are not full are another maker's split: nothing added", 1, told("split-subsets-ordinary.pdf", 0))
+    }
+
+    @Test fun twoFullSubsetsThatBeginOnTheSamePageAreJudgedInTheOrderTheyWereBegunInEveryTime() {
+        // Page 2 goes and shows more than 255 different letters, so the first two subsets are both full and both begin on
+        // it; the second one ends on page 3, and every subset is shown by a page that stays. The three are counted. The
+        // subsets of a face come out of a set in no order to rely on, so the same PDF is read again and again: where the
+        // order of the two that begin on one page decided the answer, it gave 2 on some runs and 3 on the others.
+        val source = File(dir, "split-subsets-tied.pdf").also { file -> instrumentation.context.assets.open("split-subsets-tied.pdf").use { input -> file.outputStream().use(input::copyTo) } }
+        val told = (1..15).map { forgetCounting(source, "tied-$it.pdf", going = setOf(1), renumber = true).second }
+        assertEquals("Counted the same on every run, all three subsets", List(15) { 3 }, told)
     }
 
     @Test fun aCodeAPageThatStaysShowsOnlyInATextReplacementIsCountedThoughTheFontIsNumberedAgain() {
