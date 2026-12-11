@@ -96,17 +96,48 @@ the main edition, with Translate PDF and the internet permission. A listing in t
 repository is planned; the builds are
 [reproducible](https://f-droid.org/docs/Reproducible_Builds/) for that.
 
-## What's new in 4.1.0
+## What's new in 4.2.0
 
-**Two new tools: PDF to EPUB and PDF to Word**, in all three editions, under Convert from PDF on
-Home. They make an e-book whose text fits any screen, or a Word document (.docx) you can edit, of
-a PDF: its text in reading order, with headings, lists, tables, bold and italic, the pictures the
-pages show, and a table of contents from its bookmarks or headings. Drawings such as charts,
-colours and the exact fonts aren't carried over, and headers, footers and page numbers repeated on
-the pages are left out; notes under the result say what was. Usugami and Usugami OCR read scanned
-pages with text recognition; in Usugami Lite they go in as pictures. See [PDF to EPUB](#pdf-to-epub),
-[PDF to Word](#pdf-to-word) and *What can't PDF to EPUB and PDF to Word do?* under
+**PDF to EPUB and PDF to Word keep web links.** A PDF's link to a web page, an e-mail address or a
+phone number becomes a real link on the words it covers: a link in the e-book, and a blue,
+underlined hyperlink in the Word document. Links that jump to another place in the PDF stay plain
+text (the bookmarks still make the table of contents), and so do links on pages read with text
+recognition. Usugami never opens a link itself, and asks nothing new of the phone.
+
+**Redact PDF: Black out the whole line** now follows the writing under a box you drew yourself, as
+it did before only for a box from Find text. A box on Chinese, Japanese or Korean set in columns
+is blacked out from the top of the page to the bottom, where before it was stretched across many
+columns and left the rest of its own column readable. A box on both a heading and a column gets
+both bands, and the preview shows exactly what will be saved. Find text no longer takes a raised
+note number for a column.
+
+Redact PDF also numbers again the letters of more kinds of font that number them in the order the
+document first used them, in PDFs from LibreOffice and from apps that draw with cairo (among them
+LibreOffice's emoji pictures and its Type 1 fonts), so the pages you didn't box no longer tell by
+that order which letters a redacted page used first; where it can't, it tells you. And it no longer
+changes how readers built on MuPDF draw the pages that stay. See **How does Redact PDF work?** under
 [Questions and troubleshooting](#questions-and-troubleshooting).
+
+**A damaged comment, stamp or form field** no longer costs a tool the whole PDF. Where one holds a
+value the PDF rules don't allow, Redact PDF no longer refuses the PDF, and Flatten PDF, Pages per
+sheet, the reader's Annotate, Sign PDF, Merge PDF and Reorganize PDF no longer fail: only that one
+is passed over, and the reader and the previews draw all the others. A page whose list of comments
+and form fields also holds something else, as some PDF makers leave there, no longer makes Flatten
+PDF fail or the reader, the previews, Pages per sheet, Annotate and Sign PDF leave them out.
+
+Usugami is now built with newer tools (Kotlin 2.4, the Android Gradle plugin 9.5 and Gradle 9.9),
+and Usugami, the edition with Google's text recognition, uses version 19.0.2 of that library;
+neither changes what the apps do. The [changelog](CHANGELOG.md) lists every change.
+
+4.1.0, two days before, brought **two new tools: PDF to EPUB and PDF to Word**, in all three
+editions, under Convert from PDF on Home. They make an e-book whose text fits any screen, or a Word
+document (.docx) you can edit, of a PDF: its text in reading order, with headings, lists, tables,
+bold and italic, the pictures the pages show, and a table of contents from its bookmarks or
+headings. Drawings such as charts, colours and the exact fonts aren't carried over, and headers,
+footers and page numbers repeated on the pages are left out; notes under the result say what was.
+Usugami and Usugami OCR read scanned pages with text recognition; in Usugami Lite they go in as
+pictures. See [PDF to EPUB](#pdf-to-epub), [PDF to Word](#pdf-to-word) and *What can't PDF to EPUB
+and PDF to Word do?* under [Questions and troubleshooting](#questions-and-troubleshooting).
 
 **Redact PDF leaves less behind.** A page with a box was already saved as a picture, so its text
 was gone from the page. What the rest of the file still said of it goes too now:
