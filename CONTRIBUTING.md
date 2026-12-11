@@ -26,7 +26,7 @@ The main edition (Usugami) has three exceptions to "no network", all made by som
 Usugami's process:
 
 - Text recognition: Google Play services, a separate app, downloads a model the first time it is
-  needed (one for the six Latin-script languages, one for Hindi).
+  needed (one for the seven Latin-script languages, one for Hindi).
 - Translate PDF: Android's download manager downloads a language's pack from Google, about 40 MB,
   once per language, after the user agrees. This is the only reason Usugami.apk has the
   `INTERNET` and `ACCESS_NETWORK_STATE` permissions (the download manager only downloads for an
@@ -91,7 +91,8 @@ need one to contribute. [docs/TESTING.md](docs/TESTING.md) explains the tests.
 
 ## Translations
 
-Usugami comes in English, French, Spanish, Hindi, German, Brazilian Portuguese and Indonesian.
+Usugami comes in nine languages: English, French, Spanish, Hindi, German, Brazilian Portuguese,
+Indonesian, Italian and Arabic.
 English is in `app/src/main/res/values/strings.xml`, and each language has its own copy next to
 it; the editions' own texts are in the same folders under `app/src/standard/res` and
 `app/src/lite/res`. The store texts are in `fastlane/metadata/android/<locale>/` for Usugami and
@@ -105,12 +106,24 @@ it; the editions' own texts are in the same folders under `app/src/standard/res`
 | German | `values-de` | `de` | `de-DE` |
 | Brazilian Portuguese | `values-pt` (for every Portuguese) | `pt-BR` | `pt-BR` |
 | Indonesian | `values-in` (Android's code; not `values-id`) | `id` | `id` |
+| Italian | `values-it` | `it` | `it-IT` |
+| Arabic | `values-ar` | `ar` | `ar` |
 
-`./gradlew :core:test` checks the translations (`TranslationsTest`): every language has each
-English text that can be translated and no other, with the same placeholders (`%1$s`, `%1$d`),
-plural forms and line breaks, apostrophes and quotes escaped with a backslash, and the store texts
-of both apps within F-Droid's limits (80 characters for the short description, 4000 for the full
-one, 500 for a changelog). To fix or add a translation, change the language's `strings.xml` and
+A new language also goes into the `AppLanguage` list (the first-launch choice and Settings read
+it), `locales_config.xml` and the `localeFilters` in `app/build.gradle.kts`. If its text is read
+from right to left, as Arabic is, Android mirrors the screens by itself (`supportsRtl` is on), so
+write layouts with start and end rather than left and right, mirror an icon only where it points
+somewhere (a back arrow, not a play button or a picture), and never mirror a PDF page, a crop
+frame or an image: only the screens around them turn. Check the first screens in that language on
+a phone. A language the text recognition engines can't read, as Arabic is, starts on English as
+its text language and stays out of that menu; one written in the Latin alphabet, as Italian is,
+is added to the recognition languages and read by both engines' Latin models.
+
+`./gradlew :core:test` checks the translations (`TranslationsTest`): every language has each English
+text that can be translated and no other, with the same placeholders (`%1$s`, `%1$d`), plural forms
+(Arabic has six) and line breaks, apostrophes and quotes escaped with a backslash, and the store
+texts of both apps within F-Droid's limits (80 characters for the short description, 4000 for the
+full one, 500 for a changelog). To fix or add a translation, change the language's `strings.xml` and
 run it. The search words in each `search_keywords_*` string are the words people of that language
 would type for the tool, not a word-for-word translation of the English list.
 
