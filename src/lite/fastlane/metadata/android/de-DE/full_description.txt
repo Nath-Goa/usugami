@@ -43,6 +43,6 @@
 <li>Kostenlos und Open Source (GPL-3.0-or-later)</li>
 </ul>
 
-Auf Englisch, Französisch, Spanisch, Hindi, Deutsch, brasilianischem Portugiesisch und Indonesisch, mit hellem und dunklem Design. Benötigt Android 8.0 oder neuer.
+Auf Englisch, Französisch, Spanisch, Hindi, Deutsch, brasilianischem Portugiesisch, Indonesisch, Italienisch und Arabisch, mit hellem und dunklem Design. Benötigt Android 8.0 oder neuer.
 
-Du möchtest durchsuchbare Scans? <i>Usugami</i> hat dieselben Tools und dazu eine Open-Source-Texterkennung (OCR) in sieben Sprachen. Usugami Lite ist eine eigene App, daher lassen sich beide nebeneinander installieren.
+Du möchtest durchsuchbare Scans? <i>Usugami</i> hat dieselben Tools und dazu eine Open-Source-Texterkennung (OCR) in acht Sprachen. Usugami Lite ist eine eigene App, daher lassen sich beide nebeneinander installieren.
