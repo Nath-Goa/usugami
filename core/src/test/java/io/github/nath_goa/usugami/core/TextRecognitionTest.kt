@@ -31,12 +31,12 @@ class TextRecognitionTest {
     }
 
     /**
-     * German and Portuguese, read by the latin model in Usugami OCR, keep their letters: each is one
-     * the model can give (this dictionary is the one in the OCR edition's assets).
+     * German, Portuguese and Italian, read by the latin model in Usugami OCR, keep their letters: each
+     * is one the model can give (this dictionary is the one in the OCR edition's assets).
      */
-    @Test fun theLatinDictionaryHasGermanAndPortugueseLetters() {
+    @Test fun theLatinDictionaryHasGermanPortugueseAndItalianLetters() {
         val characters = javaClass.getResourceAsStream("/ocr/latin_dictionary.txt")!!.bufferedReader().readLines().toSet()
-        val missing = "äöüßÄÖÜãõçáàâéêíóôúÃÕÇÁÀÂÉÊÍÓÔÚ".map(Char::toString).filter { it !in characters }
+        val missing = "äöüßÄÖÜãõçáàâéêíóôúÃÕÇÁÀÂÉÊÍÓÔÚèìòùÈÌÒÙ".map(Char::toString).filter { it !in characters }
         assertEquals(emptyList<String>(), missing)
     }
 

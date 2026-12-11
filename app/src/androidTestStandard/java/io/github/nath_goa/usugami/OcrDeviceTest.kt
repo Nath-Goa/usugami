@@ -89,8 +89,8 @@ class OcrDeviceTest {
     }
 
     /**
-     * French, Spanish, German and Portuguese keep their accents, umlauts and ß: ML Kit's Latin model
-     * reads them and the OCR font has them.
+     * French, Spanish, German, Portuguese and Italian keep their accents, umlauts and ß: ML Kit's Latin
+     * model reads them and the OCR font has them.
      */
     @Test fun ocrKeepsAccentsAndUmlauts() = runBlocking {
         val ocr = PdfOcr(context)
@@ -100,6 +100,8 @@ class OcrDeviceTest {
             Triple(OcrLanguage.GERMAN, listOf("Die Größe der Tür", "Übung für Mädchen"), listOf("Größe", "Tür", "Übung", "Mädchen")),
             // ML Kit reads "maçã" as "maçā" (a macron, U+0101); ç and ã are still checked in the other words.
             Triple(OcrLanguage.PORTUGUESE, listOf("A ação do coração", "não é só pão e maçã"), listOf("ação", "coração", "não", "pão")),
+            // The grave accents of à è ì ò ù and the acute one of é, which the Latin model reads like the others.
+            Triple(OcrLanguage.ITALIAN, listOf("La città è più bella di lunedì", "Perché la gioventù può partire"), listOf("città", "più", "lunedì", "Perché", "gioventù", "può")),
         )) {
             ensureOcrReady(language)
             val page = scannedText(lines, File(context.filesDir, "ocr_${language.name}.pdf"))

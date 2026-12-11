@@ -155,6 +155,21 @@ class BuiltInOcrDeviceTest {
     }
 
     /**
+     * Italian is read by the same latin model with its grave and acute accents (à è é ì ò ù), which
+     * the text layer keeps.
+     */
+    @Test fun readsItalianLetters() = runBlocking {
+        val lines = listOf("La città è più bella di lunedì", "Così la gioventù può partire", "Perché non c'è libertà")
+            .mapIndexed { index, line -> Triple(line, 72f, 300f + index * 300f) }
+        val words = listOf("città", "più", "lunedì", "Così", "gioventù", "può", "Perché", "libertà")
+        val page = picturePage("letters_ITALIAN.pdf", 1600, 1200, 800, 600, lines)
+        val found = text(ocr(page, OcrLanguage.ITALIAN))
+        Log.i(TAG, "letters_ITALIAN.pdf read as: ${found.trim().replace('\n', '|')}")
+        val read = found.split(Regex("\\s+")).toSet()
+        for (word in words) assertTrue("ITALIAN: missing $word in $found", word in read)
+    }
+
+    /**
      * A PDF of one [pageWidth] x [pageHeight] page showing a [width] x [height] picture of [lines]
      * (each its text, size and baseline, centred in bold), so that the PDF has no text of its own.
      */

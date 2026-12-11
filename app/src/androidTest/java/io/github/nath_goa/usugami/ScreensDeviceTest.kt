@@ -3056,7 +3056,7 @@ class ScreensDeviceTest {
     @Test fun firstLaunchAsksForLanguage() {
         languageChanged = true
         launch(firstRun = true)
-        // Seven cards may not all fit on the screen: those further down show as it scrolls.
+        // Nine cards may not all fit on the screen: those further down show as it scrolls.
         for (language in AppLanguage.entries) findBelow(language.nativeName) { it.says(language.nativeName) }
         click(findAbove("English") { it.says(AppLanguage.ENGLISH.nativeName) })
         // In English now, whatever the phone's language.

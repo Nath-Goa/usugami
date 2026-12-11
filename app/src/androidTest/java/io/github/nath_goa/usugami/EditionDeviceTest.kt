@@ -91,6 +91,8 @@ class EditionDeviceTest {
         for (language in AppLanguage.entries) assertEquals(language.tag, language, shownIn(Locale.forLanguageTag(language.tag)))
         assertEquals(AppLanguage.PORTUGUESE, shownIn(Locale.forLanguageTag("pt-PT")))
         assertEquals(AppLanguage.GERMAN, shownIn(Locale.forLanguageTag("de-AT")))
+        assertEquals(AppLanguage.ITALIAN, shownIn(Locale.forLanguageTag("it-CH")))
+        assertEquals(AppLanguage.ARABIC, shownIn(Locale.forLanguageTag("ar-EG")))
         @Suppress("DEPRECATION") // the code Android has always used for Indonesian
         assertEquals(AppLanguage.INDONESIAN, shownIn(Locale("in")))
         assertEquals(AppLanguage.ENGLISH, shownIn(Locale.forLanguageTag("ja")))
