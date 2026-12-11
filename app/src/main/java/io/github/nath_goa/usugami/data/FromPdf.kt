@@ -269,7 +269,7 @@ internal fun withFormsOrComments(doc: PDDocument, pages: List<Int>): Set<Int> {
 
 /** Whether [annotation]'s rectangle has room on the page: one missing, damaged or without width or height shows nothing. */
 private fun hasRoom(annotation: PDAnnotation): Boolean {
-    val rect = try { annotation.rectangle } catch (_: RuntimeException) { null } ?: return false
+    val rect = PageAnnotations.rectangleOf(annotation) ?: return false
     return rect.width > 0f && rect.height > 0f
 }
 

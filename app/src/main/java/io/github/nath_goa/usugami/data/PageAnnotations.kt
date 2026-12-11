@@ -4,13 +4,25 @@ import com.tom_roush.pdfbox.cos.COSArray
 import com.tom_roush.pdfbox.cos.COSDictionary
 import com.tom_roush.pdfbox.cos.COSName
 import com.tom_roush.pdfbox.pdmodel.PDPage
+import com.tom_roush.pdfbox.pdmodel.common.PDRectangle
 import com.tom_roush.pdfbox.pdmodel.interactive.annotation.PDAnnotation
+import com.tom_roush.pdfbox.pdmodel.interactive.annotation.PDAppearanceStream
+import com.tom_roush.pdfbox.pdmodel.interactive.form.PDAcroForm
+import com.tom_roush.pdfbox.pdmodel.interactive.form.PDField
+import com.tom_roush.pdfbox.pdmodel.interactive.form.PDFieldFactory
+import com.tom_roush.pdfbox.pdmodel.interactive.form.PDNonTerminalField
+import java.util.Collections
+import java.util.IdentityHashMap
 
 /**
- * A page's annotations read entry by entry. PDFBox's own list ([PDPage.getAnnotations], the Kotlin
- * `page.annotations`) fails for the whole page when one entry of its /Annots is not a dictionary (a
- * number, a name, a string, an array), which viewers pass over; so does what PDFBox does itself with
- * the annotations of every page, such as flattening a form (see [dropUnreadable]).
+ * A page's annotations read entry by entry, and the parts of one annotation read one at a time.
+ * PDFBox's own list ([PDPage.getAnnotations], the Kotlin `page.annotations`) fails for the whole
+ * page when one entry of its /Annots is not a dictionary (a number, a name, a string, an array),
+ * which viewers pass over; so does what PDFBox does itself with the annotations of every page, such
+ * as flattening a form (see [dropUnreadable]). And its readers of one annotation's parts fail with
+ * a ClassCastException for the whole PDF when a part has the wrong kind of value (a /Rect or a
+ * /BBox that is not an array, say): [rectangleOf], [lookOf] and [boxOf] give nothing for such a
+ * part instead, so that the damaged annotation alone is passed over.
  */
 internal object PageAnnotations {
     /**
@@ -33,6 +45,59 @@ internal object PageAnnotations {
             }
         }
         return annotations
+    }
+
+    /**
+     * Where [annotation] is on its page: its rectangle, or null when it has none PDFBox can read. A
+     * /Rect that is missing, has fewer than four numbers or holds something else reads as none; one
+     * that is not an array at all (a number, a name) makes PDFBox's own reader fail with an exception.
+     */
+    fun rectangleOf(annotation: PDAnnotation): PDRectangle? = try {
+        annotation.rectangle
+    } catch (_: RuntimeException) {
+        null
+    }
+
+    /** What [annotation] looks like in its current state (its normal appearance), or null when it has none PDFBox can read. */
+    fun lookOf(annotation: PDAnnotation): PDAppearanceStream? = try {
+        annotation.normalAppearanceStream
+    } catch (_: RuntimeException) {
+        null
+    }
+
+    /** The bounding box of [look], or null when it has none PDFBox can read (a /BBox that is not an array makes its own reader fail). */
+    fun boxOf(look: PDAppearanceStream): PDRectangle? = try {
+        look.bBox
+    } catch (_: RuntimeException) {
+        null
+    }
+
+    /**
+     * The fields of [form], each before the fields below it, as PDFBox's own tree of them
+     * ([PDAcroForm.getFieldTree]) lists them, but entry by entry: PDFBox fails for the whole form
+     * on a field whose /Kids is not a list, and this leaves that field out, with whatever is below
+     * it. The widgets of a field left out are still on their pages, as annotations no field owns.
+     */
+    fun fieldsOf(form: PDAcroForm): List<PDField> {
+        val fields = ArrayList<PDField>()
+        val seen: MutableSet<COSDictionary> = Collections.newSetFromMap(IdentityHashMap())
+        fun walk(entries: COSArray?, parent: PDNonTerminalField?) {
+            if (entries == null) return
+            for (index in 0 until entries.size()) {
+                val entry = entries.getObject(index) as? COSDictionary ?: continue
+                // Each field once: a list that leads back to a field it is part of would never end.
+                if (!seen.add(entry)) continue
+                val field = try {
+                    PDFieldFactory.createField(form, entry, parent)
+                } catch (_: RuntimeException) {
+                    null
+                } ?: continue
+                fields += field
+                if (field is PDNonTerminalField) walk(entry.getDictionaryObject(COSName.KIDS) as? COSArray, field)
+            }
+        }
+        walk(form.cosObject.getDictionaryObject(COSName.FIELDS) as? COSArray, null)
+        return fields
     }
 
     /**

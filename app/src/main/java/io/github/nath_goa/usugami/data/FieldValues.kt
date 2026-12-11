@@ -41,34 +41,21 @@ internal object FieldValues {
      */
     class Value(val form: PDFormXObject, val width: Float, val height: Float, val size: Float, val align: Int, val multiline: Boolean)
 
+    /** A [field] whose value, [text], is to be drawn, with the font size it asks for and how it lines up (see [Value]). */
+    private class Wanted(val field: PDTerminalField, val text: String, val size: Float, val align: Int)
+
     /**
      * The values of [fields] drawn for each of their widgets, by the widget's dictionary. Values no
      * font on the phone has, and passwords, are left out, as are all of them if they can't be drawn.
+     * A field whose entries can't be read (an alignment that is no number, say) is left out alone.
      */
     fun drawn(doc: PDDocument, fields: List<PDTerminalField>, check: () -> Unit): Map<COSDictionary, Value> {
-        val texts = fields.mapNotNull { field ->
-            val raw = when (field) {
-                is PDTextField -> field.value.takeUnless { field.isPassword }
-                is PDChoice -> field.value.joinToString("\n") { Flattening.shownChoice(field, it) }
-                else -> null
-            } ?: return@mapNotNull null
-            val multiline = field is PDTextField && field.isMultiline
-            var text = raw.replace("\r\n", "\n").replace('\r', '\n')
-            if (multiline) {
-                // Wrapped to the field's width at the size it is drawn at, as viewers do.
-                val width = field.widgets.firstNotNullOfOrNull { it.rectangle?.width }?.takeIf { it > 2 * ROOM }
-                val size = fontSize(field).takeIf { it > 0f } ?: WRAPPED_SIZE
-                if (width != null) text = wrapped(text, (width - 2 * ROOM) * PageText.REFERENCE / size)
-            } else if (field !is PDChoice) {
-                text = text.replace('\n', ' ')
-            }
-            text.takeIf { it.isNotBlank() && PageText.canDraw(it) }?.let { field to it }
-        }
+        val texts = fields.mapNotNull { field -> try { wanted(field) } catch (_: RuntimeException) { null } }
         if (texts.isEmpty()) return emptyMap()
         check()
-        val items = texts.mapIndexed { i, (_, text) ->
-            val (width, height) = PageText.unitSize(text)
-            TextItem(i.toLong(), 0, 0f, 0f, text, 1f, Color.BLACK, width, height)
+        val items = texts.mapIndexed { i, wanted ->
+            val (width, height) = PageText.unitSize(wanted.text)
+            TextItem(i.toLong(), 0, 0f, 0f, wanted.text, 1f, Color.BLACK, width, height)
         }
         val rendered = try {
             PageText.render(items, check)
@@ -88,19 +75,40 @@ internal object FieldValues {
             return emptyMap()
         }
         val values = IdentityHashMap<COSDictionary, Value>()
-        texts.forEachIndexed { i, (field, _) ->
+        texts.forEachIndexed { i, wanted ->
             val value = Value(
                 forms[i], items[i].unitWidth * PageText.REFERENCE, items[i].unitHeight * PageText.REFERENCE,
-                fontSize(field), (field as? PDVariableText)?.q ?: 0, field is PDTextField && field.isMultiline,
+                wanted.size, wanted.align, wanted.field is PDTextField && wanted.field.isMultiline,
             )
-            for (widget in field.widgets) values[widget.cosObject] = value
+            for (widget in wanted.field.widgets) values[widget.cosObject] = value
         }
         return values
     }
 
+    /** What [field] shows, as text to draw; null when it shows nothing Android can draw. */
+    private fun wanted(field: PDTerminalField): Wanted? {
+        val raw = when (field) {
+            is PDTextField -> field.value.takeUnless { field.isPassword }
+            is PDChoice -> field.value.joinToString("\n") { Flattening.shownChoice(field, it) }
+            else -> null
+        } ?: return null
+        val multiline = field is PDTextField && field.isMultiline
+        var text = raw.replace("\r\n", "\n").replace('\r', '\n')
+        val size = fontSize(field)
+        if (multiline) {
+            // Wrapped to the field's width at the size it is drawn at, as viewers do.
+            val width = field.widgets.firstNotNullOfOrNull { PageAnnotations.rectangleOf(it)?.width }?.takeIf { it > 2 * ROOM }
+            if (width != null) text = wrapped(text, (width - 2 * ROOM) * PageText.REFERENCE / (size.takeIf { it > 0f } ?: WRAPPED_SIZE))
+        } else if (field !is PDChoice) {
+            text = text.replace('\n', ' ')
+        }
+        if (text.isBlank() || !PageText.canDraw(text)) return null
+        return Wanted(field, text, size, (field as? PDVariableText)?.q ?: 0)
+    }
+
     /** Draws [value] in [widget]'s rectangle, cut to it, as a viewer draws the field's text. */
     fun draw(content: PDPageContentStream, widget: PDAnnotation, value: Value) {
-        val rect = widget.rectangle ?: return
+        val rect = PageAnnotations.rectangleOf(widget) ?: return
         if (rect.width <= 2 * ROOM || rect.height <= 2 * ROOM) return
         val fits = min((rect.width - 2 * ROOM) / value.width, (rect.height - 2 * ROOM) / value.height) * PageText.REFERENCE
         val size = when {

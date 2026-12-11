@@ -1961,6 +1961,45 @@ class RedactionDeviceTest {
     }
 
     /**
+     * A page whose annotations are damaged each in its own way (see [withDamagedAnnotations]: a field
+     * whose rectangle is no array, a check box whose look has no box, a comment with a look whose
+     * rectangle is a name, a field whose list of kids is a number) is redacted like any other. The
+     * damaged ones alone are passed over: not drawn in the preview, which PDFBox's readers of them
+     * made fail for the whole PDF, while the field with no look of its own and the field drawn from its
+     * look are on the page as ever. Find text boxes what it finds, and nothing of the damaged ones or
+     * of what the boxes cover stays in the saved file, whether the page is boxed or every page is
+     * saved as a picture.
+     */
+    @Test fun aDamagedAnnotationCostsRedactPdfNothingOfThePagesOthers() {
+        val file = withDamagedAnnotations(formPdf(File(context.cacheDir, "damaged-parts.pdf"), name = "FIELDSECRET"))
+        val source = import(file)
+
+        val view = engine.previewView(source)
+        assertTrue("The preview is a copy of its own", view.path != source.path)
+        val viewText = PDDocument.load(view.file).use { doc -> PDFTextStripper().getText(doc) }
+        assertTrue("The field with no look and the field whose kids are no list are text on the page: \"$viewText\"", viewText.contains("Lisbon") && viewText.contains("KIDSSECRET"))
+        assertFalse("The field whose rectangle is no array is passed over", viewText.contains("FIELDSECRET"))
+        assertTrue("So is the comment whose rectangle is a name", pixels(render(view.file, 0)).count(::red) < 50)
+
+        val searched = listOf("KIDSSECRET", "Check the date", "FIELDSECRET", "STAMPSECRET")
+        val boxes = searched.flatMap { engine.findText(source, it).flatten() }
+        assertTrue("What the preview shows is found", engine.findText(source, "KIDSSECRET").isNotEmpty() && engine.findText(source, "Check the date").isNotEmpty())
+
+        for (every in listOf(false, true)) {
+            val name = if (every) "damaged_parts_every" else "damaged_parts"
+            val redacted = save(engine.redact(source, boxes, name, view = view, searched = searched, everyPage = every).file, "$name.pdf")
+            PDDocument.load(redacted).use { doc ->
+                val leaks = everything(doc).filter { text -> searched.any { text.contains(it) } }
+                assertTrue("Still in the file: $leaks", leaks.isEmpty())
+                assertTrue("The page is a picture", PDFTextStripper().getText(doc).isBlank())
+                assertNull(doc.getPage(0).cosObject.getDictionaryObject(COSName.ANNOTS))
+            }
+            val rawLeaks = rawTexts(redacted).filter { text -> searched.any { text.contains(it) } }
+            assertTrue("Still in the file's bytes: ${rawLeaks.map { it.take(200) }}", rawLeaks.isEmpty())
+        }
+    }
+
+    /**
      * The field above a widget of the redacted page has no name, type or value of its own: only a
      * tooltip, a name for export, a default value, a rich text value and choices. A Reset button on
      * page 2 lists it. It wasn't taken for a field, and kept all of those in the file.

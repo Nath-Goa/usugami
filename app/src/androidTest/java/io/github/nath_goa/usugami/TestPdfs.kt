@@ -643,3 +643,34 @@ fun withEntriesThatAreNoAnnotations(file: File): File = file.also {
         doc.save(file)
     }
 }
+
+/**
+ * [file], made by [formPdf], saved again with four of its annotations damaged, each in its own way:
+ * - the text field "name" (FIELDSECRET): its /Rect is a number, not an array
+ * - the check box "agree" (ticked, blue): the /BBox of its ticked look is a number
+ * - the red square comment: it has a look of its own now (PDFBox draws one) and says STAMPSECRET, and
+ *   its /Rect is a name
+ * - a text field "extra" (KIDSSECRET, drawn by PDFBox) added to the form: its /Kids is a number, not a list
+ * What is not damaged: the field "city" (Lisbon, with no look), the sticky note and its pop-up, the link.
+ * PDFBox's own readers of one annotation's rectangle, look or field fail for the whole PDF on these.
+ */
+fun withDamagedAnnotations(file: File): File = file.also {
+    PDDocument.load(file.readBytes()).use { doc ->
+        val page = doc.getPage(0)
+        val extra = textField(doc.documentCatalog.acroForm, page, "extra", PDRectangle(72f, 480f, 250f, 24f), "KIDSSECRET")
+        val list = page.cosObject.getCOSArray(COSName.ANNOTS)!!
+        val annotations = (0 until list.size()).map { list.getObject(it) as COSDictionary }
+        fun named(name: String) = annotations.first { it.getString(COSName.T) == name }
+        named("name").setItem(COSName.RECT, COSInteger.get(7))
+        val ticked = (named("agree").getDictionaryObject(COSName.AP) as COSDictionary).getDictionaryObject(COSName.N) as COSDictionary
+        (ticked.getDictionaryObject(COSName.getPDFName("Yes")) as COSStream).setItem(COSName.BBOX, COSInteger.get(7))
+        val square = annotations.first { it.getNameAsString(COSName.SUBTYPE) == "Square" }
+        PDAnnotation.createAnnotation(square).apply {
+            constructAppearances(doc)
+            contents = "STAMPSECRET"
+        }
+        square.setItem(COSName.RECT, COSName.getPDFName("Nothing"))
+        extra.cosObject.setItem(COSName.KIDS, COSInteger.get(7))
+        doc.save(file)
+    }
+}
