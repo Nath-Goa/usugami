@@ -416,7 +416,7 @@
     <string name="sheet_fit_width_on">I fogli larghi si riducono per far stare le colonne nella pagina, ma mai sotto la metà delle dimensioni.</string>
     <string name="sheet_fit_width_off">Le colonne che non entrano vanno su altre pagine, come le stampa Excel.</string>
     <string name="sheet_gridlines">Linee della griglia</string>
-    <string name="sheet_gridlines_detail">Linee grigio chiaro tra le celle, come sullo schermo. I bordi e le linee della griglia che un foglio è impostato per stampare compaiono sempre.</string>
+    <string name="sheet_gridlines_detail">Linee grigio chiaro tra le celle, come sullo schermo. I bordi compaiono sempre, così come le linee della griglia impostate per la stampa nel foglio.</string>
     <!-- Reorganize PDF and Flatten PDF. "Flatten" makes form fields and comments part of the page. -->
     <string name="tool_reorganize">Riorganizza PDF</string>
     <string name="tool_reorganize_detail">Sposta, ruota, elimina e aggiungi pagine</string>
@@ -935,7 +935,7 @@
     <!-- EPUB to PDF. EPUB is the name of the e-book format, kept as it is; .epub is its file extension.
          DRM is the copy protection stores put on many books they sell. A5 and A4 are paper sizes. -->
     <string name="tool_epub">Da EPUB a PDF</string>
-    <string name="tool_epub_detail">E-book (.epub), impaginati come pagine</string>
+    <string name="tool_epub_detail">E-book (.epub), trasformati in pagine</string>
     <string name="pick_epub">Scegli file EPUB</string>
     <string name="add_epub">Aggiungi file EPUB</string>
     <string name="document_epub">E-book EPUB</string>
