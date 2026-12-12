@@ -70,7 +70,7 @@ class TranslateToolDeviceTest {
     private val picked = File(app.cacheDir, "output/test-picked")
 
     /** The languages the fake engine has: every language of the app, so To can start as the app's. */
-    private val languages = listOf("de", "en", "es", "fr", "hi", "id", "pt")
+    private val languages = listOf("ar", "de", "en", "es", "fr", "hi", "id", "it", "pt")
 
     /** What the fake runner was asked to do: the pages, From and To. */
     private val runs = Collections.synchronizedList(ArrayList<Triple<List<Int>, String, String>>())
@@ -205,6 +205,8 @@ class TranslateToolDeviceTest {
             AppLanguage.GERMAN to "Übersetzung",
             AppLanguage.PORTUGUESE to "tradução",
             AppLanguage.INDONESIAN to "terjemahan",
+            AppLanguage.ITALIAN to "traduzione",
+            AppLanguage.ARABIC to "ترجمة",
         )
         for ((language, word) in words) {
             val res = app.createConfigurationContext(Configuration(app.resources.configuration).apply { setLocale(Locale.forLanguageTag(language.tag)) }).resources

@@ -66,6 +66,8 @@ class EditionDeviceTest {
             AppLanguage.GERMAN to "Texterkennung",
             AppLanguage.PORTUGUESE to "reconhecimento de texto",
             AppLanguage.INDONESIAN to "pengenalan teks",
+            AppLanguage.ITALIAN to "riconoscimento del testo",
+            AppLanguage.ARABIC to "التعرف على النص",
         )
         for (language in AppLanguage.entries) {
             val phrase = words.getValue(language)

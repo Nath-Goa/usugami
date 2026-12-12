@@ -227,6 +227,16 @@ class ToolSearchTest {
             Tool("Kompres PDF", "Perkecil gambar, teks tetap tajam", "perkecil, kecilkan, kurangi ukuran, ukuran file, optimalkan, email"),
             "batch, banyak, beberapa, sekaligus, massal, semua sekaligus, bersamaan, serentak, bulk",
         )
+        val italian = tools(
+            Tool("Unisci PDF", "Combina i file e riordina le singole pagine", "unisci, unire, combina, accoda, metti assieme"),
+            Tool("Comprimi PDF", "Riduci le immagini, mantieni il testo nitido", "riduci, riduci dimensioni, rimpicciolisci, ottimizza, dimensione file, email"),
+            "batch, molti, diversi, vari, multipli, in blocco, in serie, in una volta",
+        )
+        val arabic = tools(
+            Tool("دمج ملفات PDF", "جمع الملفات معًا وترتيب كل صفحة على حدة", "ضم, دمج, جمع, إلحاق, ربط, توحيد, ضم الملفات, merge, join, combine"),
+            Tool("ضغط ملف PDF", "تصغير الصور مع إبقاء النص واضحًا", "ضغط, تصغير, تقليل الحجم, أصغر, تحسين, حجم الملف, بريد إلكتروني, compress, shrink, email"),
+            "دفعة, دفعات, عدة, كثير, متعدد, متعددة, جماعي, بالجملة, معا, batch, many, several, multiple, bulk",
+        )
         for ((tools, queries) in listOf(
             english to listOf("batch", "Many", "several", "multiple", "all at once"),
             french to listOf("lot", "par lots", "plusieurs", "beaucoup", "a la fois", "nombreux"),
@@ -235,6 +245,8 @@ class ToolSearchTest {
             german to listOf("Stapel", "mehrere", "viele", "auf einmal", "gleichzeitig", "batch"),
             portuguese to listOf("lote", "em lote", "varios", "muitas", "multiplos", "de uma vez", "ao mesmo tempo"),
             indonesian to listOf("banyak", "beberapa", "sekaligus", "massal", "bersamaan", "batch"),
+            italian to listOf("batch", "molti", "diversi", "in blocco", "in serie", "in una volta"),
+            arabic to listOf("دفعة", "عدة", "كثير", "متعددة", "بالجملة", "batch"),
         )) {
             for (query in queries) assertEquals("\"$query\"", listOf(tools[1].name), find(tools, query))
         }

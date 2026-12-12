@@ -16,7 +16,7 @@ import org.w3c.dom.Element
  * source set after it when it isn't `main`).
  */
 class TranslationsTest {
-    private val languages = setOf("fr", "es", "hi", "de", "pt", "in")
+    private val languages = setOf("fr", "es", "hi", "de", "pt", "in", "it", "ar")
 
     /** The plural forms each language's files give, as Android's plural rules ask for them. */
     private val pluralForms = mapOf(
@@ -26,10 +26,13 @@ class TranslationsTest {
         "hi" to setOf("one", "other"),
         "de" to setOf("one", "other"),
         "in" to setOf("other"),
+        "it" to setOf("one", "many", "other"),
+        "ar" to setOf("zero", "one", "two", "few", "many", "other"),
     )
 
-    private val storeLocales = setOf("en-US", "fr-FR", "es-ES", "hi-IN", "de-DE", "pt-BR", "id")
+    private val storeLocales = setOf("en-US", "fr-FR", "es-ES", "hi-IN", "de-DE", "pt-BR", "id", "it-IT", "ar")
     private val placeholder = Regex("""%(\d+\$)?[sd]|%%""")
+    private val count = Regex("""%(1\$)?d""")
     private val unescapedQuote = Regex("""(?<!\\)['"]""")
     private val ignoresMissingTranslation = Regex("""tools:ignore="[^"]*\bMissingTranslation\b""")
 
@@ -175,7 +178,12 @@ class TranslationsTest {
             if (translated.items.keys != forms) offenders += "$where: forms ${translated.items.keys}, should be $forms"
             for ((quantity, text) in translated.items) {
                 val model = english.items[quantity] ?: english.items.getValue("other")
-                if (placeholders(text) != placeholders(model)) {
+                val allowed = mutableListOf(placeholders(model))
+                // Arabic's dual says "two pages" in one word, without the count, as a form for exactly one does.
+                if (quantity == "two" && "two" !in english.items) {
+                    allowed += placeholders(model.replaceFirst(count, ""))
+                }
+                if (placeholders(text) !in allowed) {
                     offenders += "$where [$quantity]: ${placeholders(text)}, English has ${placeholders(model)}"
                 }
             }
