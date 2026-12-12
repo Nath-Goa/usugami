@@ -1,5 +1,5 @@
 • Da PDF a EPUB e da PDF a Word mantengono come link i collegamenti web, e-mail e telefonici
-• Redigi PDF: Oscura l'intera riga segue la scrittura sotto un riquadro che disegni, dall'alto in basso nelle colonne
+• Redigi PDF: “Oscura l'intera riga” segue la scrittura sotto il riquadro disegnato, dall'alto in basso nelle colonne
 • Redigi PDF rinumera più font: le pagine che tieni rivelano meno e in alcuni lettori PDF non sembrano più leggermente diverse
 • Commenti o campi modulo danneggiati non fanno più fallire Redigi, Appiattisci, Firma, Unisci, Riorganizza PDF e Annota
 • Strumenti di compilazione più recenti
