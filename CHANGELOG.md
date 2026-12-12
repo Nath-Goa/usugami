@@ -13,7 +13,12 @@ All notable changes to Usugami are listed here. The format is based on
   is translated, Home's search knows the words Italian and Arabic speakers use for each tool, and
   the store texts come in both. Usugami now has nine languages. **Arabic screens read right to
   left**: the screens turn round, and a PDF's pages, crop handles and pictures stay as they are.
-  Numbers follow the phone's own language.
+  Numbers are written 0-9 in Arabic too, so a file size or page count matches the page numbers
+  drawn next to it.
+  - Home's search finds an Arabic tool typed without vowel marks, with another form of the hamza,
+    with ه for ة, or as a noun without its article.
+  - A page list typed with the digits an Arabic or Hindi keyboard writes, or with an Arabic comma
+    or semicolon, is read as the pages it names.
 - **Text recognition in Italian**, accents included (à, è, é, ì, ò, ù): in Usugami with the same
   download as English, French or German, in Usugami OCR built in, and it starts on the app's
   language. The download sizes stay as they were.
