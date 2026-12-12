@@ -33,7 +33,23 @@ enum class AppLanguage(val tag: String, val nativeName: String, val ocr: OcrLang
     /** The language code of [tag] as this Android's Locale writes it ("in" for Indonesian on most versions). */
     private val languageCode: String get() = Locale.forLanguageTag(tag).language
 
+    /** [tag] as it is handed to Android and to Locale: see [localeTagOf]. */
+    val localeTag: String get() = localeTagOf(tag)
+
     companion object {
+        /**
+         * [tag] with the digits 0-9 for Arabic ("ar-u-nu-latn"). Arabic's own default is the Arabic-Indic
+         * digits, but only the texts Android formats (file sizes, page counts, plurals) would follow it:
+         * every number Usugami draws itself, as the page numbers under a thumbnail, is written 0-9, so
+         * one screen would show both. A tag that already names its digits, and any other language, is
+         * returned as it is.
+         */
+        fun localeTagOf(tag: String): String {
+            val locale = Locale.forLanguageTag(tag)
+            if (locale.language != "ar" || locale.getUnicodeLocaleType("nu") != null) return tag
+            return Locale.Builder().setLocale(locale).setUnicodeLocaleKeyword("nu", "latn").build().toLanguageTag()
+        }
+
         /**
          * The language a screen built from [context] is showing: one of ours, or English. Any region
          * counts (a phone in Portuguese from Portugal or German from Austria gets ours), and the codes
@@ -70,7 +86,7 @@ object AppLanguages {
             putString(KEY_TAG, language.tag)
         }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            activity.getSystemService(LocaleManager::class.java).applicationLocales = LocaleList.forLanguageTags(language.tag)
+            activity.getSystemService(LocaleManager::class.java).applicationLocales = LocaleList.forLanguageTags(language.localeTag)
         } else if (AppLanguage.shownIn(activity) != language) {
             activity.recreate()
         }
@@ -89,7 +105,7 @@ object AppLanguages {
         prefs.edit(commit = true) { putBoolean(KEY_HANDED_OVER, true) }
         val tag = prefs.getString(KEY_TAG, null) ?: return
         val locales = context.getSystemService(LocaleManager::class.java)
-        if (locales.applicationLocales.isEmpty) locales.applicationLocales = LocaleList.forLanguageTags(tag)
+        if (locales.applicationLocales.isEmpty) locales.applicationLocales = LocaleList.forLanguageTags(AppLanguage.localeTagOf(tag))
     }
 
     /**
@@ -103,7 +119,7 @@ object AppLanguages {
             if (language != null) putString(KEY_TAG, language.tag)
         }
         if (language != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            context.getSystemService(LocaleManager::class.java).applicationLocales = LocaleList.forLanguageTags(language.tag)
+            context.getSystemService(LocaleManager::class.java).applicationLocales = LocaleList.forLanguageTags(language.localeTag)
         }
     }
 
@@ -129,7 +145,7 @@ object AppLanguages {
     fun localized(base: Context): Context {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) return base
         val tag = prefs(base).getString(KEY_TAG, null) ?: return base
-        val config = Configuration(base.resources.configuration).apply { setLocale(Locale.forLanguageTag(tag)) }
+        val config = Configuration(base.resources.configuration).apply { setLocale(Locale.forLanguageTag(AppLanguage.localeTagOf(tag))) }
         return base.createConfigurationContext(config)
     }
 }

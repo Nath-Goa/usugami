@@ -101,6 +101,25 @@ class EditionDeviceTest {
     }
 
     /**
+     * Arabic is handed to Android with the digits 0-9, so a file size or page count Android formats
+     * matches the page numbers Usugami draws itself, and the language is still found from that locale.
+     * No other language's tag changes, and a tag that names its digits keeps them.
+     */
+    @Test fun arabicNumbersAreWrittenWithTheSameDigitsAsTheRestOfTheScreen() {
+        val arabic = Locale.forLanguageTag(AppLanguage.ARABIC.localeTag)
+        assertEquals("ar-u-nu-latn", AppLanguage.ARABIC.localeTag)
+        assertEquals("6", String.format(arabic, "%d", 6))
+        assertEquals("708", String.format(arabic, "%d", 708))
+        val resources = app.createConfigurationContext(
+            Configuration(app.resources.configuration).apply { setLocale(arabic) },
+        ).resources
+        assertEquals(AppLanguage.ARABIC, AppLanguage.shownIn(app.createConfigurationContext(Configuration(app.resources.configuration).apply { setLocale(arabic) })))
+        assertTrue(resources.getQuantityString(R.plurals.page_count, 6, 6).contains("6"))
+        for (language in AppLanguage.entries.filter { it != AppLanguage.ARABIC }) assertEquals(language.tag, language.localeTag)
+        assertEquals("ar-EG-u-nu-arab", AppLanguage.localeTagOf("ar-EG-u-nu-arab"))
+    }
+
+    /**
      * Searching Home for a type of image Images to PDF takes finds it in every edition, though its
      * card no longer names the types. Usugami Lite has its own texts for the card and its search.
      */
