@@ -1391,4 +1391,15 @@
     <string name="search_keywords_pdf_to_epub">ई-बुक, ईबुक, किताब, पुस्तक, उपन्यास, रीडर, किंडल, कन्वर्ट, बदलें, epub, ebook, e-book, Kindle, book, reader, convert</string>
     <string name="search_keywords_pdf_to_word">वर्ड, डॉक्यूमेंट, दस्तावेज़, एडिट, संपादन, कन्वर्ट, बदलें, Word, docx, doc, document, edit, editable, Microsoft, Office, convert</string>
     <string name="search_keywords_batch">एक साथ, कई, कई सारी, बहुत सारी, सभी, बैच, batch, many, several, multiple, bulk</string>
+
+    <string name="tool_fill_form">PDF फ़ॉर्म भरें</string>
+    <string name="tool_fill_form_detail">फ़ील्ड में लिखें और बॉक्स पर टिक करें</string>
+    <string name="search_keywords_fill_form">भरना, आवेदन, चेकबॉक्स, टिक, AcroForm</string>
+    <string name="form_hint">हाइलाइट किए गए फ़ील्ड पर टैप करें या नीचे से चुनें। सहेजी गई कॉपी में भी फ़ील्ड बदले जा सकते हैं।</string>
+    <string name="form_none">कोई ऐसा टेक्स्ट फ़ील्ड या चेकबॉक्स नहीं मिला जिसे बदला जा सके। स्कैन या फ़्लैट PDF पर लिखने के लिए पढ़ें और एनोटेट करें का इस्तेमाल करें।</string>
+    <string name="form_xfa">यह फ़ॉर्म XFA का इस्तेमाल करता है। Usugami इसे नहीं भर सकता। मानक PDF फ़ॉर्म (AcroForm) माँगें।</string>
+    <string name="form_field">फ़ील्ड %1$d</string>
+    <string name="form_marked">इसमें बदलाव करने लायक फ़ील्ड हैं</string>
+    <string name="form_page">पेज %1$d पर फ़ॉर्म</string>
+    <string name="form_no_fields_here">इस पेज पर कोई फ़ील्ड बदला नहीं जा सकता। बिंदु वाला पेज चुनें।</string>
 </resources>

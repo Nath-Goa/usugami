@@ -219,7 +219,7 @@ fun PdfToolScreen(
         PdfTool.WORD, PdfTool.POWERPOINT, PdfTool.EXCEL, PdfTool.EPUB -> documents.isNotEmpty() && documents.all { it.kind == officeKind }
         PdfTool.REORGANIZE -> reorganized
         PdfTool.REDACT -> inputs.size == 1 && redactBoxes.isNotEmpty() && !finding
-        PdfTool.PDF_TO_IMAGES_OR_TEXT, PdfTool.PDF_TO_EPUB, PdfTool.PDF_TO_WORD, PdfTool.PAGE_LAYOUT, PdfTool.DOCUMENT_INFO, PdfTool.TRANSLATE ->
+        PdfTool.PDF_TO_IMAGES_OR_TEXT, PdfTool.PDF_TO_EPUB, PdfTool.PDF_TO_WORD, PdfTool.PAGE_LAYOUT, PdfTool.DOCUMENT_INFO, PdfTool.FILL_FORM, PdfTool.TRANSLATE ->
             inputs.size == 1 && toolAction.ready
         // The reader has a screen of its own (ReaderScreen); this screen is never shown for it.
         PdfTool.READER -> false
@@ -239,7 +239,7 @@ fun PdfToolScreen(
         PdfTool.PDF_TO_IMAGES_OR_TEXT -> R.string.pdf_to_images_or_text_action
         PdfTool.PDF_TO_EPUB, PdfTool.PDF_TO_WORD -> R.string.pdf_to_document_action
         PdfTool.PAGE_LAYOUT -> R.string.pdf_page_layout_action
-        PdfTool.DOCUMENT_INFO -> R.string.pdf_document_info_action
+        PdfTool.DOCUMENT_INFO, PdfTool.FILL_FORM -> R.string.pdf_document_info_action
         // The reader has a screen of its own (ReaderScreen); this screen is never shown for it.
         PdfTool.READER -> R.string.pdf_edit_action
         // The standard edition's own text (see TranslateFeature).
@@ -287,7 +287,7 @@ fun PdfToolScreen(
                                 PdfTool.EXCEL -> vm.runConvertAll(sheets = sheetOptions)
                                 PdfTool.REDACT -> vm.runRedact(fileName)
                                 // What their options told the screen they do.
-                                PdfTool.PDF_TO_IMAGES_OR_TEXT, PdfTool.PDF_TO_EPUB, PdfTool.PDF_TO_WORD, PdfTool.PAGE_LAYOUT, PdfTool.DOCUMENT_INFO, PdfTool.TRANSLATE ->
+                                PdfTool.PDF_TO_IMAGES_OR_TEXT, PdfTool.PDF_TO_EPUB, PdfTool.PDF_TO_WORD, PdfTool.PAGE_LAYOUT, PdfTool.DOCUMENT_INFO, PdfTool.FILL_FORM, PdfTool.TRANSLATE ->
                                     toolAction.run(fileName)
                                 // The reader has a screen of its own (ReaderScreen); this screen is never shown for it.
                                 PdfTool.READER -> Unit
@@ -487,6 +487,7 @@ fun PdfToolScreen(
                             PdfTool.PDF_TO_EPUB -> PdfToDocumentOptions(inputs[0], drawn(inputs[0]), DocumentKind.EPUB, vm, toolAction)
                             PdfTool.PDF_TO_WORD -> PdfToDocumentOptions(inputs[0], drawn(inputs[0]), DocumentKind.WORD, vm, toolAction)
                             PdfTool.PAGE_LAYOUT -> PageLayoutOptions(inputs[0], drawn(inputs[0]), vm, toolAction)
+                            PdfTool.FILL_FORM -> FormOptions(inputs[0], drawn(inputs[0]), vm, toolAction)
                             PdfTool.DOCUMENT_INFO -> DocumentInfoOptions(inputs[0], drawn(inputs[0]), vm, toolAction)
                             // The reader has a screen of its own (ReaderScreen); this screen is never shown for it.
                             PdfTool.READER -> Unit
@@ -729,7 +730,7 @@ private const val WORKING_DIALOG_DELAY_MS = 400L
 
 /** The tools that draw the PDF's pages for the user to work on. Redact PDF prepares its own. */
 private val PREVIEWED = setOf(
-    PdfTool.SPLIT, PdfTool.WATERMARK, PdfTool.SIGN, PdfTool.REORGANIZE,
+    PdfTool.SPLIT, PdfTool.WATERMARK, PdfTool.SIGN, PdfTool.FILL_FORM, PdfTool.REORGANIZE,
     PdfTool.PDF_TO_IMAGES_OR_TEXT, PdfTool.PDF_TO_EPUB, PdfTool.PDF_TO_WORD, PdfTool.PAGE_LAYOUT, PdfTool.TRANSLATE,
 )
 

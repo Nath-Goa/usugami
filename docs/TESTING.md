@@ -593,6 +593,12 @@ which needs python-docx and python-pptx), and check, with PDFBox text extraction
   alone, accents on capitals), the Hebrew font is left whole, and the pages then render pixel for
   pixel the same at three sizes, read the same, and take a fraction of the space; the two parts of
   a long book share one copy of each font
+- Fill PDF form on the emulator. Tap a field on the page, type, untick a box in the accessible
+  list, recreate the activity and read the saved PDF's fields. Check cropped and rotated pages,
+  a widget with no page pointer, nested fields and inherited protection, custom check marks and
+  export text, clearing an answer and filling the same copy again. Flatten a Latin-font form
+  filled in Hindi and check for ink where both the new and the old answers belong. A restored
+  draft must belong to its own PDF, and XFA forms must be refused
 - the screens, through the accessibility tree a screen reader uses: Home's six section headings
   (View, Create PDF, Organize, Edit and sign, Optimize and protect, Convert from PDF) with each tool
   under its own, in order (PDF to EPUB and PDF to Word after PDF to images or text); Home's search finding tools by name, description and hidden

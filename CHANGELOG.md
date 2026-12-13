@@ -11,6 +11,9 @@ All notable changes to Usugami are listed here. The format is based on
 - **Tell us what's missing** in Settings and About, and **Ask for this tool** when a search finds
   nothing. Open a draft in your email app or a public discussion on GitHub. Usugami sends nothing
   itself and includes no files, search words or device details.
+- **Fill PDF form** lets you tap text fields and check boxes or choose them from a list.
+  Save a copy you can fill in again, or use Flatten PDF to make the answers part of the page.
+  Standard PDF forms are supported, including answers in a script the form's font lacks.
 
 ### Changed
 

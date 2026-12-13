@@ -716,6 +716,17 @@ old "PDFer".
 - **Many PDFs at once:** the same watermark goes on each (the preview shows the first), each into a
   PDF of its own named as you like.
 
+**Fill PDF form**
+
+- Open a standard PDF form (AcroForm) and tap a highlighted text field or check box. The same
+  fields are listed below the page. A dot marks each page with fields you can fill in.
+- Save a copy with the fields still editable. You can sign it with Sign PDF or use Flatten PDF
+  to make the answers part of the page. A change invalidates digital signatures in the copy.
+- If the form's font lacks a character you type, Usugami draws the answer with a font from
+  your phone and keeps the text in the field.
+- XFA forms aren't supported. Password fields, read-only fields, choice lists and radio buttons
+  are left alone. For a scan or a PDF without fields, use Read and annotate to add text.
+
 **Sign PDF**
 
 - Draw your signature with a finger, in black or blue ink.

@@ -71,6 +71,8 @@ public, so please don't include personal details. To report a security problem p
 - Annotate: the text, drawings and shapes you add to a PDF in the reader are kept the same way,
   until you close it, and only end up in the PDF you save. Pictures you add are working copies, as
   above. The file you opened is never changed.
+- Fill PDF form: the answers you enter stay in memory and in the screen state Android keeps
+  for Usugami while you work. They are included in the copy you make. The original stays as it was.
 - Settings: your last choices (such as page size, margins and compression level), stored
   privately on your phone.
 - The request to rate Usugami: whether you answered it for good, by opening the page to rate or

@@ -1449,4 +1449,15 @@
     <string name="search_keywords_pdf_to_epub">epub, livre numérique, livre électronique, e-book, ebook, Kindle, livre, liseuse, roman, convertir</string>
     <string name="search_keywords_pdf_to_word">Word, docx, doc, document, modifier, modifiable, éditer, Microsoft, Office, traitement de texte, convertir</string>
     <string name="search_keywords_batch">lot, lots, par lots, plusieurs, beaucoup, nombreux, multiples, en masse, à la fois, tous ensemble</string>
+
+    <string name="tool_fill_form">Remplir un formulaire PDF</string>
+    <string name="tool_fill_form_detail">Saisir du texte et cocher des cases</string>
+    <string name="search_keywords_fill_form">remplissable, compléter, case à cocher, AcroForm, demande</string>
+    <string name="form_hint">Touchez un champ en surbrillance ou choisissez-le ci-dessous. Les champs restent modifiables dans la copie enregistrée.</string>
+    <string name="form_none">Aucun champ de texte ni case à cocher modifiable. Pour écrire sur un document numérisé ou un PDF aplati, utilisez Lire et annoter.</string>
+    <string name="form_xfa">Ce formulaire utilise XFA. Usugami ne peut pas le remplir. Demandez un formulaire PDF standard (AcroForm).</string>
+    <string name="form_field">Champ %1$d</string>
+    <string name="form_marked">Champs modifiables</string>
+    <string name="form_page">Formulaire à la page %1$d</string>
+    <string name="form_no_fields_here">Aucun champ modifiable sur cette page. Choisissez une page marquée d’un point.</string>
 </resources>

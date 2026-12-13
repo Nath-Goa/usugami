@@ -380,6 +380,38 @@ class ScreensDeviceTest {
         return ancestor(node) { it.isCheckable }!!
     }
 
+    @Test fun fillFromThePageThenSaveTheActualFields() {
+        val first = launch()
+        val vm = openTool(R.string.tool_fill_form, first)
+        val form = formPdf(File(app.cacheDir, "signup.pdf"))
+        val input = picked("Signup.pdf", form.readBytes())
+        form.delete()
+        onMain { vm.addPdfs(listOf(input), replace = true) }
+        val preview = findBelow("the form page") { it.says(app.getString(R.string.form_page, 1)) }
+        Thread.sleep(400)
+        val bounds = Rect().also(preview::getBoundsInScreen)
+        // The centre of the name widget on an A4 page, in the upper part of the preview.
+        val x = bounds.left + bounds.width() * 197f / 595f
+        val y = bounds.top + bounds.height() * (1 - 612f / 842f)
+        val down = SystemClock.uptimeMillis()
+        touch(down, MotionEvent.ACTION_DOWN, x, y)
+        touch(down, MotionEvent.ACTION_UP, x, y)
+        type(find("the existing value") { it.isEditable && it.text?.contains("Jane Doe") == true }, "Ana Lima")
+        click(button(R.string.ok))
+        val agree = findBelow("the check box in the list") { it.says("agree") && ancestor(it) { node -> node.isCheckable } != null }
+        assertTrue(ancestor(agree) { it.isCheckable }!!.chosen)
+        click(agree)
+        onMain { first.recreate() }
+        recreatedFrom(first)
+        click(actionButton(R.string.pdf_document_info_action))
+        PDDocument.load(resultFile(vm)).use { doc ->
+            val saved = doc.documentCatalog.getAcroForm(null)
+            assertEquals("Ana Lima", saved.getField("name").valueAsString)
+            assertEquals("Off", saved.getField("agree").valueAsString)
+            assertEquals("Lisbon", saved.getField("city").valueAsString)
+        }
+    }
+
     @Test fun homeGroupsTheToolsUnderHeadings() {
         launch()
         // Scan document, above them, is one too: its title with what it says, read as one.
@@ -410,6 +442,7 @@ class ScreensDeviceTest {
                 R.string.tool_page_layout,
             ),
             listOf(
+                R.string.tool_fill_form,
                 R.string.tool_sign,
                 R.string.tool_page_numbers,
                 R.string.tool_watermark,
@@ -470,6 +503,7 @@ class ScreensDeviceTest {
         R.string.tool_split,
         R.string.tool_reorganize,
         R.string.tool_page_layout,
+        R.string.tool_fill_form,
         R.string.tool_sign,
         R.string.tool_page_numbers,
         R.string.tool_watermark,
@@ -2599,6 +2633,7 @@ class ScreensDeviceTest {
             R.string.tool_split,
             R.string.tool_reorganize,
             R.string.tool_page_layout,
+            R.string.tool_fill_form,
             R.string.tool_sign,
             R.string.tool_page_numbers,
             R.string.tool_watermark,
@@ -2641,6 +2676,7 @@ class ScreensDeviceTest {
             R.string.tool_reader,
             R.string.tool_split,
             R.string.tool_reorganize,
+            R.string.tool_fill_form,
             R.string.tool_sign,
             R.string.tool_redact,
         ).map(app::getString)

@@ -1383,4 +1383,15 @@
     <string name="search_keywords_pdf_to_word">Word, docx, doc, dokumen, edit, sunting, dapat diedit, Microsoft, Office, konversi, ubah, convert</string>
     <!-- Also find the tools that work on several files at once. -->
     <string name="search_keywords_batch">batch, banyak, beberapa, sekaligus, massal, semua sekaligus, bersamaan, serentak, bulk</string>
+
+    <string name="tool_fill_form">Isi formulir PDF</string>
+    <string name="tool_fill_form_detail">Ketik di kolom dan centang kotak</string>
+    <string name="search_keywords_fill_form">isian, mengisi, kotak centang, AcroForm, pendaftaran</string>
+    <string name="form_hint">Ketuk kolom yang disorot atau pilih di bawah. Kolom tetap bisa diedit dalam salinan yang disimpan.</string>
+    <string name="form_none">Tidak ada kolom teks atau kotak centang yang bisa diedit. Untuk menulis di hasil pindai atau PDF datar, gunakan Baca dan beri anotasi.</string>
+    <string name="form_xfa">Formulir ini memakai XFA. Usugami tidak bisa mengisinya. Minta formulir PDF standar (AcroForm).</string>
+    <string name="form_field">Kolom %1$d</string>
+    <string name="form_marked">Ada kolom yang bisa diedit</string>
+    <string name="form_page">Formulir di halaman %1$d</string>
+    <string name="form_no_fields_here">Tidak ada kolom yang bisa diedit di halaman ini. Pilih halaman bertanda titik.</string>
 </resources>

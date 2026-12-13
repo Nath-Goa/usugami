@@ -1677,4 +1677,15 @@
     <string name="search_keywords_pdf_to_word">Word, docx, doc, مستند, ورد, تحرير, قابل للتعديل, مايكروسوفت, أوفيس, تحويل, Microsoft, Office, edit, convert</string>
     <!-- Also find the tools that work on several files at once. -->
     <string name="search_keywords_batch">دفعة, دفعات, عدة, كثير, متعدد, متعددة, جماعي, بالجملة, معا, batch, many, several, multiple, bulk</string>
+
+    <string name="tool_fill_form">تعبئة نموذج PDF</string>
+    <string name="tool_fill_form_detail">اكتب في الحقول وحدّد مربعات الاختيار</string>
+    <string name="search_keywords_fill_form">قابل للتعبئة، ملء، استمارة، طلب، مربع اختيار، AcroForm</string>
+    <string name="form_hint">اضغط على حقل مميّز أو اختره أدناه. تبقى الحقول قابلة للتعديل في النسخة المحفوظة.</string>
+    <string name="form_none">لا توجد حقول نصية أو مربعات اختيار قابلة للتعديل. للكتابة على صورة ممسوحة ضوئيًا أو ملف PDF مسطّح، استخدم القراءة والتعليق التوضيحي.</string>
+    <string name="form_xfa">يستخدم هذا النموذج تنسيق XFA. لا يستطيع Usugami تعبئته. اطلب نموذج PDF قياسيًا (AcroForm).</string>
+    <string name="form_field">الحقل %1$d</string>
+    <string name="form_marked">تحتوي على حقول قابلة للتعديل</string>
+    <string name="form_page">النموذج في الصفحة %1$d</string>
+    <string name="form_no_fields_here">لا توجد حقول قابلة للتعديل في هذه الصفحة. اختر صفحة عليها نقطة.</string>
 </resources>

@@ -1499,4 +1499,15 @@
     <string name="search_keywords_pdf_to_word">Word, docx, doc, documento, editar, editável, Microsoft, Office, converter, transformar</string>
     <!-- Also find the tools that work on several files at once. -->
     <string name="search_keywords_batch">lote, lotes, em lote, vários, várias, muitos, muitas, múltiplos, múltiplas, em massa, de uma vez, todos de uma vez, ao mesmo tempo</string>
+
+    <string name="tool_fill_form">Preencher formulário PDF</string>
+    <string name="tool_fill_form_detail">Digite nos campos e marque as caixas</string>
+    <string name="search_keywords_fill_form">preenchível, completar, caixa de seleção, AcroForm, inscrição</string>
+    <string name="form_hint">Toque em um campo destacado ou escolha um abaixo. Os campos continuam editáveis na cópia salva.</string>
+    <string name="form_none">Nenhum campo de texto ou caixa de seleção editável. Para escrever em uma digitalização ou em um PDF achatado, use Ler e anotar.</string>
+    <string name="form_xfa">Este formulário usa XFA. O Usugami não pode preenchê-lo. Peça um formulário PDF padrão (AcroForm).</string>
+    <string name="form_field">Campo %1$d</string>
+    <string name="form_marked">Tem campos editáveis</string>
+    <string name="form_page">Formulário na página %1$d</string>
+    <string name="form_no_fields_here">Não há campos editáveis nesta página. Escolha uma página marcada com um ponto.</string>
 </resources>

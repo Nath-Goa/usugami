@@ -5,6 +5,7 @@ import android.graphics.Color
 import android.graphics.pdf.PdfRenderer
 import android.net.Uri
 import android.os.ParcelFileDescriptor
+import androidx.lifecycle.SavedStateHandle
 import androidx.test.platform.app.InstrumentationRegistry
 import com.tom_roush.pdfbox.cos.COSArray
 import com.tom_roush.pdfbox.cos.COSDictionary
@@ -20,6 +21,7 @@ import io.github.nath_goa.usugami.data.PdfInput
 import io.github.nath_goa.usugami.data.PdfToolsEngine
 import io.github.nath_goa.usugami.data.fillForm
 import io.github.nath_goa.usugami.data.formDetails
+import io.github.nath_goa.usugami.ui.FormState
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -182,6 +184,45 @@ class FormFillingDeviceTest {
         val again = engine.formDetails(picked(saved.file), marks)
         assertEquals(listOf("NEAR VALUE", "Second"), again.fields.sortedBy { it.boxes.single().page }.map { it.original })
     }
+
+    @Test fun aDraftSurvivesRecreationButNeverMovesToAnotherForm() {
+        val first = picked(formPdf(File(dir, "first.pdf")))
+        val second = picked(formPdf(File(dir, "second.pdf"), "John"))
+        val one = engine.formDetails(first, marks)
+        val two = engine.formDetails(second, marks)
+        val name = one.fields.single { it.label == "name" }
+        val handle = SavedStateHandle()
+        val draft = FormState(handle)
+        draft.begin(first.id)
+        draft.loaded(one)
+        draft.edit(name, "Asha")
+        val restored = FormState(handle)
+        assertTrue(restored.hasUnsavedWork)
+        restored.begin(first.id)
+        restored.loaded(one)
+        assertEquals("Asha", restored.changes.value[name.id])
+        restored.edit(name, name.original)
+        assertFalse(restored.hasUnsavedWork)
+        restored.edit(name, "Asha")
+        restored.begin(second.id)
+        restored.loaded(two)
+        restored.loaded(one)
+        restored.edit(name, "late edit")
+        assertEquals(second.id, restored.details.value?.inputId)
+        assertFalse(restored.hasUnsavedWork)
+        assertFalse(FormState(handle).hasUnsavedWork)
+    }
+
+    @Test fun maxLengthCountsCharactersWithoutSplittingASurrogatePair() {
+        val input = withForm { doc ->
+            val field = doc.documentCatalog.getAcroForm(null).getField("name") as PDTextField
+            field.maxLen = 3
+        }
+        val field = engine.formDetails(input, marks).fields.single { it.label == "name" }
+        assertEquals("A😀B", field.typed("A😀BC"))
+        assertEquals("A B", field.typed("A\r\nBC"))
+    }
+
 
     @Test fun xfaAndPrivateOrLockedFieldsCannotBeChanged() {
         val mixed = picked(formPdf(File(dir, "mixed.pdf"), xfa = true))

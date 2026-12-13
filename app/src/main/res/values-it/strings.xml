@@ -1503,4 +1503,15 @@
     <string name="search_keywords_pdf_to_word">Word, docx, doc, documento, modifica, modificabile, Microsoft, Office, converti</string>
     <!-- Also find the tools that work on several files at once. -->
     <string name="search_keywords_batch">batch, molti, diversi, vari, multipli, in blocco, in serie, in una volta</string>
+
+    <string name="tool_fill_form">Compila modulo PDF</string>
+    <string name="tool_fill_form_detail">Scrivi nei campi e spunta le caselle</string>
+    <string name="search_keywords_fill_form">compilabile, compilare, casella di controllo, AcroForm, domanda</string>
+    <string name="form_hint">Tocca un campo evidenziato o sceglilo qui sotto. I campi restano modificabili nella copia salvata.</string>
+    <string name="form_none">Nessun campo di testo o casella modificabile. Per scrivere su una scansione o un PDF appiattito, usa Leggi e annota.</string>
+    <string name="form_xfa">Questo modulo usa XFA. Usugami non può compilarlo. Richiedi un modulo PDF standard (AcroForm).</string>
+    <string name="form_field">Campo %1$d</string>
+    <string name="form_marked">Contiene campi modificabili</string>
+    <string name="form_page">Modulo a pagina %1$d</string>
+    <string name="form_no_fields_here">Nessun campo modificabile in questa pagina. Scegli una pagina contrassegnata da un punto.</string>
 </resources>

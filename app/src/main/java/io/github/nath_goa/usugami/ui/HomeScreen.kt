@@ -32,6 +32,7 @@ import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.rounded.AutoStories
 import androidx.compose.material.icons.rounded.Badge
 import androidx.compose.material.icons.rounded.Collections
+import androidx.compose.material.icons.rounded.Checklist
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Compress
 import androidx.compose.material.icons.rounded.Description
@@ -138,6 +139,7 @@ private val OrganizeTools = listOf(
 
 /** The tools under "Edit and sign" on Home, in order: those that add to the pages. */
 private val EditTools = listOf(
+    PdfTool.FILL_FORM,
     PdfTool.SIGN,
     PdfTool.PAGE_NUMBERS,
     PdfTool.WATERMARK,
@@ -181,6 +183,7 @@ internal val PdfTool.title: Int
         PdfTool.COMPRESS -> R.string.tool_compress
         PdfTool.PAGE_NUMBERS -> R.string.tool_page_numbers
         PdfTool.WATERMARK -> R.string.tool_watermark
+        PdfTool.FILL_FORM -> R.string.tool_fill_form
         PdfTool.SIGN -> R.string.tool_sign
         PdfTool.WORD -> R.string.tool_word
         PdfTool.POWERPOINT -> R.string.tool_powerpoint
@@ -208,6 +211,7 @@ internal val PdfTool.detail: Int
         PdfTool.COMPRESS -> R.string.tool_compress_detail
         PdfTool.PAGE_NUMBERS -> R.string.tool_page_numbers_detail
         PdfTool.WATERMARK -> R.string.tool_watermark_detail
+        PdfTool.FILL_FORM -> R.string.tool_fill_form_detail
         PdfTool.SIGN -> R.string.tool_sign_detail
         PdfTool.WORD -> R.string.tool_word_detail
         PdfTool.POWERPOINT -> R.string.tool_powerpoint_detail
@@ -232,6 +236,7 @@ internal val PdfTool.icon: ImageVector
         PdfTool.COMPRESS -> Icons.Rounded.Compress
         PdfTool.PAGE_NUMBERS -> Icons.Rounded.FormatListNumbered
         PdfTool.WATERMARK -> Icons.AutoMirrored.Rounded.BrandingWatermark
+        PdfTool.FILL_FORM -> Icons.Rounded.Checklist
         PdfTool.SIGN -> Icons.Rounded.Draw
         PdfTool.WORD -> Icons.Rounded.Description
         PdfTool.POWERPOINT -> Icons.Rounded.Slideshow
@@ -259,6 +264,7 @@ private val PdfTool.keywords: Int
         PdfTool.COMPRESS -> R.string.search_keywords_compress
         PdfTool.PAGE_NUMBERS -> R.string.search_keywords_page_numbers
         PdfTool.WATERMARK -> R.string.search_keywords_watermark
+        PdfTool.FILL_FORM -> R.string.search_keywords_fill_form
         PdfTool.SIGN -> R.string.search_keywords_sign
         PdfTool.WORD -> R.string.search_keywords_word
         PdfTool.POWERPOINT -> R.string.search_keywords_powerpoint

@@ -111,7 +111,7 @@ import java.util.concurrent.ConcurrentHashMap
  * lives in that edition's files.
  */
 enum class PdfTool {
-    SPLIT, MERGE, COMPRESS, PAGE_NUMBERS, WATERMARK, SIGN, WORD, POWERPOINT, EPUB,
+    SPLIT, MERGE, COMPRESS, PAGE_NUMBERS, WATERMARK, FILL_FORM, SIGN, WORD, POWERPOINT, EPUB,
     REORGANIZE, FLATTEN, REDACT, EXCEL,
     PDF_TO_IMAGES_OR_TEXT, PDF_TO_EPUB, PDF_TO_WORD, PAGE_LAYOUT, DOCUMENT_INFO,
     READER,
@@ -160,11 +160,12 @@ class PdfToolsViewModel(private val app: Application, private val handle: SavedS
     internal val document = DocumentState(handle)
     internal val pageLayout = PageLayoutState(handle)
     internal val documentInfo = DocumentInfoState(handle)
+    internal val form = FormState(handle)
     /** The reader's PDF as it shows (see ReaderState): given the view model too, which it uses only once it is built. */
     internal val reader = ReaderState(this, handle)
     /** Translate PDF's, in every edition: only the standard edition's screens use it. */
     internal val translate = TranslateState(handle)
-    private val ownStates: List<ToolState> = listOf(fromPdf, document, pageLayout, documentInfo, reader, translate)
+    private val ownStates: List<ToolState> = listOf(fromPdf, document, pageLayout, documentInfo, form, reader, translate)
 
     private val pictures = PagePictures(app)
     private val history = EditHistory(handle)
@@ -2539,6 +2540,7 @@ class PdfToolsViewModel(private val app: Application, private val handle: SavedS
             PdfTool.MERGE -> "Merged_PDF"
             PdfTool.PAGE_NUMBERS -> named("_numbered")
             PdfTool.WATERMARK -> named("_watermarked")
+            PdfTool.FILL_FORM -> named("_filled")
             PdfTool.SIGN -> named("_signed")
             PdfTool.REORGANIZE -> named("_reorganized")
             PdfTool.FLATTEN -> named("_flattened")
