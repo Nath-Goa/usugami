@@ -1,15 +1,15 @@
 # Usugami Privacy Policy
 
-Effective date: 9 December 2026
+Effective date: 13 December 2026
 
 Usugami is an Android app that turns images, Word documents, PowerPoint presentations, Excel
 workbooks and EPUB e-books into PDFs; opens, annotates, prints, splits, merges, reorganizes,
-compresses, signs, redacts and translates PDFs; and turns PDFs into images, text, EPUB e-books or
-Word documents. It works on your phone. It has no ads, no analytics of its own, no tracking, no
-accounts and no in-app purchases, and it does not collect, share or sell any data about you. In
-Usugami (the main edition, which is not the one on Google Play), Google's libraries inside the app
-hand records of their use to Google Play services on your phone, which may send them to Google
-(see below).
+compresses, signs, redacts and translates PDFs, fills in PDF forms, and turns PDFs into images,
+text, EPUB e-books or Word documents. It works on your phone. It has no ads, no analytics of
+its own, no tracking, no accounts and no in-app purchases, and it does not collect, share or sell any
+data about you. In Usugami (the main edition, which is not the one on Google Play), Google's
+libraries inside the app hand records of their use to Google Play services on your phone, which may
+send them to Google (see below).
 
 This policy covers all three editions of Usugami: "Usugami" (the main edition, Usugami.apk, from
 GitHub and Obtainium only), "Usugami Lite" and "Usugami OCR". The app called "Usugami" on Google
@@ -49,6 +49,11 @@ public, so please don't include personal details. To report a security problem p
   the system file picker. When you tap Share or Open with another app, the file goes to the app you
   pick, and that app's own privacy policy applies. When you tap Print, the PDF goes to Android's
   print screen and then to the printer or print service you choose there.
+- **Tell us what's missing** and **Ask for this tool** let you open an email draft addressed to
+  support@usugami.com in your email app or a GitHub Discussions page in your browser. Usugami
+  provides an editable prompt and sends nothing automatically. It leaves out your search, file
+  names, files, form answers and device details. You decide what to write and whether to send the
+  email or post a public discussion. The email app's or GitHub's privacy policy applies there.
 - Usugami sometimes asks you to rate it, in a dialog of its own. To know where, it asks Android
   which app installed it: a copy that Google Play installed asks for a rating on Google Play, and
   every other copy for a star on GitHub. Usugami uses the answer for that only and doesn't store
@@ -71,8 +76,9 @@ public, so please don't include personal details. To report a security problem p
 - Annotate: the text, drawings and shapes you add to a PDF in the reader are kept the same way,
   until you close it, and only end up in the PDF you save. Pictures you add are working copies, as
   above. The file you opened is never changed.
-- Fill PDF form: the answers you enter stay in memory and in the screen state Android keeps
-  for Usugami while you work. They are included in the copy you make. The original stays as it was.
+- In **Fill PDF form**, your answers stay on your device, in memory and in the screen state
+  Android keeps for Usugami while you work. The PDF you save includes those answers. The
+  original stays as it was.
 - Settings: your last choices (such as page size, margins and compression level), stored
   privately on your phone.
 - The request to rate Usugami: whether you answered it for good, by opening the page to rate or
