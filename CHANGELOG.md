@@ -17,6 +17,9 @@ All notable changes to Usugami are listed here. The format is based on
 - **Compress PDF** can aim for a file under a size you choose. Set a different limit for each
   PDF if needed. Text stays selectable. If the limit is out of reach, the result says so and
   you get the smallest copy Usugami found.
+- **Compress pictures** in Images to PDF and scans can keep the original resolution,
+  including both sides of ID cards and pages with crops or filters. The switch and the last
+  compression level are remembered. Location data and motion-photo videos stay out of the PDF.
 
 ### Changed
 

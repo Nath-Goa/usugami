@@ -454,9 +454,14 @@ old "PDFer".
 - Page size **Fit** (same as the image), **A4**, **US Letter**, **US Legal**, **A3** or **A5**;
   orientation Auto, Portrait or Landscape; no margin, a small one or a big one.
 - Make **one PDF** with every image, or **one PDF per image**.
-- **Always compressed:** each image is sized for the space it fills on the page and saved as JPEG
-  (black-and-white pages one bit a pixel) at **Less** (200 dpi), **Recommended** (150 dpi) or
-  **Extreme** (100 dpi). If the original image is smaller, the original is kept.
+- **Compress pictures** starts on at **Recommended** (150 dpi). Choose **Less** (200 dpi)
+  or **Extreme** (100 dpi) to change how much detail is kept. Each picture is sized for its
+  space on the page and saved as JPEG if that helps. Black-and-white pages use one bit per pixel.
+- Switch it off to keep the original resolution in images, scans and both sides of an ID card.
+  Usugami embeds suitable JPEGs without re-encoding, straightens crops from their original
+  corners and saves changed pixels losslessly. The PDF can be much larger. If Android has
+  cleared the original, add it again or turn compression back on. The switch and level are
+  remembered together.
 - Phone photos come out the **right way up** (EXIF orientation).
 - **Private by default:** location (GPS), camera details and other hidden metadata, and the video
   part of "motion photos", are removed from the images.

@@ -1173,6 +1173,9 @@
     <string name="file_name">Nome del file</string>
     <string name="create_pdf">Crea PDF</string>
     <string name="compression_title">Compressione</string>
+    <string name="compress_pictures">Comprimi immagini</string>
+    <string name="original_resolution_note">Mantiene la risoluzione originale. Il PDF potrebbe essere molto più grande.</string>
+    <string name="original_image_missing">L’originale di %1$s non è più disponibile. Aggiungilo di nuovo o attiva la compressione delle immagini.</string>
     <string name="compression_less">Minore</string>
     <string name="compression_recommended">Consigliata</string>
     <string name="compression_extreme">Estrema</string>

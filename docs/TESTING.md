@@ -749,6 +749,12 @@ opening Choose a tool;
   with Photos on the empty pages screen go through the crop screen and Filters again (one picked
   with pages there joins them as it is), while Images to PDF opened with its shortcut, after that
   scan was left for Home, adds the images picked as they are, also after Start over
+- with **Compress pictures** off, compare the embedded JPEG against the original with metadata and
+  the motion-photo trailer removed, and compare the decoded pixels of an ID card, a WebP after
+  restart and an Ink saver page. Check a second PDF's sideways scan, crop beyond the preview limit,
+  turn and grayscale, and the cleanup of the first PDF if the second original is missing.
+  Read the first and last rows of a full-size tiled HEIC, cancel partway through decoding and check
+  the private cache. Check the default, hidden levels, larger-file note and remembered level across jobs
 - page looks, with a photo of a page in shadow: each look in the PDF as it needs (black and white
   and Ink saver a 1-bit CCITT G4 image, grayscale a one-component JPEG) at the compression levels'
   sizes, drawn by Android's renderer and by PDFBox with the paper white and a black bar black (in

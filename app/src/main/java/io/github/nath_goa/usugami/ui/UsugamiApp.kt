@@ -114,7 +114,7 @@ fun UsugamiApp(
     val items by vm.items.collectAsStateWithLifecycle()
     val layout by vm.layout.collectAsStateWithLifecycle()
     val merge by vm.merge.collectAsStateWithLifecycle()
-    val compression by vm.compression.collectAsStateWithLifecycle()
+    val pictures by vm.pictureCompression.collectAsStateWithLifecycle()
     val pendingImports by vm.pendingImports.collectAsStateWithLifecycle()
     val crop by vm.crop.collectAsStateWithLifecycle()
     val openingCrop by vm.openingCrop.collectAsStateWithLifecycle()
@@ -1482,15 +1482,16 @@ fun UsugamiApp(
             pageCount = PageGroups.pages(items) { it.card }.size,
             layout = layout,
             initialMerge = merge,
-            initialCompression = compression,
+            pictures = pictures,
+            onPictures = vm::setPictureCompression,
             initialChoices = remember { vm.initialChoices() },
             // A photo just taken is still to go through the crop screen while its page is looked for.
             importing = pendingImports > 0 || openingCrop,
             saving = busySaving,
             onDismiss = { showConvertSheet = false },
-            onCreate = { mergeAll, name, level, ocr ->
+            onCreate = { mergeAll, name, ocr ->
                 showConvertSheet = false
-                vm.convert(mergeAll, name, level, ocr)
+                vm.convert(mergeAll, name, pictures.level, ocr)
             },
         )
     }

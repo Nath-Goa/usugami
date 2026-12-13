@@ -46,6 +46,8 @@ import io.github.nath_goa.usugami.data.ImageFormat
 import io.github.nath_goa.usugami.data.ImageItem
 import io.github.nath_goa.usugami.data.ImageStore
 import io.github.nath_goa.usugami.data.ImageUnreadableException
+import io.github.nath_goa.usugami.data.OriginalMissingException
+import io.github.nath_goa.usugami.data.PictureCompression
 import io.github.nath_goa.usugami.data.LookAdjustmentsParceler
 import io.github.nath_goa.usugami.data.MarkSetting
 import io.github.nath_goa.usugami.data.OcrEngine
@@ -236,8 +238,13 @@ class MainViewModel(private val app: Application, private val handle: SavedState
     private val _merge = MutableStateFlow(settingsStore.merge)
     val merge: StateFlow<Boolean> = _merge.asStateFlow()
 
-    private val _compression = MutableStateFlow(settingsStore.compression)
-    val compression: StateFlow<Compression> = _compression.asStateFlow()
+    private val _pictureCompression = MutableStateFlow(settingsStore.imagePictures)
+    val pictureCompression = _pictureCompression.asStateFlow()
+
+    fun setPictureCompression(value: PictureCompression) {
+        _pictureCompression.value = value
+        settingsStore.imagePictures = value
+    }
 
     /** Images being added, and pages being cropped: a PDF waits for them. */
     private val _pendingImports = MutableStateFlow(0)
@@ -1825,8 +1832,8 @@ class MainViewModel(private val app: Application, private val handle: SavedState
             _merge.value = merge
             settingsStore.merge = merge
         }
-        _compression.value = compression
-        settingsStore.compression = compression
+        val pictures = pictureCompression.value.copy(level = compression)
+        if (pictures != pictureCompression.value) setPictureCompression(pictures)
         lastChoices = ConvertChoices(fileName, language)
         val layout = _layout.value
         _progress.value = Progress(0, snapshot.size)
@@ -1849,7 +1856,7 @@ class MainViewModel(private val app: Application, private val handle: SavedState
                         }
                         _progress.value = Progress(0, snapshot.size)
                     }
-                    val files = exporter.export(pages, layout, compression, merge || single, fileName, strings.getString(R.string.app_name)) { done ->
+                    val files = exporter.export(pages, layout, compression, merge || single, fileName, strings.getString(R.string.app_name), pictures.enabled) { done ->
                         _progress.value = Progress(done, snapshot.size)
                     }
                     made = files
@@ -1874,6 +1881,8 @@ class MainViewModel(private val app: Application, private val handle: SavedState
                 if (e.problem == OcrProblem.FAILED_TO_START) Log.e("Usugami", "Text recognition couldn't start", e)
                 else Log.w("Usugami", "Text recognition unavailable", e)
                 _ocrProblem.value = e.problem
+            } catch (e: OriginalMissingException) {
+                message(R.string.original_image_missing, e.imageName)
             } catch (e: ImageUnreadableException) {
                 // Its copy may have been cleared from the cache while the PDF was being made.
                 val missing = withContext(Dispatchers.IO) { pages.filterNot(store::exists) }

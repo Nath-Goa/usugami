@@ -3284,6 +3284,58 @@ class ScreensDeviceTest {
         waitUntil("the note to go") { nodes().none { it.says(app.getString(R.string.not_saved_note)) } }
     }
 
+    @Test fun pictureCompressionRemembersTheSwitchAndLevelAcrossJobs() {
+        val prefs = app.getSharedPreferences("settings", android.content.Context.MODE_PRIVATE)
+        val was = prefs.getString("compression", null)
+        val enabled = prefs.getBoolean("compress_pictures", true)
+        prefs.edit().remove("compression").remove("compress_pictures").apply()
+        try {
+            val first = launch()
+            val vm = onMain { ViewModelProvider(first)[MainViewModel::class.java] }
+            val source = PagePhotos.jpeg(PagePhotos.photo(), File(app.cacheDir, "output/test-picked/picture.jpg"))
+            fun openSheet() {
+                onMain { vm.addImages(listOf(Uri.fromFile(source))) }
+                waitUntil("the image") { onMain { vm.items.value.size == 1 && vm.pendingImports.value == 0 } }
+                click(actionButton(R.string.convert))
+            }
+            val title = app.getString(R.string.compress_pictures)
+            val extreme = app.getString(R.string.compression_extreme)
+            val note = app.getString(R.string.original_resolution_note)
+            fun switch() = checkNotNull(ancestor(findBelow("Compress pictures") { it.says(title) }) { it.isCheckable })
+            openSheet()
+            assertTrue(switch().chosen)
+            assertTrue(radio(app.getString(R.string.compression_recommended)).chosen)
+            click(radio(extreme))
+            waitUntil("Extreme") { radio(extreme).chosen }
+            click(switch())
+            find("the larger PDF note") { it.says(note) }
+            assertTrue("No levels", nodes().none { it.says(extreme) })
+            onMain { first.recreate() }
+            recreatedFrom(first)
+            assertFalse("Remains off", switch().chosen)
+            assertFalse("Saved while off", prefs.getBoolean("compress_pictures", true))
+            press(R.string.create_pdf)
+            waitUntil("the PDF") { onMain { vm.result.value != null } }
+            val file = onMain { vm.result.value!!.single().file }
+            PDDocument.load(file).use { doc ->
+                val image = imagesOn(doc.getPage(0)).single().image
+                assertEquals(PagePhotos.PHOTO_WIDTH to PagePhotos.PHOTO_HEIGHT, image.width to image.height)
+            }
+            onMain { vm.startOver() }
+            runBlocking { vm.awaitFileWork() }
+            openSheet()
+            assertFalse("A fresh job", switch().chosen)
+            click(switch())
+            assertTrue(radio(extreme).chosen)
+            assertTrue("The new setting is saved", prefs.getBoolean("compress_pictures", false))
+            assertEquals(Compression.EXTREME.name, prefs.getString("compression", null))
+            onMain { vm.clearAll() }
+            runBlocking { vm.awaitFileWork() }
+        } finally {
+            prefs.edit().putString("compression", was).putBoolean("compress_pictures", enabled).apply()
+        }
+    }
+
     @Test fun pdfsMadeOnePerImageCanBeSavedAsOneZip() {
         val activity = launch()
         val vm = onMain { ViewModelProvider(activity)[MainViewModel::class.java] }

@@ -1093,6 +1093,9 @@
     <string name="file_name">Nama file</string>
     <string name="create_pdf">Buat PDF</string>
     <string name="compression_title">Kompresi</string>
+    <string name="compress_pictures">Kompres gambar</string>
+    <string name="original_resolution_note">Resolusi asli dipertahankan. Ukuran PDF bisa jauh lebih besar.</string>
+    <string name="original_image_missing">Gambar asli %1$s tidak lagi tersedia. Tambahkan kembali atau aktifkan kompresi gambar.</string>
     <string name="compression_less">Rendah</string>
     <string name="compression_recommended">Disarankan</string>
     <string name="compression_extreme">Ekstrem</string>

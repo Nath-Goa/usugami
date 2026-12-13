@@ -19,6 +19,9 @@ data class MarkSetting(val on: Boolean = false, val style: MarkStyle = MarkStyle
     val wanted: MarkStyle? get() = if (on) style else null
 }
 
+/** Keep the last chosen level even while compression is off. */
+data class PictureCompression(val enabled: Boolean = true, val level: Compression = Compression.RECOMMENDED)
+
 /** Remembers the last used PDF options between launches. */
 class SettingsStore(context: Context) {
     private val prefs = context.getSharedPreferences("settings", Context.MODE_PRIVATE)
@@ -44,9 +47,12 @@ class SettingsStore(context: Context) {
         get() = prefs.getBoolean(KEY_MERGE, true)
         set(value) = prefs.edit().putBoolean(KEY_MERGE, value).apply()
 
-    var compression: Compression
-        get() = enumOr(prefs.getString(KEY_COMPRESSION, null), Compression.RECOMMENDED)
-        set(value) = prefs.edit().putString(KEY_COMPRESSION, value.name).apply()
+    var imagePictures: PictureCompression
+        get() = PictureCompression(prefs.getBoolean(KEY_COMPRESS_PICTURES, true), enumOr(prefs.getString(KEY_COMPRESSION, null), Compression.RECOMMENDED))
+        set(value) = prefs.edit {
+            putBoolean(KEY_COMPRESS_PICTURES, value.enabled)
+            putString(KEY_COMPRESSION, value.level.name)
+        }
 
     /**
      * The mark's setting, one for the whole app: every screen that shows PDFs made sees a change at
@@ -72,6 +78,7 @@ class SettingsStore(context: Context) {
         const val KEY_MARGIN = "margin"
         const val KEY_MERGE = "merge"
         const val KEY_COMPRESSION = "compression"
+        const val KEY_COMPRESS_PICTURES = "compress_pictures"
         const val KEY_MARK_ON = "mark_on"
         const val KEY_MARK_SIZE = "mark_size"
         const val KEY_MARK_OPACITY = "mark_opacity"

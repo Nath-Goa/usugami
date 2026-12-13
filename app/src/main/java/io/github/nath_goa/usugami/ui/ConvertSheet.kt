@@ -12,6 +12,7 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -57,12 +58,14 @@ import io.github.nath_goa.usugami.data.AppLanguage
 import io.github.nath_goa.usugami.data.Edition
 import io.github.nath_goa.usugami.data.OcrLanguage
 import io.github.nath_goa.usugami.data.OcrProblem
+import io.github.nath_goa.usugami.data.PictureCompression
 import io.github.nath_goa.usugami.ui.kit.LinearProgress
 import io.github.nath_goa.usugami.ui.kit.PrimaryButton
 import io.github.nath_goa.usugami.ui.kit.QuietButton
 import io.github.nath_goa.usugami.ui.kit.Segment
 import io.github.nath_goa.usugami.ui.kit.SegmentedTrack
 import io.github.nath_goa.usugami.ui.kit.SheetDivider
+import io.github.nath_goa.usugami.ui.kit.SwitchRow
 import io.github.nath_goa.usugami.ui.kit.Usugami
 import io.github.nath_goa.usugami.ui.kit.UsugamiBottomSheet
 import io.github.nath_goa.usugami.ui.kit.UsugamiDialog
@@ -79,7 +82,8 @@ fun ConvertSheet(
     pageCount: Int,
     layout: LayoutSettings,
     initialMerge: Boolean,
-    initialCompression: Compression,
+    pictures: PictureCompression,
+    onPictures: (PictureCompression) -> Unit,
     initialChoices: ConvertChoices,
     /**
      * Images are still being added (shared while the sheet was open), or the last PDFs are still
@@ -88,18 +92,17 @@ fun ConvertSheet(
     importing: Boolean,
     saving: Boolean,
     onDismiss: () -> Unit,
-    onCreate: (merge: Boolean, fileName: String, compression: Compression, ocr: OcrLanguage?) -> Unit,
+    onCreate: (merge: Boolean, fileName: String, ocr: OcrLanguage?) -> Unit,
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     var merge by rememberSaveable { mutableStateOf(initialMerge) }
     var name by rememberSaveable { mutableStateOf(initialChoices.fileName) }
-    var compression by rememberSaveable { mutableStateOf(initialCompression) }
     var ocrEnabled by rememberSaveable { mutableStateOf(initialChoices.ocrLanguage != null) }
     // Text recognition reads the app's language unless the user picked another one for these images.
     val appOcrLanguage = AppLanguage.shownIn(LocalContext.current).ocr
     var ocrLanguage by rememberSaveable { mutableStateOf(initialChoices.ocrLanguage ?: appOcrLanguage) }
     val oneFile = merge || pageCount == 1
-    val create = { onCreate(merge, name, compression, if (BuildConfig.HAS_OCR && ocrEnabled) ocrLanguage else null) }
+    val create = { onCreate(merge, name, if (BuildConfig.HAS_OCR && ocrEnabled) ocrLanguage else null) }
 
     UsugamiBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState) {
         // Scrolls when the sheet doesn't fit (landscape, small screens, keyboard open), so the
@@ -163,32 +166,8 @@ fun ConvertSheet(
                 }
             }
 
-            Spacer(Modifier.height(20.dp))
-            Text(stringResource(R.string.compression_title), style = MaterialTheme.typography.titleMedium)
-            Spacer(Modifier.height(8.dp))
-            SegmentedTrack(Compression.entries.indexOf(compression), Compression.entries.size, Modifier.fillMaxWidth()) {
-                Compression.entries.forEach { level ->
-                    Segment(
-                        selected = compression == level,
-                        onClick = { compression = level },
-                        label = { SegmentLabel(compressionLabel(level)) },
-                    )
-                }
-            }
-            Spacer(Modifier.height(6.dp))
-            AnimatedContent(targetState = compression, transitionSpec = { textSwap() }, label = "compressionSummary") { level ->
-                Text(
-                    stringResource(
-                        when (level) {
-                            Compression.LESS -> R.string.compression_less_summary
-                            Compression.RECOMMENDED -> R.string.compression_recommended_summary
-                            Compression.EXTREME -> R.string.compression_extreme_summary
-                        },
-                    ),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
+            Spacer(Modifier.height(12.dp))
+            PictureCompressionOptions(pictures, onPictures)
 
             // Usugami Lite has no text recognition.
             if (BuildConfig.HAS_OCR) {
@@ -256,6 +235,43 @@ private fun textSwap(): ContentTransform = ContentTransform(
     initialContentExit = fadeOut(Motion.short()),
     sizeTransform = SizeTransform { _, _ -> Motion.medium() },
 )
+
+/** The same picture controls for images, scans and documents. Each tool keeps its own choices. */
+@Composable
+internal fun PictureCompressionOptions(value: PictureCompression, onChange: (PictureCompression) -> Unit) {
+    SwitchRow(
+        title = stringResource(R.string.compress_pictures),
+        checked = value.enabled,
+        onCheckedChange = { onChange(value.copy(enabled = it)) },
+        detail = if (value.enabled) null else stringResource(R.string.original_resolution_note),
+        padding = PaddingValues(vertical = 8.dp),
+    )
+    if (!value.enabled) return
+    val compression = value.level
+    SegmentedTrack(Compression.entries.indexOf(compression), Compression.entries.size, Modifier.fillMaxWidth()) {
+        Compression.entries.forEach { level ->
+            Segment(
+                selected = compression == level,
+                onClick = { onChange(value.copy(level = level)) },
+                label = { SegmentLabel(compressionLabel(level)) },
+            )
+        }
+    }
+    Spacer(Modifier.height(6.dp))
+    AnimatedContent(targetState = compression, transitionSpec = { textSwap() }, label = "compressionSummary") { level ->
+        Text(
+            stringResource(
+                when (level) {
+                    Compression.LESS -> R.string.compression_less_summary
+                    Compression.RECOMMENDED -> R.string.compression_recommended_summary
+                    Compression.EXTREME -> R.string.compression_extreme_summary
+                },
+            ),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
+}
 
 @Composable
 private fun compressionLabel(level: Compression): String = stringResource(

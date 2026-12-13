@@ -1287,6 +1287,9 @@
     <string name="file_name">اسم الملف</string>
     <string name="create_pdf">إنشاء ملف PDF</string>
     <string name="compression_title">الضغط</string>
+    <string name="compress_pictures">ضغط الصور</string>
+    <string name="original_resolution_note">تُحفظ الدقة الأصلية. قد يصبح حجم ملف PDF أكبر بكثير.</string>
+    <string name="original_image_missing">لم تعد الصورة الأصلية %1$s متاحة. أضفها من جديد أو فعّل ضغط الصور.</string>
     <string name="compression_less">أقل</string>
     <string name="compression_recommended">موصى به</string>
     <string name="compression_extreme">أقصى</string>
