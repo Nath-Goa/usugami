@@ -17,6 +17,7 @@ import io.github.nath_goa.usugami.data.CompressJob
 import io.github.nath_goa.usugami.data.PdfCertificateEncrypted
 import io.github.nath_goa.usugami.data.PdfCompression
 import io.github.nath_goa.usugami.data.PdfFile
+import io.github.nath_goa.usugami.data.PdfInput
 import io.github.nath_goa.usugami.data.PdfOcr
 import io.github.nath_goa.usugami.data.PdfPageRef
 import io.github.nath_goa.usugami.data.PdfPasswordRequired
@@ -192,6 +193,31 @@ class PdfToolsDeviceTest {
         assertTrue(kept.keptOriginal)
         assertArrayEquals(input.file.readBytes(), kept.file.readBytes())
         assertEquals(goal, kept.sizeTarget)
+        engine.delete(input)
+    }
+
+    @Test fun aSizeLimitCannotKeepThePassword() {
+        val input = PdfInput(1176, fixture("protected.pdf").path, "protected.pdf", 3, password = "test123")
+        for (limit in listOf(SizeTarget(5000), SizeTarget(1))) {
+            val copy = engine.compress(input, PdfCompression.LESS, "open", sizeTarget = limit)
+            assertFalse(copy.keptOriginal)
+            PDDocument.load(copy.file).use { assertFalse(it.isEncrypted) }
+            assertTrue(text(copy.file).contains("ALPHA THREE"))
+            assertEquals(limit, copy.sizeTarget)
+            assertEquals(limit.kilobytes > 1, limit.fits(copy.sizeBytes))
+        }
+        engine.clearOutput()
+    }
+
+    @Test fun anAlreadySmallScanStillTurnsGrayWhenAsked() {
+        val input = engine.import(Uri.fromFile(noiseScan("colour.pdf", lossless = false)), 1177)
+        val goal = SizeTarget(5000)
+        assertTrue(goal.fits(input.file.length()))
+        val copy = engine.compress(input, PdfCompression.LESS, "gray", gray = true, sizeTarget = goal)
+        assertFalse(copy.keptOriginal)
+        assertTrue(copy.gray?.changed == true)
+        assertEquals(goal, copy.sizeTarget)
+        assertTrue(text(copy.file).contains("Keep this selectable caption"))
         engine.delete(input)
     }
 

@@ -33,6 +33,7 @@ import io.github.nath_goa.usugami.core.Compression
 import io.github.nath_goa.usugami.core.MarkLayout
 import io.github.nath_goa.usugami.core.MarkStyle
 import io.github.nath_goa.usugami.core.PageFrame
+import io.github.nath_goa.usugami.core.SizeTarget
 import io.github.nath_goa.usugami.data.AppLanguages
 import io.github.nath_goa.usugami.data.MarkForbidden
 import io.github.nath_goa.usugami.data.MarkSetting
@@ -368,6 +369,20 @@ class PageMarkDeviceTest {
         assertEquals(listOf(listOf(0, 0, 0)), marksOn(listOf(PdfFile(view.file, 3, 0))))
         engine.clearOutput()
         engine.delete(input)
+    }
+
+    @Test fun anAlreadySmallPdfStillLosesItsPreviousMark() {
+        val file = pdf()
+        assertTrue(marks.apply(file, MarkStyle()))
+        val goal = SizeTarget(5000)
+        assertTrue(goal.fits(file.length()))
+        val engine = PdfToolsEngine(app)
+        val copy = engine.compress(PdfInput(4244, file.path, "marked.pdf", 3),
+            PdfCompression.LESS, "plain", sizeTarget = goal)
+        assertFalse(copy.keptOriginal)
+        assertEquals(goal, copy.sizeTarget)
+        assertEquals(listOf(listOf(0, 0, 0)), marksOn(listOf(copy)))
+        engine.clearOutput()
     }
 
     /**

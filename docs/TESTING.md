@@ -604,7 +604,9 @@ which needs python-docx and python-pptx), and check, with PDFBox text extraction
   too low to reach. Read the saved sizes and the caption as text. Check cancellation between
   attempts, a grayscale retry, an already small scan kept byte for byte, an exact boundary,
   decimal commas and local digits, a mixed batch across process restart and the note on a
-  result that did not fit
+  result that did not fit. A large limit must still remove a password and a previous Usugami
+  watermark, and still honour Black and white. Check an unlocked PDF against an unreachable
+  limit too
 - Fill PDF form on the emulator. Tap a field on the page, type, untick a box in the accessible
   list, recreate the activity and read the saved PDF's fields. Check cropped and rotated pages,
   a widget with no page pointer, nested fields and inherited protection, custom check marks and
