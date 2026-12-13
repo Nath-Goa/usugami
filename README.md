@@ -96,38 +96,35 @@ the main edition, with Translate PDF and the internet permission. A listing in t
 repository is planned; the builds are
 [reproducible](https://f-droid.org/docs/Reproducible_Builds/) for that.
 
-## What's new in 4.2.0
+## What's new in 4.3.0
 
-**PDF to EPUB and PDF to Word keep web links.** A PDF's link to a web page, an e-mail address or a
-phone number becomes a real link on the words it covers: a link in the e-book, and a blue,
-underlined hyperlink in the Word document. Links that jump to another place in the PDF stay plain
-text (the bookmarks still make the table of contents), and so do links on pages read with text
-recognition. Usugami never opens a link itself, and asks nothing new of the phone.
+**Italian and Arabic.** Pick either on the first-launch screen, in Settings → Language, or on
+Android 13 and newer in the phone's own language settings for Usugami. Every screen and message is
+translated, Home's search knows the words Italian and Arabic speakers use for each tool, and the
+store texts come in both, so Usugami now has nine languages. **Arabic screens read right to
+left**: the screens turn round, and a PDF's pages, crop handles and pictures stay as they are.
+Numbers are written 0-9 in Arabic too, so a file size or page count matches the page numbers drawn
+next to it. Home's search finds an Arabic tool typed without vowel marks, with another form of the
+hamza, with ه for ة, or as a noun without its article, and a page list typed with the digits an
+Arabic or Hindi keyboard writes, or with an Arabic comma or semicolon, is read as the pages it
+names.
 
-**Redact PDF: Black out the whole line** now follows the writing under a box you drew yourself, as
-it did before only for a box from Find text. A box on Chinese, Japanese or Korean set in columns
-is blacked out from the top of the page to the bottom, where before it was stretched across many
-columns and left the rest of its own column readable. A box on both a heading and a column gets
-both bands, and the preview shows exactly what will be saved. Find text no longer takes a raised
-note number for a column.
+**Text recognition in Italian**, accents included (à, è, é, ì, ò, ù): in Usugami with the same
+download as English, French or German, in Usugami OCR built in, and it starts on the app's
+language. The download sizes stay as they were. There is no text recognition in Arabic, because
+neither Google's ML Kit nor the models inside Usugami OCR have an Arabic reader: a scanned page or
+a photo of Arabic writing is not read, Arabic is not in the text language menu, and with the app in
+Arabic text recognition starts on English. Text that a PDF already holds as real text is not
+affected. Translate PDF needed no change: it already offered Arabic and Italian. The
+[changelog](CHANGELOG.md) lists every change.
 
-Redact PDF also numbers again the letters of more kinds of font that number them in the order the
-document first used them, in PDFs from LibreOffice and from apps that draw with cairo (among them
-LibreOffice's emoji pictures and its Type 1 fonts), so the pages you didn't box no longer tell by
-that order which letters a redacted page used first; where it can't, it tells you. And it no longer
-changes how readers built on MuPDF draw the pages that stay. See **How does Redact PDF work?** under
-[Questions and troubleshooting](#questions-and-troubleshooting).
-
-**A damaged comment, stamp or form field** no longer costs a tool the whole PDF. Where one holds a
-value the PDF rules don't allow, Redact PDF no longer refuses the PDF, and Flatten PDF, Pages per
-sheet, the reader's Annotate, Sign PDF, Merge PDF and Reorganize PDF no longer fail: only that one
-is passed over, and the reader and the previews draw all the others. A page whose list of comments
-and form fields also holds something else, as some PDF makers leave there, no longer makes Flatten
-PDF fail or the reader, the previews, Pages per sheet, Annotate and Sign PDF leave them out.
-
-Usugami is now built with newer tools (Kotlin 2.4, the Android Gradle plugin 9.5 and Gradle 9.9),
-and Usugami, the edition with Google's text recognition, uses version 19.0.2 of that library;
-neither changes what the apps do. The [changelog](CHANGELOG.md) lists every change.
+4.2.0, two days before, brought **web links in PDF to EPUB and PDF to Word** (a PDF's link to a web
+page, an e-mail address or a phone number becomes a real link on the words it covers; links to
+another place in the PDF and links on pages read with text recognition stay plain text, and
+Usugami never opens a link itself), **Redact PDF: Black out the whole line** following the writing
+under a box you drew yourself, top to bottom for text in columns, **Redact PDF numbering more kinds
+of font again**, so the pages you keep give less away, and **damaged comments, stamps and form
+fields** no longer costing a tool the whole PDF.
 
 4.1.0, two days before, brought **two new tools: PDF to EPUB and PDF to Word**, in all three
 editions, under Convert from PDF on Home. They make an e-book whose text fits any screen, or a Word
