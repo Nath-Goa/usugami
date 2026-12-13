@@ -15,6 +15,7 @@ import com.tom_roush.pdfbox.text.TextPosition
 import io.github.nath_goa.usugami.core.PageSize
 import io.github.nath_goa.usugami.core.SimpleCss
 import io.github.nath_goa.usugami.data.PdfToolsEngine
+import io.github.nath_goa.usugami.data.PictureCompression
 import io.github.nath_goa.usugami.data.office.BookEntry
 import io.github.nath_goa.usugami.data.office.BookPara
 import io.github.nath_goa.usugami.data.office.EpubProtected
@@ -356,6 +357,19 @@ class EpubConverterDeviceTest {
             val texts = PDFTextStripper().apply { startPage = 1; endPage = 1 }.getText(doc)
             assertTrue(texts.contains("Chapter One: Apples"))
             assertTrue("The heading starts right of the margin", heading.x > 44f + 20f && heading.x < width / 2)
+        }
+    }
+
+    @Test fun aWidePictureInABookKeepsItsPixelsAndTheChapterKeepsItsBookmark() {
+        val book = oneChapter("wide.epub", """<h1>Field notes</h1><p><img src="wide.png"/></p>""",
+            files = mapOf("wide.png" to png(3200, 420, Color.rgb(45, 80, 105))))
+        val pdf = converter.convert(import(book), "Notes", PictureCompression(enabled = false)).file
+        PDDocument.load(pdf).use { doc ->
+            val image = doc.pages.flatMap(::imagesOn).single().image
+            assertEquals(3200 to 420, image.width to image.height)
+            assertEquals(Color.rgb(45, 80, 105), image.image.getPixel(3199, 419))
+            assertEquals("Chapter", doc.documentCatalog.documentOutline.firstChild.title)
+            assertTrue("Field notes" in PDFTextStripper().getText(doc))
         }
     }
 

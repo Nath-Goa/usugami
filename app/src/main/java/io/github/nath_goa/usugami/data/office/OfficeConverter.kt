@@ -12,6 +12,7 @@ import io.github.nath_goa.usugami.data.PdfCompression
 import io.github.nath_goa.usugami.data.PdfFile
 import io.github.nath_goa.usugami.data.PdfInput
 import io.github.nath_goa.usugami.data.PdfToolsEngine
+import io.github.nath_goa.usugami.data.PictureCompression
 import io.github.nath_goa.usugami.data.moveCopy
 import kotlinx.parcelize.Parcelize
 import java.io.File
@@ -96,9 +97,8 @@ data class OfficeProgress(val done: Int, val total: Int?, val compressing: Boole
 /**
  * Word, PowerPoint, Excel and EPUB to PDF, entirely on the phone: [DocxConverter], [PptxConverter],
  * [XlsxConverter] and [EpubConverter] read the file's XML and draw its pages with Android's PDF
- * backend, then the PDF goes through Compress PDF (Recommended), which stores the pictures as JPEG,
- * as that backend can't. Copies of picked files and working files live in the cache, like the PDF
- * tools' copies.
+ * backend. Pictures are either compressed at the chosen level or embedded at full resolution by
+ * [OfficeOriginals]. Copies of picked files and working files live in the private cache.
  */
 class OfficeConverter(private val context: Context, private val engine: PdfToolsEngine) {
     private val inputDir = File(context.cacheDir, "office-inputs")
@@ -235,14 +235,19 @@ class OfficeConverter(private val context: Context, private val engine: PdfTools
         convert(input, fileName, bookPage, SheetOptions(), check, progress)
 
     /** As [convert], with a workbook's sheets put on pages as [sheets] says. */
-    fun convert(input: OfficeInput, fileName: String, bookPage: PageSize, sheets: SheetOptions, check: () -> Unit, progress: (OfficeProgress) -> Unit): PdfFile {
-        try {
-            return convertWith(input, bookPage, sheets, check, progress) { joined -> engine.compress(joined, PdfCompression.RECOMMENDED, fileName, check) }
-        } catch (t: Throwable) {
-            engine.clearOutput()
-            throw t
-        }
-    }
+    fun convert(input: OfficeInput, fileName: String, bookPage: PageSize, sheets: SheetOptions, check: () -> Unit, progress: (OfficeProgress) -> Unit): PdfFile =
+        convert(input, fileName, PictureCompression(), bookPage, sheets, check, progress)
+
+    /** Use one path for a single file and a batch so every file gets the same picture options. */
+    fun convert(
+        input: OfficeInput,
+        fileName: String,
+        pictures: PictureCompression,
+        bookPage: PageSize = PageSize.A5,
+        sheets: SheetOptions = SheetOptions(),
+        check: () -> Unit = {},
+        progress: (OfficeProgress) -> Unit = {},
+    ): PdfFile = convertEach(listOf(ConvertJob(input, fileName)), pictures, bookPage, sheets, check, {}, progress).single().getOrThrow()
 
     /**
      * Converts each of [jobs] in turn into a PDF of its own, as [convert] does one, named as each asks
@@ -266,28 +271,40 @@ class OfficeConverter(private val context: Context, private val engine: PdfTools
         check: () -> Unit,
         onNext: (Int) -> Unit,
         progress: (OfficeProgress) -> Unit,
+    ): List<Result<PdfFile>> = convertEach(jobs, PictureCompression(), bookPage, sheets, check, onNext, progress)
+
+    fun convertEach(
+        jobs: List<ConvertJob>,
+        pictures: PictureCompression,
+        bookPage: PageSize = PageSize.A5,
+        sheets: SheetOptions = SheetOptions(),
+        check: () -> Unit = {},
+        onNext: (Int) -> Unit = {},
+        progress: (OfficeProgress) -> Unit = {},
     ): List<Result<PdfFile>> {
         val names = FileNames.uniqueNames(jobs.map { it.fileName }, jobs.firstOrNull()?.input?.kind?.fallbackName ?: "Document")
         return engine.each(jobs.size, check, onNext) { i ->
             val target = engine.outputFile(names[i])
-            convertWith(jobs[i].input, bookPage, sheets, check, progress) { joined -> engine.compressTo(joined, PdfCompression.RECOMMENDED, target, check) }
+            convertWith(jobs[i].input, bookPage, sheets, pictures, target, check, progress)
         }
     }
 
     /**
-     * Draws [input]'s pages, joins them and lets [finish] compress the joined PDF into the one it
-     * makes. Its working files go, whatever happens.
+     * Draws [input]'s pages and joins them, either replacing pictures with their originals as
+     * the parts are joined, or compressing the result. Its working files go, whatever happens.
      */
     private fun convertWith(
         input: OfficeInput,
         bookPage: PageSize,
         sheets: SheetOptions,
+        pictures: PictureCompression,
+        target: File,
         check: () -> Unit,
         progress: (OfficeProgress) -> Unit,
-        finish: (PdfInput) -> PdfFile,
     ): PdfFile {
         clearWork()
         workDir.mkdirs()
+        val originals = if (pictures.enabled) null else OfficeOriginals(workDir, check)
         try {
             var pages = 0
             var info: BookInfo? = null
@@ -295,7 +312,7 @@ class OfficeConverter(private val context: Context, private val engine: PdfTools
                 EpubArchive(input.file).use { archive ->
                     val book = EpubBook.read(archive, check)
                     PagedPdf(workDir).use { pdf ->
-                        val images = OfficeImages(archive::open, pdf, check)
+                        val images = OfficeImages(archive::open, pdf, check, originals)
                         info = EpubConverter(archive, book, pdf, images, bookPage, check) { chapter, total ->
                             progress(OfficeProgress(chapter, total))
                         }.convert()
@@ -307,7 +324,7 @@ class OfficeConverter(private val context: Context, private val engine: PdfTools
                 withReadingStack {
                     OfficePackage(input.file, check).use { pkg ->
                         PagedPdf(workDir).use { pdf ->
-                            val images = OfficeImages(pkg::open, pdf, check)
+                            val images = OfficeImages(pkg::open, pdf, check, originals)
                             pages = when (input.kind) {
                                 OfficeKind.WORD -> DocxConverter(pkg, pdf, images, check) { progress(OfficeProgress(it, null)) }.convert()
                                 OfficeKind.POWERPOINT -> PptxConverter(pkg, pdf, images, check) { slide, total -> progress(OfficeProgress(slide, total)) }.convert()
@@ -324,19 +341,26 @@ class OfficeConverter(private val context: Context, private val engine: PdfTools
             // As the parts are joined (even a single part), the fonts shrink to the glyphs drawn, and a
             // book's bookmarks, title and language go in.
             val bookInfo = info
-            val joined = engine.join(parts, File(workDir, "joined.pdf"), check) { doc ->
+            val joined = engine.join(parts, if (pictures.enabled) File(workDir, "joined.pdf") else target, check) { doc ->
+                originals?.restore(doc)
                 // Only Excel's cells draw text narrower or wider than its font.
                 if (input.kind == OfficeKind.EXCEL) TextScales.fix(doc, check)
                 EmbeddedFonts.shrink(doc, check)
                 bookInfo?.applyTo(doc)
             }
-            val compressed = finish(PdfInput(input.id, joined.path, input.name, pages))
-            return PdfFile(compressed.file, pages, 0)
+            if (pictures.enabled) {
+                val level = PdfCompression.valueOf(pictures.level.name)
+                engine.compressTo(PdfInput(input.id, joined.path, input.name, pages), level, target, check)
+            }
+            check()
+            return PdfFile(target, pages, 0)
         } catch (t: Throwable) {
+            target.delete()
             // Only a crafted file nests deeper than the stack goes: it fails like a damaged one.
             if (t is StackOverflowError) throw IOException("Too deeply nested", t)
             throw t
         } finally {
+            originals?.close()
             clearWork()
         }
     }

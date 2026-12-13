@@ -10,12 +10,16 @@ import android.net.Uri
 import android.os.Debug
 import android.os.ParcelFileDescriptor
 import android.text.Layout
+import androidx.exifinterface.media.ExifInterface
 import androidx.test.platform.app.InstrumentationRegistry
 import com.tom_roush.pdfbox.pdmodel.PDDocument
 import com.tom_roush.pdfbox.text.PDFTextStripper
 import com.tom_roush.pdfbox.text.TextPosition
+import io.github.nath_goa.usugami.core.Compression
+import io.github.nath_goa.usugami.core.Jpeg
 import io.github.nath_goa.usugami.core.PageSize
 import io.github.nath_goa.usugami.data.PdfToolsEngine
+import io.github.nath_goa.usugami.data.PictureCompression
 import io.github.nath_goa.usugami.data.office.Align
 import io.github.nath_goa.usugami.data.office.ConvertJob
 import io.github.nath_goa.usugami.data.office.OfficeConverter
@@ -34,6 +38,7 @@ import io.github.nath_goa.usugami.data.office.ParagraphSpec
 import io.github.nath_goa.usugami.data.office.RichText
 import io.github.nath_goa.usugami.data.office.TextStyle
 import org.junit.After
+import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -1421,6 +1426,106 @@ class OfficeConverterDeviceTest {
     }
 
     // ---- Large files and cancelling ----
+
+    @Test fun aRealReportAndDeckKeepTheOriginalJpegInEachPdf() {
+        val originals = listOf(asset("report.docx"), asset("deck.pptx"))
+        val jobs = listOf(OfficeKind.WORD, OfficeKind.POWERPOINT).mapIndexed { index, kind ->
+            ConvertJob(import(originals[index], kind), "Garden")
+        }
+        val made = converter.convertEach(jobs, PictureCompression(enabled = false)).map { it.getOrThrow() }
+        assertEquals(2, made.map { it.name }.distinct().size)
+        for ((i, pdf) in made.withIndex()) {
+            val expected = java.util.zip.ZipFile(originals[i]).use { zip ->
+                val part = zip.entries().asSequence().single { it.name.endsWith("/media/image1.jpg") }
+                zip.getInputStream(part).use { Jpeg.stripForEmbedding(it.readBytes()) }
+            }
+            PDDocument.load(pdf.file).use { doc ->
+                val image = doc.pages.flatMap(::imagesOn).single { it.image.width == 960 }.image
+                assertArrayEquals(pdf.name, expected, image.cosObject.createRawInputStream().use { it.readBytes() })
+                assertTrue(PDFTextStripper().getText(doc).isNotBlank())
+            }
+        }
+    }
+
+    @Test fun aRepeatedWordPhotoIsClippedAndMirroredButStoredOnlyOnceWithoutPrivateData() {
+        val bitmap = Bitmap.createBitmap(1800, 1000, Bitmap.Config.ARGB_8888)
+        bitmap.eraseColor(Color.RED)
+        Canvas(bitmap).drawRect(900f, 0f, 1800f, 1000f, Paint().apply { color = Color.BLUE })
+        val file = PagePhotos.jpeg(bitmap, File(work, "photo.jpg"))
+        ExifInterface(file.path).apply {
+            setAttribute(ExifInterface.TAG_MAKE, "PrivateCamera")
+            setLatLong(15.49, 73.82)
+            saveAttributes()
+        }
+        file.appendText("PrivateMovie")
+        val crop = inlineDrawing(100, 80, picture(100, 80, fill = """<a:srcRect l="50000"/>"""))
+        val flip = inlineDrawing(180, 100, picture(180, 100, xfrm = """ flipH="1""""))
+        val docx = wordDocument("<w:p>$crop</w:p><w:p>$flip</w:p>", parts = mapOf("word/media/picture.png" to file.readBytes()))
+        val pdf = converter.convert(import(docx, OfficeKind.WORD), "Pictures", PictureCompression(enabled = false)).file
+        val page = render(pdf, 0, 1f)
+        PDDocument.load(pdf).use { doc ->
+            val images = imagesOn(doc.getPage(0)).sortedBy { bounds(it).top }
+            assertEquals(2, images.size)
+            val (first, second) = images
+            assertEquals(1800 to 1000, first.image.width to first.image.height)
+            assertTrue("One shared image", first.image.cosObject === second.image.cosObject)
+            assertArrayEquals(Jpeg.stripForEmbedding(file.readBytes()), first.image.cosObject.createRawInputStream().use { it.readBytes() })
+            val cut = bounds(first, page.height.toFloat())
+            val whole = bounds(second, page.height.toFloat())
+            fun colour(x: Float, box: RectF) = page.getPixel(x.toInt(), box.centerY().toInt())
+            near(200f, cut.width())
+            assertTrue("Clipped before frame", Color.green(colour(cut.right - 115, cut)) > 230)
+            assertTrue("Right half visible", Color.red(colour(cut.right - 85, cut)) < 35)
+            assertTrue("Mirrored", Color.red(colour(whole.left + 25, whole)) < 35)
+            assertTrue("Mirrored", Color.blue(colour(whole.right - 25, whole)) < 35)
+        }
+        val bytes = pdf.readBytes().toString(Charsets.ISO_8859_1)
+        assertFalse("No camera or movie", "PrivateCamera" in bytes || "PrivateMovie" in bytes)
+    }
+
+    @Test fun slideBackgroundAndTurnedPictureKeepTheirPixelsAndTransparency() {
+        val paper = png(1440, 1080)
+        val stamp = Bitmap.createBitmap(1600, 800, Bitmap.Config.ARGB_8888)
+        val paint = Paint()
+        Canvas(stamp).apply {
+            drawRect(0f, 0f, 800f, 800f, paint.apply { color = Color.RED })
+            drawRect(800f, 0f, 1600f, 800f, paint.apply { color = Color.argb(128, 0, 0, 255) })
+        }
+        val stampBytes = ByteArrayOutputStream().also { stamp.compress(Bitmap.CompressFormat.PNG, 100, it) }.toByteArray()
+        val shape = """<a:prstGeom prst="rect"><a:avLst/></a:prstGeom>"""
+        val background = """<p:bg><p:bgPr><a:blipFill><a:blip r:embed="rId1"/><a:stretch><a:fillRect/></a:stretch></a:blipFill></p:bgPr></p:bg>"""
+        val photo = pic(2, "rId2", xfrm(100, 100, 160, 80, """rot="5400000" flipH="1"""") + shape)
+        val fill = """<a:blipFill><a:blip r:embed="rId2"/><a:stretch><a:fillRect/></a:stretch></a:blipFill>"""
+        val shaded = sp(3, xfrm(400, 150, 160, 80) + shape + fill)
+        val deck = deck("layers.pptx", listOf(slide(photo + shaded).replace("<p:spTree>", "$background<p:spTree>")),
+            slideRels = mapOf(0 to relationships("image" to "../media/paper.png", "image" to "../media/stamp.png")),
+            parts = mapOf("ppt/media/paper.png" to paper, "ppt/media/stamp.png" to stampBytes))
+        val pdf = converter.convert(import(deck, OfficeKind.POWERPOINT), "Layers", PictureCompression(enabled = false)).file
+        PDDocument.load(pdf).use { doc ->
+            val all = imagesOn(doc.getPage(0))
+            assertEquals(listOf(1440, 1600, 1600), all.map { it.image.width })
+            assertEquals(800, all[1].image.softMask.height)
+            assertTrue("The shape uses the same stamp", all[1].image.cosObject === all[2].image.cosObject)
+            near(80f, bounds(all[1]).width())
+            near(160f, bounds(all[1]).height())
+        }
+        val page = render(pdf, 0, 1f)
+        assertTrue("Bottom red after flip and turn", Color.red(page.getPixel(180, 180)) > 230 && Color.blue(page.getPixel(180, 180)) < 25)
+        assertTrue("Top translucent", Color.blue(page.getPixel(180, 100)) >= 120 && Color.green(page.getPixel(180, 100)) > 15)
+    }
+
+    @Test fun documentCompressionUsesTheChosenLevel() {
+        val photo = PagePhotos.jpeg(PagePhotos.photo(), File(work, "image.jpg"))
+        val drawing = inlineDrawing(450, 600, picture(450, 600))
+        val file = import(wordDocument("<w:p>$drawing</w:p>", parts = mapOf("word/media/picture.png" to photo.readBytes())), OfficeKind.WORD)
+        fun width(level: Compression): Int {
+            val pdf = converter.convert(file, "Report", PictureCompression(level = level))
+            return PDDocument.load(pdf.file).use { doc -> doc.pages.flatMap(::imagesOn).single().image.width }
+        }
+        val less = width(Compression.LESS)
+        val extreme = width(Compression.EXTREME)
+        assertTrue("$less against $extreme", less > extreme)
+    }
 
     @Test fun largePicturesAreDecodedSmallerAndCompressed() {
         // A 4000 × 3000 photo-like picture shown 4 inches wide.

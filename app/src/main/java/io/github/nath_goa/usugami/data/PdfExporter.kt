@@ -213,7 +213,7 @@ class PdfExporter(private val context: Context) {
         val compressed = compressToJpeg(item, scale, options.compression.jpegQuality)
         options.checkCancelled()
         return when (item.format) {
-            ImageFormat.JPEG -> LoadedPage(original(file, compressed.data.size) ?: compressed)
+            ImageFormat.JPEG -> LoadedPage(originalJpeg(file, compressed.data.size) ?: compressed)
             ImageFormat.PNG -> {
                 // Small PNGs (screenshots of plain colours, diagrams) can beat JPEG; keep those lossless.
                 if (file.length() <= compressed.data.size && scale >= 1.0) {
@@ -235,7 +235,7 @@ class PdfExporter(private val context: Context) {
         }
         if (!file.isFile) throw OriginalMissingException(item.name)
         if (item.fullSize == FullSize.SOURCE && item.format == ImageFormat.JPEG && item.original == null && !item.styled) {
-            original(file, Int.MAX_VALUE)?.let { return LoadedPage(it) }
+            originalJpeg(file, Int.MAX_VALUE)?.let { return LoadedPage(it) }
         }
         val pixels = OriginalPixels(file, item.original, checkCancelled)
         if (item.look.isBilevel) {
@@ -245,28 +245,6 @@ class PdfExporter(private val context: Context) {
             }
         }
         return LoadedPage(PageImage.Raster(pixels, item.look, item.adjustments), pixels::close)
-    }
-
-    /**
-     * The original JPEG, stripped for embedding, if a PDF can show it as it is and it is no bigger
-     * than [maxSize] bytes; otherwise null.
-     */
-    private fun original(file: File, maxSize: Int): PageImage.Jpeg? {
-        // A PDF says how to read the colours (/DeviceRGB, as sRGB), and viewers ignore a profile in
-        // the JPEG, so a wide-gamut photo (Display P3, Adobe RGB) would look dull. The compressed
-        // copy has been converted to sRGB.
-        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-        BitmapFactory.decodeFile(file.path, bounds)
-        if (bounds.outColorSpace?.isSrgb == false) return null
-        val bytes = file.readBytes()
-        return try {
-            val info = Jpeg.parse(bytes)
-            // Sized first, so a big photo that can't beat the compressed copy isn't copied as well.
-            if (!info.canEmbedDirectly || Jpeg.strippedSize(bytes) > maxSize) null
-            else PageImage.Jpeg(Jpeg.stripForEmbedding(bytes), info)
-        } catch (e: InvalidJpegException) {
-            null
-        }
     }
 
     /**
@@ -410,5 +388,27 @@ class PdfExporter(private val context: Context) {
         private const val MAX_PIXELS = 40_000_000L
         /** How many times a page with a look is halved, at most, when memory runs out. */
         private const val MAX_LOOK_HALVINGS = 5
+    }
+}
+
+/**
+ * The original JPEG, stripped for embedding, if a PDF can show it as it is and it is no bigger
+ * than [maxSize] bytes; otherwise null.
+ */
+internal fun originalJpeg(file: File, maxSize: Int): PageImage.Jpeg? {
+    // A PDF says how to read the colours (/DeviceRGB, as sRGB), and viewers ignore a profile in
+    // the JPEG, so a wide-gamut photo (Display P3, Adobe RGB) would look dull. The compressed
+    // copy has been converted to sRGB.
+    val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+    BitmapFactory.decodeFile(file.path, bounds)
+    if (bounds.outColorSpace?.isSrgb == false) return null
+    val bytes = file.readBytes()
+    return try {
+        val info = Jpeg.parse(bytes)
+        // Sized first, so a big photo that can't beat the compressed copy isn't copied as well.
+        if (!info.canEmbedDirectly || Jpeg.strippedSize(bytes) > maxSize) null
+        else PageImage.Jpeg(Jpeg.stripForEmbedding(bytes), info)
+    } catch (e: InvalidJpegException) {
+        null
     }
 }

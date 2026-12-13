@@ -125,11 +125,23 @@ internal class PagedPdf(private val dir: File) : Closeable {
  * Pictures from the document, decoded no bigger than they are shown at [DPI], so a phone photo in a
  * small frame doesn't take a phone photo's memory. Each is decoded once per part file.
  */
-internal class OfficeImages(private val open: (String) -> InputStream?, private val pdf: PagedPdf, private val check: () -> Unit) {
+internal class OfficeImages(
+    private val open: (String) -> InputStream?,
+    private val pdf: PagedPdf,
+    private val check: () -> Unit,
+    private val originals: OfficeOriginals? = null,
+) {
     private val decoded = HashMap<String, Bitmap?>()
 
     init {
         pdf.onPartWritten { decoded.clear() }
+    }
+
+    /** With compression off only a small reference is drawn here. The PDF gets the source pixels when joined. */
+    fun drawOriginal(path: String, canvas: Canvas, rect: RectF, crop: FloatArray?): Boolean {
+        if (originals == null) return false
+        if (!originals.draw(path, open, canvas, rect, crop)) StandInPicture(null).draw(canvas, rect)
+        return true
     }
 
     /**
@@ -172,7 +184,7 @@ internal class OfficeImages(private val open: (String) -> InputStream?, private 
     }
 
     private companion object {
-        /** Enough for print; PDF compression brings large pictures down to 150 dpi afterwards. */
+        /** With compression on, the last pass can reduce this to the level chosen. */
         const val DPI = 200f
         const val MAX_SIDE = 2400
         const val MAX_PIXELS = 12_000_000L
@@ -192,6 +204,7 @@ internal class ImagePicture(
     private val crop: FloatArray?,
 ) : Picture {
     override fun draw(canvas: Canvas, rect: RectF) {
+        if (images.drawOriginal(path, canvas, rect, crop)) return
         val shownX = crop?.let { 1f - it[0] - it[2] }?.takeIf { it > 0.05f } ?: 1f
         val shownY = crop?.let { 1f - it[1] - it[3] }?.takeIf { it > 0.05f } ?: 1f
         val bitmap = images.bitmap(path, width / shownX, height / shownY) ?: return StandInPicture(null).draw(canvas, rect)

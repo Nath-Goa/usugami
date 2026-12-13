@@ -12,6 +12,7 @@ import com.tom_roush.pdfbox.text.PDFTextStripper
 import com.tom_roush.pdfbox.text.TextPosition
 import io.github.nath_goa.usugami.core.PageSize
 import io.github.nath_goa.usugami.data.PdfToolsEngine
+import io.github.nath_goa.usugami.data.PictureCompression
 import io.github.nath_goa.usugami.data.office.OfficeConverter
 import io.github.nath_goa.usugami.data.office.OfficeEncrypted
 import io.github.nath_goa.usugami.data.office.OfficeInput
@@ -103,18 +104,18 @@ class ExcelConverterDeviceTest {
 
     private class Sheet(val name: String, val body: String, val hidden: Boolean = false)
 
-    private fun zip(name: String, parts: Map<String, String>): File = File(work, name).also { file ->
+    private fun zip(name: String, parts: Map<String, Any>): File = File(work, name).also { file ->
         ZipOutputStream(file.outputStream()).use { zip ->
             for ((path, content) in parts) {
                 zip.putNextEntry(ZipEntry(path))
-                zip.write(content.toByteArray())
+                zip.write(if (content is ByteArray) content else (content as String).toByteArray())
                 zip.closeEntry()
             }
         }
     }
 
     /** A workbook of [sheets] with [STYLES] and shared strings [strings]; [names] are its defined names' XML. */
-    private fun workbook(name: String, vararg sheets: Sheet, strings: List<String> = emptyList(), names: String = ""): File {
+    private fun workbook(name: String, vararg sheets: Sheet, strings: List<String> = emptyList(), names: String = "", extra: Map<String, Any> = emptyMap()): File {
         val parts = linkedMapOf(
             "[Content_Types].xml" to """<?xml version="1.0" encoding="UTF-8"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">
                 <Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/></Types>""",
@@ -127,7 +128,7 @@ class ExcelConverterDeviceTest {
             "xl/sharedStrings.xml" to """<?xml version="1.0" encoding="UTF-8"?><sst xmlns="$MAIN">${strings.joinToString("") { "<si><t>$it</t></si>" }}</sst>""",
         )
         sheets.forEachIndexed { i, s -> parts["xl/worksheets/sheet${i + 1}.xml"] = """<?xml version="1.0" encoding="UTF-8"?><worksheet xmlns="$MAIN" xmlns:r="$OFFICE_RELS">${s.body}</worksheet>""" }
-        return zip(name, parts)
+        return zip(name, parts + extra)
     }
 
     private fun rels(vararg rels: Pair<String, String>) =
@@ -138,6 +139,30 @@ class ExcelConverterDeviceTest {
     private fun text(ref: String, text: String, style: Int = 0) = """<c r="$ref" s="$style" t="inlineStr"><is><t>$text</t></is></c>"""
     private fun number(ref: String, value: Double, style: Int = 0) = """<c r="$ref" s="$style"><v>$value</v></c>"""
     private fun row(index: Int, vararg cells: String, attrs: String = "") = """<row r="$index"$attrs>${cells.joinToString("")}</row>"""
+
+    @Test fun aPictureOverCellsKeepsItsPixelsAndTheValuesStayText() {
+        val photo = PagePhotos.jpeg(PagePhotos.photo(), File(work, "garden.jpg")).readBytes()
+        val drawing = """<xdr:wsDr xmlns:xdr="http://schemas.openxmlformats.org/drawingml/2006/spreadsheetDrawing"
+            xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:r="$OFFICE_RELS">
+            <xdr:absoluteAnchor><xdr:pos x="0" y="300000"/><xdr:ext cx="1270000" cy="1693333"/>
+            <xdr:pic><xdr:blipFill><a:blip r:embed="rId1"/><a:stretch><a:fillRect/></a:stretch></xdr:blipFill></xdr:pic>
+            <xdr:clientData/></xdr:absoluteAnchor></xdr:wsDr>"""
+        val cells = row(1, text("A1", "Garden")) + row(20, number("E20", 56.0))
+        val sheet = Sheet("Plants", """<sheetData>$cells</sheetData><drawing r:id="rId1"/>""")
+        val book = workbook("plants.xlsx", sheet, extra = mapOf(
+            "xl/worksheets/_rels/sheet1.xml.rels" to rels("drawing" to "../drawings/drawing1.xml"),
+            "xl/drawings/drawing1.xml" to drawing,
+            "xl/drawings/_rels/drawing1.xml.rels" to rels("image" to "../media/garden.jpg"),
+            "xl/media/garden.jpg" to photo,
+        ))
+        val pdf = converter.convert(import(book), "Plants", PictureCompression(enabled = false)).file
+        PDDocument.load(pdf).use { doc ->
+            val image = doc.pages.flatMap(::imagesOn).single().image
+            assertEquals(PagePhotos.PHOTO_WIDTH to PagePhotos.PHOTO_HEIGHT, image.width to image.height)
+            val text = PDFTextStripper().getText(doc)
+            assertTrue("Garden" in text && "56" in text)
+        }
+    }
 
     // ---- Cells ----
 
