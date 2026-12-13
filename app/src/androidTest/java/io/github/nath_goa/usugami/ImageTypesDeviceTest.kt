@@ -8,6 +8,7 @@ import android.os.Build
 import androidx.test.filters.SdkSuppress
 import androidx.test.platform.app.InstrumentationRegistry
 import io.github.nath_goa.usugami.data.HeifTiles
+import io.github.nath_goa.usugami.data.OriginalPixels
 import io.github.nath_goa.usugami.data.ImageFormat
 import io.github.nath_goa.usugami.data.ImageItem
 import io.github.nath_goa.usugami.data.ImageStore
@@ -80,7 +81,8 @@ class ImageTypesDeviceTest {
         // A TIFF is none of them; nothing is left behind.
         val tiff = File(samples, "scan.tiff").apply { writeBytes(byteArrayOf(0x49, 0x49, 0x2A, 0) + ByteArray(60)) }
         assertEquals(ImageStore.ImportResult.Unsupported, store.import(Uri.fromFile(tiff), 37))
-        assertEquals(added.map { File(it.path).name }.toSet(), File(app.cacheDir, "images").list().orEmpty().filter { it.startsWith("3") }.toSet())
+        val expected = added.map { File(it.path).name } + added.filter { it.format == ImageFormat.JPEG }.map { it.picked.name }
+        assertEquals(expected.toSet(), File(app.cacheDir, "images").list().orEmpty().filter { it.startsWith("3") || it.startsWith("picked-3") }.toSet())
     }
 
     /**
@@ -122,6 +124,32 @@ class ImageTypesDeviceTest {
         val picture = checkNotNull(PagePictures.decode(checkNotNull(uri.path), 1, 1024))
         assertEquals(1024 to 768, picture.width to picture.height)
         assertTrue("Blue corner", Color.blue(picture.getPixel(10, 10)) > 180 && Color.red(picture.getPixel(10, 10)) < 80)
+    }
+
+    /** A full-resolution export can reach even the last row of the original without a huge bitmap. */
+    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.P)
+    @Test fun aHugeHeicKeepsEveryRowAndCanBeCancelled() {
+        val file = File(checkNotNull(sample("huge.heic").path))
+        val before = samples.list().orEmpty().toSet()
+        var checked = 0
+        val failure = runCatching {
+            OriginalPixels(file, checkCancelled = {
+                if (++checked == 2) throw java.util.concurrent.CancellationException()
+            }).close()
+        }.exceptionOrNull()
+        assertTrue("Stopped during tile decoding, got $failure", failure is java.util.concurrent.CancellationException)
+        assertEquals(before, samples.list().orEmpty().toSet())
+
+        OriginalPixels(file).use { pixels ->
+            assertEquals(16320 to 12240, pixels.width to pixels.height)
+            val row = IntArray(pixels.width)
+            pixels.readRow(0, row)
+            assertTrue("Blue corner", Color.blue(row.first()) > 180 && Color.red(row.first()) < 80)
+            assertTrue("Red at the far right", Color.red(row.last()) > 180 && Color.blue(row.last()) < 80)
+            pixels.readRow(pixels.height - 1, row)
+            assertTrue("Red at the bottom", row.all { Color.red(it) > 180 && Color.blue(it) < 80 })
+        }
+        assertEquals(before, samples.list().orEmpty().toSet())
     }
 
     /** How much memory Usugami's process has in use, in kB. */

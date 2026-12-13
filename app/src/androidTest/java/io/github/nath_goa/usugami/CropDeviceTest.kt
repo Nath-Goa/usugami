@@ -17,6 +17,7 @@ import io.github.nath_goa.usugami.core.CropQuad
 import io.github.nath_goa.usugami.core.LookAdjustments
 import io.github.nath_goa.usugami.core.PageCrop
 import io.github.nath_goa.usugami.core.PageLook
+import io.github.nath_goa.usugami.data.FullSize
 import io.github.nath_goa.usugami.data.ImageFormat
 import io.github.nath_goa.usugami.data.ImageItem
 import io.github.nath_goa.usugami.data.OriginalImage
@@ -565,7 +566,7 @@ class CropDeviceTest {
         val restored = onMain { MainViewModel(app, SavedStateHandle(saved)) }
         waitUntil("the crop to end") { restored.cropping.value.isEmpty() && restored.pendingImports.value == 0 }
         val page = onMain { restored.items.value.single() }
-        assertEquals(before.copy(path = taken.path, original = null), page)
+        assertEquals(before.copy(path = taken.path, original = null, fullSize = FullSize.LOST), page)
         assertStraightPage(File(page.path), page.width, page.height)
         assertFalse(File(before.path).exists())
         assertNull(runBlocking { withTimeoutOrNull(500) { restored.messages.first() } })
@@ -667,7 +668,7 @@ class CropDeviceTest {
         val restored = onMain { MainViewModel(app, SavedStateHandle(mapOf("items" to MainViewModel.packItems(listOf(cropped))))) }
         runBlocking { restored.awaitFileWork() }
         val kept = onMain { restored.items.value.single() }
-        assertEquals(cropped.copy(path = cropped.original!!.path, original = null), kept)
+        assertEquals(cropped.copy(path = cropped.original!!.path, original = null, fullSize = FullSize.LOST), kept)
         assertTrue(File(kept.path).isFile)
         assertFalse(File(cropped.path).exists())
         // As it is now, it comes back the same.

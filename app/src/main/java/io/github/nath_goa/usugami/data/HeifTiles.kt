@@ -17,6 +17,10 @@ import io.github.nath_goa.usugami.core.PictureTiles
 import io.github.nath_goa.usugami.core.RgbConversion
 import io.github.nath_goa.usugami.core.YuvColors
 import java.io.File
+import java.io.IOException
+import java.util.concurrent.CancellationException
+
+private typealias DrawTile = (pixels: IntArray, x: Int, y: Int, width: Int, height: Int) -> Unit
 
 /**
  * Decodes a HEIC or AVIF picture a tile at a time, straight to a fraction of its size. Phones store
@@ -34,22 +38,41 @@ internal object HeifTiles {
      * then.
      */
     fun decode(path: String, sample: Int): Bitmap? {
-        if (sample <= 1 || Build.VERSION.SDK_INT < Build.VERSION_CODES.P) return null
+        if (sample <= 1) return null
+        var bitmap: Bitmap? = null
+        try {
+            val read = read(path, sample, { tiles ->
+                bitmap = createBitmap(tiles.outWidth, tiles.outHeight, Bitmap.Config.ARGB_8888, false, ColorSpace.get(ColorSpace.Named.SRGB))
+            }) { pixels, x, y, w, h ->
+                checkNotNull(bitmap).setPixels(pixels, 0, w, x, y, w, h)
+            }
+            if (!read) return null
+            return bitmap.also { bitmap = null }
+        } finally {
+            bitmap?.recycle()
+        }
+    }
+
+    /** Give [onTile] the stored pixels a tile at a time, without making a full-size bitmap. */
+    fun readOriginal(path: String, onTile: DrawTile): Boolean = read(path, 1, {}, onTile)
+
+    private fun read(path: String, sample: Int, begin: (PictureTiles) -> Unit, onTile: DrawTile): Boolean {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.P) return false
         val extractor = MediaExtractor()
         try {
             val codecType = when (typeOf(path)) {
                 ImageFileType.HEIF -> MediaFormat.MIMETYPE_VIDEO_HEVC
-                ImageFileType.AVIF -> if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) MediaFormat.MIMETYPE_VIDEO_AV1 else return null
-                else -> return null
+                ImageFileType.AVIF -> if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) MediaFormat.MIMETYPE_VIDEO_AV1 else return false
+                else -> return false
             }
             // The colours the file says it is in, read without decoding it.
             val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
             BitmapFactory.decodeFile(path, bounds)
             val space = bounds.outColorSpace
-            val toSrgb = if (space == null || space.isSrgb) null else srgbConversion(space) ?: return null
+            val toSrgb = if (space == null || space.isSrgb) null else srgbConversion(space) ?: return false
 
             extractor.setDataSource(path)
-            val track = pictureTrack(extractor) ?: return null
+            val track = pictureTrack(extractor) ?: return false
             val format = extractor.getTrackFormat(track)
             val width = format.getInteger(MediaFormat.KEY_WIDTH)
             val height = format.getInteger(MediaFormat.KEY_HEIGHT)
@@ -62,7 +85,9 @@ internal object HeifTiles {
             )
             val columns = format.intOrNull(MediaFormat.KEY_GRID_COLUMNS) ?: 1
             val rows = format.intOrNull(MediaFormat.KEY_GRID_ROWS) ?: 1
-            if (columns != tiles.columns || rows != tiles.rows) return null
+            if (columns != tiles.columns || rows != tiles.rows) return false
+            // An untiled photo would ask for an array as big as the photo itself.
+            if (sample == 1 && tiles.tileWidth.toLong() * tiles.tileHeight > 4_000_000L) return false
 
             val codecFormat = MediaFormat.createVideoFormat(codecType, tiles.tileWidth, tiles.tileHeight)
             for (key in CONFIG_KEYS) {
@@ -70,27 +95,28 @@ internal object HeifTiles {
                 if (key.startsWith("csd-")) codecFormat.setByteBuffer(key, format.getByteBuffer(key))
                 else codecFormat.setInteger(key, format.getInteger(key))
             }
-            val name = MediaCodecList(MediaCodecList.REGULAR_CODECS).findDecoderForFormat(codecFormat) ?: return null
+            val name = MediaCodecList(MediaCodecList.REGULAR_CODECS).findDecoderForFormat(codecFormat) ?: return false
             codecFormat.setInteger(MediaFormat.KEY_COLOR_FORMAT, MediaCodecInfo.CodecCapabilities.COLOR_FormatYUV420Flexible)
             val codec = MediaCodec.createByCodecName(name)
-            var unused: Bitmap? = null
             try {
-                val bitmap = createBitmap(tiles.outWidth, tiles.outHeight, Bitmap.Config.ARGB_8888, false, ColorSpace.get(ColorSpace.Named.SRGB))
-                unused = bitmap
+                begin(tiles)
                 codec.configure(codecFormat, null, null, 0)
                 codec.start()
                 extractor.selectTrack(track)
                 extractor.seekTo(0, MediaExtractor.SEEK_TO_CLOSEST_SYNC)
-                if (!decodeTiles(codec, extractor, tiles, bitmap, toSrgb)) return null
-                unused = null
-                return bitmap
+                return decodeTiles(codec, extractor, tiles, onTile, toSrgb)
             } finally {
                 codec.release()
-                unused?.recycle()
             }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: IOException) {
+            // During full-size export the tile store may be out of space. Keep the real error.
+            if (sample == 1) throw e
+            return false
         } catch (e: Exception) {
             // A codec or a file it can't take; Android's decoder may still read it.
-            return null
+            return false
         } finally {
             extractor.release()
         }
@@ -123,12 +149,12 @@ internal object HeifTiles {
         return pictures.firstOrNull { extractor.getTrackFormat(it).intOrNull(MediaFormat.KEY_IS_DEFAULT) == 1 } ?: pictures.firstOrNull()
     }
 
-    /** Feeds [codec] every tile and draws each it gives back into [bitmap]; false if it can't. */
+    /** Feeds [codec] every tile and draws each it gives back with [onTile]. Returns false on failure. */
     private fun decodeTiles(
         codec: MediaCodec,
         extractor: MediaExtractor,
         tiles: PictureTiles,
-        bitmap: Bitmap,
+        onTile: DrawTile,
         toSrgb: RgbConversion?,
     ): Boolean {
         val count = tiles.columns * tiles.rows
@@ -178,7 +204,7 @@ internal object HeifTiles {
                     )
                 }.also { colors = it }
                 val image = codec.getOutputImage(index) ?: return false
-                val drawn = image.use { draw(it, tile.toInt(), tiles, yuv, toSrgb, pixels, bitmap) }
+                val drawn = image.use { draw(it, tile.toInt(), tiles, yuv, toSrgb, pixels, onTile) }
                 if (!drawn) return false
                 done++
             }
@@ -188,7 +214,7 @@ internal object HeifTiles {
         return true
     }
 
-    /** Draws the pixels kept of tile [tile], decoded in [image], into [bitmap]; false if it can't. */
+    /** Draws the pixels kept of tile [tile], decoded in [image], with [onTile]. Returns false on failure. */
     private fun draw(
         image: Image,
         tile: Int,
@@ -196,7 +222,7 @@ internal object HeifTiles {
         colors: YuvColors,
         toSrgb: RgbConversion?,
         pixels: IntArray,
-        bitmap: Bitmap,
+        onTile: DrawTile,
     ): Boolean {
         val crop = image.cropRect
         if (image.format != ImageFormat.YUV_420_888 || crop.width() < tiles.tileWidth || crop.height() < tiles.tileHeight) return false
@@ -228,7 +254,7 @@ internal object HeifTiles {
             }
         }
         if (toSrgb != null) for (i in 0 until at) pixels[i] = toSrgb.argb(pixels[i])
-        bitmap.setPixels(pixels, 0, width, xs.first, ys.first, width, ys.count())
+        onTile(pixels, xs.first, ys.first, width, ys.count())
         return true
     }
 

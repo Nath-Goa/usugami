@@ -20,7 +20,16 @@ sealed interface PageImage {
     }
 
     /** Decoded pixels, stored losslessly (FlateDecode). */
-    class Raster(val pixels: PixelSource) : PageImage {
+    class Raster(
+        val pixels: PixelSource,
+        val look: PageLook = PageLook.ORIGINAL,
+        val adjustments: LookAdjustments = LookAdjustments.NONE,
+    ) : PageImage {
+        init {
+            require(!look.isBilevel) { "Use Bilevel for $look" }
+        }
+
+        val styled get() = look != PageLook.ORIGINAL || !adjustments.isNone
         override val width get() = pixels.width
         override val height get() = pixels.height
     }
@@ -186,14 +195,17 @@ class ImagePdfBuilder(
                 writer.writeStream(number, "$common /ColorSpace $colorSpace /Filter /DCTDecode$decodeParms", image.data)
             }
             is PageImage.Raster -> {
-                val gray = RasterEncoder.isGray(image.pixels, checkCancelled)
+                val gray = if (image.styled) image.look == PageLook.GRAYSCALE else RasterEncoder.isGray(image.pixels, checkCancelled)
                 val colors = if (gray) 1 else 3
                 val colorSpace = if (gray) "/DeviceGray" else "/DeviceRGB"
                 writer.writeStream(
                     number,
                     "$common /ColorSpace $colorSpace /Filter /FlateDecode" +
                         " /DecodeParms << /Predictor 15 /Colors $colors /BitsPerComponent 8 /Columns ${image.width} >>",
-                ) { out -> RasterEncoder.writeFlate(image.pixels, gray, out, checkCancelled) }
+                ) { out ->
+                    if (image.styled) RasterEncoder.writeLook(image, gray, out, checkCancelled)
+                    else RasterEncoder.writeFlate(image.pixels, gray, out, checkCancelled)
+                }
             }
             is PageImage.Bilevel -> {
                 val bilevel = "$size /BitsPerComponent 1 /ColorSpace /DeviceGray"

@@ -27,7 +27,8 @@ import java.util.Locale
  * The copies live in the cache, so the system can reclaim them (and "Clear cache" removes them);
  * check [exists] before relying on one. JPEG and PNG images are copied as they are; HEIC, AVIF,
  * WebP, BMP and GIF images are stored as one of those two (see [converted]), so the rest of the
- * app reads only JPEG and PNG.
+ * editor reads only JPEG and PNG. When that conversion loses detail, keep the picked file in
+ * the same private cache for export with compression off.
  */
 class ImageStore(context: Context) {
     private val resolver = context.contentResolver
@@ -61,9 +62,13 @@ class ImageStore(context: Context) {
 
             val format = storedFormat(type)
             if (format == null) {
-                val (file, converted) = converted(tmp, id, type) ?: return ImportResult.Failed
+                val (file, format, retain) = converted(tmp, id, type) ?: return ImportResult.Failed
                 stored = file
-                return checked(file, id, itemName, converted, ImageOrientation.of(tmp, type))
+                val result = checked(file, id, itemName, format, ImageOrientation.of(tmp, type))
+                if (!retain || result !is ImportResult.Added) return result
+                val item = result.item.copy(fullSize = FullSize.PICKED)
+                if (!tmp.renameTo(item.picked)) throw IOException("rename failed")
+                return ImportResult.Added(item)
             }
             val file = fileFor(id, format)
             if (!tmp.renameTo(file)) throw IOException("rename failed")
@@ -139,6 +144,8 @@ class ImageStore(context: Context) {
         else -> true
     }
 
+    private data class Converted(val file: File, val format: ImageFormat, val retain: Boolean)
+
     /**
      * The image of [type] in [source] stored as image [id], and the format it is stored in: a photo
      * as a JPEG, and a picture with transparency or one kept without loss (a lossless WebP, a BMP,
@@ -147,7 +154,7 @@ class ImageStore(context: Context) {
      * compression, and is decoded straight to that size (see [decode]). The pixels stay as stored:
      * [ImageOrientation] says how they are turned. Null when the image can't be decoded.
      */
-    private fun converted(source: File, id: Long, type: ImageFileType): Pair<File, ImageFormat>? {
+    private fun converted(source: File, id: Long, type: ImageFileType): Converted? {
         val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
         BitmapFactory.decodeFile(source.path, bounds)
         if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return null
@@ -173,7 +180,7 @@ class ImageStore(context: Context) {
                 file.delete()
                 throw e
             }
-            return file to format
+            return Converted(file, format, !lossless || bitmap.width != bounds.outWidth || bitmap.height != bounds.outHeight)
         } finally {
             bitmap.recycle()
         }
@@ -245,6 +252,7 @@ class ImageStore(context: Context) {
     fun delete(item: ImageItem) {
         File(item.path).delete()
         item.original?.let { File(it.path).delete() }
+        if (item.fullSize == FullSize.PICKED) item.picked.delete()
     }
 
     /** Whether the image's copy (the page, for a cropped one) is still there. */
@@ -262,11 +270,10 @@ class ImageStore(context: Context) {
         val original = item.original ?: return item
         if (File(original.path).isFile) return item
         val file = fileFor(item.id, item.format)
-        return when {
-            page == file -> item.copy(original = null)
-            page.renameTo(file) -> item.copy(path = file.path, original = null)
-            else -> null
-        }
+        if (page != file && !page.renameTo(file)) return null
+        // Never substitute the smaller crop, or a whole uncropped picture, for the lost original.
+        if (item.fullSize == FullSize.PICKED) item.picked.delete()
+        return item.copy(path = file.path, original = null, fullSize = FullSize.LOST)
     }
 
     /**
@@ -294,6 +301,7 @@ class ImageStore(context: Context) {
         for (item in keep) {
             keepPaths += File(item.path).name
             item.original?.let { keepPaths += File(it.path).name }
+            if (item.fullSize == FullSize.PICKED) keepPaths += item.picked.name
         }
         dir.listFiles()?.forEach { if (it.name !in keepPaths) it.delete() }
     }

@@ -41,6 +41,7 @@ import io.github.nath_goa.usugami.core.isOutOfSpace
 import io.github.nath_goa.usugami.data.AppLanguages
 import io.github.nath_goa.usugami.data.CropQuadParceler
 import io.github.nath_goa.usugami.data.DownloadsCopy
+import io.github.nath_goa.usugami.data.FullSize
 import io.github.nath_goa.usugami.data.ImageFormat
 import io.github.nath_goa.usugami.data.ImageItem
 import io.github.nath_goa.usugami.data.ImageStore
@@ -1705,7 +1706,7 @@ class MainViewModel(private val app: Application, private val handle: SavedState
         val adjustments = saved.getIntArray("adjustments")?.takeIf { it.size == ids.size }
         val cards = restoredCards(saved, ids)
         return ids.indices.map { i ->
-            val format = ImageFormat.entries[details[i] shr 16]
+            val format = ImageFormat.entries[details[i] shr 16 and 0xFF]
             val crop = crops[i]
             ImageItem(
                 id = ids[i],
@@ -1716,6 +1717,7 @@ class MainViewModel(private val app: Application, private val handle: SavedState
                 height = sizes[2 * i + 1],
                 exifOrientation = details[i] shr 8 and 0xFF,
                 rotation = (details[i] and 0xFF) * 90,
+                fullSize = FullSize.entries.getOrNull(details[i] ushr 24) ?: FullSize.LOST,
                 original = crop?.second,
                 look = looks?.getOrNull(i)?.toInt()?.let { PageLook.entries.getOrNull(it) } ?: PageLook.ORIGINAL,
                 adjustments = adjustments?.getOrNull(i)?.let(::unpackAdjustments) ?: LookAdjustments.NONE,
@@ -1770,7 +1772,7 @@ class MainViewModel(private val app: Application, private val handle: SavedState
                     // Its file as found, which a page put back on the image it was cropped from takes
                     // the size and orientation of.
                     if (item.path != from) item
-                    else item.copy(path = now.path, format = now.format, width = now.width, height = now.height, exifOrientation = now.exifOrientation, original = null)
+                    else item.copy(path = now.path, format = now.format, width = now.width, height = now.height, exifOrientation = now.exifOrientation, original = null, fullSize = now.fullSize)
                 },
             )
             moved.forEach { (was, now) ->
@@ -2245,7 +2247,9 @@ class MainViewModel(private val app: Application, private val handle: SavedState
                 "ids" to LongArray(list.size) { list[it].id },
                 "names" to list.joinToString("/") { it.name }.encodeToByteArray(),
                 "sizes" to IntArray(2 * list.size) { if (it % 2 == 0) list[it / 2].width else list[it / 2].height },
-                "details" to IntArray(list.size) { list[it].run { format.ordinal shl 16 or (exifOrientation shl 8) or rotation / 90 } },
+                "details" to IntArray(list.size) { list[it].run {
+                    fullSize.ordinal shl 24 or (format.ordinal shl 16) or (exifOrientation shl 8) or rotation / 90
+                } },
                 "crops" to cropped.toIntArray(),
                 "cropFiles" to LongArray(cropped.size) { File(list[cropped[it]].path).nameWithoutExtension.toLong() },
                 "cropSizes" to IntArray(2 * cropped.size) { if (it % 2 == 0) original(it / 2).width else original(it / 2).height },

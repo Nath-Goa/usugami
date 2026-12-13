@@ -39,10 +39,36 @@ object RasterEncoder {
      * /Columns width >>.
      */
     fun writeFlate(source: PixelSource, gray: Boolean, out: OutputStream, checkCancelled: () -> Unit = {}) {
-        val width = source.width
+        writeRows(source.width, gray, out) { accept ->
+            val pixels = IntArray(source.width)
+            for (y in 0 until source.height) {
+                if (y and 63 == 0) checkCancelled()
+                source.readRow(y, pixels)
+                accept(pixels)
+            }
+        }
+    }
+
+    /** Send each finished row straight to the PDF, without another full-size colour bitmap. */
+    internal fun writeLook(image: PageImage.Raster, gray: Boolean, out: OutputStream, checkCancelled: () -> Unit) {
+        writeRows(image.width, gray, out) { accept ->
+            if (gray) {
+                val shades = DocumentLooks.grayscale(image.pixels, image.adjustments, checkCancelled)
+                val row = IntArray(image.width)
+                for (y in 0 until image.height) {
+                    if (y and 63 == 0) checkCancelled()
+                    for (x in row.indices) row[x] = -0x1000000 or shades[x, y]
+                    accept(row)
+                }
+            } else {
+                DocumentLooks.colour(image.pixels, image.look, image.adjustments, { _, row -> accept(row) }, checkCancelled)
+            }
+        }
+    }
+
+    private fun writeRows(width: Int, gray: Boolean, out: OutputStream, rows: ((IntArray) -> Unit) -> Unit) {
         val bpp = if (gray) 1 else 3
         val rowBytes = width * bpp
-        val pixels = IntArray(width)
         var previous = ByteArray(rowBytes)
         var current = ByteArray(rowBytes)
         val candidates = Array(5) { ByteArray(rowBytes) }
@@ -50,9 +76,7 @@ object RasterEncoder {
         val deflater = Deflater(Deflater.DEFAULT_COMPRESSION)
         try {
             val stream = DeflaterOutputStream(NonClosingOutputStream(out), deflater, 64 * 1024)
-            for (y in 0 until source.height) {
-                if (y and 63 == 0) checkCancelled()
-                source.readRow(y, pixels)
+            rows { pixels ->
                 if (gray) {
                     for (x in 0 until width) current[x] = flatten(pixels[x], pixels[x]).toByte()
                 } else {

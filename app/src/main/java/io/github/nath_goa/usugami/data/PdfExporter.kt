@@ -10,6 +10,7 @@ import android.graphics.Paint
 import io.github.nath_goa.usugami.core.SizeTarget
 import io.github.nath_goa.usugami.core.Compression
 import io.github.nath_goa.usugami.core.Compressor
+import io.github.nath_goa.usugami.core.DocumentLooks
 import io.github.nath_goa.usugami.core.FileNames
 import io.github.nath_goa.usugami.core.GrayJpeg
 import io.github.nath_goa.usugami.core.IdCardLayout
@@ -63,10 +64,13 @@ data class PdfFile(
 /** The picked image [item], drawn on the page [page] (its index in its PDF) as [placement] says. */
 data class PlacedImage(val item: ImageItem, val placement: ImagePlacement, val page: Int)
 
+class OriginalMissingException(val imageName: String) : Exception()
+
 class ImageUnreadableException(val imageName: String) : Exception("Unreadable image: $imageName")
 
 /**
- * Builds PDFs from the picked images, always compressed: each image is shrunk to the
+ * Builds PDFs from the picked images. With compression off [fullSize] keeps all the pixels
+ * without new JPEG loss. With it on, each image is shrunk to the
  * [Compression] level's resolution for the space it fills on the page and stored as JPEG,
  * unless keeping the original is smaller. An image is a page of its own, but for an ID card's
  * sides ([ImageItem.card]), which share one page at the card's real size ([IdCardLayout]) and keep
@@ -99,12 +103,13 @@ class PdfExporter(private val context: Context) {
         merge: Boolean,
         mergedName: String,
         producer: String,
+        compressPictures: Boolean = true,
         onProgress: (Int) -> Unit,
     ): List<PdfFile> {
         require(items.isNotEmpty())
         val job = currentCoroutineContext().job
         val checkCancelled = { job.ensureActive() }
-        val options = Options(settings, compression, producer, checkCancelled)
+        val options = Options(settings, compression, compressPictures, producer, checkCancelled)
         val pages = PageGroups.pages(items) { it.card }
         clearOutput()
         outputDir.mkdirs()
@@ -137,6 +142,7 @@ class PdfExporter(private val context: Context) {
     private class Options(
         val layout: LayoutSettings,
         val compression: Compression,
+        val compressPictures: Boolean,
         val producer: String,
         val checkCancelled: () -> Unit,
     )
@@ -175,8 +181,7 @@ class PdfExporter(private val context: Context) {
 
     /**
      * Adds the page of an ID card with [sides] (front first; one or two) at the card's real size,
-     * each side shrunk for the room it takes there. Returns where each side went. The sides are
-     * held, shrunk, until their page is written.
+     * each side shrunk for the room it takes there only with compression on. Returns where each side went.
      */
     private fun writeCard(builder: ImagePdfBuilder, sides: List<ImageItem>, options: Options): List<ImagePlacement> {
         val places = IdCardLayout.compute(sides.map { it.shownWidth to it.shownHeight }, options.layout)
@@ -201,6 +206,7 @@ class PdfExporter(private val context: Context) {
      * can be kept as is).
      */
     private fun loadPage(item: ImageItem, options: Options, scale: Double): LoadedPage {
+        if (!options.compressPictures) return fullSize(item, options.checkCancelled)
         val file = File(item.path)
         if (!file.isFile) throw ImageUnreadableException(item.name)
         if (item.styled) return LoadedPage(withLook(item, scale, options))
@@ -218,6 +224,27 @@ class PdfExporter(private val context: Context) {
                 }
             }
         }
+    }
+
+    /** Only a whole, unchanged JPEG can be embedded directly. A turn belongs to the page matrix. */
+    private fun fullSize(item: ImageItem, checkCancelled: () -> Unit): LoadedPage {
+        val file = when (item.fullSize) {
+            FullSize.SOURCE -> File(item.source.path)
+            FullSize.PICKED -> item.picked
+            FullSize.LOST -> throw OriginalMissingException(item.name)
+        }
+        if (!file.isFile) throw OriginalMissingException(item.name)
+        if (item.fullSize == FullSize.SOURCE && item.format == ImageFormat.JPEG && item.original == null && !item.styled) {
+            original(file, Int.MAX_VALUE)?.let { return LoadedPage(it) }
+        }
+        val pixels = OriginalPixels(file, item.original, checkCancelled)
+        if (item.look.isBilevel) {
+            pixels.use {
+                val bits = DocumentLooks.blackAndWhite(it, item.look, item.adjustments, checkCancelled)
+                return LoadedPage(PageImage.Bilevel(bits))
+            }
+        }
+        return LoadedPage(PageImage.Raster(pixels, item.look, item.adjustments), pixels::close)
     }
 
     /**

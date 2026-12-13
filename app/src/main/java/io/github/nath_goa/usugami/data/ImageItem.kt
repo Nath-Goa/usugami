@@ -10,8 +10,12 @@ import io.github.nath_goa.usugami.core.PageLook
 import kotlinx.parcelize.Parceler
 import kotlinx.parcelize.Parcelize
 import kotlinx.parcelize.TypeParceler
+import java.io.File
 
 enum class ImageFormat(val extension: String) { JPEG("jpg"), PNG("png") }
+
+/** Where the full-resolution pixels are: in the editor's source, in a separate copy, or lost to cache cleanup. */
+enum class FullSize { SOURCE, PICKED, LOST }
 
 /**
  * One picked image: a private copy in app storage plus what the editor needs to show it.
@@ -37,6 +41,7 @@ data class ImageItem(
     val adjustments: LookAdjustments = LookAdjustments.NONE,
     /** 0: a page of its own. Otherwise the ID card this image is a side of: see PageGroups. */
     val card: Long = 0,
+    val fullSize: FullSize = FullSize.SOURCE,
 ) : Parcelable {
 
     /** Whether the page shows otherwise than its image: with a look, or with brightness or contrast changed. */
@@ -53,6 +58,9 @@ data class ImageItem(
 
     /** What cropping starts from: the image as picked or taken, with the page's corners on it. */
     val source: OriginalImage get() = original ?: OriginalImage(path, format, width, height, exifOrientation, CropQuad.WHOLE)
+
+    /** The file as picked, when making the editor's copy required a conversion or a reduction. */
+    internal val picked: File get() = File(File(path).parentFile, "picked-$id")
 }
 
 /**
