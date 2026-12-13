@@ -165,7 +165,7 @@
     </plurals>
     <string name="pdf_compress_note">Testo e disegni restano nitidi. Le immagini vengono ridotte dove si risparmia spazio.</string>
     <string name="compression_for_all">Compressione per tutti i PDF</string>
-    <string name="compression_for_all_hint">Modifica un PDF qui sotto per dargli un livello tutto suo.</string>
+    <string name="compression_for_all_hint">Scegli un livello o una dimensione per ogni PDF qui sotto.</string>
     <!-- Shown under a PDF that Compress PDF couldn't make smaller. -->
     <string name="original_kept">Già compatto: mantenuto l\'originale</string>
     <!-- Compress PDF: a switch under the levels. The PDF comes out in shades of gray, not in pure black and white. Not the scanner's "Black & white" look. -->
@@ -1473,7 +1473,7 @@
     <string name="search_keywords_sign">firma, sigla, iniziali, autografo, firma elettronica, firmare un modulo, contratto</string>
     <string name="search_keywords_page_numbers">numerazione, paginazione, numera, piè di pagina, intestazione</string>
     <string name="search_keywords_watermark">timbro, confidenziale, bozza, copyright, sovrapposizione, marchio</string>
-    <string name="search_keywords_compress">riduci, riduci dimensioni, rimpicciolisci, ottimizza, dimensione file, email, bianco e nero, scala di grigi, grigio, monocromatico, ridurre per inviare via email, allegato</string>
+    <string name="search_keywords_compress">riduci, riduci dimensioni, rimpicciolisci, ottimizza, dimensione file, email, bianco e nero, scala di grigi, grigio, monocromatico, ridurre per inviare via email, allegato, dimensione desiderata, limite, meno di 1 MB</string>
     <string name="search_keywords_flatten">modulo, campi, annotazioni, commenti, blocca, compilabile</string>
     <!-- For the EPUB to PDF and Redact PDF cards, which join Home in this release. -->
     <string name="search_keywords_epub">epub, ebook, e-book, libro, romanzo</string>
@@ -1514,4 +1514,15 @@
     <string name="form_marked">Contiene campi modificabili</string>
     <string name="form_page">Modulo a pagina %1$d</string>
     <string name="form_no_fields_here">Nessun campo modificabile in questa pagina. Scegli una pagina contrassegnata da un punto.</string>
+
+    <string name="size_target">Dimensione desiderata</string>
+    <string name="size_limit">Riduci a meno di</string>
+    <string name="size_mb">%1$s MB</string>
+    <string name="size_limit_mb">Limite (MB)</string>
+    <string name="size_limit_detail">Scegli o inserisci una dimensione. Se il PDF resta troppo grande, riceverai la copia più piccola che Usugami riesce a creare.</string>
+    <string name="size_invalid">Inserisci un numero maggiore di zero con al massimo tre decimali.</string>
+    <string name="size_under">Meno di %1$s</string>
+    <string name="size_original">Già sotto %1$s. Originale mantenuto.</string>
+    <string name="size_missed">Impossibile scendere sotto %1$s. Questo è il risultato più piccolo.</string>
+    <string name="size_marked_over">Con la filigrana, il PDF non è sotto %1$s.</string>
 </resources>

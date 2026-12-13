@@ -158,7 +158,7 @@
     </plurals>
     <string name="pdf_compress_note">El texto y los dibujos se mantienen nítidos. Las imágenes se reducen cuando así se ahorra espacio.</string>
     <string name="compression_for_all">Compresión de todos los PDF</string>
-    <string name="compression_for_all_hint">Cambia uno de abajo para darle su propio nivel.</string>
+    <string name="compression_for_all_hint">Elige un nivel o tamaño para cada PDF abajo.</string>
     <!-- Shown under a PDF that Compress PDF couldn't make smaller. -->
     <string name="original_kept">Ya es compacto: se conservó el original</string>
     <!-- Compress PDF: a switch under the levels. The PDF comes out in shades of gray, not in pure black and white. Not the scanner's "Black & white" look. -->
@@ -1421,7 +1421,7 @@
     <string name="search_keywords_sign">firma, firmar, rúbrica, rubricar, iniciales, firmar un formulario, contrato</string>
     <string name="search_keywords_page_numbers">numeración, paginación, número, pie de página, encabezado</string>
     <string name="search_keywords_watermark">sello, confidencial, borrador, copyright, marca</string>
-    <string name="search_keywords_compress">reducir, achicar, tamaño, más pequeño, optimizar, peso, correo, email, blanco y negro, escala de grises, gris, monocromo, monocromático, reducir para enviar por correo, adjunto</string>
+    <string name="search_keywords_compress">reducir, achicar, tamaño, más pequeño, optimizar, peso, correo, email, blanco y negro, escala de grises, gris, monocromo, monocromático, reducir para enviar por correo, adjunto, tamaño objetivo, límite, menos de 1 MB</string>
     <string name="search_keywords_flatten">formulario, campos, anotaciones, comentarios, bloquear, aplanar</string>
     <string name="search_keywords_epub">epub, libro electrónico, ebook, e-book, libro, novela</string>
     <string name="search_keywords_redact">censurar, tachar, ocultar, tapar, esconder, anonimizar, confidencial</string>
@@ -1460,4 +1460,15 @@
     <string name="form_marked">Tiene campos editables</string>
     <string name="form_page">Formulario en la página %1$d</string>
     <string name="form_no_fields_here">No hay campos editables en esta página. Elige una página marcada con un punto.</string>
+
+    <string name="size_target">Tamaño objetivo</string>
+    <string name="size_limit">Reducir a menos de</string>
+    <string name="size_mb">%1$s MB</string>
+    <string name="size_limit_mb">Límite (MB)</string>
+    <string name="size_limit_detail">Elige o introduce un tamaño. Si no se alcanza el límite, obtendrás la copia más pequeña que pueda crear Usugami.</string>
+    <string name="size_invalid">Escribe un número mayor que cero con hasta tres decimales.</string>
+    <string name="size_under">Menos de %1$s</string>
+    <string name="size_original">Ya ocupa menos de %1$s. Se conservó el original.</string>
+    <string name="size_missed">No se pudo bajar de %1$s. Este es el resultado más pequeño.</string>
+    <string name="size_marked_over">Con la marca de agua, el PDF no ocupa menos de %1$s.</string>
 </resources>

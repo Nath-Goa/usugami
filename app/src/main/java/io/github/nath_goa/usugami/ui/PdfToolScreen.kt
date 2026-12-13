@@ -448,7 +448,7 @@ fun PdfToolScreen(
                             PdfTool.MERGE -> Unit
                             // Its level is the one for all: a PDF added gets it too.
                             PdfTool.COMPRESS -> CompressOptions(
-                                batch.compressionOf(inputs[0].id), onLevel = { vm.setBatchChoiceForAll(it.ordinal) },
+                                batch.choiceOf(inputs[0].id), onChoice = vm::setBatchChoiceForAll,
                                 blackAndWhite, onBlackAndWhite = { blackAndWhite = it },
                             )
                             PdfTool.PAGE_NUMBERS -> PageNumberOptions(
@@ -653,7 +653,7 @@ private fun CompressBatch(
     onBlackAndWhite: (Boolean) -> Unit,
 ) {
     val common = batch.common?.let { PdfCompression.entries.getOrNull(it) }
-    SectionHeading(stringResource(R.string.compression_for_all), top = 8.dp, bottom = 0.dp)
+    CompressionHeading(stringResource(R.string.compression_for_all), batch.common, vm::setBatchChoiceForAll)
     // None is chosen while the PDFs' levels differ. One switch for all the PDFs: none has one of its own.
     CompressionSheet(
         common, onLevel = { vm.setBatchChoiceForAll(it.ordinal) },
@@ -663,8 +663,9 @@ private fun CompressBatch(
     )
     PdfBatchList(PdfTool.COMPRESS, inputs, vm, drawn, importing, pickMultiple) { id ->
         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text(stringResource(R.string.compression_title), style = MaterialTheme.typography.labelLarge)
-            CompressionLevels(batch.compressionOf(id), onLevel = { vm.setBatchChoice(id, it.ordinal) })
+            val choice = batch.choiceOf(id)
+            CompressionHeading(stringResource(R.string.compression_title), choice, { vm.setBatchChoice(id, it) }, small = true)
+            CompressionLevels(PdfCompression.entries.getOrNull(choice), onLevel = { vm.setBatchChoice(id, it.ordinal) })
         }
     }
 }
@@ -1067,10 +1068,10 @@ private fun SplitOptions(
 
 /** Compress PDF with one PDF: its level, and Black and white ([blackAndWhite]), which turns its colours gray. */
 @Composable
-private fun CompressOptions(level: PdfCompression, onLevel: (PdfCompression) -> Unit, blackAndWhite: Boolean, onBlackAndWhite: (Boolean) -> Unit) {
-    SectionHeading(stringResource(R.string.compression_title), top = 8.dp, bottom = 0.dp)
+private fun CompressOptions(choice: Int, onChoice: (Int) -> Unit, blackAndWhite: Boolean, onBlackAndWhite: (Boolean) -> Unit) {
+    CompressionHeading(stringResource(R.string.compression_title), choice, onChoice)
     CompressionSheet(
-        level, onLevel,
+        PdfCompression.entries.getOrNull(choice), { onChoice(it.ordinal) },
         note = stringResource(R.string.pdf_compress_note),
         blackAndWhite, onBlackAndWhite,
         grayDetail = stringResource(R.string.compress_gray_detail),

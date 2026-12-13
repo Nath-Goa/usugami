@@ -164,7 +164,7 @@
     </plurals>
     <string name="pdf_compress_note">Text and drawings stay sharp. Images are reduced where it saves space.</string>
     <string name="compression_for_all">Compression for all PDFs</string>
-    <string name="compression_for_all_hint">Change one below to give it a level of its own.</string>
+    <string name="compression_for_all_hint">Choose a level or size for each PDF below.</string>
     <!-- Shown under a PDF that Compress PDF couldn't make smaller. -->
     <string name="original_kept">Already compact: the original was kept</string>
     <!-- Compress PDF: a switch under the levels. The PDF comes out in shades of gray, not in pure black and white. Not the scanner's "Black & white" look. -->
@@ -1439,7 +1439,7 @@
     <string name="search_keywords_sign">signature, initials, autograph, e-sign, sign a form, sign a contract</string>
     <string name="search_keywords_page_numbers">numbering, paginate, pagination, footer, header</string>
     <string name="search_keywords_watermark">stamp, confidential, draft, copyright, overlay</string>
-    <string name="search_keywords_compress">shrink, reduce size, smaller, optimize, file size, email, black and white, grayscale, gray, grey, monochrome, make a PDF smaller to email, attachment, upload</string>
+    <string name="search_keywords_compress">shrink, reduce size, smaller, optimize, file size, email, black and white, grayscale, gray, grey, monochrome, make a PDF smaller to email, attachment, upload, target size, file limit, under 1 MB</string>
     <string name="search_keywords_flatten">form, fields, annotations, comments, lock, fillable</string>
     <!-- For the EPUB to PDF and Redact PDF cards, which join Home in this release. -->
     <string name="search_keywords_epub">epub, ebook, e-book, book, novel</string>
@@ -1481,4 +1481,16 @@
     <string name="form_marked">Has editable fields</string>
     <string name="form_page">Form on page %1$d</string>
     <string name="form_no_fields_here">No editable fields on this page. Choose a page marked with a dot.</string>
+
+    <!-- Compress PDF. %1$s in size_mb is a number. In the other messages it includes the unit. -->
+    <string name="size_target">Target size</string>
+    <string name="size_limit">Make it smaller than</string>
+    <string name="size_mb">%1$s MB</string>
+    <string name="size_limit_mb">Limit (MB)</string>
+    <string name="size_limit_detail">Choose a size or enter one. If the PDF can’t fit, you’ll get the smallest copy Usugami can make.</string>
+    <string name="size_invalid">Enter a number above zero with up to three decimal places.</string>
+    <string name="size_under">Under %1$s</string>
+    <string name="size_original">Already under %1$s. Original kept.</string>
+    <string name="size_missed">Couldn’t get below %1$s. This is the smallest result.</string>
+    <string name="size_marked_over">With the watermark, this PDF is not under %1$s.</string>
 </resources>

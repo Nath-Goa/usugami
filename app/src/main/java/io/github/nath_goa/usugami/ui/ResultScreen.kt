@@ -699,8 +699,23 @@ private fun FileDetails(file: PdfFile, modifier: Modifier = Modifier, saved: Boo
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.primary,
             )
-        } else if (file.keptOriginal) {
+        } else if (file.keptOriginal && file.sizeTarget?.fits(sizeBytes) != true) {
             Text(stringResource(R.string.original_kept), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        // Use the current size, including the optional mark if it has since been added.
+        file.sizeTarget?.let { target ->
+            val fits = target.fits(sizeBytes)
+            val label = when {
+                !fits && file.mark != null -> R.string.size_marked_over
+                !fits -> R.string.size_missed
+                file.keptOriginal -> R.string.size_original
+                else -> R.string.size_under
+            }
+            Text(
+                stringResource(label, stringResource(R.string.size_mb, target.mb)),
+                style = MaterialTheme.typography.bodySmall,
+                color = if (fits) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error,
+            )
         }
         // Compress PDF's Black and white left these pages partly in colour: said for as long as the
         // result shows, the pages as "2,5-7", cut after eight of those with "…".

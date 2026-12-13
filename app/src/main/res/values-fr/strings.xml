@@ -158,7 +158,7 @@
     </plurals>
     <string name="pdf_compress_note">Le texte et les dessins restent nets. Les images sont réduites lorsque cela permet de gagner de la place.</string>
     <string name="compression_for_all">Compression de tous les PDF</string>
-    <string name="compression_for_all_hint">Changez-en un ci-dessous pour lui donner son propre niveau.</string>
+    <string name="compression_for_all_hint">Choisissez un niveau ou une taille pour chaque PDF ci-dessous.</string>
     <!-- Shown under a PDF that Compress PDF couldn't make smaller. -->
     <string name="original_kept">Déjà compact : l\'original a été conservé</string>
     <!-- Compress PDF: a switch under the levels. The PDF comes out in shades of gray, not in pure black and white. Not the scanner's "Black & white" look. -->
@@ -1421,7 +1421,7 @@
     <string name="search_keywords_sign">signature, signer, parapher, paraphe, initiales, signer un formulaire, contrat</string>
     <string name="search_keywords_page_numbers">numérotation, pagination, numéro, pied de page, en-tête</string>
     <string name="search_keywords_watermark">tampon, cachet, confidentiel, brouillon, copyright</string>
-    <string name="search_keywords_compress">réduire, alléger, taille, plus petit, optimiser, poids, e-mail, noir et blanc, niveaux de gris, nuances de gris, gris, monochrome, réduire pour envoyer par mail, pièce jointe</string>
+    <string name="search_keywords_compress">réduire, alléger, taille, plus petit, optimiser, poids, e-mail, noir et blanc, niveaux de gris, nuances de gris, gris, monochrome, réduire pour envoyer par mail, pièce jointe, taille cible, limite, moins de 1 Mo</string>
     <string name="search_keywords_flatten">formulaire, champs, annotations, commentaires, verrouiller, figer</string>
     <string name="search_keywords_epub">epub, livre numérique, e-book, ebook, livre, roman, liseuse</string>
     <string name="search_keywords_redact">caviarder, noircir, masquer, cacher, censurer, anonymiser, confidentiel</string>
@@ -1460,4 +1460,15 @@
     <string name="form_marked">Champs modifiables</string>
     <string name="form_page">Formulaire à la page %1$d</string>
     <string name="form_no_fields_here">Aucun champ modifiable sur cette page. Choisissez une page marquée d’un point.</string>
+
+    <string name="size_target">Taille cible</string>
+    <string name="size_limit">Réduire à moins de</string>
+    <string name="size_mb">%1$s Mo</string>
+    <string name="size_limit_mb">Limite (Mo)</string>
+    <string name="size_limit_detail">Choisissez une taille ou saisissez-la. Si la limite est hors d’atteinte, Usugami vous donnera la copie la plus petite possible.</string>
+    <string name="size_invalid">Saisissez un nombre supérieur à zéro avec trois décimales au maximum.</string>
+    <string name="size_under">Moins de %1$s</string>
+    <string name="size_original">Déjà moins de %1$s. Original conservé.</string>
+    <string name="size_missed">Impossible de passer sous %1$s. Voici le plus petit résultat obtenu.</string>
+    <string name="size_marked_over">Avec le filigrane, ce PDF n’est pas en dessous de %1$s.</string>
 </resources>

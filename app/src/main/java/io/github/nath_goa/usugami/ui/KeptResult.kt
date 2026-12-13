@@ -6,6 +6,7 @@ import androidx.core.os.bundleOf
 import androidx.lifecycle.SavedStateHandle
 import io.github.nath_goa.usugami.core.MarkStyle
 import io.github.nath_goa.usugami.core.PdfPageSelection
+import io.github.nath_goa.usugami.core.SizeTarget
 import io.github.nath_goa.usugami.data.GrayOutcome
 import io.github.nath_goa.usugami.data.PdfFile
 import java.io.File
@@ -27,6 +28,7 @@ internal class KeptResult(private val handle: SavedStateHandle) {
         if (pages.isEmpty() || files.size != pages.size || originals.size != pages.size) return null
         // Kept by Compress PDF; a result kept by an older version has none.
         val keptOriginals = kept.getBooleanArray("kept_originals")?.takeIf { it.size == pages.size }
+        val targets = kept.getIntArray("size_targets")?.takeIf { it.size == pages.size }
         val marks = kept.getIntArray("marks")?.takeIf { it.size == pages.size }
         // Kept by Compress PDF with Black and white, from 2.0.0.
         val grays = kept.getByteArray("gray")?.decodeToString()?.split(SEPARATOR)?.takeIf { it.size == pages.size }
@@ -35,6 +37,7 @@ internal class KeptResult(private val handle: SavedStateHandle) {
             PdfFile(
                 file, pages[i], originals[i], keptOriginal = keptOriginals?.get(i) == true, mark = marks?.get(i)?.let(::unpackMark),
                 gray = grays?.get(i)?.let { unpackGray(it, pages[i]) },
+                sizeTarget = targets?.get(i)?.let(SizeTarget::fromChoice),
             )
         }
     }
@@ -70,7 +73,9 @@ internal class KeptResult(private val handle: SavedStateHandle) {
                 "kept_originals" to BooleanArray(files.size) { files[it].keptOriginal },
                 "marks" to IntArray(files.size) { i -> files[i].mark?.let { it.size shl 8 or it.opacity } ?: NO_MARK },
                 "gray" to files.joinToString(SEPARATOR.toString()) { file -> file.gray?.let(::packGray).orEmpty() }.encodeToByteArray(),
-            )
+            ).apply {
+                if (files.any { it.sizeTarget != null }) putIntArray("size_targets", IntArray(files.size) { files[it].sizeTarget?.choice ?: 0 })
+            }
         }
 
         /**

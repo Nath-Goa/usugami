@@ -183,7 +183,7 @@
     </plurals>
     <string name="pdf_compress_note">يبقى النص والرسومات واضحين، ويتم تصغير الصور حيثما كان ذلك يوفر مساحة.</string>
     <string name="compression_for_all">الضغط لكل ملفات PDF</string>
-    <string name="compression_for_all_hint">اختر مستوى مختلفًا لأحد الملفات أدناه ليحصل على مستوى خاص به.</string>
+    <string name="compression_for_all_hint">اختر مستوى أو حجمًا لكل ملف PDF أدناه.</string>
     <!-- Shown under a PDF that Compress PDF couldn't make smaller. -->
     <string name="original_kept">مضغوط بالفعل: تم الإبقاء على الأصل</string>
     <!-- Compress PDF: a switch under the levels. The PDF comes out in shades of gray, not in pure black and white. Not the scanner's "Black & white" look. -->
@@ -1647,7 +1647,7 @@
     <string name="search_keywords_sign">توقيع, إمضاء, توقيع إلكتروني, أحرف أولى, sign, signature, e-sign, initials, توقيع نموذج, عقد</string>
     <string name="search_keywords_page_numbers">ترقيم, أرقام الصفحات, رقم الصفحة, تذييل, ترويسة, رأس الصفحة, تذييل الصفحة, numbering, footer, header</string>
     <string name="search_keywords_watermark">ختم, علامة مائية, سري, مسودة, حقوق النشر, طبقة, watermark, stamp, confidential, draft</string>
-    <string name="search_keywords_compress">ضغط, تصغير, تقليل الحجم, أصغر, تحسين, حجم الملف, بريد إلكتروني, أبيض وأسود, رمادي, تدرج رمادي, compress, shrink, email, grayscale, تصغير للإرسال بالبريد, مرفق</string>
+    <string name="search_keywords_compress">ضغط, تصغير, تقليل الحجم, أصغر, تحسين, حجم الملف, بريد إلكتروني, أبيض وأسود, رمادي, تدرج رمادي, compress, shrink, email, grayscale, تصغير للإرسال بالبريد, مرفق، الحجم المطلوب، حد، أقل من 1 ميغابايت</string>
     <string name="search_keywords_flatten">تسطيح, نموذج, حقول, تعليقات توضيحية, تعليقات, قفل, قابل للتعبئة, flatten, form, fields</string>
     <!-- For the EPUB to PDF and Redact PDF cards, which join Home in this release. -->
     <string name="search_keywords_epub">epub, كتاب إلكتروني, كتاب, رواية, كيندل, ebook</string>
@@ -1688,4 +1688,15 @@
     <string name="form_marked">تحتوي على حقول قابلة للتعديل</string>
     <string name="form_page">النموذج في الصفحة %1$d</string>
     <string name="form_no_fields_here">لا توجد حقول قابلة للتعديل في هذه الصفحة. اختر صفحة عليها نقطة.</string>
+
+    <string name="size_target">الحجم المطلوب</string>
+    <string name="size_limit">تصغيره إلى أقل من</string>
+    <string name="size_mb">%1$s م.ب.</string>
+    <string name="size_limit_mb">الحد (ميغابايت)</string>
+    <string name="size_limit_detail">اختر حجمًا أو أدخله. إذا تعذّر بلوغ الحد، ستحصل على أصغر نسخة يستطيع Usugami إنشاءها.</string>
+    <string name="size_invalid">أدخل عددًا أكبر من صفر بثلاث منازل عشرية على الأكثر.</string>
+    <string name="size_under">أقل من %1$s</string>
+    <string name="size_original">الحجم أقل من %1$s بالفعل. تم الاحتفاظ بالأصل.</string>
+    <string name="size_missed">تعذّر تقليل الحجم إلى أقل من %1$s. هذه أصغر نتيجة.</string>
+    <string name="size_marked_over">مع العلامة المائية، حجم ملف PDF ليس أقل من %1$s.</string>
 </resources>

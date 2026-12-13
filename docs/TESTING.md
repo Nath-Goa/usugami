@@ -593,6 +593,11 @@ which needs python-docx and python-pptx), and check, with PDFBox text extraction
   alone, accents on capitals), the Hebrew font is left whole, and the pages then render pixel for
   pixel the same at three sizes, read the same, and take a fraction of the space; the two parts of
   a long book share one copy of each font
+- Compress PDF with limits. Three copies of the same scan get different limits, including one
+  too low to reach. Read the saved sizes and the caption as text. Check cancellation between
+  attempts, a grayscale retry, an already small scan kept byte for byte, an exact boundary,
+  decimal commas and local digits, a mixed batch across process restart and the note on a
+  result that did not fit
 - Fill PDF form on the emulator. Tap a field on the page, type, untick a box in the accessible
   list, recreate the activity and read the saved PDF's fields. Check cropped and rotated pages,
   a widget with no page pointer, nested fields and inherited protection, custom check marks and

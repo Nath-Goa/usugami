@@ -152,7 +152,7 @@
     </plurals>
     <string name="pdf_compress_note">टेक्स्ट और ड्रॉइंग साफ़ रहते हैं। जहां जगह बचती है, वहां इमेज छोटी की जाती हैं।</string>
     <string name="compression_for_all">सभी PDF का कंप्रेशन</string>
-    <string name="compression_for_all_hint">किसी एक को उसका अपना स्तर देने के लिए उसे नीचे बदलें।</string>
+    <string name="compression_for_all_hint">नीचे हर PDF के लिए स्तर या आकार चुनें।</string>
     <!-- Shown under a PDF that Compress PDF couldn't make smaller. -->
     <string name="original_kept">पहले से छोटी है: मूल फ़ाइल रखी गई</string>
     <!-- Compress PDF: a switch under the levels. The PDF comes out in shades of gray, not in pure black and white. Not the scanner's "Black & white" look. -->
@@ -1363,7 +1363,7 @@
     <string name="search_keywords_sign">हस्ताक्षर, दस्तख़त, साइन, sign, signature, फ़ॉर्म पर साइन, अनुबंध, sign a form</string>
     <string name="search_keywords_page_numbers">नंबर, क्रमांक, पेज संख्या, page numbers, numbering</string>
     <string name="search_keywords_watermark">मुहर, स्टैम्प, गोपनीय, watermark, stamp</string>
-    <string name="search_keywords_compress">छोटा करें, साइज़ घटाएं, कम करें, ब्लैक एंड व्हाइट, श्वेत-श्याम, ग्रेस्केल, ग्रे, स्लेटी, मोनोक्रोम, compress, shrink, reduce size, black and white, grayscale, gray, grey, monochrome, ईमेल के लिए छोटा, अटैचमेंट, email, attachment, upload</string>
+    <string name="search_keywords_compress">छोटा करें, साइज़ घटाएं, कम करें, ब्लैक एंड व्हाइट, श्वेत-श्याम, ग्रेस्केल, ग्रे, स्लेटी, मोनोक्रोम, compress, shrink, reduce size, black and white, grayscale, gray, grey, monochrome, ईमेल के लिए छोटा, अटैचमेंट, email, attachment, upload, आकार सीमा, 1 MB से कम</string>
     <string name="search_keywords_flatten">फ़ॉर्म, फ़ील्ड, टिप्पणी, लॉक, flatten, form</string>
     <string name="search_keywords_epub">ई-बुक, किताब, पुस्तक, epub, ebook, book</string>
     <string name="search_keywords_redact">छिपाएं, काला करें, गोपनीय, सेंसर, redact, hide, censor</string>
@@ -1402,4 +1402,15 @@
     <string name="form_marked">इसमें बदलाव करने लायक फ़ील्ड हैं</string>
     <string name="form_page">पेज %1$d पर फ़ॉर्म</string>
     <string name="form_no_fields_here">इस पेज पर कोई फ़ील्ड बदला नहीं जा सकता। बिंदु वाला पेज चुनें।</string>
+
+    <string name="size_target">तय आकार</string>
+    <string name="size_limit">इससे छोटा करें</string>
+    <string name="size_mb">%1$s MB</string>
+    <string name="size_limit_mb">सीमा (MB)</string>
+    <string name="size_limit_detail">आकार चुनें या लिखें। अगर PDF इस सीमा से छोटा नहीं हो सकता, तो Usugami जितनी छोटी कॉपी बना सकेगा, उतनी देगा।</string>
+    <string name="size_invalid">शून्य से बड़ी संख्या लिखें। दशमलव के बाद अधिकतम तीन अंक लिखें।</string>
+    <string name="size_under">%1$s से कम</string>
+    <string name="size_original">पहले से ही %1$s से कम है। मूल फ़ाइल रखी गई।</string>
+    <string name="size_missed">आकार %1$s से कम नहीं हो सका। यह सबसे छोटी कॉपी है।</string>
+    <string name="size_marked_over">वॉटरमार्क के साथ इस PDF का आकार %1$s से कम नहीं है।</string>
 </resources>

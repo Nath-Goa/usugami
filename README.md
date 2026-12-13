@@ -663,7 +663,12 @@ old "PDFer".
 
 **Compress PDF**
 
-- **Less**, **Recommended** or **Extreme**.
+- Choose **Less**, **Recommended** or **Extreme**, or set a **Target size**. Pick 1, 2, 5 or
+  10 MB, or type your own limit in MB, down to 0.001 MB. An upload limit of 1 MB means fewer
+  than 1,000,000 bytes. A PDF that already fits keeps its pictures as they are.
+- To reach a size, Usugami tries a range of picture settings, each time from the original.
+  It stops at the first copy under the limit. If none fits, you get the smallest copy it found,
+  with a note on that PDF. The size check includes a watermark you turn on after compression.
 - Text stays selectable and drawings stay sharp; only images are reduced.
 - Never makes a PDF bigger: if compressing can't save space, you keep the original. (Except
   for password-protected PDFs, which are always saved again without the password, and with **Black
@@ -675,8 +680,8 @@ old "PDFer".
   Compress PDF shrinks comes out as a smaller gray JPEG. If part of a PDF can't be turned gray (a
   rare kind of gradient or picture), Usugami says so, that part stays in colour, and the PDF's card
   names the pages ("Page 3 is still partly in color").
-- **Many PDFs at once:** pick several, then add more or remove one at any time. Set the level for
-  all of them in one go, or give a PDF a level of its own, and name each new PDF as you like.
+- **Many PDFs at once:** pick several, then add more or remove one at any time. Set the level or size
+  for all of them in one go, or give a PDF a limit of its own, and name each new PDF as you like.
   They're compressed one after another; if one can't be read, Usugami names it and still makes the
   others.
 - Each new PDF says how much smaller it got, or that its original was kept, and has its own

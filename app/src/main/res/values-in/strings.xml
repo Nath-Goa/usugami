@@ -153,7 +153,7 @@
     </plurals>
     <string name="pdf_compress_note">Teks dan grafis tetap tajam. Gambar diperkecil jika dapat menghemat ruang.</string>
     <string name="compression_for_all">Kompresi untuk semua PDF</string>
-    <string name="compression_for_all_hint">Ubah salah satu di bawah untuk memberinya tingkat tersendiri.</string>
+    <string name="compression_for_all_hint">Pilih tingkat atau ukuran tiap PDF di bawah.</string>
     <!-- Shown under a PDF that Compress PDF couldn't make smaller. -->
     <string name="original_kept">Sudah ringkas: file asli dipertahankan</string>
     <!-- Compress PDF: a switch under the levels. The PDF comes out in shades of gray, not in pure black and white. Not the scanner's "Black & white" look. -->
@@ -1353,7 +1353,7 @@
     <string name="search_keywords_sign">tanda tangan, ttd, teken, paraf, inisial, gambar, e-sign, tanda tangan formulir, kontrak</string>
     <string name="search_keywords_page_numbers">penomoran, angka, paginasi, header, footer, kepala halaman, kaki halaman</string>
     <string name="search_keywords_watermark">watermark, stempel, cap, rahasia, konfidensial, draf, draft, contoh, salinan, hak cipta, copyright</string>
-    <string name="search_keywords_compress">perkecil, kecilkan, kurangi ukuran, ukuran file, optimalkan, ringankan, email, compress, hitam putih, skala abu-abu, abu-abu, grayscale, monokrom, perkecil untuk kirim email, lampiran</string>
+    <string name="search_keywords_compress">perkecil, kecilkan, kurangi ukuran, ukuran file, optimalkan, ringankan, email, compress, hitam putih, skala abu-abu, abu-abu, grayscale, monokrom, perkecil untuk kirim email, lampiran, ukuran target, batas, di bawah 1 MB</string>
     <string name="search_keywords_flatten">formulir, kolom, isian, anotasi, komentar, kunci, flatten</string>
     <!-- For the EPUB to PDF and Redact PDF cards, which join Home in this release. -->
     <string name="search_keywords_epub">epub, ebook, e-book, buku, buku digital, buku elektronik, novel</string>
@@ -1394,4 +1394,15 @@
     <string name="form_marked">Ada kolom yang bisa diedit</string>
     <string name="form_page">Formulir di halaman %1$d</string>
     <string name="form_no_fields_here">Tidak ada kolom yang bisa diedit di halaman ini. Pilih halaman bertanda titik.</string>
+
+    <string name="size_target">Ukuran target</string>
+    <string name="size_limit">Perkecil hingga di bawah</string>
+    <string name="size_mb">%1$s MB</string>
+    <string name="size_limit_mb">Batas (MB)</string>
+    <string name="size_limit_detail">Pilih atau masukkan ukuran. Jika PDF masih terlalu besar, Anda akan mendapat salinan terkecil yang bisa dibuat Usugami.</string>
+    <string name="size_invalid">Masukkan angka di atas nol dengan maksimal tiga angka desimal.</string>
+    <string name="size_under">Di bawah %1$s</string>
+    <string name="size_original">Sudah di bawah %1$s. File asli dipertahankan.</string>
+    <string name="size_missed">Ukuran tidak bisa di bawah %1$s. Ini hasil terkecil.</string>
+    <string name="size_marked_over">Dengan tanda air, PDF ini tidak di bawah %1$s.</string>
 </resources>

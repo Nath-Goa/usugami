@@ -159,7 +159,7 @@
     </plurals>
     <string name="pdf_compress_note">Text und Zeichnungen bleiben scharf. Bilder werden verkleinert, wo es Platz spart.</string>
     <string name="compression_for_all">Komprimierung für alle PDFs</string>
-    <string name="compression_for_all_hint">Stelle unten für ein einzelnes PDF eine eigene Stufe ein.</string>
+    <string name="compression_for_all_hint">Wähle unten für jedes PDF eine Stufe oder Größe.</string>
     <!-- Shown under a PDF that Compress PDF couldn't make smaller. -->
     <string name="original_kept">Bereits kompakt: Das Original wurde beibehalten</string>
     <!-- Compress PDF: a switch under the levels. The PDF comes out in shades of gray, not in pure black and white. Not the scanner's "Black & white" look. -->
@@ -1411,7 +1411,7 @@
     <string name="search_keywords_sign">Unterschrift, unterzeichnen, Signatur, signieren, E-Signatur, Initialen, Kürzel, paraphieren, Formular unterschreiben, Vertrag</string>
     <string name="search_keywords_page_numbers">Nummerierung, nummerieren, Seitennummerierung, Zahlen, paginieren, Paginierung, Fußzeile, Fusszeile, Kopfzeile</string>
     <string name="search_keywords_watermark">Stempel, vertraulich, Entwurf, Muster, Kopie, Copyright, Überlagerung</string>
-    <string name="search_keywords_compress">verkleinern, kleiner, Größe reduzieren, Grösse, Dateigröße, Dateigrösse, Komprimierung, optimieren, schrumpfen, E-Mail, schwarz-weiß, Schwarzweiß, schwarz-weiss, Graustufen, grau, monochrom, für den Versand verkleinern, Anhang, Upload</string>
+    <string name="search_keywords_compress">verkleinern, kleiner, Größe reduzieren, Grösse, Dateigröße, Dateigrösse, Komprimierung, optimieren, schrumpfen, E-Mail, schwarz-weiß, Schwarzweiß, schwarz-weiss, Graustufen, grau, monochrom, für den Versand verkleinern, Anhang, Upload, Zielgröße, Größenlimit, unter 1 MB</string>
     <string name="search_keywords_flatten">Formular, Formularfelder, Felder, Anmerkungen, Annotationen, Kommentare, sperren, fixieren, ausfüllbar</string>
     <!-- For the EPUB to PDF and Redact PDF cards, which join Home in this release. -->
     <string name="search_keywords_epub">epub, E-Book, eBook, Buch, Bücher, Roman</string>
@@ -1452,4 +1452,15 @@
     <string name="form_marked">Mit bearbeitbaren Feldern</string>
     <string name="form_page">Formular auf Seite %1$d</string>
     <string name="form_no_fields_here">Keine bearbeitbaren Felder auf dieser Seite. Wähle eine Seite mit einem Punkt.</string>
+
+    <string name="size_target">Zielgröße</string>
+    <string name="size_limit">Verkleinern auf unter</string>
+    <string name="size_mb">%1$s MB</string>
+    <string name="size_limit_mb">Grenze (MB)</string>
+    <string name="size_limit_detail">Wähle eine Größe oder gib sie ein. Wenn das PDF zu groß bleibt, erhältst du die kleinste Kopie, die Usugami erstellen kann.</string>
+    <string name="size_invalid">Gib eine Zahl größer als null mit höchstens drei Nachkommastellen ein.</string>
+    <string name="size_under">Unter %1$s</string>
+    <string name="size_original">Schon unter %1$s. Das Original wurde beibehalten.</string>
+    <string name="size_missed">Weniger als %1$s war nicht möglich. Dies ist das kleinste Ergebnis.</string>
+    <string name="size_marked_over">Mit dem Wasserzeichen liegt dieses PDF nicht unter %1$s.</string>
 </resources>

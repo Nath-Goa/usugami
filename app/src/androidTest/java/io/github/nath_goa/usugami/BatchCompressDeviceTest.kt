@@ -19,6 +19,7 @@ import com.tom_roush.pdfbox.pdmodel.common.PDRectangle
 import com.tom_roush.pdfbox.pdmodel.font.PDType1Font
 import com.tom_roush.pdfbox.pdmodel.graphics.image.JPEGFactory
 import io.github.nath_goa.usugami.core.Compressor
+import io.github.nath_goa.usugami.core.SizeTarget
 import io.github.nath_goa.usugami.data.AppLanguages
 import io.github.nath_goa.usugami.data.GrayOutcome
 import io.github.nath_goa.usugami.data.PdfCompression
@@ -214,6 +215,31 @@ class BatchCompressDeviceTest {
         onMain { again.reset() }
         assertTrue(onMain { again.batch.value.files.isEmpty() })
         assertEquals(PdfCompression.RECOMMENDED.ordinal, onMain { again.batch.value.all })
+    }
+
+    @Test fun perFileSizeTargetsAndTheirResultsSurviveRestart() {
+        val handle = SavedStateHandle()
+        val vm = newViewModel(handle)
+        add(vm, scan("camera.pdf"), scan("letter.pdf"), compact("notes.pdf"))
+        val (camera, letter, notes) = onMain { vm.inputs.value }
+        val small = SizeTarget(90)
+        val large = SizeTarget(5000)
+        onMain {
+            vm.setBatchChoiceForAll(large.choice)
+            vm.setBatchChoice(letter.id, small.choice)
+            vm.setBatchChoice(notes.id, PdfCompression.LESS.ordinal)
+        }
+        val restored = newViewModel(handle)
+        assertEquals(large.choice, onMain { restored.batch.value.choiceOf(camera.id) })
+        compressAll(restored)
+        val copies = onMain { restored.result.value!! }
+        assertTrue(copies[0].keptOriginal)
+        assertTrue(copies[1].sizeBytes < small.bytes)
+        assertTrue(copies[2].keptOriginal)
+        val goals = listOf(large, small, null)
+        assertEquals(goals, copies.map { it.sizeTarget })
+        val again = newViewModel(handle)
+        assertEquals(goals, onMain { again.result.value!!.map { it.sizeTarget } })
     }
 
     /** With one PDF, Compress PDF works as it always has: its name, and a message when it can't shrink. */

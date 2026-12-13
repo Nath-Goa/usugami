@@ -35,6 +35,7 @@ import io.github.nath_goa.usugami.core.Redaction
 import io.github.nath_goa.usugami.core.ResultKind
 import io.github.nath_goa.usugami.core.SharedKind
 import io.github.nath_goa.usugami.core.SignaturePlacement
+import io.github.nath_goa.usugami.core.SizeTarget
 import io.github.nath_goa.usugami.core.isOutOfSpace
 import io.github.nath_goa.usugami.data.AppLanguages
 import io.github.nath_goa.usugami.data.CompressJob
@@ -198,7 +199,7 @@ class PdfToolsViewModel(private val app: Application, private val handle: SavedS
 
     /**
      * For a tool that works on several PDFs or files at once ([isBatch]): the name each one's PDF
-     * gets, and its own choice (Compress PDF's level, by [PdfCompression.ordinal]). They follow
+     * gets, and its own choice (a level by [PdfCompression.ordinal], or a [SizeTarget] in negative kB). They follow
      * [inputs] and [documents], and are kept in the saved state in a few bytes per file.
      */
     private val _batch = MutableStateFlow(restoredBatch())
@@ -1211,7 +1212,7 @@ class PdfToolsViewModel(private val app: Application, private val handle: SavedS
      * Compresses the one PDF at [level] into [fileName]. With [gray] (Black and white) its colours are
      * turned gray too, and the gray PDF is the result once anything was, smaller or not.
      */
-    fun runCompress(level: PdfCompression, fileName: String, gray: Boolean = false) {
+    fun runCompress(level: PdfCompression, fileName: String, gray: Boolean = false, sizeTarget: SizeTarget? = null) {
         val input = inputs.value.singleOrNull() ?: return
         // The engine keeps the original file when re-encoding would not make an unprotected PDF
         // smaller. Say so, otherwise the result looks like nothing happened. A PDF with a password
@@ -1223,14 +1224,14 @@ class PdfToolsViewModel(private val app: Application, private val handle: SavedS
         process(fileName, listOf(input), afterResult = { files ->
             val file = files.single()
             if (colorLeft(file)) message(strings.getString(R.string.pdf_gray_partial))
-            if (!madeSmaller(file)) {
+            if (!madeSmaller(file) && file.sizeTarget == null) {
                 message(strings.getString(when {
                     file.keptOriginal -> R.string.pdf_no_reduction
                     madeGray(file) -> R.string.pdf_gray_not_smaller
                     else -> R.string.pdf_not_smaller
                 }))
             }
-        }) { check -> listOf(engine.compress(input, level, fileName, check, gray)) }
+        }) { check -> listOf(engine.compress(input, level, fileName, check, gray, sizeTarget)) }
     }
 
     /** Whether Compress PDF made [file] at least 1% smaller than the PDF it was made of. */
@@ -1249,11 +1250,12 @@ class PdfToolsViewModel(private val app: Application, private val handle: SavedS
      */
     fun runCompressAll(gray: Boolean = false) {
         val list = inputs.value
+        fun target(input: PdfInput) = SizeTarget.fromChoice(_batch.value.choiceOf(input.id))
         if (list.size <= 1) {
-            list.firstOrNull()?.let { runCompress(compressionOf(it), outputName(PdfTool.COMPRESS, it), gray) }
+            list.firstOrNull()?.let { runCompress(compressionOf(it), outputName(PdfTool.COMPRESS, it), gray, target(it)) }
             return
         }
-        val jobs = list.map { CompressJob(it, compressionOf(it), outputName(PdfTool.COMPRESS, it), gray) }
+        val jobs = list.map { CompressJob(it, compressionOf(it), outputName(PdfTool.COMPRESS, it), gray, target(it)) }
         // Those not made smaller and not kept as they were, as they come out (see runCompress), by the
         // name of the PDF each was made of. A PDF kept says so under its name. With Black and white,
         // first those with parts left in colour, then those made gray that are no smaller.
@@ -1264,7 +1266,7 @@ class PdfToolsViewModel(private val app: Application, private val handle: SavedS
                 if (named.isNotEmpty()) message(strings.getQuantityString(res, named.size, named.size, strings.listOfNames(named)))
             }
             named(R.plurals.batch_gray_partial, files.filter(::colorLeft))
-            val notSmaller = files.filter { !it.keptOriginal && !madeSmaller(it) }
+            val notSmaller = files.filter { it.sizeTarget == null && !it.keptOriginal && !madeSmaller(it) }
             named(R.plurals.batch_gray_not_smaller, notSmaller.filter(::madeGray))
             named(R.plurals.batch_not_smaller, notSmaller.filterNot(::madeGray))
         }) { check, onNext ->

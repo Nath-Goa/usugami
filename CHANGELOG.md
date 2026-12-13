@@ -14,6 +14,9 @@ All notable changes to Usugami are listed here. The format is based on
 - **Fill PDF form** lets you tap text fields and check boxes or choose them from a list.
   Save a copy you can fill in again, or use Flatten PDF to make the answers part of the page.
   Standard PDF forms are supported, including answers in a script the form's font lacks.
+- **Compress PDF** can aim for a file under a size you choose. Set a different limit for each
+  PDF if needed. Text stays selectable. If the limit is out of reach, the result says so and
+  you get the smallest copy Usugami found.
 
 ### Changed
 

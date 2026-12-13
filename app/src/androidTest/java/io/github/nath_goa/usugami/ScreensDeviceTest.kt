@@ -3330,6 +3330,26 @@ class ScreensDeviceTest {
         }
     }
 
+    @Test fun aTypedSizeLimitThatCouldNotBeReachedIsShownWithTheResult() {
+        val first = launch()
+        val vm = openToolWithAlpha(R.string.tool_compress, first)
+        click(button(R.string.size_target))
+        val two = app.getString(R.string.size_mb, "2")
+        click(find("the two MB preset") { it.says(two) })
+        fun limit() = find("the size in MB") { it.isEditable }
+        type(limit(), "0")
+        find("zero rejected") { it.says(app.getString(R.string.size_invalid)) }
+        type(limit(), "0,001")
+        click(actionButton(R.string.ok))
+        val amount = app.getString(R.string.size_mb, "0.001")
+        find("a strict limit") { it.says(app.getString(R.string.size_under, amount)) }
+        click(actionButton(R.string.pdf_compress_action))
+        val file = resultFile(vm)
+        assertTrue(file.length() >= 1000L)
+        find("why it is bigger") { it.says(app.getString(R.string.size_missed, amount)) }
+        assertEquals(1000L, onMain { vm.result.value!!.single().sizeTarget?.bytes })
+    }
+
     /**
      * Compress PDF with several PDFs: a level for all of them, one PDF's own level and name, all kept
      * through the activity being recreated; then each PDF of the result is saved with its own button.
@@ -3344,21 +3364,24 @@ class ScreensDeviceTest {
         onMain { pdfVm.addPdfs(listOf(pdf("alpha.pdf"), picked("notes.pdf", compact.readBytes())), replace = false) }
         waitUntil("the PDFs to be added") { onMain { pdfVm.inputs.value.size } == 2 }
         val (alpha, notes) = onMain { pdfVm.inputs.value }
-        find("the notes' remove button, named") { it.says(app.getString(R.string.remove_file, "notes.pdf")) }
 
         // The level for all sets both.
         val forAll = top(find("the level for all") { it.says(app.getString(R.string.compression_for_all)) })
         click(choiceBelow(app.getString(R.string.compression_extreme), forAll))
         waitUntil("both PDFs to be at Extreme") { onMain { pdfVm.batch.value.common } == PdfCompression.EXTREME.ordinal }
         // The notes' own level and name, in its card.
+        fun notesName() = findBelow("the notes' name") { it.isEditable && it.text?.toString() == "notes_compressed" }
+        notesName()
+        find("the notes' remove button, named") { it.says(app.getString(R.string.remove_file, "notes.pdf")) }
         val less = app.getString(R.string.compression_less)
         click(choiceBelow(less, top(find("the notes' card") { it.says("notes.pdf") })))
         waitUntil("the notes alone to be at Less") { onMain { pdfVm.compressionOf(notes) } == PdfCompression.LESS }
         assertEquals(PdfCompression.EXTREME, onMain { pdfVm.compressionOf(alpha) })
         // Once the screen has caught up with the levels.
-        waitUntil("none to be chosen for all while they differ") { !choiceBelow(app.getString(R.string.compression_extreme), forAll).chosen }
+        val heading = findAbove("the level for all") { it.says(app.getString(R.string.compression_for_all)) }
+        waitUntil("none to be chosen for all while they differ") { !choiceBelow(app.getString(R.string.compression_extreme), top(heading)).chosen }
         val stamp = "Batch ${System.currentTimeMillis()}"
-        type(nodes().filter { it.isEditable && top(it) > top(find("the notes' card") { it.says("notes.pdf") }) }.minBy(::top), "$stamp notes")
+        type(notesName(), "$stamp notes")
         onMain { pdfVm.setBatchName(alpha.id, "$stamp alpha") }
 
         // All of it survives the activity being recreated, as on rotation.
