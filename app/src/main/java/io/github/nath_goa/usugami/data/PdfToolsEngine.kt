@@ -18,6 +18,7 @@ import io.github.nath_goa.usugami.core.PageNumbers
 import io.github.nath_goa.usugami.core.RedactBox
 import io.github.nath_goa.usugami.core.SignatureLayout
 import io.github.nath_goa.usugami.core.SignaturePlacement
+import io.github.nath_goa.usugami.core.SizeTarget
 import io.github.nath_goa.usugami.core.TextItem
 import io.github.nath_goa.usugami.core.WatermarkLayout
 import com.tom_roush.pdfbox.android.PDFBoxResourceLoader
@@ -81,11 +82,33 @@ data class PdfPageRef(
 }
 
 enum class PdfCompression(val dpi: Int, val quality: Float) {
-    LESS(200, 0.85f), RECOMMENDED(150, 0.68f), EXTREME(100, 0.48f)
+    LESS(200, 0.85f), RECOMMENDED(150, 0.68f), EXTREME(100, 0.48f);
+
+    internal val profile get() = CompressionProfile(dpi, quality)
 }
 
+internal class CompressionProfile(val dpi: Int, val quality: Float)
+
+/** Highest detail first, with two smaller steps beyond Extreme for tight upload limits. */
+private val TARGET_STEPS = listOf(
+    CompressionProfile(240, 0.92f),
+    PdfCompression.LESS.profile,
+    CompressionProfile(175, 0.77f),
+    PdfCompression.RECOMMENDED.profile,
+    CompressionProfile(125, 0.58f),
+    PdfCompression.EXTREME.profile,
+    CompressionProfile(75, 0.38f),
+    CompressionProfile(50, 0.28f),
+)
+
 /** One of several PDFs to compress at once: [input] at [level], into a PDF named [fileName], turned gray when [gray] (Black and white). */
-data class CompressJob(val input: PdfInput, val level: PdfCompression, val fileName: String, val gray: Boolean = false)
+data class CompressJob(
+    val input: PdfInput,
+    val level: PdfCompression,
+    val fileName: String,
+    val gray: Boolean = false,
+    val sizeTarget: SizeTarget? = null,
+)
 
 /** One of several PDFs a tool makes at once with the same choices: of [input], named [fileName]. */
 data class ToolJob(val input: PdfInput, val fileName: String)
@@ -1030,12 +1053,19 @@ class PdfToolsEngine(private val context: Context) {
      * drawings staying text and drawings ([PdfGray]); [PdfFile.gray] says what was turned gray and
      * which pages are still partly in colour.
      */
-    fun compress(input: PdfInput, level: PdfCompression, fileName: String, check: () -> Unit = {}, gray: Boolean = false): PdfFile {
+    fun compress(
+        input: PdfInput,
+        level: PdfCompression,
+        fileName: String,
+        check: () -> Unit = {},
+        gray: Boolean = false,
+        sizeTarget: SizeTarget? = null,
+    ): PdfFile {
         clearOutput()
         outputDir.mkdirs()
         val target = File(outputDir, "${FileNames.sanitize(fileName, "Compressed")}.pdf")
         try {
-            return compressTo(input, level, target, check, gray)
+            return compressTo(input, level, target, check, gray, sizeTarget)
         } catch (t: Throwable) {
             clearOutput()
             throw t
@@ -1048,7 +1078,10 @@ class PdfToolsEngine(private val context: Context) {
      */
     fun compressEach(jobs: List<CompressJob>, check: () -> Unit = {}, onNext: (Int) -> Unit = {}): List<Result<PdfFile>> {
         val names = FileNames.uniqueNames(jobs.map { it.fileName }, "Compressed")
-        return each(jobs.size, check, onNext) { i -> compressTo(jobs[i].input, jobs[i].level, outputFile(names[i]), check, jobs[i].gray) }
+        return each(jobs.size, check, onNext) { i ->
+            val job = jobs[i]
+            compressTo(job.input, job.level, outputFile(names[i]), check, job.gray, job.sizeTarget)
+        }
     }
 
     /**
@@ -1087,7 +1120,8 @@ class PdfToolsEngine(private val context: Context) {
     }
 
     /**
-     * Compresses [input] into [target]. An unprotected PDF that wouldn't get at least 1% smaller is
+     * Compresses [input] into [target]. With [sizeTarget], keep an original already under the limit
+     * and take even a small saving if needed. Otherwise a saving under 1% isn't enough. The PDF is
      * copied as it is instead, and its [PdfFile.keptOriginal] says so: not one restricted by an owner
      * password, which every tool takes off, nor one with Usugami's own mark, which no tool keeps (see
      * [loadUnmarked]), but for a mark appended to a signed PDF: that PDF is kept, as it was signed.
@@ -1096,41 +1130,32 @@ class PdfToolsEngine(private val context: Context) {
      * not: the user asked for gray. A PDF with no colour is kept by the rule above, as without it.
      * Nothing is left at [target] if it fails.
      */
-    internal fun compressTo(input: PdfInput, level: PdfCompression, target: File, check: () -> Unit, gray: Boolean = false): PdfFile {
+    internal fun compressTo(
+        input: PdfInput,
+        level: PdfCompression,
+        target: File,
+        check: () -> Unit,
+        gray: Boolean = false,
+        sizeTarget: SizeTarget? = null,
+    ): PdfFile {
         val candidate = File(outputDir, "candidate.tmp")
         try {
-            var outcome: GrayOutcome? = null
-            var asItIs = input.password.isEmpty()
-            // The PDF compressed, or kept: the first bytes of a signed one the mark was appended to.
-            var length = input.file.length()
-            load(input.file, input.password).use { doc ->
-                val signed = if (asItIs && !doc.isEncrypted) PageMark.appendedAt(doc.pages, input.file) else null
-                if (signed != null) length = signed
-                // Usugami's own mark comes off also when the PDF has a password or is restricted.
-                val unmarked = PageMark.unmark(doc)
-                if (doc.isEncrypted || (unmarked && signed == null)) asItIs = false
-                val maxPageSide = (0 until doc.numberOfPages).maxOf { p ->
-                    val box = doc.getPage(p).mediaBox
-                    maxOf(box.width, box.height)
+            // Every attempt starts from the original. Store only the best complete PDF and the
+            // current attempt. A lower JPEG quality need not give a smaller PDF.
+            val steps = if (sizeTarget == null) listOf(level.profile) else TARGET_STEPS
+            var best: PdfFile? = null
+            for (step in steps) {
+                check()
+                val (trial, pictures) = tryCompression(input, step, candidate, check, gray, sizeTarget)
+                check()
+                val size = if (trial.keptOriginal) trial.originalBytes else candidate.length()
+                if (best == null || size < best.sizeBytes) {
+                    if (trial.keptOriginal) PageMark.cut(input.file, size, target) else candidate.copyTo(target, overwrite = true)
+                    best = trial.copy(file = target)
                 }
-                val maxDimension = minOf(4000, (maxPageSide * level.dpi / 72f).toInt().coerceAtLeast(1))
-                val grayer = if (gray) PdfGray(doc, maxDimension, level, scratchDir, check) else null
-                val seen = Collections.newSetFromMap(IdentityHashMap<COSDictionary, Boolean>())
-                val done = IdentityHashMap<COSBase, PDImageXObject?>()
-                for (page in doc.pages) {
-                    check()
-                    compressResources(doc, page.resources, level, maxDimension, seen, done, check, grayer)
-                }
-                // Black and white's pass over everything the pages draw, after the pictures were compressed.
-                outcome = grayer?.convert()
-                doc.isAllSecurityToBeRemoved = true
-                doc.save(candidate)
+                if (sizeTarget == null || sizeTarget.fits(size) || !pictures) break
             }
-            // A saving under 1% isn't worth a re-encoded copy: the original is kept, as it says,
-            // unless Black and white turned something gray.
-            val keep = outcome?.changed != true && asItIs && Compressor.savedPercent(length, candidate.length()) == null
-            if (keep) PageMark.cut(input.file, length, target) else candidate.copyTo(target, overwrite = true)
-            return PdfFile(target, input.pageCount, length, keptOriginal = keep, gray = outcome)
+            return checkNotNull(best)
         } catch (t: Throwable) {
             target.delete()
             throw t
@@ -1138,6 +1163,55 @@ class PdfToolsEngine(private val context: Context) {
             candidate.delete()
         }
     }
+
+    private fun tryCompression(
+        input: PdfInput,
+        level: CompressionProfile,
+        candidate: File,
+        check: () -> Unit,
+        gray: Boolean,
+        sizeTarget: SizeTarget?,
+    ): Pair<PdfFile, Boolean> {
+        val pictures: Boolean
+        var outcome: GrayOutcome? = null
+        var asItIs = input.password.isEmpty()
+        // The PDF compressed, or kept: the first bytes of a signed one the mark was appended to.
+        var length = input.file.length()
+        load(input.file, input.password).use { doc ->
+            val signed = if (asItIs && !doc.isEncrypted) PageMark.appendedAt(doc.pages, input.file) else null
+            if (signed != null) length = signed
+            // Usugami's own mark comes off also when the PDF has a password or is restricted.
+            val unmarked = PageMark.unmark(doc)
+            if (doc.isEncrypted || (unmarked && signed == null)) asItIs = false
+            if (asItIs && !gray && sizeTarget?.fits(length) == true) {
+                return PdfFile(input.file, input.pageCount, length, keptOriginal = true, sizeTarget = sizeTarget) to false
+            }
+            val maxPageSide = (0 until doc.numberOfPages).maxOf { p ->
+                val box = doc.getPage(p).mediaBox
+                maxOf(box.width, box.height)
+            }
+            val maxDimension = minOf(4000, (maxPageSide * level.dpi / 72f).toInt().coerceAtLeast(1))
+            val grayer = if (gray) PdfGray(doc, maxDimension, level, scratchDir, check) else null
+            val seen = Collections.newSetFromMap(IdentityHashMap<COSDictionary, Boolean>())
+            val done = IdentityHashMap<COSBase, PDImageXObject?>()
+            for (page in doc.pages) {
+                check()
+                compressResources(doc, page.resources, level, maxDimension, seen, done, check, grayer)
+            }
+            pictures = done.isNotEmpty() || gray
+            outcome = grayer?.convert()
+            check()
+            doc.isAllSecurityToBeRemoved = true
+            doc.save(candidate)
+        }
+        // A fraction of a percent can make a difference at an upload limit. The fixed levels
+        // still require a full percent, and a requested change to gray still takes precedence.
+        val keep = outcome?.changed != true && asItIs && if (sizeTarget == null) {
+            Compressor.savedPercent(length, candidate.length()) == null
+        } else candidate.length() >= length
+        return PdfFile(candidate, input.pageCount, length, keptOriginal = keep, gray = outcome, sizeTarget = sizeTarget) to pictures
+    }
+
 
     /**
      * Pass 1 of Compress: re-encodes the opaque pictures [resources] and the forms in it list as JPEGs
@@ -1148,7 +1222,7 @@ class PdfToolsEngine(private val context: Context) {
     private fun compressResources(
         doc: PDDocument,
         resources: PDResources?,
-        level: PdfCompression,
+        level: CompressionProfile,
         maxDimension: Int,
         seen: MutableSet<COSDictionary>,
         done: MutableMap<COSBase, PDImageXObject?>,

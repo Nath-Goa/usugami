@@ -12,6 +12,7 @@ import android.graphics.pdf.PdfRenderer
 import android.net.Uri
 import android.os.ParcelFileDescriptor
 import androidx.test.platform.app.InstrumentationRegistry
+import io.github.nath_goa.usugami.core.SizeTarget
 import io.github.nath_goa.usugami.data.CompressJob
 import io.github.nath_goa.usugami.data.PdfCertificateEncrypted
 import io.github.nath_goa.usugami.data.PdfCompression
@@ -182,6 +183,57 @@ class PdfToolsDeviceTest {
             val unlockedCompressed = save(engine.compress(unlocked, PdfCompression.LESS, "protected_compressed").file, "protected_compressed.pdf")
             assertTrue(text(unlockedCompressed).contains("ALPHA ONE"))
         }
+    }
+
+    @Test fun aTargetKeepsAnAlreadySmallScanByteForByte() {
+        val input = engine.import(Uri.fromFile(noiseScan("plenty.pdf", lossless = false)), 1170)
+        val goal = SizeTarget(5000)
+        val kept = engine.compress(input, PdfCompression.EXTREME, "kept", sizeTarget = goal)
+        assertTrue(kept.keptOriginal)
+        assertArrayEquals(input.file.readBytes(), kept.file.readBytes())
+        assertEquals(goal, kept.sizeTarget)
+        engine.delete(input)
+    }
+
+    @Test fun eachScanGetsItsOwnLimitAndAnImpossibleOneKeepsTheSmallestCopy() {
+        val source = noiseScan("limits.pdf", lossless = false)
+        val inputs = (0..2).map { engine.import(Uri.fromFile(source), 1171L + it) }
+        val limits = listOf(900, 120, 1).map(::SizeTarget)
+        val jobs = inputs.mapIndexed { index, input ->
+            CompressJob(input, PdfCompression.LESS, "Scan", sizeTarget = limits[index])
+        }
+        val files = engine.compressEach(jobs).map { it.getOrThrow() }
+        assertTrue("Larger limit, better quality", files[0].sizeBytes > files[1].sizeBytes)
+        assertTrue("Smaller limit", files[1].sizeBytes < 120_000)
+        assertTrue(files[0].sizeBytes < 900_000)
+        assertTrue("Still too big", files[2].sizeBytes >= 1000)
+        assertTrue("Smallest attempt", files[2].sizeBytes < files[1].sizeBytes)
+        for ((i, file) in files.withIndex()) {
+            assertEquals(limits[i], file.sizeTarget)
+            assertTrue(text(file.file).contains("Keep this selectable caption"))
+            assertTrue(file.sizeBytes < source.length())
+            PDDocument.load(file.file).use { assertEquals(1, imagesOn(it.getPage(0)).size) }
+        }
+        assertEquals(files.map { it.name }.toSet(), files[0].file.parentFile!!.list()!!.toSet())
+        inputs.forEach(engine::delete)
+    }
+
+    @Test fun aTargetCanTryAgainInGrayAndCancelWithoutLeavingATrial() {
+        val input = engine.import(Uri.fromFile(noiseScan("try.pdf", lossless = false)), 1175)
+        val result = engine.compress(input, PdfCompression.LESS, "gray", gray = true, sizeTarget = SizeTarget(90))
+        assertTrue("Recompressed for the limit", result.sizeBytes < 90_000)
+        assertTrue(result.gray?.changed == true)
+        assertTrue(text(result.file).contains("Keep this selectable caption"))
+        val folder = result.file.parentFile!!
+        try {
+            engine.compress(input, PdfCompression.LESS, "trial", check = {
+                if (File(folder, "trial.pdf").isFile) throw kotlinx.coroutines.CancellationException()
+            }, sizeTarget = SizeTarget(1))
+            fail("Must check for cancellation between attempts")
+        } catch (_: kotlinx.coroutines.CancellationException) {
+            assertTrue(folder.list().isNullOrEmpty())
+        }
+        engine.delete(input)
     }
 
     /**

@@ -7,6 +7,7 @@ import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.ColorSpace
 import android.graphics.Paint
+import io.github.nath_goa.usugami.core.SizeTarget
 import io.github.nath_goa.usugami.core.Compression
 import io.github.nath_goa.usugami.core.Compressor
 import io.github.nath_goa.usugami.core.FileNames
@@ -49,6 +50,7 @@ data class PdfFile(
     val keptOriginal: Boolean = false,
     val mark: MarkStyle? = null,
     val gray: GrayOutcome? = null,
+    val sizeTarget: SizeTarget? = null,
 ) {
     val name: String get() = file.name
     val sizeBytes: Long get() = file.length()

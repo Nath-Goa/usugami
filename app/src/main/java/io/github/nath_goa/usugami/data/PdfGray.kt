@@ -85,7 +85,7 @@ data class GrayOutcome(val changed: Boolean, val colorPages: List<Int>)
 internal class PdfGray(
     private val doc: PDDocument,
     private val maxDimension: Int,
-    private val level: PdfCompression,
+    private val level: CompressionProfile,
     private val scratchDir: File,
     private val check: () -> Unit,
 ) {
