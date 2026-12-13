@@ -1,0 +1,4 @@
+• Isi kolom teks dan centang kotak pada formulir PDF. Simpan salinan yang dapat diisi lagi.
+• Tetapkan batas ukuran untuk tiap PDF dan lihat salinan mana yang memenuhi batas.
+• Pertahankan resolusi asli gambar dalam PDF dari foto, hasil pindai, Word, PowerPoint, Excel, atau EPUB. Usugami mengingat pilihan Anda.
+• Cari alat sesuai tugas. Usulkan alat yang belum ada lewat email atau GitHub.

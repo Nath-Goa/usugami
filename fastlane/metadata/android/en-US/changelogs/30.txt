@@ -1,0 +1,4 @@
+• Tap text fields and check boxes in a PDF form. Save a copy you can fill in again.
+• Set a size limit for each PDF and see which copies fit.
+• Keep full-resolution pictures in PDFs made from images, scans, Word, PowerPoint, Excel or EPUB. Usugami remembers your choice.
+• Search for the job you want to do. Suggest a missing tool by email or on GitHub.

@@ -1,0 +1,4 @@
+• Textfelder in PDF-Formularen ausfüllen, Kästchen ankreuzen und eine bearbeitbare Kopie speichern.
+• Für jede PDF eine Größenbegrenzung festlegen und sehen, welche Kopien sie einhalten.
+• Die ursprüngliche Bildauflösung in PDFs aus Fotos, Scans, Word, PowerPoint, Excel oder EPUB beibehalten. Usugami merkt sich die Auswahl.
+• Nach einer Aufgabe suchen und fehlende Werkzeuge per E-Mail oder auf GitHub vorschlagen.

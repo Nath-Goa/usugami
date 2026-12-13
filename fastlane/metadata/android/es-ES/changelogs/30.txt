@@ -1,0 +1,4 @@
+• Rellena los campos de texto y marca las casillas de un formulario PDF. Guarda una copia editable.
+• Fija un límite de tamaño para cada PDF y comprueba qué copias lo cumplen.
+• Mantén la resolución original de las imágenes en PDF creados a partir de fotos, escaneos o archivos de Word, PowerPoint, Excel o EPUB. Usugami recuerda tu elección.
+• Busca por tarea. Sugiere la herramienta que te falta por correo o en GitHub.

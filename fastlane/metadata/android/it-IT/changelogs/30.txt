@@ -1,0 +1,4 @@
+• Compila i campi di testo e spunta le caselle di un modulo PDF. Salva una copia modificabile.
+• Imposta un limite di dimensione per ogni PDF e verifica quali copie lo rispettano.
+• Mantieni la risoluzione originale delle immagini nei PDF creati da foto, scansioni, Word, PowerPoint, Excel o EPUB. Usugami ricorda la tua scelta.
+• Cerca in base a ciò che vuoi fare. Suggerisci uno strumento mancante via email o su GitHub.
