@@ -1171,6 +1171,7 @@
     <string name="compression_title">Compactação</string>
     <string name="compress_pictures">Comprimir imagens</string>
     <string name="original_resolution_note">Mantém a resolução original. O PDF pode ficar muito maior.</string>
+    <string name="original_document_pictures">Mantém as imagens inteiras na resolução original. As partes cortadas ainda podem ser extraídas. O PDF pode ficar muito maior.</string>
     <string name="original_image_missing">O original de %1$s não está mais disponível. Adicione-o novamente ou ative a compressão de imagens.</string>
     <string name="compression_less">Menos</string>
     <string name="compression_recommended">Recomendada</string>
@@ -1186,8 +1187,8 @@
     </plurals>
 
     <!-- Progress -->
-    <string name="creating_pdf">Criando e compactando o PDF…</string>
-    <string name="creating_pdfs">Criando e compactando os PDFs…</string>
+    <string name="creating_pdf">Criando PDF…</string>
+    <string name="creating_pdfs">Criando PDFs…</string>
     <plurals name="progress_images">
         <item quantity="one">%1$d de %2$d imagem</item>
         <item quantity="many">%1$d de %2$d imagens</item>

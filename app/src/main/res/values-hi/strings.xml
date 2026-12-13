@@ -1100,6 +1100,7 @@
     <string name="compression_title">कंप्रेशन</string>
     <string name="compress_pictures">तस्वीरें कंप्रेस करें</string>
     <string name="original_resolution_note">तस्वीरों का मूल रिज़ॉल्यूशन बना रहेगा। PDF का आकार काफ़ी बड़ा हो सकता है।</string>
+    <string name="original_document_pictures">पूरी तस्वीरें मूल रिज़ॉल्यूशन में रहेंगी। काटे गए हिस्से भी निकाले जा सकते हैं। PDF का आकार काफ़ी बड़ा हो सकता है।</string>
     <string name="original_image_missing">%1$s की मूल तस्वीर अब उपलब्ध नहीं है। इसे फिर से जोड़ें या तस्वीरें कंप्रेस करने का विकल्प चालू करें।</string>
     <string name="compression_less">कम</string>
     <string name="compression_recommended">सुझाया गया</string>
@@ -1114,8 +1115,8 @@
     </plurals>
 
     <!-- Progress -->
-    <string name="creating_pdf">PDF बनाई और कंप्रेस की जा रही है…</string>
-    <string name="creating_pdfs">PDF फ़ाइलें बनाई और कंप्रेस की जा रही हैं…</string>
+    <string name="creating_pdf">PDF बन रही है…</string>
+    <string name="creating_pdfs">PDF फ़ाइलें बन रही हैं…</string>
     <plurals name="progress_images">
         <item quantity="one">%2$d में से %1$d इमेज</item>
         <item quantity="other">%2$d में से %1$d इमेज</item>

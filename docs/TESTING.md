@@ -354,6 +354,11 @@ They use small synthetic PDFs, a made-up Word report and a made-up slide deck in
 `app/src/androidTest/assets` (the two Office files are rebuilt with `tools/make_office_fixtures.py`,
 which needs python-docx and python-pptx), and check, with PDFBox text extraction:
 
+- Documents to PDF with compression off. Compare the cleaned JPEG bytes from the report and slide
+  deck, render a cropped and mirrored photo twice, and check a rotated translucent picture, shape
+  and slide background. Check original dimensions over spreadsheet cells and in an EPUB, with
+  text and bookmarks intact. Compare Less and Extreme, then reopen a batch and check the
+  remembered setting and the JPEG in each result.
 - split: selected pages, separate ranges and combined output
 - merge: file order and page mode (reorder with buttons and by dragging, rotate, remove), with pages
   left out gone from the file, PDFs added still going at the end, and no copy, result or PDFBox

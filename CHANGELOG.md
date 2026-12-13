@@ -20,6 +20,9 @@ All notable changes to Usugami are listed here. The format is based on
 - **Compress pictures** in Images to PDF and scans can keep the original resolution,
   including both sides of ID cards and pages with crops or filters. The switch and the last
   compression level are remembered. Location data and motion-photo videos stay out of the PDF.
+- **Documents to PDF** can keep full-resolution pictures in Word, PowerPoint, Excel and
+  EPUB files. Choose a compression level or turn it off for the whole batch. Documents
+  remember their own settings, including when saved from the reader.
 
 ### Changed
 

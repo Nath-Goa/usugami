@@ -150,6 +150,7 @@ fun PdfToolScreen(
     val processing by vm.processing.collectAsStateWithLifecycle()
     val signature by vm.signature.collectAsStateWithLifecycle()
     val documents by vm.documents.collectAsStateWithLifecycle()
+    val documentPictures by vm.documentPictures.collectAsStateWithLifecycle()
     val convertProgress by vm.convertProgress.collectAsStateWithLifecycle()
         val redactBoxes by vm.redactBoxes.collectAsStateWithLifecycle()
     val finding by vm.finding.collectAsStateWithLifecycle()
@@ -363,11 +364,14 @@ fun PdfToolScreen(
                             }
                         }
                     } else if (officeKind != null) {
+                        if (!many) {
+                            DocumentInputCard(documents[0], onRemove = vm::startOver, add = stringResource(addDocuments(officeKind)), onAdd = pickMultiple, addEnabled = !importing)
+                        }
+                        OfficeNote(officeKind)
+                        if (officeKind == OfficeKind.EPUB) BookPageOptions(bookPage, onPage = { bookPage = it })
+                        if (officeKind == OfficeKind.EXCEL) SheetPageOptions(sheetOptions, onSheetOptions)
+                        Column { PictureCompressionOptions(documentPictures, vm::setDocumentPictures, R.string.original_document_pictures) }
                         if (many) {
-                            // What goes for all of them comes first, then each with the name its PDF gets.
-                            OfficeNote(officeKind)
-                            if (officeKind == OfficeKind.EPUB) BookPageOptions(bookPage, onPage = { bookPage = it })
-                            if (officeKind == OfficeKind.EXCEL) SheetPageOptions(sheetOptions, onSheetOptions)
                             BatchList(
                                 entries = documents.map { documentBatchEntry(it) },
                                 outputName = { id -> documents.firstOrNull { it.id == id }?.let(vm::outputName).orEmpty() },
@@ -378,11 +382,6 @@ fun PdfToolScreen(
                             PaperButton(onClick = pickMultiple, enabled = !importing) { Text(stringResource(addDocuments(officeKind))) }
                         } else {
                             val document = documents[0]
-                            // More can be added from its foot, to convert all of them at once.
-                            DocumentInputCard(document, onRemove = vm::startOver, add = stringResource(addDocuments(officeKind)), onAdd = pickMultiple, addEnabled = !importing)
-                            OfficeNote(officeKind)
-                            if (officeKind == OfficeKind.EPUB) BookPageOptions(bookPage, onPage = { bookPage = it })
-                            if (officeKind == OfficeKind.EXCEL) SheetPageOptions(sheetOptions, onSheetOptions)
                             OutputNameField(document.id, vm.outputName(document), onChange = { vm.setBatchName(document.id, it) })
                         }
                     } else {

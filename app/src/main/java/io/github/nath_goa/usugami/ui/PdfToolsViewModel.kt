@@ -54,11 +54,13 @@ import io.github.nath_goa.usugami.data.PdfPasswordRequired
 import io.github.nath_goa.usugami.data.PdfSaver
 import io.github.nath_goa.usugami.data.PdfToolsEngine
 import io.github.nath_goa.usugami.data.PdfWrongPassword
+import io.github.nath_goa.usugami.data.PictureCompression
 import io.github.nath_goa.usugami.data.RatePrompts
 import io.github.nath_goa.usugami.data.ReaderFiles
 import io.github.nath_goa.usugami.data.Redactor
 import io.github.nath_goa.usugami.data.ResultZip
 import io.github.nath_goa.usugami.data.saveCopy
+import io.github.nath_goa.usugami.data.SettingsStore
 import io.github.nath_goa.usugami.data.SharedFile
 import io.github.nath_goa.usugami.data.Signature
 import io.github.nath_goa.usugami.data.ToolJob
@@ -153,6 +155,15 @@ class PdfToolsViewModel(private val app: Application, private val handle: SavedS
 
     internal val engine = PdfToolsEngine(app)
     private val office = OfficeConverter(app, engine)
+    private val settings = SettingsStore(app)
+    private val _documentPictures = MutableStateFlow(settings.documentPictures)
+    val documentPictures = _documentPictures.asStateFlow()
+
+    fun setDocumentPictures(value: PictureCompression) {
+        _documentPictures.value = value
+        settings.documentPictures = value
+    }
+
     private val saver = PdfSaver(app)
 
     /** What the tools kept in files of their own keep here, beside the PDFs (see ToolState). */
@@ -676,18 +687,19 @@ class PdfToolsViewModel(private val app: Application, private val handle: SavedS
      * [sheets] says. One file is converted as it always was.
      */
     fun runConvertAll(bookPage: PageSize = PageSize.A5, sheets: SheetOptions = SheetOptions()) {
+        val options = documentPictures.value
         val list = documents.value
         if (list.size <= 1) {
             val input = list.firstOrNull() ?: return
             val fileName = outputName(input)
             process(fileName, emptyList(), list) { check ->
-                listOf(office.convert(input, fileName, bookPage, sheets, check) { _convertProgress.value = it })
+                listOf(office.convert(input, fileName, options, bookPage, sheets, check) { _convertProgress.value = it })
             }
             return
         }
         val jobs = list.map { ConvertJob(it, outputName(it)) }
         processEach("Converted_PDFs", list.map { it.name }, emptyList(), list) { check, onNext ->
-            office.convertEach(jobs, bookPage, sheets, check, onNext) { _convertProgress.value = it }
+            office.convertEach(jobs, options, bookPage, sheets, check, onNext) { _convertProgress.value = it }
         }
     }
 
@@ -700,6 +712,7 @@ class PdfToolsViewModel(private val app: Application, private val handle: SavedS
      * had made; a document that can't be converted is said with the converters' messages and put away.
      */
     fun convertForReader() {
+        val options = documentPictures.value
         val document = documents.value.singleOrNull() ?: return
         if (_processing.value || _importing.value || inputs.value.isNotEmpty()) return
         _importing.value = true
@@ -717,7 +730,7 @@ class PdfToolsViewModel(private val app: Application, private val handle: SavedS
                 val id = nextId++
                 val input = withContext(fileOps) {
                     if (!document.file.isFile) return@withContext null
-                    val made = office.convert(document, "Reading", PageSize.A5, SheetOptions(), { job.ensureActive() }) { _convertProgress.value = it }
+                    val made = office.convert(document, "Reading", options, check = { job.ensureActive() }) { _convertProgress.value = it }
                     // Out of the results' folder, which the next tool run empties, into the tool's own.
                     engine.adopt(made.file, id, "${FileNames.baseName(document.name)}.pdf")
                 }

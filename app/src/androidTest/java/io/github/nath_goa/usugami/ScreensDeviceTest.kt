@@ -49,6 +49,7 @@ import com.tom_roush.pdfbox.pdmodel.graphics.image.JPEGFactory
 import com.tom_roush.pdfbox.text.PDFTextStripper
 import com.tom_roush.pdfbox.text.TextPosition
 import io.github.nath_goa.usugami.data.AppLanguage
+import android.content.Context
 import io.github.nath_goa.usugami.core.Compression
 import io.github.nath_goa.usugami.core.Compressor
 import io.github.nath_goa.usugami.core.CropQuad
@@ -1443,6 +1444,53 @@ class ScreensDeviceTest {
         backKey()
         find("Home") { it.says(english.getString(R.string.settings)) }
         findBelow("Documents to PDF, on Home") { it.text?.contains(documents) == true }
+    }
+
+    @Test fun documentsHaveTheirOwnRememberedPictureOptionsForTheWholeBatch() {
+        val prefs = app.getSharedPreferences("settings", Context.MODE_PRIVATE)
+        val imageSetting = prefs.getBoolean("compress_pictures", true)
+        val was = prefs.getString("document_level", null)
+        val enabled = prefs.getBoolean("compress_document_pictures", true)
+        prefs.edit().remove("document_level").remove("compress_document_pictures").apply()
+        try {
+            val first = launch()
+            val vm = openConverter(SharedKind.WORD, R.string.tool_word, first)
+            onMain { vm.addDocuments(listOf(pdf("report.docx", "First.docx"), pdf("report.docx", "Second.docx")), OfficeKind.WORD) }
+            val title = app.getString(R.string.compress_pictures)
+            fun switch() = checkNotNull(ancestor(findBelow("Compress pictures") { it.says(title) }) { it.isCheckable })
+            assertTrue(switch().chosen)
+            assertTrue(radio(app.getString(R.string.compression_recommended)).chosen)
+            click(radio(app.getString(R.string.compression_less)))
+            waitUntil("the level") { prefs.getString("document_level", null) == Compression.LESS.name }
+            click(switch())
+            findBelow("the warning about cropped areas") { it.says(app.getString(R.string.original_document_pictures)) }
+            assertFalse(prefs.getBoolean("compress_document_pictures", true))
+            assertEquals("Independent of scans", imageSetting, prefs.getBoolean("compress_pictures", true))
+            onMain { first.recreate() }
+            recreatedFrom(first)
+            assertFalse(switch().chosen)
+            val expected = java.util.zip.ZipFile(onMain { vm.documents.value.first().file }).use { zip ->
+                val source = zip.getEntry("word/media/image1.jpg")
+                zip.getInputStream(source).use { io.github.nath_goa.usugami.core.Jpeg.stripForEmbedding(it.readBytes()) }
+            }
+            val convert = app.resources.getQuantityString(R.plurals.convert_many, 2, 2)
+            click(find("Convert both documents") { it.says(convert) })
+            find("the results") { it.says(app.getString(R.string.result_heading_many)) }
+            val results = onMain { vm.result.value!! }
+            assertEquals(2, results.size)
+            for (pdf in results) {
+                PDDocument.load(pdf.file).use { doc ->
+                    val image = doc.pages.flatMap(::imagesOn).single().image
+                    assertEquals(960 to 640, image.width to image.height)
+                    assertTrue("Original in each PDF", expected.contentEquals(image.cosObject.createRawInputStream().use { it.readBytes() }))
+                }
+            }
+            click(find("back to editing") { it.says(app.getString(R.string.back_to_editing)) })
+            click(switch())
+            assertTrue(radio(app.getString(R.string.compression_less)).chosen)
+        } finally {
+            prefs.edit().putString("document_level", was).putBoolean("compress_document_pictures", enabled).apply()
+        }
     }
 
     @Test fun wordToPdfConvertsTheDocumentAndKeepsItThroughRecreation() {
@@ -3285,7 +3333,7 @@ class ScreensDeviceTest {
     }
 
     @Test fun pictureCompressionRemembersTheSwitchAndLevelAcrossJobs() {
-        val prefs = app.getSharedPreferences("settings", android.content.Context.MODE_PRIVATE)
+        val prefs = app.getSharedPreferences("settings", Context.MODE_PRIVATE)
         val was = prefs.getString("compression", null)
         val enabled = prefs.getBoolean("compress_pictures", true)
         prefs.edit().remove("compression").remove("compress_pictures").apply()

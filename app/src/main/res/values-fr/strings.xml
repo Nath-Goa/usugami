@@ -1138,6 +1138,7 @@
     <string name="compression_title">Compression</string>
     <string name="compress_pictures">Compresser les images</string>
     <string name="original_resolution_note">La résolution d’origine est conservée. Le PDF peut être beaucoup plus volumineux.</string>
+    <string name="original_document_pictures">Les images entières sont conservées dans leur résolution d’origine. Les zones rognées restent récupérables. Le PDF peut être beaucoup plus volumineux.</string>
     <string name="original_image_missing">L’original de %1$s n’est plus disponible. Ajoutez-le à nouveau ou activez la compression des images.</string>
     <string name="compression_less">Faible</string>
     <string name="compression_recommended">Conseillée</string>
@@ -1153,8 +1154,8 @@
     </plurals>
 
     <!-- Progress -->
-    <string name="creating_pdf">Création et compression du PDF…</string>
-    <string name="creating_pdfs">Création et compression des PDF…</string>
+    <string name="creating_pdf">Création du PDF…</string>
+    <string name="creating_pdfs">Création des PDF…</string>
     <plurals name="progress_images">
         <item quantity="one">%1$d sur %2$d image</item>
         <item quantity="many">%1$d sur %2$d images</item>

@@ -481,6 +481,13 @@ old "PDFer".
   whose type the phone doesn't know is recognised by its content.
 - Opened in the reader (see *Read and annotate*), these files show as Usugami lays them out, with
   **Save as PDF** one tap away.
+- **Compress pictures** starts on at **Recommended**. Choose **Less** or **Extreme**, or turn
+  it off to keep full-resolution pictures. Documents share this setting, including **Save as PDF**
+  in the reader, separately from images and scans.
+- With compression off, a suitable JPEG goes into the PDF without another JPEG pass. Other
+  supported pictures are stored losslessly, including transparency. This can make the PDF much
+  larger. **A crop in a document hides the edges, but the whole picture can still be extracted.**
+  Remove private areas from the original picture before putting it in a document.
 
 **Word to PDF**
 
@@ -492,8 +499,7 @@ old "PDFer".
 - **Footnotes** at the foot of their page, going on to the next page when they don't fit, and
   **endnotes** at the end of the document or of each section, numbered as the document says.
 - The text stays real text, so you can search and select it in the PDF.
-- Pictures are compressed as in Compress PDF (Recommended), and only the letters the document uses
-  of your phone's fonts go into the PDF, so it stays small.
+- Only the letters used from your phone's fonts go into the PDF, whatever the picture setting.
 - **Several at once:** pick several documents, or add more later, for one PDF of each, each named
   as you like.
 
@@ -504,8 +510,7 @@ old "PDFer".
   another app.
 - Keeps backgrounds, text and bullets in the presentation's own styles, shapes, pictures and tables.
   Text too long for its box is shrunk to fit, as PowerPoint does.
-- Pictures are compressed, and only the letters the slides use of your phone's fonts go into the
-  PDF, so it stays small.
+- Only the letters used from your phone's fonts go into the PDF, whatever the picture setting.
 - Some things are simplified: see *What converts from Word and PowerPoint?* under
   [Questions and troubleshooting](#questions-and-troubleshooting).
 - **Several at once:** pick several presentations for one PDF of each, each named as you like.
@@ -542,8 +547,7 @@ old "PDFer".
   page breaks.
 - The table of contents becomes the PDF's **bookmarks**, and the book's title and author go into
   the PDF.
-- Pictures are compressed, and only the letters the book uses of your phone's fonts go into the
-  PDF, so it stays small.
+- Only the letters used from your phone's fonts go into the PDF, whatever the picture setting.
 - Books with DRM (copy protection) can't be converted: see *What converts from an EPUB e-book?*
   under [Questions and troubleshooting](#questions-and-troubleshooting).
 - **Several at once:** pick several books for one PDF of each, all on the page size you choose, each

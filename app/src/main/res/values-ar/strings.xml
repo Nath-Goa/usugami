@@ -1289,6 +1289,7 @@
     <string name="compression_title">الضغط</string>
     <string name="compress_pictures">ضغط الصور</string>
     <string name="original_resolution_note">تُحفظ الدقة الأصلية. قد يصبح حجم ملف PDF أكبر بكثير.</string>
+    <string name="original_document_pictures">تُحفظ الصور كاملة بدقتها الأصلية. يمكن استخراج الأجزاء المقصوصة. قد يصبح حجم ملف PDF أكبر بكثير.</string>
     <string name="original_image_missing">لم تعد الصورة الأصلية %1$s متاحة. أضفها من جديد أو فعّل ضغط الصور.</string>
     <string name="compression_less">أقل</string>
     <string name="compression_recommended">موصى به</string>
@@ -1307,8 +1308,8 @@
     </plurals>
 
     <!-- Progress -->
-    <string name="creating_pdf">جارٍ إنشاء ملف PDF وضغطه…</string>
-    <string name="creating_pdfs">جارٍ إنشاء ملفات PDF وضغطها…</string>
+    <string name="creating_pdf">جارٍ إنشاء ملف PDF…</string>
+    <string name="creating_pdfs">جارٍ إنشاء ملفات PDF…</string>
     <plurals name="progress_images">
         <item quantity="zero">الصورة %1$d من %2$d</item>
         <item quantity="one">الصورة %1$d من %2$d</item>

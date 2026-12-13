@@ -238,12 +238,16 @@ private fun textSwap(): ContentTransform = ContentTransform(
 
 /** The same picture controls for images, scans and documents. Each tool keeps its own choices. */
 @Composable
-internal fun PictureCompressionOptions(value: PictureCompression, onChange: (PictureCompression) -> Unit) {
+internal fun PictureCompressionOptions(
+    value: PictureCompression,
+    onChange: (PictureCompression) -> Unit,
+    @StringRes note: Int = R.string.original_resolution_note,
+) {
     SwitchRow(
         title = stringResource(R.string.compress_pictures),
         checked = value.enabled,
         onCheckedChange = { onChange(value.copy(enabled = it)) },
-        detail = if (value.enabled) null else stringResource(R.string.original_resolution_note),
+        detail = if (value.enabled) null else stringResource(note),
         padding = PaddingValues(vertical = 8.dp),
     )
     if (!value.enabled) return

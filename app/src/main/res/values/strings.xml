@@ -1160,6 +1160,7 @@
     <string name="compression_title">Compression</string>
     <string name="compress_pictures">Compress pictures</string>
     <string name="original_resolution_note">Keeps the original resolution. The PDF may be much larger.</string>
+    <string name="original_document_pictures">Keeps whole pictures at original resolution. Cropped areas can still be extracted. The PDF may be much larger.</string>
     <string name="original_image_missing">The original of %1$s is no longer available. Add it again or turn on picture compression.</string>
     <string name="compression_less">Less</string>
     <string name="compression_recommended">Recommended</string>
@@ -1174,8 +1175,8 @@
     </plurals>
 
     <!-- Progress -->
-    <string name="creating_pdf">Creating and compressing PDF…</string>
-    <string name="creating_pdfs">Creating and compressing PDFs…</string>
+    <string name="creating_pdf">Creating PDF…</string>
+    <string name="creating_pdfs">Creating PDFs…</string>
     <plurals name="progress_images">
         <item quantity="one">%1$d of %2$d image</item>
         <item quantity="other">%1$d of %2$d images</item>

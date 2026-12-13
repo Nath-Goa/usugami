@@ -54,6 +54,16 @@ class SettingsStore(context: Context) {
             putString(KEY_COMPRESSION, value.level.name)
         }
 
+    var documentPictures: PictureCompression
+        get() = PictureCompression(
+            prefs.getBoolean(KEY_COMPRESS_DOCUMENT_PICTURES, true),
+            enumOr(prefs.getString(KEY_DOCUMENT_LEVEL, null), Compression.RECOMMENDED),
+        )
+        set(value) = prefs.edit {
+            putBoolean(KEY_COMPRESS_DOCUMENT_PICTURES, value.enabled)
+            putString(KEY_DOCUMENT_LEVEL, value.level.name)
+        }
+
     /**
      * The mark's setting, one for the whole app: every screen that shows PDFs made sees a change at
      * once, whichever changed it.
@@ -79,6 +89,8 @@ class SettingsStore(context: Context) {
         const val KEY_MERGE = "merge"
         const val KEY_COMPRESSION = "compression"
         const val KEY_COMPRESS_PICTURES = "compress_pictures"
+        const val KEY_COMPRESS_DOCUMENT_PICTURES = "compress_document_pictures"
+        const val KEY_DOCUMENT_LEVEL = "document_level"
         const val KEY_MARK_ON = "mark_on"
         const val KEY_MARK_SIZE = "mark_size"
         const val KEY_MARK_OPACITY = "mark_opacity"
