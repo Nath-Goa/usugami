@@ -29,6 +29,7 @@ internal class OriginalPixels(
     private val file: File,
     crop: OriginalImage? = null,
     private val checkCancelled: () -> Unit = {},
+    straightAlpha: Boolean = false,
 ) : PixelSource, Closeable {
     private val sourceWidth: Int
     private val sourceHeight: Int
@@ -40,6 +41,7 @@ internal class OriginalPixels(
     private val paint = Paint(Paint.FILTER_BITMAP_FLAG or Paint.DITHER_FLAG)
     private val options = BitmapFactory.Options().apply {
         inPreferredConfig = Bitmap.Config.ARGB_8888
+        inPremultiplied = !straightAlpha || cropped
         inPreferredColorSpace = ColorSpace.get(ColorSpace.Named.SRGB)
     }
     private var decoder: BitmapRegionDecoder? = null

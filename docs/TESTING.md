@@ -359,6 +359,8 @@ which needs python-docx and python-pptx), and check, with PDFBox text extraction
   and slide background. Check original dimensions over spreadsheet cells and in an EPUB, with
   text and bookmarks intact. Compare Less and Extreme, then reopen a batch and check the
   remembered setting and the JPEG in each result.
+  Check GIF, BMP, transparent WebP, HEIC and AVIF, and both strips of a TIFF in either byte
+  order with raw, LZW, Deflate or PackBits data.
 - split: selected pages, separate ranges and combined output
 - merge: file order and page mode (reorder with buttons and by dragging, rotate, remove), with pages
   left out gone from the file, PDFs added still going at the end, and no copy, result or PDFBox

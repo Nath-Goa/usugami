@@ -204,7 +204,7 @@ internal class EpubConverter(
         try {
             val options = BitmapFactory.Options().apply { inJustDecodeBounds = true }
             archive.open(path)?.use { BitmapFactory.decodeStream(it, null, options) }
-            if (options.outWidth > 0 && options.outHeight > 0) intArrayOf(options.outWidth, options.outHeight) else null
+            if (options.outWidth > 0 && options.outHeight > 0) intArrayOf(options.outWidth, options.outHeight) else images.tiffSize(path)
         } catch (e: Exception) {
             rethrowCancel(e)
             null

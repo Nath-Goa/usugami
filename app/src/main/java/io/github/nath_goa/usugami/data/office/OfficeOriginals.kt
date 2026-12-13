@@ -13,6 +13,7 @@ import com.tom_roush.pdfbox.pdmodel.PDResources
 import com.tom_roush.pdfbox.pdmodel.graphics.color.PDDeviceGray
 import com.tom_roush.pdfbox.pdmodel.graphics.color.PDDeviceRGB
 import com.tom_roush.pdfbox.pdmodel.graphics.form.PDFormXObject
+import com.tom_roush.pdfbox.pdmodel.graphics.image.CCITTFactory
 import com.tom_roush.pdfbox.pdmodel.graphics.image.PDImageXObject
 import io.github.nath_goa.usugami.core.ImageFileType
 import io.github.nath_goa.usugami.core.ImageTransform
@@ -31,7 +32,13 @@ import java.io.InputStream
  * joined PDF. Different placements, even across parts, share one copy of the original pixels.
  */
 internal class OfficeOriginals(private val dir: File, private val check: () -> Unit) : Closeable {
-    private class Source(val file: File, val type: ImageFileType?, val transform: ImageTransform, val reference: Bitmap)
+    private class Source(
+        val file: File,
+        val type: ImageFileType?,
+        val transform: ImageTransform,
+        val reference: Bitmap,
+        val tiff: OfficeTiff?,
+    )
 
     private val paths = HashMap<String, Source?>()
     private val sources = ArrayList<Source>()
@@ -54,7 +61,9 @@ internal class OfficeOriginals(private val dir: File, private val check: () -> U
         }
         val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
         BitmapFactory.decodeFile(file.path, bounds)
-        if (bounds.outWidth <= 0 || bounds.outHeight <= 0) {
+        val native = bounds.outWidth > 0 && bounds.outHeight > 0
+        val tiff = if (native) null else OfficeTiff.open(file)
+        if (!native && tiff == null) {
             file.delete()
             paths[path] = null
             return null
@@ -62,17 +71,24 @@ internal class OfficeOriginals(private val dir: File, private val check: () -> U
         val header = ByteArray(ImageFileType.HEADER_BYTES)
         val count = file.inputStream().use { it.read(header) }
         val type = ImageFileType.of(header.copyOf(maxOf(count, 0)))
-        val orientation = ImageTransform.fromExif(ImageOrientation.of(file, type))
+        val orientation = ImageTransform.fromExif(tiff?.orientation ?: ImageOrientation.of(file, type))
         val reference = Bitmap.createBitmap(WIDTH, HEIGHT, Bitmap.Config.ARGB_8888).apply {
             setHasAlpha(false)
             eraseColor(MARK)
             setPixel(1, 1, Color.BLACK or id)
             setPixel(WIDTH - 2, HEIGHT - 2, Color.BLACK or id.inv())
         }
-        return Source(file, type, orientation, reference).also {
+        return Source(file, type, orientation, reference, tiff).also {
             paths[path] = it
             sources += it
         }
+    }
+
+    /** EPUB needs a size before drawing, including formats the phone could not identify. */
+    fun tiffSize(path: String, open: (String) -> InputStream?): IntArray? {
+        val picture = source(path, open) ?: return null
+        val tiff = picture.tiff ?: return null
+        return if (picture.transform.swapsAxes) intArrayOf(tiff.height, tiff.width) else intArrayOf(tiff.width, tiff.height)
     }
 
     /**
@@ -144,43 +160,56 @@ internal class OfficeOriginals(private val dir: File, private val check: () -> U
                 }
             }
         }
-        return OriginalPixels(source.file, checkCancelled = check).use { pixels ->
-            fun picture(gray: Boolean) = PDImageXObject(doc).apply {
-                width = pixels.width
-                height = pixels.height
-                bitsPerComponent = 8
-                colorSpace = if (gray) PDDeviceGray.INSTANCE else PDDeviceRGB.INSTANCE
-            }
-
-            // Colour and opacity stay separate so translucent stamps work on coloured backgrounds.
-            val colour = picture(false)
-            val mask = picture(true)
-            val row = IntArray(pixels.width)
-            val rgb = ByteArray(3 * pixels.width)
-            val alpha = ByteArray(pixels.width)
-            var opaque = true
-            colour.cosObject.createOutputStream(COSName.FLATE_DECODE).use { out ->
-                mask.cosObject.createOutputStream(COSName.FLATE_DECODE).use { opacity ->
-                    for (y in 0 until pixels.height) {
-                        if (y and 63 == 0) check()
-                        pixels.readRow(y, row)
-                        var at = 0
-                        for (x in row.indices) {
-                            val argb = row[x]
-                            rgb[at++] = (argb ushr 16).toByte()
-                            rgb[at++] = (argb ushr 8).toByte()
-                            rgb[at++] = argb.toByte()
-                            alpha[x] = (argb ushr 24).toByte()
-                            if (argb ushr 24 != 255) opaque = false
-                        }
-                        out.write(rgb)
-                        opacity.write(alpha)
-                    }
+        val tiff = source.tiff
+        if (tiff != null) {
+            if (tiff.fax) return CCITTFactory.createFromFile(doc, source.file)
+            return lossless(doc, tiff.width, tiff.height, tiff::read)
+        }
+        return OriginalPixels(source.file, checkCancelled = check, straightAlpha = true).use { pixels ->
+            lossless(doc, pixels.width, pixels.height) { accept ->
+                val row = IntArray(pixels.width)
+                for (y in 0 until pixels.height) {
+                    pixels.readRow(y, row)
+                    accept(row)
                 }
             }
-            if (!opaque) colour.cosObject.setItem(COSName.SMASK, mask)
-            colour
         }
+    }
+
+    /** Keep colour and opacity separate so translucent stamps work on coloured backgrounds. */
+    private fun lossless(doc: PDDocument, w: Int, h: Int, rows: ((IntArray) -> Unit) -> Unit): PDImageXObject {
+        fun picture(gray: Boolean) = PDImageXObject(doc).apply {
+            width = w
+            height = h
+            bitsPerComponent = 8
+            colorSpace = if (gray) PDDeviceGray.INSTANCE else PDDeviceRGB.INSTANCE
+        }
+        val colour = picture(false)
+        val mask = picture(true)
+        val rgb = ByteArray(3 * w)
+        val alpha = ByteArray(w)
+        var opaque = true
+        var y = 0
+        colour.cosObject.createOutputStream(COSName.FLATE_DECODE).use { out ->
+            mask.cosObject.createOutputStream(COSName.FLATE_DECODE).use { opacity ->
+                rows { row ->
+                    if (y++ and 63 == 0) check()
+                    var at = 0
+                    for (x in row.indices) {
+                        val argb = row[x]
+                        rgb[at++] = (argb ushr 16).toByte()
+                        rgb[at++] = (argb ushr 8).toByte()
+                        rgb[at++] = argb.toByte()
+                        alpha[x] = (argb ushr 24).toByte()
+                        if (argb ushr 24 != 255) opaque = false
+                    }
+                    out.write(rgb)
+                    opacity.write(alpha)
+                }
+            }
+        }
+        if (!opaque) colour.cosObject.setItem(COSName.SMASK, mask)
+        return colour
     }
 
     override fun close() {

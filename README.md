@@ -488,6 +488,9 @@ old "PDFer".
   supported pictures are stored losslessly, including transparency. This can make the PDF much
   larger. **A crop in a document hides the edges, but the whole picture can still be extracted.**
   Remove private areas from the original picture before putting it in a document.
+- With compression off, the first picture of a strip-based TIFF is supported for 8-bit grey
+  and RGB images (raw, LZW, Deflate or PackBits) and single-strip fax images. Other TIFF layouts
+  can be missing from the PDF. HEIC and AVIF support depends on the phone.
 
 **Word to PDF**
 

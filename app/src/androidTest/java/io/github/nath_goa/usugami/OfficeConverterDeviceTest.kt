@@ -12,6 +12,9 @@ import android.os.ParcelFileDescriptor
 import android.text.Layout
 import androidx.exifinterface.media.ExifInterface
 import androidx.test.platform.app.InstrumentationRegistry
+import com.tom_roush.pdfbox.cos.COSDictionary
+import com.tom_roush.pdfbox.cos.COSName
+import com.tom_roush.pdfbox.filter.FilterFactory
 import com.tom_roush.pdfbox.pdmodel.PDDocument
 import com.tom_roush.pdfbox.text.PDFTextStripper
 import com.tom_roush.pdfbox.text.TextPosition
@@ -48,7 +51,10 @@ import org.junit.Test
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.IOException
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
 import java.util.concurrent.CancellationException
+import java.util.zip.DeflaterOutputStream
 import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
 import kotlin.math.abs
@@ -1512,6 +1518,91 @@ class OfficeConverterDeviceTest {
         val page = render(pdf, 0, 1f)
         assertTrue("Bottom red after flip and turn", Color.red(page.getPixel(180, 180)) > 230 && Color.blue(page.getPixel(180, 180)) < 25)
         assertTrue("Top translucent", Color.blue(page.getPixel(180, 100)) >= 120 && Color.green(page.getPixel(180, 100)) > 15)
+    }
+
+    @Test fun embeddedFormatsKeepTheirFirstPictureAndThePhoneTurn() {
+        val files = mutableListOf("drawing.gif", "drawing.bmp", "photo.webp", "clear.webp")
+        if (android.os.Build.VERSION.SDK_INT >= 28) files += "turned.heic"
+        if (android.os.Build.VERSION.SDK_INT >= 31) files += "turned.avif"
+        val parts = files.associate { name ->
+            "word/media/$name" to InstrumentationRegistry.getInstrumentation().context.assets.open("images/$name").use { it.readBytes() }
+        }
+        val body = files.indices.joinToString("") { i ->
+            val picture = picture(60, 40, rel = "rId" + (4 + i))
+            "<w:p>" + inlineDrawing(60, 40, picture) + "</w:p>"
+        }
+        val file = wordDocument(body, rels = files.map { "image" to "media/$it" }, parts = parts)
+        val pdf = converter.convert(import(file, OfficeKind.WORD), "Pictures", PictureCompression(enabled = false)).file
+        PDDocument.load(pdf).use { doc ->
+            val images = doc.pages.flatMap(::imagesOn)
+            assertEquals(files.size, images.size)
+            for ((i, drawn) in images.withIndex()) {
+                val image = drawn.image
+                assertEquals(files[i], 128 to 64, image.width to image.height)
+                assertEquals(files[i], "png", image.suffix)
+                assertTrue(files[i], Color.red(image.image.getPixel(4, 4)) > 180)
+                if (files[i] == "clear.webp") assertEquals(0, Color.alpha(image.image.getPixel(100, 50)))
+                if (files[i].startsWith("turned")) assertTrue(files[i], drawn.corner(1f, 0f).y < drawn.corner(0f, 0f).y)
+            }
+        }
+    }
+
+    @Test fun aTiffOverWordTextKeepsBothStrips() {
+        val width = 320
+        val drawing = inlineDrawing(80, 50, picture(80, 50))
+        // Two RGB strips, red over blue. Test both byte orders, and horizontal prediction on Deflate.
+        for (compression in listOf(1, 5, 8, 32773)) {
+            val little = compression == 1 || compression == 8
+            fun strip(channel: Int): ByteArray {
+                val raw = ByteArray(width * 3 * 100)
+                for (i in raw.indices step 3) {
+                    if (compression != 8 || i % (width * 3) == 0) raw[i + channel] = -1
+                }
+                val out = ByteArrayOutputStream()
+                when (compression) {
+                    1 -> return raw
+                    5 -> FilterFactory.INSTANCE.getFilter(COSName.LZW_DECODE).encode(raw.inputStream(), out, COSDictionary(), 0)
+                    8 -> DeflaterOutputStream(out).use { it.write(raw) }
+                    32773 -> for (start in raw.indices step 96) {
+                        out.write(95) // 96 literal bytes, ten runs per row.
+                        out.write(raw, start, 96)
+                    }
+                }
+                return out.toByteArray()
+            }
+            val first = strip(0)
+            val second = strip(2)
+            // The IFD ends at 146, then the sample depths, offsets, byte counts and two strips.
+            val bytes = ByteBuffer.allocate(168 + first.size + second.size)
+                .order(if (little) ByteOrder.LITTLE_ENDIAN else ByteOrder.BIG_ENDIAN)
+            bytes.putShort(if (little) 0x4949 else 0x4D4D).putShort(42).putInt(8).putShort(11)
+            fun tag(id: Int, type: Int, count: Int, value: Int) {
+                bytes.putShort(id.toShort()).putShort(type.toShort()).putInt(count)
+                if (type == 3 && count == 1) bytes.putShort(value.toShort()).putShort(0) else bytes.putInt(value)
+            }
+            tag(256, 4, 1, width)
+            tag(257, 4, 1, 200)
+            tag(258, 3, 3, 146)
+            tag(259, 3, 1, compression)
+            tag(262, 3, 1, 2)
+            tag(273, 4, 2, 152)
+            tag(277, 3, 1, 3)
+            tag(278, 4, 1, 100)
+            tag(279, 4, 2, 160)
+            tag(284, 3, 1, 1)
+            tag(317, 3, 1, if (compression == 8) 2 else 1)
+            bytes.putInt(0).putShort(8).putShort(8).putShort(8)
+            bytes.putInt(168).putInt(168 + first.size).putInt(first.size).putInt(second.size)
+            bytes.put(first).put(second)
+            val file = wordDocument("<w:p>$drawing</w:p>", parts = mapOf("word/media/picture.png" to bytes.array()))
+            val pdf = converter.convert(import(file, OfficeKind.WORD), "Strips", PictureCompression(enabled = false)).file
+            PDDocument.load(pdf).use { doc ->
+                val picture = imagesOn(doc.getPage(0)).single().image.image
+                assertEquals(width to 200, picture.width to picture.height)
+                assertEquals(Color.RED, picture.getPixel(2, 99))
+                assertEquals(Color.BLUE, picture.getPixel(2, 100))
+            }
+        }
     }
 
     @Test fun documentCompressionUsesTheChosenLevel() {

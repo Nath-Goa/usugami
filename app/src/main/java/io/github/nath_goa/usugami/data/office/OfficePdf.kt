@@ -137,6 +137,8 @@ internal class OfficeImages(
         pdf.onPartWritten { decoded.clear() }
     }
 
+    fun tiffSize(path: String): IntArray? = originals?.tiffSize(path, open)
+
     /** With compression off only a small reference is drawn here. The PDF gets the source pixels when joined. */
     fun drawOriginal(path: String, canvas: Canvas, rect: RectF, crop: FloatArray?): Boolean {
         if (originals == null) return false
