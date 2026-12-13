@@ -83,16 +83,24 @@ class MarkSwitchDeviceTest {
         return found!!
     }
 
-    /** Like [find], scrolling down as a screen reader does until it shows. */
-    private fun findBelow(what: String, match: (AccessibilityNodeInfo) -> Boolean): AccessibilityNodeInfo {
+    /** Home may still be opening, or a scroll may replace a row just as it is pressed. */
+    private fun openReorganize() {
+        val label = app.getString(R.string.tool_reorganize)
         val down = AccessibilityAction.ACTION_SCROLL_DOWN
-        repeat(10) {
-            nodes().firstOrNull(match)?.let { return it }
-            val scroller = nodes().firstOrNull { down in it.actionList } ?: return find(what, match)
-            scroller.performAction(down.id)
-            Thread.sleep(500)
+        var nextScroll = 0L
+        waitUntil("Reorganize PDF on Home to accept the click") {
+            val current = nodes()
+            val row = current.firstOrNull { it.text?.contains(label) == true }
+            if (row != null) {
+                val button = ancestor(row) { it.isClickable } ?: return@waitUntil false
+                return@waitUntil button.refresh() && button.isEnabled && button.performAction(AccessibilityNodeInfo.ACTION_CLICK)
+            }
+            val now = SystemClock.uptimeMillis()
+            if (now >= nextScroll && current.firstOrNull { down in it.actionList }?.performAction(down.id) == true) {
+                nextScroll = now + 500
+            }
+            false
         }
-        return find(what, match)
     }
 
     private fun AccessibilityNodeInfo.says(text: String) = this.text?.toString() == text || contentDescription?.toString() == text
@@ -125,7 +133,7 @@ class MarkSwitchDeviceTest {
         AppLanguages.skipChoice(app, null)
         val intent = Intent(app, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
         val main = (instrumentation.startActivitySync(intent) as MainActivity).also { activity = it }
-        click(findBelow("Reorganize PDF on Home") { it.text?.contains(app.getString(R.string.tool_reorganize)) == true })
+        openReorganize()
         waitUntil("Home to slide away") { nodes().none { it.says(app.getString(R.string.settings)) } }
         val pdfVm = onMain { ViewModelProvider(main)[PdfToolsViewModel::class.java] }
         val picked = File(app.cacheDir, "output/test-picked/alpha.pdf").apply { parentFile!!.mkdirs() }
