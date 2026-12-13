@@ -928,6 +928,14 @@
     <string name="donate_github_step_amount">Pilih \"Monthly\" (bulanan) atau \"One-time\" (sekali bayar), lalu pilih jumlahnya.</string>
     <string name="donate_github_step_pay">Masuk ke GitHub jika diminta, lalu bayar.</string>
     <string name="settings_about_detail">Versi, kebijakan privasi, dan lisensi</string>
+    <string name="feedback_title">Beri tahu kami apa yang kurang</string>
+    <string name="feedback_ask">Minta alat ini</string>
+    <string name="feedback_note">Edit draf di aplikasi email atau di GitHub. Jangan sertakan file atau informasi pribadi.</string>
+    <string name="feedback_email">Kirim email ke %1$s</string>
+    <string name="feedback_public">GitHub Discussions (publik)</string>
+    <string name="feedback_subject">Alat untuk Usugami</string>
+    <string name="feedback_body">Saya ingin menggunakan Usugami untuk…</string>
+    <string name="feedback_no_email">Aplikasi email tidak ditemukan. Anda dapat menggunakan GitHub Discussions.</string>
 
     <!-- About -->
     <string name="about">Tentang Usugami</string>

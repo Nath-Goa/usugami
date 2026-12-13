@@ -973,6 +973,14 @@
     <string name="donate_github_step_amount">Elige Monthly (mensual) o One-time (pago único) y la cantidad.</string>
     <string name="donate_github_step_pay">Inicia sesión en GitHub si te lo pide y paga.</string>
     <string name="settings_about_detail">Versión, política de privacidad y licencias</string>
+    <string name="feedback_title">Cuéntanos qué falta</string>
+    <string name="feedback_ask">Pedir esta herramienta</string>
+    <string name="feedback_note">Edita el borrador en tu aplicación de correo o en GitHub. No adjuntes archivos ni incluyas datos personales.</string>
+    <string name="feedback_email">Escribir a %1$s</string>
+    <string name="feedback_public">GitHub Discussions (público)</string>
+    <string name="feedback_subject">Una herramienta para Usugami</string>
+    <string name="feedback_body">Me gustaría usar Usugami para…</string>
+    <string name="feedback_no_email">No se encontró ninguna aplicación de correo. Puedes usar GitHub Discussions.</string>
 
     <!-- About -->
     <string name="about">Acerca de Usugami</string>

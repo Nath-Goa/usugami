@@ -959,6 +959,14 @@
     <string name="settings_github">Source code on GitHub</string>
     <string name="settings_donate">Donate</string>
     <string name="settings_about_detail">Version, privacy policy and licenses</string>
+    <string name="feedback_title">Tell us what\'s missing</string>
+    <string name="feedback_ask">Ask for this tool</string>
+    <string name="feedback_note">Edit the draft in your email app or on GitHub. Leave out files and personal details.</string>
+    <string name="feedback_email">Email %1$s</string>
+    <string name="feedback_public">GitHub Discussions (public)</string>
+    <string name="feedback_subject">A tool for Usugami</string>
+    <string name="feedback_body">I\'d like to use Usugami to…</string>
+    <string name="feedback_no_email">No email app found. You can use GitHub Discussions instead.</string>
 
     <!-- Donate: how to donate through Buy Me a Coffee. Its page is in English, with its Support button, unless the
          visitor chooses another language at the foot of it. -->

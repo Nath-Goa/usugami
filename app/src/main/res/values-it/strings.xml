@@ -986,6 +986,14 @@
     <string name="settings_github">Codice sorgente su GitHub</string>
     <string name="settings_donate">Dona</string>
     <string name="settings_about_detail">Versione, informativa sulla privacy e licenze</string>
+    <string name="feedback_title">Dicci cosa manca</string>
+    <string name="feedback_ask">Richiedi questo strumento</string>
+    <string name="feedback_note">Modifica la bozza nell’app di posta o su GitHub. Non includere file o dati personali.</string>
+    <string name="feedback_email">Scrivi a %1$s</string>
+    <string name="feedback_public">GitHub Discussions (pubblico)</string>
+    <string name="feedback_subject">Uno strumento per Usugami</string>
+    <string name="feedback_body">Vorrei usare Usugami per…</string>
+    <string name="feedback_no_email">Nessuna app di posta trovata. Puoi usare GitHub Discussions.</string>
 
     <!-- Donate: how to donate through Buy Me a Coffee. Its page is in English, with its Support button, unless the
          visitor chooses another language at the foot of it. -->

@@ -3069,6 +3069,53 @@ class ScreensDeviceTest {
         assertTrue("The language screen came back", nodes().none { it.says(AppLanguage.FRENCH.nativeName) })
     }
 
+    /** A search may name a private document. Only the fixed prompt may reach another app. */
+    @Test fun feedbackOpensOnlyAnEditablePrompt() {
+        val first = launch(language = AppLanguage.ENGLISH)
+        val cancel = Instrumentation.ActivityResult(Activity.RESULT_CANCELED, null)
+        type(searchField(), "join")
+        waitForTools("Merge PDF", resources = resourcesIn(AppLanguage.ENGLISH))
+        assertTrue(nodes().none { it.says("Ask for this tool") })
+        val query = "private-name.pdf &bcc=someone"
+        type(searchField(), query)
+        click(find("Ask for this tool") { it.says("Ask for this tool") })
+        find("the email address") { it.says("Email support@usugami.com") }
+        onMain { first.recreate() }
+        recreatedFrom(first)
+        val email = intercept(Intent.ACTION_SENDTO, cancel) {
+            click(find("email after recreation") { it.says("Email support@usugami.com") })
+        }
+        assertEquals("mailto:support@usugami.com", email.dataString!!.substringBefore('?'))
+        val draft = Uri.parse("https://example.org/?" + email.dataString!!.substringAfter('?'))
+        assertEquals(setOf("subject", "body"), draft.queryParameterNames)
+        assertEquals("A tool for Usugami", draft.getQueryParameter("subject"))
+        assertEquals("I'd like to use Usugami to…", draft.getQueryParameter("body"))
+        assertNull(email.clipData)
+        assertNull(email.extras)
+        waitUntil("the search still there") { nodes().any { it.isEditable && it.says(query) } }
+        click(find("Settings") { it.says("Settings") })
+        click(find("feedback in Settings") { it.says("Tell us what's missing") })
+        find("public discussion") { it.says("GitHub Discussions (public)") }
+        // The intercepted email never covered the app. Wait for the double-tap guard to expire.
+        Thread.sleep(1_100)
+        val discussion = intercept(Intent.ACTION_VIEW, cancel) {
+            click(find("GitHub Discussions") { it.says("GitHub Discussions (public)") })
+        }
+        assertEquals("$SOURCE_CODE_URL/discussions/new", discussion.dataString!!.substringBefore('?'))
+        val uri = discussion.data!!
+        assertEquals(setOf("category", "title", "body"), uri.queryParameterNames)
+        assertEquals("ideas", uri.getQueryParameter("category"))
+        assertEquals(draft.getQueryParameter("subject"), uri.getQueryParameter("title"))
+        assertEquals(draft.getQueryParameter("body"), uri.getQueryParameter("body"))
+        assertNull(discussion.clipData)
+        assertNull(discussion.extras)
+        click(findBelow("About") { it.says("About Usugami") })
+        find("the policy") { it.says("Privacy policy") }
+        click(findBelow("feedback in About") { it.says("Tell us what's missing") })
+        click(find("Cancel") { it.says("Cancel") })
+        find("back in About") { it.says("Privacy policy") }
+    }
+
     /** Settings links to the source code and to how to donate, and switches the language of every screen. */
     @Test fun settingsLinksToGitHubAndSwitchesLanguage() {
         // From English, so that choosing French recreates the activity even on a phone in French.

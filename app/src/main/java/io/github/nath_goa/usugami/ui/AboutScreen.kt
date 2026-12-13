@@ -32,6 +32,7 @@ import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.LibraryBooks
 import androidx.compose.material.icons.automirrored.rounded.OpenInNew
 import androidx.compose.material.icons.rounded.Code
+import androidx.compose.material.icons.rounded.Feedback
 import androidx.compose.material.icons.rounded.Gavel
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.Policy
@@ -91,6 +92,7 @@ fun AboutScreen(
     onBack: () -> Unit,
     onDocument: (LegalDocument) -> Unit,
     onSourceCode: () -> Unit,
+    onFeedback: () -> Unit,
 ) {
     // A hairline shows under the bar once the page scrolls under it.
     val barScroll = TopAppBarDefaults.pinnedScrollBehavior()
@@ -129,6 +131,7 @@ fun AboutScreen(
                         ListRow(Icons.Rounded.Gavel, stringResource(R.string.about_license), stringResource(R.string.about_license_detail)) {
                             onDocument(LegalDocument.LICENSE)
                         }
+                        ListRow(Icons.Rounded.Feedback, stringResource(R.string.feedback_title), onClick = onFeedback)
                         ListRow(Icons.Rounded.Code, stringResource(R.string.about_source), stringResource(R.string.about_source_detail), external = true, onClick = onSourceCode)
                     }
                 }

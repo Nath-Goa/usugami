@@ -948,7 +948,7 @@ class MultiClickDeviceTest {
         onMain {
             shown.setContent {
                 UsugamiTheme {
-                    SettingsScreen(SnackbarHostState(), onBack = {}, onChooseLanguage = { chosen += it }, onChooseAppearance = {}, onSourceCode = {}, onDonate = {}, onAbout = {})
+                    SettingsScreen(SnackbarHostState(), onBack = {}, onChooseLanguage = { chosen += it }, onChooseAppearance = {}, onSourceCode = {}, onFeedback = {}, onDonate = {}, onAbout = {})
                 }
             }
         }

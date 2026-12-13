@@ -19,6 +19,7 @@ import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.rounded.BrightnessMedium
 import androidx.compose.material.icons.rounded.Code
+import androidx.compose.material.icons.rounded.Feedback
 import androidx.compose.material.icons.rounded.Language
 import androidx.compose.material.icons.rounded.VolunteerActivism
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -71,6 +72,7 @@ fun SettingsScreen(
     onChooseLanguage: (AppLanguage) -> Unit,
     onChooseAppearance: (Appearance) -> Unit,
     onSourceCode: () -> Unit,
+    onFeedback: () -> Unit,
     onDonate: () -> Unit,
     onAbout: () -> Unit,
 ) {
@@ -117,6 +119,7 @@ fun SettingsScreen(
                 DividedColumn {
                     ListRow(Icons.Rounded.Language, stringResource(R.string.settings_language), current.nativeName) { choosing = true }
                     ListRow(Icons.Rounded.BrightnessMedium, stringResource(R.string.settings_appearance), stringResource(appearance.label)) { choosingAppearance = true }
+                    ListRow(Icons.Rounded.Feedback, stringResource(R.string.feedback_title), onClick = onFeedback)
                     ListRow(Icons.Rounded.Code, stringResource(R.string.settings_github), stringResource(R.string.about_source_detail), external = true, onClick = onSourceCode)
                     // No line under it: the page it opens leads to GitHub Sponsors as well as Buy Me a Coffee.
                     ListRow(Icons.Rounded.VolunteerActivism, stringResource(R.string.settings_donate), onClick = onDonate)

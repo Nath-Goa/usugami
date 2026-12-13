@@ -1094,6 +1094,14 @@
     <string name="settings_github">الشيفرة المصدرية على GitHub</string>
     <string name="settings_donate">التبرع</string>
     <string name="settings_about_detail">الإصدار وسياسة الخصوصية والتراخيص</string>
+    <string name="feedback_title">أخبرنا بما ينقص التطبيق</string>
+    <string name="feedback_ask">اطلب هذه الأداة</string>
+    <string name="feedback_note">عدّل المسودة في تطبيق البريد الإلكتروني أو على GitHub. لا تُرفق ملفات ولا تذكر بيانات شخصية.</string>
+    <string name="feedback_email">مراسلة ‎%1$s</string>
+    <string name="feedback_public">‎GitHub Discussions (عام)</string>
+    <string name="feedback_subject">أداة لتطبيق Usugami</string>
+    <string name="feedback_body">أودّ استخدام Usugami من أجل…</string>
+    <string name="feedback_no_email">لم يُعثر على تطبيق بريد إلكتروني. يمكنك استخدام GitHub Discussions.</string>
 
     <!-- Donate: how to donate through Buy Me a Coffee. Its page is in English, with its Support button, unless the
          visitor chooses another language at the foot of it. -->

@@ -964,6 +964,14 @@
     <string name="donate_github_step_amount">Wähle „Monthly“ (monatlich) oder „One-time“ (einmalig) und deinen Betrag.</string>
     <string name="donate_github_step_pay">Melde dich bei GitHub an, falls du dazu aufgefordert wirst, und bezahle.</string>
     <string name="settings_about_detail">Version, Datenschutzerklärung und Lizenzen</string>
+    <string name="feedback_title">Sag uns, was fehlt</string>
+    <string name="feedback_ask">Dieses Werkzeug vorschlagen</string>
+    <string name="feedback_note">Bearbeite den Entwurf in deiner E-Mail-App oder auf GitHub. Lass Dateien und persönliche Angaben weg.</string>
+    <string name="feedback_email">E-Mail an %1$s</string>
+    <string name="feedback_public">GitHub Discussions (öffentlich)</string>
+    <string name="feedback_subject">Ein Werkzeug für Usugami</string>
+    <string name="feedback_body">Ich würde Usugami gerne dafür verwenden…</string>
+    <string name="feedback_no_email">Keine E-Mail-App gefunden. Du kannst GitHub Discussions nutzen.</string>
 
     <!-- About -->
     <string name="about">Über Usugami</string>

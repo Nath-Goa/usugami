@@ -937,6 +937,14 @@
     <string name="donate_github_step_amount">\"Monthly\" (हर महीने) या \"One-time\" (एक बार) चुनें, और अपनी रकम चुनें।</string>
     <string name="donate_github_step_pay">अगर GitHub साइन इन करने को कहे, तो साइन इन करें, फिर भुगतान करें।</string>
     <string name="settings_about_detail">वर्शन, निजता नीति और लाइसेंस</string>
+    <string name="feedback_title">हमें बताएं कि क्या कमी है</string>
+    <string name="feedback_ask">इस टूल के लिए अनुरोध करें</string>
+    <string name="feedback_note">अपने ईमेल ऐप में या GitHub पर ड्राफ़्ट में बदलाव करें। फ़ाइलें या निजी जानकारी शामिल न करें।</string>
+    <string name="feedback_email">%1$s पर ईमेल लिखें</string>
+    <string name="feedback_public">GitHub Discussions (सार्वजनिक)</string>
+    <string name="feedback_subject">Usugami के लिए एक टूल</string>
+    <string name="feedback_body">Usugami में मुझे यह काम करना है…</string>
+    <string name="feedback_no_email">कोई ईमेल ऐप नहीं मिला। आप GitHub Discussions का इस्तेमाल कर सकते हैं।</string>
 
     <!-- About -->
     <string name="about">Usugami के बारे में</string>

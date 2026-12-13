@@ -833,6 +833,7 @@ fun UsugamiApp(
     // What is typed into Home's search field. It is kept while a tool opened from the results shows,
     // so going back returns to them.
     var homeQuery by rememberSaveable { mutableStateOf("") }
+    var feedback by rememberSaveable(route) { mutableStateOf(false) }
 
     var showConvertSheet by rememberSaveable { mutableStateOf(false) }
 
@@ -1012,6 +1013,7 @@ fun UsugamiApp(
                         },
                         onTool = ::openTool,
                         onSettings = { route = "settings" },
+                        onFeedback = { feedback = true },
                         onOpenFile = {
                             launch(R.string.msg_no_picker) {
                                 pickingFor = "home"
@@ -1038,6 +1040,7 @@ fun UsugamiApp(
                         onChooseLanguage = onChooseLanguage,
                         onChooseAppearance = onChooseAppearance,
                         onSourceCode = { openSourceCode() },
+                        onFeedback = { feedback = true },
                         onDonate = { route = "settings/donate" },
                         onAbout = { route = "settings/about" },
                     )
@@ -1062,6 +1065,7 @@ fun UsugamiApp(
                         onBack = { route = "settings" },
                         onDocument = { document -> route = "settings/about/${document.name.lowercase()}" },
                         onSourceCode = { openSourceCode() },
+                        onFeedback = { feedback = true },
                     )
                 }
                 current.startsWith("settings/about/") -> {
@@ -1500,6 +1504,15 @@ fun UsugamiApp(
     // PDF to images or text's, over its screen: no text was made, and its own switch is the way out.
     fromPdfOcrProblem?.let { OcrProblemDialog(it, retry = R.string.export_text_ocr_retry, onDismiss = { pdfVm.fromPdf.ocrProblem.value = null }) }
     documentOcrProblem?.let { OcrProblemDialog(it, retry = R.string.pdf_to_document_ocr_retry, onDismiss = { pdfVm.document.ocrProblem.value = null }) }
+
+    if (feedback) {
+        FeedbackDialog(onDismiss = { feedback = false }) { intent, noApp ->
+            if (feedback) {
+                feedback = false
+                launch(noApp) { context.startActivity(intent) }
+            }
+        }
+    }
 
     if (askingToRate) {
         // Google Play for a copy Google Play installed, GitHub for every other.

@@ -6,6 +6,12 @@ All notable changes to Usugami are listed here. The format is based on
 
 ## [Unreleased]
 
+### Added
+
+- **Tell us what's missing** in Settings and About, and **Ask for this tool** when a search finds
+  nothing. Open a draft in your email app or a public discussion on GitHub. Usugami sends nothing
+  itself and includes no files, search words or device details.
+
 ## [4.3.0] - 2026-12-13
 
 ### Added

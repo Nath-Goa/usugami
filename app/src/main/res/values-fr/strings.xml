@@ -973,6 +973,14 @@
     <string name="donate_github_step_amount">Choisissez « Monthly » (mensuel) ou « One-time » (ponctuel), puis votre montant.</string>
     <string name="donate_github_step_pay">Connectez-vous à GitHub s\'il vous le demande, puis payez.</string>
     <string name="settings_about_detail">Version, règles de confidentialité et licences</string>
+    <string name="feedback_title">Dites-nous ce qui manque</string>
+    <string name="feedback_ask">Demander cet outil</string>
+    <string name="feedback_note">Modifiez le brouillon dans votre messagerie ou sur GitHub. Ne joignez pas de fichiers et ne donnez pas d’informations personnelles.</string>
+    <string name="feedback_email">Écrire à %1$s</string>
+    <string name="feedback_public">GitHub Discussions (public)</string>
+    <string name="feedback_subject">Un outil pour Usugami</string>
+    <string name="feedback_body">J’aimerais utiliser Usugami pour…</string>
+    <string name="feedback_no_email">Aucune application de messagerie trouvée. Vous pouvez utiliser GitHub Discussions.</string>
 
     <!-- About -->
     <string name="about">À propos d\'Usugami</string>

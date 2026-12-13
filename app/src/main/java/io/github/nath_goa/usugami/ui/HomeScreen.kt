@@ -352,6 +352,7 @@ fun HomeScreen(
     onDocuments: () -> Unit,
     onTool: (PdfTool) -> Unit,
     onSettings: () -> Unit,
+    onFeedback: () -> Unit,
     onOpenFile: () -> Unit,
 ) {
     // A hairline shows under the bar once the page scrolls under it.
@@ -429,7 +430,7 @@ fun HomeScreen(
                     if (searching) {
                         // Once the search is cleared, the results fade out as they were (not as "no tools
                         // match", which a screen reader would also read out).
-                        SearchResults(freezeWhen(query.isBlank(), query), open, Modifier.padding(horizontal = 16.dp)) {
+                        SearchResults(freezeWhen(query.isBlank(), query), open, onFeedback, Modifier.padding(horizontal = 16.dp)) {
                             ScanDocumentCard(onScanPhoto, onScanUpload, onScanCard, Modifier.padding(top = 18.dp))
                         }
                     } else {
@@ -514,7 +515,7 @@ private fun SearchField(query: String, onQueryChange: (String) -> Unit, modifier
  * as [scanCard] when it is found, first, above one sheet of the tools found.
  */
 @Composable
-private fun SearchResults(query: String, open: (HomeCard) -> Unit, modifier: Modifier = Modifier, scanCard: @Composable () -> Unit) {
+private fun SearchResults(query: String, open: (HomeCard) -> Unit, onFeedback: () -> Unit, modifier: Modifier = Modifier, scanCard: @Composable () -> Unit) {
     val cards = listOf(ScanCard) + HomeSections.flatMap { it.cards }
     // Each card's name, then what it says it does and its hidden keywords, in the screens' language,
     // with those of the tools it stands for. The tools that take several files at once are also
@@ -543,6 +544,7 @@ private fun SearchResults(query: String, open: (HomeCard) -> Unit, modifier: Mod
                 .padding(start = 8.dp, top = if (none) 24.dp else 16.dp, end = 8.dp, bottom = 8.dp)
                 .semantics { liveRegion = LiveRegionMode.Polite },
         )
+        if (none) QuietButton(onClick = onFeedback) { Text(stringResource(R.string.feedback_ask)) }
         // Scan document is a block of its own, not a row: it comes first, whatever its rank.
         val scan = ScanCard in found
         if (scan) scanCard()
