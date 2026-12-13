@@ -1461,7 +1461,7 @@
     <!-- Hidden words that also find a tool when searched for on Home, separated by commas. They are
          never shown: use the words people would type in this language for what the tool does. -->
     <string name="search_keywords_images">foto, immagine, immagini, JPEG, JPG, PNG, HEIC, WebP, scansione, scanner, fotocamera, galleria, documento, bianco e nero, OCR</string>
-    <string name="search_keywords_scan">scansione, scansiona, scanner, CamScanner, fotocamera, foto, documento, carta, ricevuta, ritaglia, migliora, filtro, luminosità, contrasto, bianco e nero, carta d\'identità, documento d\'identità, passaporto, patente</string>
+    <string name="search_keywords_scan">scansione, scansiona, scanner, CamScanner, fotocamera, foto, documento, carta, ricevuta, ritaglia, migliora, filtro, luminosità, contrasto, bianco e nero, carta d\'identità, documento d\'identità, passaporto, patente, scansionare un documento in PDF</string>
     <string name="search_keywords_word">doc, docx, documento, Office, converti</string>
     <string name="search_keywords_powerpoint">ppt, pptx, diapositive, slide, presentazione, Office, converti</string>
     <!-- For the Excel to PDF card, which joins Home in this release. -->
@@ -1470,10 +1470,10 @@
     <string name="search_keywords_split">separa, taglia, dividi, estrai, spezza</string>
     <string name="search_keywords_reorganize">riordina, disponi, ordina, sposta, inserisci, pagina vuota, ruota, gira, capovolgi, orizzontale, verticale, orientamento, elimina, rimuovi, cancella, scarta, togli</string>
     <string name="search_keywords_edit">commenta, annota, scrivi, testo, penna, disegna, evidenzia, freccia, foto</string>
-    <string name="search_keywords_sign">firma, sigla, iniziali, autografo, firma elettronica</string>
+    <string name="search_keywords_sign">firma, sigla, iniziali, autografo, firma elettronica, firmare un modulo, contratto</string>
     <string name="search_keywords_page_numbers">numerazione, paginazione, numera, piè di pagina, intestazione</string>
     <string name="search_keywords_watermark">timbro, confidenziale, bozza, copyright, sovrapposizione, marchio</string>
-    <string name="search_keywords_compress">riduci, riduci dimensioni, rimpicciolisci, ottimizza, dimensione file, email, bianco e nero, scala di grigi, grigio, monocromatico</string>
+    <string name="search_keywords_compress">riduci, riduci dimensioni, rimpicciolisci, ottimizza, dimensione file, email, bianco e nero, scala di grigi, grigio, monocromatico, ridurre per inviare via email, allegato</string>
     <string name="search_keywords_flatten">modulo, campi, annotazioni, commenti, blocca, compilabile</string>
     <!-- For the EPUB to PDF and Redact PDF cards, which join Home in this release. -->
     <string name="search_keywords_epub">epub, ebook, e-book, libro, romanzo</string>

@@ -1410,7 +1410,7 @@
     </plurals>
     <string name="home_search_none">Ninguna herramienta coincide con \"%1$s\"</string>
     <string name="search_keywords_images">foto, imagen, JPEG, JPG, PNG, HEIC, WebP, escanear, escaneo, escáner, cámara, galería, documento, blanco y negro, OCR</string>
-    <string name="search_keywords_scan">escanear, escaneo, escáner, CamScanner, cámara, foto, documento, papel, hoja, recibo, ticket, factura, recortar, mejorar, filtro, brillo, contraste, blanco y negro, documento de identidad, DNI, carné de identidad, carnet, tarjeta de identidad, cédula, INE, identificación, pasaporte, carné de conducir, licencia de conducir, permiso de conducir</string>
+    <string name="search_keywords_scan">escanear, escaneo, escáner, CamScanner, cámara, foto, documento, papel, hoja, recibo, ticket, factura, recortar, mejorar, filtro, brillo, contraste, blanco y negro, documento de identidad, DNI, carné de identidad, carnet, tarjeta de identidad, cédula, INE, identificación, pasaporte, carné de conducir, licencia de conducir, permiso de conducir, escanear un documento a PDF</string>
     <string name="search_keywords_word">doc, docx, documento, Office, convertir</string>
     <string name="search_keywords_powerpoint">ppt, pptx, diapositivas, presentación, Office, convertir</string>
     <string name="search_keywords_excel">xls, xlsx, hoja de cálculo, planilla, hoja, tabla, libro, celdas, Office, Google Sheets, convertir</string>
@@ -1418,10 +1418,10 @@
     <string name="search_keywords_split">separar, cortar, extraer, dividir, partir</string>
     <string name="search_keywords_reorganize">reordenar, ordenar, mover, organizar, insertar, página en blanco, girar, rotar, voltear, horizontal, vertical, orientación, eliminar, borrar, quitar, suprimir</string>
     <string name="search_keywords_edit">anotar, escribir, texto, lápiz, dibujar, resaltar, subrayar, flecha, foto</string>
-    <string name="search_keywords_sign">firma, firmar, rúbrica, rubricar, iniciales</string>
+    <string name="search_keywords_sign">firma, firmar, rúbrica, rubricar, iniciales, firmar un formulario, contrato</string>
     <string name="search_keywords_page_numbers">numeración, paginación, número, pie de página, encabezado</string>
     <string name="search_keywords_watermark">sello, confidencial, borrador, copyright, marca</string>
-    <string name="search_keywords_compress">reducir, achicar, tamaño, más pequeño, optimizar, peso, correo, email, blanco y negro, escala de grises, gris, monocromo, monocromático</string>
+    <string name="search_keywords_compress">reducir, achicar, tamaño, más pequeño, optimizar, peso, correo, email, blanco y negro, escala de grises, gris, monocromo, monocromático, reducir para enviar por correo, adjunto</string>
     <string name="search_keywords_flatten">formulario, campos, anotaciones, comentarios, bloquear, aplanar</string>
     <string name="search_keywords_epub">epub, libro electrónico, ebook, e-book, libro, novela</string>
     <string name="search_keywords_redact">censurar, tachar, ocultar, tapar, esconder, anonimizar, confidencial</string>

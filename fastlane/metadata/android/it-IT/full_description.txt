@@ -1,4 +1,4 @@
-<i>Usugami</i> (薄紙, in giapponese “carta sottile”) trasforma foto, scansioni con la fotocamera, documenti d'identità, documenti Word, diapositive PowerPoint, fogli di calcolo Excel ed e-book EPUB in PDF, apre PDF e documenti nel suo lettore e ha gli strumenti che servono per i PDF che hai già. Tutto avviene sul tuo telefono: Usugami non ha il permesso di accedere a internet, quindi non viene mai caricato nulla.
+Scansiona un documento, firma un modulo o riduci un PDF per inviarlo via email. <i>Usugami</i> funziona offline sul telefono. I tuoi file restano sul dispositivo.
 
 <b>Crea PDF</b>
 <ul>

@@ -1352,7 +1352,7 @@
     </plurals>
     <string name="home_search_none">\"%1$s\" से मेल खाता कोई टूल नहीं मिला</string>
     <string name="search_keywords_images">फ़ोटो, तस्वीर, स्कैन, स्कैनर, कैमरा, गैलरी, डॉक्यूमेंट, ब्लैक एंड व्हाइट, photo, image, scan, scanner, camera, JPEG, JPG, PNG, HEIC, WebP, OCR</string>
-    <string name="search_keywords_scan">स्कैन, स्कैनर, कैमरा, फ़ोटो, डॉक्यूमेंट, दस्तावेज़, कागज़, रसीद, बिल, क्रॉप, फ़िल्टर, ब्राइटनेस, चमक, कंट्रास्ट, ब्लैक एंड व्हाइट, आईडी कार्ड, पहचान पत्र, आधार कार्ड, पैन कार्ड, वोटर आईडी, पासपोर्ट, ड्राइविंग लाइसेंस, लाइसेन्स, scan, scanner, CamScanner, camera, photo, document, receipt, crop, enhance, filter, brightness, contrast, ID card, identity card, Aadhaar, Aadhar, PAN card, voter ID, passport, driving licence, driver\'s license</string>
+    <string name="search_keywords_scan">स्कैन, स्कैनर, कैमरा, फ़ोटो, डॉक्यूमेंट, दस्तावेज़, कागज़, रसीद, बिल, क्रॉप, फ़िल्टर, ब्राइटनेस, चमक, कंट्रास्ट, ब्लैक एंड व्हाइट, आईडी कार्ड, पहचान पत्र, आधार कार्ड, पैन कार्ड, वोटर आईडी, पासपोर्ट, ड्राइविंग लाइसेंस, लाइसेन्स, scan, scanner, CamScanner, camera, photo, document, receipt, crop, enhance, filter, brightness, contrast, ID card, identity card, Aadhaar, Aadhar, PAN card, voter ID, passport, driving licence, driver\'s license, दस्तावेज़ स्कैन करें, scan a document</string>
     <string name="search_keywords_word">डॉक्यूमेंट, दस्तावेज़, doc, docx, document, Office</string>
     <string name="search_keywords_powerpoint">स्लाइड, प्रेज़ेंटेशन, ppt, pptx, slides, presentation</string>
     <string name="search_keywords_excel">स्प्रेडशीट, शीट, टेबल, तालिका, वर्कबुक, सेल, xls, xlsx, spreadsheet, sheet, table, workbook, cells, Office, Google Sheets</string>
@@ -1360,10 +1360,10 @@
     <string name="search_keywords_split">अलग करें, बांटें, निकालें, split, separate, extract</string>
     <string name="search_keywords_reorganize">क्रम बदलें, खिसकाएं, खाली पेज, reorder, rearrange, organize, घुमाएं, उल्टा, सीधा, rotate, turn, हटाएं, मिटाएं, निकालें, delete pages, remove</string>
     <string name="search_keywords_edit">लिखें, टेक्स्ट, ड्रॉ, हाइलाइट, तीर, edit, annotate, highlight, draw</string>
-    <string name="search_keywords_sign">हस्ताक्षर, दस्तख़त, साइन, sign, signature</string>
+    <string name="search_keywords_sign">हस्ताक्षर, दस्तख़त, साइन, sign, signature, फ़ॉर्म पर साइन, अनुबंध, sign a form</string>
     <string name="search_keywords_page_numbers">नंबर, क्रमांक, पेज संख्या, page numbers, numbering</string>
     <string name="search_keywords_watermark">मुहर, स्टैम्प, गोपनीय, watermark, stamp</string>
-    <string name="search_keywords_compress">छोटा करें, साइज़ घटाएं, कम करें, ब्लैक एंड व्हाइट, श्वेत-श्याम, ग्रेस्केल, ग्रे, स्लेटी, मोनोक्रोम, compress, shrink, reduce size, black and white, grayscale, gray, grey, monochrome</string>
+    <string name="search_keywords_compress">छोटा करें, साइज़ घटाएं, कम करें, ब्लैक एंड व्हाइट, श्वेत-श्याम, ग्रेस्केल, ग्रे, स्लेटी, मोनोक्रोम, compress, shrink, reduce size, black and white, grayscale, gray, grey, monochrome, ईमेल के लिए छोटा, अटैचमेंट, email, attachment, upload</string>
     <string name="search_keywords_flatten">फ़ॉर्म, फ़ील्ड, टिप्पणी, लॉक, flatten, form</string>
     <string name="search_keywords_epub">ई-बुक, किताब, पुस्तक, epub, ebook, book</string>
     <string name="search_keywords_redact">छिपाएं, काला करें, गोपनीय, सेंसर, redact, hide, censor</string>

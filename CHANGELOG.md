@@ -12,6 +12,12 @@ All notable changes to Usugami are listed here. The format is based on
   nothing. Open a draft in your email app or a public discussion on GitHub. Usugami sends nothing
   itself and includes no files, search words or device details.
 
+### Changed
+
+- Home finds tools by jobs such as “sign a form” and “make a PDF smaller to email” in all nine
+  languages. The store descriptions lead with those jobs, and the download guide explains which
+  edition to choose.
+
 ## [4.3.0] - 2026-12-13
 
 ### Added

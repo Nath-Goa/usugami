@@ -1,4 +1,4 @@
-<i>Usugami Lite</i> turns photos, camera scans, ID cards, Word documents, PowerPoint slides, Excel spreadsheets and EPUB e-books into PDFs, opens PDFs and documents in its own reader, and has the tools you need for the PDFs you already have. It has every tool of <i>Usugami</i> (薄紙, Japanese for "thin paper") except text recognition, so it is even smaller. Everything happens on your phone: Usugami Lite has no internet permission, so nothing is ever uploaded.
+Scan a document, sign a form or make a PDF smaller to email. <i>Usugami Lite</i> works offline on your phone. Your files stay there.
 
 <b>Create PDFs</b>
 <ul>

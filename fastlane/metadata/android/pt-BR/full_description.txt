@@ -1,4 +1,4 @@
-O <i>Usugami</i> (薄紙, "papel fino" em japonês) transforma fotos, digitalizações pela câmera, documentos de identidade, documentos do Word, slides do PowerPoint, planilhas do Excel e e-books EPUB em PDFs, abre PDFs e documentos em um leitor próprio e reúne as ferramentas de que você precisa para os PDFs que já tem. Tudo acontece no seu celular: o Usugami não tem permissão de acesso à internet, então nunca envia nada.
+Digitalize um documento, assine um formulário ou reduza um PDF para enviar por e-mail. O <i>Usugami</i> funciona offline no seu celular. Seus arquivos ficam nele.
 
 <b>Criar PDFs</b>
 <ul>

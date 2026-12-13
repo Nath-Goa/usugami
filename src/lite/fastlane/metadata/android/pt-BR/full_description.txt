@@ -1,4 +1,4 @@
-O <i>Usugami Lite</i> transforma fotos, digitalizações pela câmera, documentos de identidade, documentos do Word, slides do PowerPoint, planilhas do Excel e e-books EPUB em PDFs, abre PDFs e documentos em um leitor próprio e reúne as ferramentas de que você precisa para os PDFs que já tem. Ele tem todas as ferramentas do <i>Usugami</i> (薄紙, "papel fino" em japonês), exceto o reconhecimento de texto, por isso é ainda menor. Tudo acontece no seu celular: o Usugami Lite não tem permissão de acesso à internet, então nunca envia nada.
+Digitalize um documento, assine um formulário ou reduza um PDF para enviar por e-mail. O <i>Usugami Lite</i> funciona offline no seu celular. Seus arquivos ficam nele.
 
 <b>Criar PDFs</b>
 <ul>

@@ -1410,7 +1410,7 @@
     </plurals>
     <string name="home_search_none">Aucun outil ne correspond à « %1$s »</string>
     <string name="search_keywords_images">photo, image, JPEG, JPG, PNG, HEIC, WebP, scanner, scan, numériser, appareil photo, caméra, galerie, document, noir et blanc, OCR</string>
-    <string name="search_keywords_scan">scanner, scan, numérisation, CamScanner, appareil photo, caméra, photo, document, papier, feuille, reçu, ticket de caisse, facture, recadrer, rogner, améliorer, filtre, luminosité, contraste, noir et blanc, carte d\'identité, CNI, pièce d\'identité, passeport, permis de conduire, recto verso</string>
+    <string name="search_keywords_scan">scanner, scan, numérisation, CamScanner, appareil photo, caméra, photo, document, papier, feuille, reçu, ticket de caisse, facture, recadrer, rogner, améliorer, filtre, luminosité, contraste, noir et blanc, carte d\'identité, CNI, pièce d\'identité, passeport, permis de conduire, recto verso, scanner un document en PDF</string>
     <string name="search_keywords_word">doc, docx, document, Office, convertir, traitement de texte</string>
     <string name="search_keywords_powerpoint">ppt, pptx, diapositives, présentation, diaporama, Office, convertir</string>
     <string name="search_keywords_excel">xls, xlsx, tableur, feuille de calcul, feuille, tableau, classeur, cellules, Office, Google Sheets, convertir</string>
@@ -1418,10 +1418,10 @@
     <string name="search_keywords_split">séparer, couper, découper, extraire, scinder</string>
     <string name="search_keywords_reorganize">réordonner, ordre, trier, ranger, déplacer, insérer, page blanche, tourner, pivoter, rotation, retourner, paysage, portrait, orientation, supprimer, retirer, enlever, effacer, ôter</string>
     <string name="search_keywords_edit">annoter, écrire, texte, stylo, dessiner, surligner, surligneur, flèche, photo</string>
-    <string name="search_keywords_sign">signature, signer, parapher, paraphe, initiales</string>
+    <string name="search_keywords_sign">signature, signer, parapher, paraphe, initiales, signer un formulaire, contrat</string>
     <string name="search_keywords_page_numbers">numérotation, pagination, numéro, pied de page, en-tête</string>
     <string name="search_keywords_watermark">tampon, cachet, confidentiel, brouillon, copyright</string>
-    <string name="search_keywords_compress">réduire, alléger, taille, plus petit, optimiser, poids, e-mail, noir et blanc, niveaux de gris, nuances de gris, gris, monochrome</string>
+    <string name="search_keywords_compress">réduire, alléger, taille, plus petit, optimiser, poids, e-mail, noir et blanc, niveaux de gris, nuances de gris, gris, monochrome, réduire pour envoyer par mail, pièce jointe</string>
     <string name="search_keywords_flatten">formulaire, champs, annotations, commentaires, verrouiller, figer</string>
     <string name="search_keywords_epub">epub, livre numérique, e-book, ebook, livre, roman, liseuse</string>
     <string name="search_keywords_redact">caviarder, noircir, masquer, cacher, censurer, anonymiser, confidentiel</string>

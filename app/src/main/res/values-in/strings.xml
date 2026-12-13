@@ -1341,7 +1341,7 @@
     <!-- Hidden words that also find a tool when searched for on Home, separated by commas. They are
          never shown: use the words people would type in this language for what the tool does. -->
     <string name="search_keywords_images">foto, gambar, JPEG, JPG, PNG, HEIC, WebP, pindai, scan, scanner, pemindai, kamera, galeri, dokumen, hitam putih, OCR</string>
-    <string name="search_keywords_scan">pindai, scan, scanner, pemindai, CamScanner, kamera, foto, dokumen, kertas, struk, nota, kuitansi, kwitansi, faktur, pangkas, crop, tingkatkan, perjelas, filter, kecerahan, kontras, hitam putih, kartu identitas, ID card, KTP, e-KTP, eKTP, depan belakang, paspor, SIM, surat izin mengemudi</string>
+    <string name="search_keywords_scan">pindai, scan, scanner, pemindai, CamScanner, kamera, foto, dokumen, kertas, struk, nota, kuitansi, kwitansi, faktur, pangkas, crop, tingkatkan, perjelas, filter, kecerahan, kontras, hitam putih, kartu identitas, ID card, KTP, e-KTP, eKTP, depan belakang, paspor, SIM, surat izin mengemudi, pindai dokumen ke PDF</string>
     <string name="search_keywords_word">doc, docx, dokumen, Office, konversi, ubah, convert</string>
     <string name="search_keywords_powerpoint">ppt, pptx, slide, presentasi, Office, konversi, ubah, convert</string>
     <!-- For the Excel to PDF card, which joins Home in this release. -->
@@ -1350,10 +1350,10 @@
     <string name="search_keywords_split">pisah, pisahkan, pecah, pecahkan, potong, bagi, ekstrak, ambil halaman, split</string>
     <string name="search_keywords_reorganize">urutkan, urutan, susun, susun ulang, pindah, geser, sisipkan, halaman kosong, putar, rotasi, rotate, balik, balikkan, miring, terbalik, lanskap, landscape, potret, portrait, orientasi, hapus, buang, hilangkan, singkirkan, delete</string>
     <string name="search_keywords_edit">anotasi, tulis, ketik, pena, pulpen, gambar, coret, sorot, highlight, stabilo, tandai, markup, panah, foto</string>
-    <string name="search_keywords_sign">tanda tangan, ttd, teken, paraf, inisial, gambar, e-sign</string>
+    <string name="search_keywords_sign">tanda tangan, ttd, teken, paraf, inisial, gambar, e-sign, tanda tangan formulir, kontrak</string>
     <string name="search_keywords_page_numbers">penomoran, angka, paginasi, header, footer, kepala halaman, kaki halaman</string>
     <string name="search_keywords_watermark">watermark, stempel, cap, rahasia, konfidensial, draf, draft, contoh, salinan, hak cipta, copyright</string>
-    <string name="search_keywords_compress">perkecil, kecilkan, kurangi ukuran, ukuran file, optimalkan, ringankan, email, compress, hitam putih, skala abu-abu, abu-abu, grayscale, monokrom</string>
+    <string name="search_keywords_compress">perkecil, kecilkan, kurangi ukuran, ukuran file, optimalkan, ringankan, email, compress, hitam putih, skala abu-abu, abu-abu, grayscale, monokrom, perkecil untuk kirim email, lampiran</string>
     <string name="search_keywords_flatten">formulir, kolom, isian, anotasi, komentar, kunci, flatten</string>
     <!-- For the EPUB to PDF and Redact PDF cards, which join Home in this release. -->
     <string name="search_keywords_epub">epub, ebook, e-book, buku, buku digital, buku elektronik, novel</string>

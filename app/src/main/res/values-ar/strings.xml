@@ -1635,7 +1635,7 @@
     <!-- Hidden words that also find a tool when searched for on Home, separated by commas. They are
          never shown: use the words people would type in this language for what the tool does. -->
     <string name="search_keywords_images">صورة, صور, فوتو, JPEG, JPG, PNG, HEIC, WebP, مسح ضوئي, ماسح ضوئي, سكانر, كاميرا, معرض الصور, مستند, أبيض وأسود, ابيض واسود, التعرف على النص, OCR, photo, image, scan</string>
-    <string name="search_keywords_scan">مسح ضوئي, ماسح ضوئي, سكانر, CamScanner, كاميرا, صورة, مستند, ورقة, إيصال, فاتورة, اقتصاص, تحسين, فلتر, سطوع, تباين, أبيض وأسود, ابيض واسود, بطاقة هوية, هوية, جواز سفر, رخصة قيادة, scan, scanner, document, receipt, ID card, passport</string>
+    <string name="search_keywords_scan">مسح ضوئي, ماسح ضوئي, سكانر, CamScanner, كاميرا, صورة, مستند, ورقة, إيصال, فاتورة, اقتصاص, تحسين, فلتر, سطوع, تباين, أبيض وأسود, ابيض واسود, بطاقة هوية, هوية, جواز سفر, رخصة قيادة, scan, scanner, document, receipt, ID card, passport, مسح مستند إلى PDF</string>
     <string name="search_keywords_word">doc, docx, مستند, ورد, Word, Office, أوفيس, تحويل, convert</string>
     <string name="search_keywords_powerpoint">ppt, pptx, شرائح, عرض تقديمي, عروض تقديمية, باوربوينت, PowerPoint, Office, أوفيس, تحويل, convert</string>
     <!-- For the Excel to PDF card, which joins Home in this release. -->
@@ -1644,10 +1644,10 @@
     <string name="search_keywords_split">فصل, قص, تقسيم, تجزئة, استخراج, تفكيك, split, extract</string>
     <string name="search_keywords_reorganize">ترتيب, إعادة ترتيب, نقل, إدراج, صفحة فارغة, تدوير, قلب, أفقي, عمودي, اتجاه, حذف, إزالة, مسح, إلغاء, reorder, rotate, delete, remove</string>
     <string name="search_keywords_edit">تحرير, تعديل, تعليق, تعليق توضيحي, كتابة, نص, قلم, رسم, تمييز, تظليل, ملاحظة, سهم, صورة, edit, annotate, draw, highlight, markup, arrow</string>
-    <string name="search_keywords_sign">توقيع, إمضاء, توقيع إلكتروني, أحرف أولى, sign, signature, e-sign, initials</string>
+    <string name="search_keywords_sign">توقيع, إمضاء, توقيع إلكتروني, أحرف أولى, sign, signature, e-sign, initials, توقيع نموذج, عقد</string>
     <string name="search_keywords_page_numbers">ترقيم, أرقام الصفحات, رقم الصفحة, تذييل, ترويسة, رأس الصفحة, تذييل الصفحة, numbering, footer, header</string>
     <string name="search_keywords_watermark">ختم, علامة مائية, سري, مسودة, حقوق النشر, طبقة, watermark, stamp, confidential, draft</string>
-    <string name="search_keywords_compress">ضغط, تصغير, تقليل الحجم, أصغر, تحسين, حجم الملف, بريد إلكتروني, أبيض وأسود, رمادي, تدرج رمادي, compress, shrink, email, grayscale</string>
+    <string name="search_keywords_compress">ضغط, تصغير, تقليل الحجم, أصغر, تحسين, حجم الملف, بريد إلكتروني, أبيض وأسود, رمادي, تدرج رمادي, compress, shrink, email, grayscale, تصغير للإرسال بالبريد, مرفق</string>
     <string name="search_keywords_flatten">تسطيح, نموذج, حقول, تعليقات توضيحية, تعليقات, قفل, قابل للتعبئة, flatten, form, fields</string>
     <!-- For the EPUB to PDF and Redact PDF cards, which join Home in this release. -->
     <string name="search_keywords_epub">epub, كتاب إلكتروني, كتاب, رواية, كيندل, ebook</string>

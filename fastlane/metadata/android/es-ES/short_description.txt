@@ -1,1 +1,1 @@
-Escanea a PDF; lee, anota, une y firma PDF, con OCR sin conexión. Sin anuncios
+Escanea, firma y reduce tus PDF. Busca texto en escaneos con OCR sin conexión

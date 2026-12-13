@@ -1457,7 +1457,7 @@
     <!-- Hidden words that also find a tool when searched for on Home, separated by commas. They are
          never shown: use the words people would type in this language for what the tool does. -->
     <string name="search_keywords_images">foto, fotos, imagem, figura, JPEG, JPG, PNG, HEIC, WebP, escanear, digitalizar, scanner, câmera, galeria, documento, preto e branco, OCR</string>
-    <string name="search_keywords_scan">escanear, escaneamento, scanner, digitalizar, digitalização, CamScanner, câmera, foto, documento, papel, recibo, comprovante, nota fiscal, cupom fiscal, cortar, recortar, melhorar, filtro, brilho, contraste, preto e branco, identidade, carteira de identidade, RG, passaporte, carteira de motorista, habilitação, CNH, cartão de cidadão, carta de condução</string>
+    <string name="search_keywords_scan">escanear, escaneamento, scanner, digitalizar, digitalização, CamScanner, câmera, foto, documento, papel, recibo, comprovante, nota fiscal, cupom fiscal, cortar, recortar, melhorar, filtro, brilho, contraste, preto e branco, identidade, carteira de identidade, RG, passaporte, carteira de motorista, habilitação, CNH, cartão de cidadão, carta de condução, digitalizar um documento em PDF</string>
     <string name="search_keywords_word">doc, docx, documento, documento de texto, Office, converter, transformar</string>
     <string name="search_keywords_powerpoint">ppt, pptx, slides, apresentação, diapositivos, Office, converter, transformar</string>
     <!-- For the Excel to PDF card, which joins Home in this release. -->
@@ -1466,10 +1466,10 @@
     <string name="search_keywords_split">separar, dividir, cortar, extrair, desmembrar, partir, fracionar, quebrar</string>
     <string name="search_keywords_reorganize">reordenar, organizar, ordenar, ordem, classificar, mover, inserir, página em branco, girar, rodar, rotacionar, virar, inverter, de lado, de cabeça para baixo, paisagem, retrato, orientação, excluir, remover, apagar, deletar, eliminar, descartar, tirar</string>
     <string name="search_keywords_edit">anotar, anotação, escrever, digitar, texto, caneta, desenhar, destacar, grifar, realçar, marca-texto, marcar, marcação, sublinhar, seta, foto</string>
-    <string name="search_keywords_sign">assinatura, assinar, rubrica, rubricar, iniciais, autógrafo, assinatura eletrônica</string>
+    <string name="search_keywords_sign">assinatura, assinar, rubrica, rubricar, iniciais, autógrafo, assinatura eletrônica, assinar formulário, contrato</string>
     <string name="search_keywords_page_numbers">numeração, paginar, paginação, número, número de página, rodapé, cabeçalho</string>
     <string name="search_keywords_watermark">carimbo, selo, confidencial, rascunho, cópia, copyright, direitos autorais, sobreposição, marca de água, marca dágua</string>
-    <string name="search_keywords_compress">comprimir, reduzir tamanho, diminuir, menor, mais leve, otimizar, tamanho do arquivo, peso, pesado, e-mail, email, preto e branco, escala de cinza, tons de cinza, cinza, cinzento, monocromático</string>
+    <string name="search_keywords_compress">comprimir, reduzir tamanho, diminuir, menor, mais leve, otimizar, tamanho do arquivo, peso, pesado, e-mail, email, preto e branco, escala de cinza, tons de cinza, cinza, cinzento, monocromático, reduzir para enviar por email, anexo</string>
     <string name="search_keywords_flatten">formulário, campos, anotações, comentários, bloquear, travar, fixar, preenchível</string>
     <!-- For the EPUB to PDF and Redact PDF cards, which join Home in this release. -->
     <string name="search_keywords_epub">epub, e-book, ebook, livro, livro digital, livro eletrônico, romance</string>

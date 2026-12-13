@@ -45,6 +45,32 @@ class EditionDeviceTest {
         photos.deleteRecursively()
     }
 
+    /** People search by the job in the store description as well as the name of the tool. */
+    @Test fun findAToolByTheJob() {
+        val jobs = mapOf(
+            AppLanguage.ENGLISH to ("sign a form" to "make a PDF smaller to email"),
+            AppLanguage.FRENCH to ("signer un formulaire" to "réduire pour envoyer par mail"),
+            AppLanguage.SPANISH to ("firmar un formulario" to "reducir para enviar por correo"),
+            AppLanguage.HINDI to ("फ़ॉर्म पर साइन" to "ईमेल के लिए छोटा"),
+            AppLanguage.GERMAN to ("Formular unterschreiben" to "für den Versand verkleinern"),
+            AppLanguage.PORTUGUESE to ("assinar formulário" to "reduzir para enviar por email"),
+            AppLanguage.INDONESIAN to ("tanda tangan formulir" to "perkecil untuk kirim email"),
+            AppLanguage.ITALIAN to ("firmare un modulo" to "ridurre per inviare via email"),
+            AppLanguage.ARABIC to ("توقيع نموذج" to "تصغير للإرسال بالبريد"),
+        )
+        val missing = mutableListOf<String>()
+        for (language in AppLanguage.entries) {
+            val resources = app.createConfigurationContext(
+                Configuration(app.resources.configuration).apply { setLocale(Locale.forLanguageTag(language.tag)) },
+            ).resources
+            val (sign, shrink) = jobs.getValue(language)
+            for ((phrase, key) in listOf(sign to R.string.search_keywords_sign, shrink to R.string.search_keywords_compress)) {
+                if (!ToolSearch.matches(phrase, resources.getString(key))) missing += phrase
+            }
+        }
+        assertTrue("Missing searches $missing", missing.isEmpty())
+    }
+
     @Test fun buildMatchesTheEdition() {
         assertEquals(BuildConfig.EDITION, Edition.current.name.lowercase(Locale.ROOT))
         assertEquals(Edition.current != Edition.LITE, BuildConfig.HAS_OCR)

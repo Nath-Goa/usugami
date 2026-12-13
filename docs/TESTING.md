@@ -823,6 +823,7 @@ opening Choose a tool;
   OCR no such tool and no text of it, and Home neither lists nor finds it), and each of the nine
   languages known from its phone's locale (Portuguese from Portugal, German from Austria and
   Indonesian written "in" too), a language Usugami lacks falling back to English
+- signing a form and shrinking an attachment found in each language by the words of the job
 - feedback from an empty search, Settings and About. The email and GitHub screens are caught
   before they open. Both get only the editable prompt, even with a private name and a second
   recipient in the search, and Cancel returns to About

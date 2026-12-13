@@ -1,9 +1,11 @@
 # Usugami
 
-**Turn photos, ID cards, Word documents, PowerPoint slides, Excel spreadsheets and EPUB e-books
-into PDFs; read, annotate, print, split, merge, reorganize, rotate, crop, number, watermark, sign,
-compress, flatten, redact and translate PDFs, and turn them into images, text, e-books or Word
-documents, right on your Android phone. No ads, no tracking, no account, no uploads.**
+**Scan a document, sign a form or make a PDF small enough to email.** Usugami runs on your
+Android phone. Your files stay there. No ads, tracking, account or uploads.
+
+Make a PDF from photos, an ID card, Word, PowerPoint, Excel or EPUB. Read and annotate it,
+reorder pages, merge files, redact private details or turn a PDF into images, text, an e-book
+or a Word document.
 
 *Usugami* (薄紙, oo-soo-GAH-mee) is Japanese for "thin paper": a light app for making light PDFs.
 It was called PDFer before version 1.2.0.
@@ -35,6 +37,17 @@ not sure which APK to take, take this one.
 
 Use Obtainium? Its badge adds Usugami.apk, the main edition, with automatic updates. On Android 8.0
 or 8.1, [add it by hand](#automatic-updates-with-obtainium) instead.
+
+### Which edition?
+
+- **Usugami OCR** for searchable scans without a download when you scan. This is the edition
+  on Google Play and in the project's F-Droid repository.
+- **Usugami Lite** for the smallest download if you don't need text recognition or translation.
+- **Usugami** for Translate PDF. Download a language pack once before translating offline.
+
+With [Obtainium](#automatic-updates-with-obtainium), choose the APK for that edition so updates
+keep the tools you picked. Google Play signs its copy separately. See **Google Play** below
+before switching between it and an APK.
 
 | | **Usugami** (recommended) | **Usugami Lite** | **Usugami OCR** |
 |---|---|---|---|
@@ -1122,6 +1135,11 @@ Setting names can differ slightly between Obtainium versions.
 </details>
 
 ## Questions and troubleshooting
+
+**Missing a tool?** Choose **Tell us what's missing** in Settings or About, or **Ask for this
+tool** after a search with no results. Edit the draft in your [email app](mailto:support@usugami.com)
+or [GitHub Discussions](https://github.com/Nath-Goa/usugami/discussions/categories/ideas).
+Discussions are public. Leave out personal details and private files.
 
 Can't find your answer below? Ask in [Discussions](https://github.com/Nath-Goa/usugami/discussions/categories/q-a)
 (questions and [ideas](https://github.com/Nath-Goa/usugami/discussions/categories/ideas) are welcome there), or
