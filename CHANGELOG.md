@@ -6,6 +6,8 @@ All notable changes to Usugami are listed here. The format is based on
 
 ## [Unreleased]
 
+## [4.3.0] - 2026-12-13
+
 ### Added
 
 - **Italian and Arabic**: pick one on the first-launch screen, in Settings → Language, or on
@@ -1881,7 +1883,8 @@ Private test build, named PDFer (package `com.nathan.pdfer`), not published.
 - Open, Share, Save to Downloads, or Save as… to any folder.
 - No internet permission: nothing is uploaded.
 
-[Unreleased]: https://github.com/Nath-Goa/usugami/compare/v4.2.0...HEAD
+[Unreleased]: https://github.com/Nath-Goa/usugami/compare/v4.3.0...HEAD
+[4.3.0]: https://github.com/Nath-Goa/usugami/compare/v4.2.0...v4.3.0
 [4.2.0]: https://github.com/Nath-Goa/usugami/compare/v4.1.0...v4.2.0
 [4.1.0]: https://github.com/Nath-Goa/usugami/compare/v4.0.3...v4.1.0
 [4.0.3]: https://github.com/Nath-Goa/usugami/compare/v4.0.2...v4.0.3
