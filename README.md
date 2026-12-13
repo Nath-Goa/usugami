@@ -1,6 +1,6 @@
 # Usugami
 
-**Scan a document, sign a form or make a PDF small enough to email.** Usugami runs on your
+**Scan a document, fill in and sign a form or shrink a PDF to email.** Usugami runs on your
 Android phone. Your files stay there. No ads, tracking, account or uploads.
 
 Make a PDF from photos, an ID card, Word, PowerPoint, Excel or EPUB. Read and annotate it,
@@ -31,7 +31,7 @@ recognition built in, no Translate PDF. If you want Translate PDF, take **Usugam
 the two can't be installed over each other, so moving from one to the other later means
 uninstalling first (see **Google Play** below).
 
-Or tap **Get it on GitHub** to download **Usugami.apk** (about 19 MB), the main edition, then
+Or tap **Get it on GitHub** to download **Usugami.apk** (about 19.73 MB), the main edition, then
 follow the [install steps](#install). Usugami comes in three editions, compared below; if you're
 not sure which APK to take, take this one.
 
@@ -51,7 +51,7 @@ before switching between it and an APK.
 
 | | **Usugami** (recommended) | **Usugami Lite** | **Usugami OCR** |
 |---|---|---|---|
-| Download | **[Usugami.apk](https://github.com/Nath-Goa/usugami/releases/latest/download/Usugami.apk)**, about 19 MB: the translation engine is inside | **[Usugami-lite.apk](https://github.com/Nath-Goa/usugami/releases/latest/download/Usugami-lite.apk)**, about 5.0 MB | **[Usugami-ocr.apk](https://github.com/Nath-Goa/usugami/releases/latest/download/Usugami-ocr.apk)**, about 16 MB: the recognition engine and models are inside |
+| Download | **[Usugami.apk](https://github.com/Nath-Goa/usugami/releases/latest/download/Usugami.apk)**, about 19.73 MB with the translation engine | **[Usugami-lite.apk](https://github.com/Nath-Goa/usugami/releases/latest/download/Usugami-lite.apk)**, about 5.27 MB | **[Usugami-ocr.apk](https://github.com/Nath-Goa/usugami/releases/latest/download/Usugami-ocr.apk)**, about 16.59 MB with the recognition engine and models |
 | On Google Play | No | No | **Yes: [Usugami on Google Play](https://play.google.com/store/apps/details?id=io.github.nath_goa.usugami) is this edition**, under the name Usugami |
 | Downloads | [![Usugami downloads](https://img.shields.io/github/downloads/Nath-Goa/usugami/Usugami.apk?logo=github&label=all%20versions)](https://github.com/Nath-Goa/usugami/releases) | [![Usugami Lite downloads](https://img.shields.io/github/downloads/Nath-Goa/usugami/Usugami-lite.apk?logo=github&label=all%20versions)](https://github.com/Nath-Goa/usugami/releases) | [![Usugami OCR downloads](https://img.shields.io/github/downloads/Nath-Goa/usugami/Usugami-ocr.apk?logo=github&label=all%20versions)](https://github.com/Nath-Goa/usugami/releases) |
 | The reader, images, Word, PowerPoint, Excel and EPUB to PDF, and every other PDF tool | Fully offline | Fully offline | Fully offline |
@@ -109,27 +109,24 @@ the main edition, with Translate PDF and the internet permission. A listing in t
 repository is planned; the builds are
 [reproducible](https://f-droid.org/docs/Reproducible_Builds/) for that.
 
-## What's new in 4.3.0
+## What's new in 4.4.0
 
-**Italian and Arabic.** Pick either on the first-launch screen, in Settings → Language, or on
-Android 13 and newer in the phone's own language settings for Usugami. Every screen and message is
-translated, Home's search knows the words Italian and Arabic speakers use for each tool, and the
-store texts come in both, so Usugami now has nine languages. **Arabic screens read right to
-left**: the screens turn round, and a PDF's pages, crop handles and pictures stay as they are.
-Numbers are written 0-9 in Arabic too, so a file size or page count matches the page numbers drawn
-next to it. Home's search finds an Arabic tool typed without vowel marks, with another form of the
-hamza, with ه for ة, or as a noun without its article, and a page list typed with the digits an
-Arabic or Hindi keyboard writes, or with an Arabic comma or semicolon, is read as the pages it
-names.
+- **Fill PDF form** lets you type in text fields and tick check boxes. Pick a field on the
+  page or in the list below it. The copy you save stays editable.
+- **Compress PDF** can aim for a size limit. Choose a preset or enter a limit in MB for one
+  file or a whole batch. If a file cannot fit, the smallest result comes with a note.
+- **Compress pictures** in Images to PDF, scans and Documents to PDF starts on at Recommended.
+  Turn it off to keep the original resolution. Images and scans remember one setting and
+  documents remember another.
+- **Find a tool by the job** in any of the nine languages. If a search finds nothing, use
+  **Ask for this tool**. **Tell us what's missing** is also in Settings and About.
+  You can edit an email draft or open a public GitHub discussion. Usugami sends nothing
+  automatically.
 
-**Text recognition in Italian**, accents included (à, è, é, ì, ò, ù): in Usugami with the same
-download as English, French or German, in Usugami OCR built in, and it starts on the app's
-language. The download sizes stay as they were. There is no text recognition in Arabic, because
-neither Google's ML Kit nor the models inside Usugami OCR have an Arabic reader: a scanned page or
-a photo of Arabic writing is not read, Arabic is not in the text language menu, and with the app in
-Arabic text recognition starts on English. Text that a PDF already holds as real text is not
-affected. Translate PDF needed no change: it already offered Arabic and Italian. The
-[changelog](CHANGELOG.md) lists every change.
+See the [changelog](CHANGELOG.md) for the full list.
+
+4.3.0 brought Italian and Arabic, including right-to-left screens and search in Arabic.
+Text recognition gained Italian. It cannot read Arabic yet.
 
 4.2.0, two days before, brought **web links in PDF to EPUB and PDF to Word** (a PDF's link to a web
 page, an e-mail address or a phone number becomes a real link on the words it covers; links to
@@ -218,8 +215,8 @@ together.
 - Settings → **Donate** now shows how to donate through
   [Buy Me a Coffee](https://buymeacoffee.com/usugami), in four steps. A button under the steps
   opens the steps for [GitHub Sponsors](https://github.com/sponsors/Nath-Goa).
-- **Usugami.apk** is about 19 MB now (it was 5.1 MB), because the translation engine is inside,
-  and it is for ARM phones (virtually all phones), like Usugami OCR. It has the internet permission,
+- **Usugami.apk** grew when it gained the translation engine. Like Usugami OCR, it is for ARM
+  phones (virtually all phones). It has the internet permission,
   only so that Android's download manager can fetch Translate PDF's language packs; Usugami's own
   code still opens no connection, and your files never leave your phone. Usugami Lite and Usugami
   OCR still have no internet permission and no Google code.
@@ -677,14 +674,14 @@ old "PDFer".
 
 - Choose **Less**, **Recommended** or **Extreme**, or set a **Target size**. Pick 1, 2, 5 or
   10 MB, or type your own limit in MB, down to 0.001 MB. An upload limit of 1 MB means fewer
-  than 1,000,000 bytes. A PDF that already fits keeps its pictures as they are.
+  than 1,000,000 bytes. Usugami keeps a PDF that already fits if no other change is needed.
 - To reach a size, Usugami tries a range of picture settings, each time from the original.
   It stops at the first copy under the limit. If none fits, you get the smallest copy it found,
   with a note on that PDF. The size check includes a watermark you turn on after compression.
 - Text stays selectable and drawings stay sharp; only images are reduced.
-- Never makes a PDF bigger: if compressing can't save space, you keep the original. (Except
-  for password-protected PDFs, which are always saved again without the password, and with **Black
-  and white** on, which gives you the gray PDF whenever the PDF had color.)
+- If compressing saves no space, you keep the original. Removing a password or Usugami's
+  previous watermark and turning colours gray with **Black and white** take priority, even
+  when the resulting PDF is larger. You still see whether it met the limit.
 - **Black and white**, a switch under the levels (off each time you open the tool), turns every
   colour into a shade of gray, at any level, and for all the PDFs when you compress several. Text
   stays real, sharp, selectable text and drawings stay drawings; pages are never turned into
@@ -1017,6 +1014,8 @@ old "PDFer".
   images, PDFs and documents you choose, share or open with Usugami. **Take photo** opens your
   phone's camera app, which Usugami lets save just that one photo into its private storage; Usugami
   can't use the camera itself.
+- **Feedback is your choice.** An email draft or GitHub Discussions page opens only when you
+  choose it. Your files, form answers, search words and device details stay out of the prompt.
 - **Temporary copies are cleaned up.** While you work, copies live in Usugami's private cache and
   are deleted automatically.
 - **Recent files stays on your phone.** To open the files on the list again, Usugami keeps read
@@ -1632,9 +1631,9 @@ again.
 <details>
 <summary><b>How much storage does Usugami use?</b></summary>
 
-Usugami takes about 19 MB to download, most of it the translation engine, and about 37 MB on the
+Usugami takes about 19.73 MB to download, most of it the translation engine, and about 37 MB on the
 phone, because Android unpacks the engine when it installs the app. Usugami Lite takes about
-5.0 MB, and Usugami OCR about 16 MB, since its recognition engine and models are inside (from
+5.27 MB, and Usugami OCR about 16.59 MB, since its recognition engine and models are inside (from
 Google Play its download is smaller, as Google Play leaves out what your phone doesn't need). A file
 you open in the reader is copied into Usugami's cache while it is open, so a very large one needs
 that much free storage.
