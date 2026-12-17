@@ -1,5 +1,6 @@
 package io.github.nath_goa.usugami
 
+import android.accessibilityservice.AccessibilityService
 import android.app.Activity
 import android.app.Application
 import android.app.Instrumentation
@@ -12,20 +13,22 @@ import android.provider.MediaStore
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.material3.SnackbarHostState
-import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
-import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasScrollToKeyAction
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isSelectable
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performScrollToKey
 import androidx.compose.ui.test.performTextInput
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.test.core.app.ActivityScenario
 import androidx.test.platform.app.InstrumentationRegistry
@@ -46,6 +49,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeTrue
 import org.junit.Before
@@ -119,12 +123,6 @@ class MultiClickDeviceTest {
     /** The button (or card, or menu item) labelled [label]. */
     private fun button(label: String) = compose.onNode(hasText(label) and hasClickAction())
     private fun button(label: Int) = button(text(label))
-
-    /** Captures the action to run on the main thread. */
-    private fun SemanticsNodeInteraction.tap(): () -> Unit {
-        val action = checkNotNull(fetchSemanticsNode().config[SemanticsActions.OnClick].action) { "Not clickable" }
-        return { action() }
-    }
 
     private fun waitFor(what: String, condition: () -> Boolean) {
         try {
@@ -230,6 +228,8 @@ class MultiClickDeviceTest {
         waitFor("the PDF") { vm.result.value != null }
         waitForText(text(R.string.result_heading_one))
         compose.waitForIdle()
+        // The lazy list may not have composed the buttons yet on a short screen.
+        compose.onNode(hasScrollToKeyAction()).performScrollToKey("actions")
         return vm
     }
 
@@ -257,6 +257,7 @@ class MultiClickDeviceTest {
         waitFor("the PDFs") { pdfVm.result.value?.size == 3 }
         waitForText(text(R.string.result_heading_many))
         compose.waitForIdle()
+        compose.onNode(hasScrollToKeyAction()).performScrollToKey("actions")
         return pdfVm
     }
 
@@ -264,20 +265,22 @@ class MultiClickDeviceTest {
         generateSequence { zip.nextEntry }.map { it.name }.toList()
     }
 
-    @Test fun saveAsCanBeCancelledThenRetried() {
-        launch()
+    @Test fun doubleTappingSaveAsOpensOnceAfterReturningFromThePicker() {
+        val shown = launch()
         val vm = imagesResult("Double")
-        val (first, firstUri) = newDocument("first.pdf")
-        val create = catching(Intent.ACTION_CREATE_DOCUMENT, results = listOf(cancelled(), created(firstUri)))
-        button(R.string.save_as).performClick()
-        awaitAnswers()
-        assertEquals(1, create.started.size)
+        val saveAs = button(R.string.save_as)
+        // Let Android cover Usugami once. Intercept only the retry, so we can check what was saved.
+        onMain(saveAs.tap())
+        waitFor("the system picker to cover Usugami") { onMain { shown.lifecycle.currentState == Lifecycle.State.CREATED } }
+        assertTrue(instrumentation.uiAutomation.performGlobalAction(AccessibilityService.GLOBAL_ACTION_BACK))
+        waitFor("Usugami to resume") { onMain { shown.lifecycle.currentState == Lifecycle.State.RESUMED && shown.hasWindowFocus() } }
         assertFalse(vm.saved.value)
-        // An intercepted picker never covers Usugami, so it must wait out the window-opening guard.
-        Thread.sleep(1_100)
-        button(R.string.save_as).performClick()
+
+        val (first, firstUri) = newDocument("first.pdf")
+        val create = catching(Intent.ACTION_CREATE_DOCUMENT, results = listOf(created(firstUri)))
+        clickInOneFrame(saveAs)
+        assertEquals("Save as screens opened", 1, create.started.size)
         waitFor("the PDF to be saved") { vm.saved.value && !vm.busySaving.value }
-        assertEquals("\"Save as\" screens opened", 2, create.started.size)
         assertArrayEquals(onMain { vm.result.value!!.single().file.readBytes() }, first.readBytes())
     }
 
@@ -286,50 +289,83 @@ class MultiClickDeviceTest {
         Intent().setData(uri).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION),
     )
 
-    @Test fun theFolderPickerCanBeReopenedAfterCancelling() {
+    @Test fun doubleTappingSaveToFolderAndShareAllOpensEachOnce() {
         launch()
         val vm = splitResult()
+        val chooser = catching(Intent.ACTION_CHOOSER)
+        clickInOneFrame(button(R.string.share_all))
+        assertEquals("Share screens opened", 1, chooser.started.size)
+
+        // Intercepted screens don't pause the activity themselves.
+        scenario!!.moveToState(Lifecycle.State.STARTED).moveToState(Lifecycle.State.RESUMED)
         val tree = catching(Intent.ACTION_OPEN_DOCUMENT_TREE)
-        button(R.string.save_all_to_folder).performClick()
+        val folder = button(R.string.save_all_to_folder)
+        clickInOneFrame(folder)
         awaitAnswers()
-        assertEquals(1, tree.started.size)
+        assertEquals("Folder pickers opened", 1, tree.started.size)
         assertFalse(vm.saved.value)
-        Thread.sleep(1_100)
-        button(R.string.save_all_to_folder).performClick()
+
+        scenario!!.moveToState(Lifecycle.State.STARTED).moveToState(Lifecycle.State.RESUMED)
+        onMain(folder.tap())
         awaitAnswers()
-        assertEquals("Folder pickers opened", 2, tree.started.size)
+        assertEquals("Reopened after cancellation", 2, tree.started.size)
         assertFalse(vm.saved.value)
     }
 
-    @Test fun mergeAddsThePickedPdfsInOrder() {
+    @Test fun quickZipTapsOpenOnlyTheFirstDestination() {
         launch()
+        val vm = splitResult()
+        val (zip, uri) = newDocument("saved.zip")
+        val chooser = catching(Intent.ACTION_CHOOSER)
+        val create = catching(Intent.ACTION_CREATE_DOCUMENT, results = listOf(created(uri)))
+        val menu = button(R.string.zip_button)
+        val save = button(R.string.zip_save)
+        menu.performScrollTo().performClick()
+        clickInOneFrame(button(R.string.zip_share), save) {
+            assertNotNull("Share started making the ZIP", vm.zipProgress.value)
+        }
+        waitFor("the ZIP to be shared") { chooser.started.isNotEmpty() }
+        assertEquals(1, chooser.started.size)
+        assertEquals("Save screens while sharing", 0, create.started.size)
+
+        menu.performScrollTo().performClick()
+        clickInOneFrame(save)
+        assertEquals("Save screens opened", 1, create.started.size)
+        waitFor("the ZIP to be saved") { vm.saved.value && !vm.saving.value }
+        assertEquals(vm.result.value!!.map { it.name }, zipEntries(zip))
+    }
+
+    @Test fun doubleTappingAddPdfsOpensOnePickerAndBackClearsThePdfs() {
+        val shown = launch()
         val pdfVm = openTool(R.string.tool_merge_detail)
         val open = catching(
             Intent.ACTION_OPEN_DOCUMENT,
             results = listOf(picked(pdf("alpha.pdf", "A.pdf"), pdf("beta.pdf", "B.pdf"))),
         )
-        button(R.string.add_pdfs).performClick()
-        waitFor("the PDFs to be added") { pdfVm.inputs.value.size == 2 && !pdfVm.importing.value }
+        clickInOneFrame(button(R.string.add_pdfs))
         assertEquals("Pickers opened", 1, open.started.size)
+        waitFor("the PDFs to be added") { pdfVm.inputs.value.isNotEmpty() && !pdfVm.importing.value }
         assertEquals(listOf("A.pdf", "B.pdf"), pdfVm.inputs.value.map { it.name })
+
+        onMain { shown.onBackPressedDispatcher.onBackPressed() }
+        waitForText(text(R.string.tool_merge_detail))
+        waitFor("Home to release the PDFs") { pdfVm.inputs.value.isEmpty() }
     }
 
-    @Test fun imagesFromPhotosAndFilesAreAddedInOrder() {
+    @Test fun doubleTappingAddPhotosOpensOnePickerAndAddsOnce() {
         launch()
-        button(R.string.tool_images_detail).performClick()
-        compose.waitForIdle()
+        openTool(R.string.tool_images_detail)
         val vm = mainVm()
         val pick = catching(*photoPickers, results = listOf(picked(photo("one.jpg")), picked(photo("two.jpg"))))
-        button(R.string.add_from_photos).performClick()
+        clickInOneFrame(button(R.string.add_from_photos))
         waitFor("the photo to be added") { vm.items.value.isNotEmpty() && vm.pendingImports.value == 0 }
         compose.waitForIdle()
         assertEquals("Photo pickers opened", 1, pick.started.size)
         assertEquals(listOf("one.jpg"), vm.items.value.map { it.name })
 
-        Thread.sleep(1_100)
-        button(R.string.add_images).performClick()
-        compose.waitForIdle()
-        button(R.string.pdf_file_mode).performClick()
+        scenario!!.moveToState(Lifecycle.State.STARTED).moveToState(Lifecycle.State.RESUMED)
+        onMain(button(R.string.add_images).tap())
+        clickInOneFrame(button(R.string.pdf_file_mode), button(R.string.add_from_photos))
         waitFor("the second photo to be added") { vm.items.value.size == 2 && vm.pendingImports.value == 0 }
         compose.waitForIdle()
         assertEquals("Pickers opened", 2, pick.started.size)
@@ -457,8 +493,8 @@ class MultiClickDeviceTest {
     }
 
     /** Holds up [vm]'s file work, which goes one task at a time, until the returned function is called. */
-    private fun holdFileWork(vm: PdfToolsViewModel): () -> Unit {
-        val fileOps = PdfToolsViewModel::class.java.getDeclaredField("fileOps").apply { isAccessible = true }.get(vm) as CoroutineDispatcher
+    private fun holdFileWork(vm: ViewModel): () -> Unit {
+        val fileOps = vm.javaClass.getDeclaredField("fileOps").apply { isAccessible = true }.get(vm) as CoroutineDispatcher
         val held = CountDownLatch(1)
         val release = CountDownLatch(1)
         fileOps.dispatch(EmptyCoroutineContext, Runnable {
@@ -528,17 +564,17 @@ class MultiClickDeviceTest {
         val name = "Twice_${System.currentTimeMillis()}"
         try {
             val vm = imagesResult(name)
-            button(R.string.save_to_downloads).performClick()
+            val save = button(R.string.save_to_downloads)
+            clickInOneFrame(save)
             waitFor("the PDF to be saved") { vm.saved.value && !vm.busySaving.value }
-            button(R.string.save_to_downloads).performClick()
-            compose.waitForIdle()
-            waitFor("the second tap to be done with") { !vm.busySaving.value }
-            Thread.sleep(500)
+            // Even after saving finishes, another tap keeps the existing copy.
+            onMain(save.tap())
+            waitFor("the later save") { !vm.busySaving.value }
             assertEquals(listOf("$name.pdf"), downloads(app, name).map { it.second })
 
             // Saved again once the copy has gone.
             downloads(app, name).forEach { app.contentResolver.delete(it.first, null, null) }
-            button(R.string.save_to_downloads).performClick()
+            onMain(save.tap())
             waitFor("the PDF to be saved again") { downloads(app, name).size == 1 && !vm.busySaving.value }
 
             // And the same for a tool's PDF.
@@ -551,12 +587,11 @@ class MultiClickDeviceTest {
             onMain { pdfVm.runCompress(PdfCompression.RECOMMENDED, "${name}_tool") }
             waitFor("the compressed PDF") { pdfVm.result.value != null }
             compose.waitForIdle()
-            button(R.string.save_to_downloads).performClick()
+            compose.onNode(hasScrollToKeyAction()).performScrollToKey("actions")
+            clickInOneFrame(save)
             waitFor("the PDF to be saved") { pdfVm.saved.value && !pdfVm.saving.value }
-            button(R.string.save_to_downloads).performClick()
-            compose.waitForIdle()
-            waitFor("the second tap to be done with") { !pdfVm.saving.value }
-            Thread.sleep(500)
+            onMain(save.tap())
+            waitFor("the later save") { !pdfVm.saving.value }
             assertEquals(listOf("${name}_tool.pdf"), downloads(app, "${name}_tool").map { it.second })
         } finally {
             downloads(app, name).forEach { app.contentResolver.delete(it.first, null, null) }
@@ -602,19 +637,16 @@ class MultiClickDeviceTest {
         }
     }
 
-    @Test fun reversingTheOrderTwiceRestoresTheOriginalOrder() {
+    @Test fun doubleTappingReverseOrderReversesOnce() {
         launch()
         val vm = editorWith("a.jpg", "b.jpg", "c.jpg")
-        compose.onNode(hasContentDescription(text(R.string.sort)) and hasClickAction()).performClick()
-        compose.waitForIdle()
-        button(R.string.sort_reverse).performClick()
-        compose.waitForIdle()
+        val sort = compose.onNode(hasContentDescription(text(R.string.sort)) and hasClickAction())
+        sort.performClick()
+        clickInOneFrame(button(R.string.sort_reverse))
         assertEquals(listOf("c.jpg", "b.jpg", "a.jpg"), vm.items.value.map { it.name })
 
-        compose.onNode(hasContentDescription(text(R.string.sort)) and hasClickAction()).performClick()
-        compose.waitForIdle()
-        button(R.string.sort_reverse).performClick()
-        compose.waitForIdle()
+        sort.performClick()
+        onMain(button(R.string.sort_reverse).tap())
         assertEquals(listOf("a.jpg", "b.jpg", "c.jpg"), vm.items.value.map { it.name })
     }
 
@@ -666,9 +698,27 @@ class MultiClickDeviceTest {
         }
         compose.waitForIdle()
         assertTrue("Asked to discard the images", compose.onAllNodes(hasText(text(R.string.discard_title))).fetchSemanticsNodes().isEmpty())
-        assertNoText(text(R.string.convert_title))
         waitFor("the PDF") { vm.result.value != null }
         assertEquals(1, vm.items.value.size)
+    }
+
+    @Test fun convertDuringAConversionDoesntReopenTheSheet() {
+        launch()
+        val vm = editorWith("page.jpg")
+        val convert = button(R.string.convert)
+        convert.performClick()
+        // Conversion checks the input on fileOps before exporting. Keep it there through redraw.
+        val release = holdFileWork(vm)
+        try {
+            clickInOneFrame(button(R.string.create_pdf), convert) {
+                assertNotNull("Converting before the second click", vm.progress.value)
+            }
+            assertNoText(text(R.string.convert_title))
+            assertNotNull("Still converting", vm.progress.value)
+        } finally {
+            release()
+        }
+        waitFor("the PDF") { vm.result.value != null }
     }
 
     /** A PDF picked after its tool has gone (Back before the picker covered Usugami) isn't loaded behind Home. */
@@ -692,38 +742,39 @@ class MultiClickDeviceTest {
         assertFalse(importing)
     }
 
-    @Test fun shareAndSourceCodeOpenOutsideWhileOpenPreviewsTheResult() {
-        launch()
-        imagesResult("Shared")
+    @Test fun doubleTappingShareOpenOrSourceCodeOpensOnce() {
+        val shown = launch()
+        val vm = imagesResult("Shared")
         val chooser = catching(Intent.ACTION_CHOOSER)
-        button(R.string.share).performClick()
-        awaitAnswers()
+        clickInOneFrame(button(R.string.share))
         assertEquals("Share screens opened", 1, chooser.started.size)
-        Thread.sleep(1_100)
+        scenario!!.moveToState(Lifecycle.State.STARTED).moveToState(Lifecycle.State.RESUMED)
 
         val view = catching(Intent.ACTION_VIEW)
-        button(R.string.open).performClick()
-        compose.waitForIdle()
+        val reader = toolsVm().reader
+        // A restarted preview would still show just one page. The first job must survive both taps.
+        val job = reader.javaClass.getDeclaredField("previewJob").apply { isAccessible = true }
+        lateinit var first: Any
+        clickInOneFrame(button(R.string.open)) { first = checkNotNull(job.get(reader)) }
         val page = app.getString(R.string.reader_page_of, 1, 1)
         waitForText(page)
+        assertSame("Preview restarted", first, onMain { job.get(reader) })
         assertEquals("PDF viewers opened", 0, view.started.size)
         assertEquals("Previews shown", 1, compose.onAllNodes(hasText(page)).fetchSemanticsNodes().size)
-        assertEquals(mainVm().result.value!!.single().name, toolsVm().reader.preview.value!!.shown.name)
+        assertEquals(vm.result.value!!.single().name, reader.preview.value!!.shown.name)
         // Back closes it, over the result as it was.
-        onMain { activity!!.onBackPressedDispatcher.onBackPressed() }
+        onMain { shown.onBackPressedDispatcher.onBackPressed() }
+        compose.onNode(hasScrollToKeyAction()).performScrollToKey("heading")
         waitForText(text(R.string.result_heading_one))
-        val tools = toolsVm()
-        waitFor("the preview to close") { tools.reader.preview.value == null }
+        assertNull(reader.preview.value)
 
-        val vm = mainVm()
         onMain { vm.startOver() }
         compose.waitForIdle()
-        onMain { activity!!.onBackPressedDispatcher.onBackPressed() }
+        onMain { shown.onBackPressedDispatcher.onBackPressed() }
         compose.waitForIdle()
         compose.onNode(hasContentDescription(text(R.string.settings)) and hasClickAction()).performClick()
         compose.waitForIdle()
-        button(R.string.settings_github).performClick()
-        awaitAnswers()
+        clickInOneFrame(button(R.string.settings_github))
         assertEquals("Browser pages opened", 1, view.started.size)
     }
 
@@ -743,13 +794,13 @@ class MultiClickDeviceTest {
         val shownLanguage = AppLanguage.shownIn(shown)
         val other = AppLanguage.entries.first { it != shownLanguage }
         button(R.string.settings_language).performClick()
-        compose.onNode(hasText(other.nativeName) and isSelectable()).performClick()
+        onMain(compose.onNode(hasText(other.nativeName) and isSelectable()).tap())
         compose.waitForIdle()
         assertEquals(listOf(other), chosen.toList())
 
         button(R.string.settings_language).performClick()
         compose.onNode(hasText(other.nativeName) and isSelectable()).assertIsSelected()
-        compose.onNode(hasText(shownLanguage.nativeName) and isSelectable()).performClick()
+        onMain(compose.onNode(hasText(shownLanguage.nativeName) and isSelectable()).tap())
         compose.waitForIdle()
         assertEquals(listOf(other, shownLanguage), chosen.toList())
     }

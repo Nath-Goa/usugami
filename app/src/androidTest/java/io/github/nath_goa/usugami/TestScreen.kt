@@ -4,8 +4,33 @@ import android.os.Build
 import android.os.Bundle
 import android.view.accessibility.AccessibilityNodeInfo
 import android.view.accessibility.AccessibilityNodeInfo.AccessibilityAction
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.test.platform.app.InstrumentationRegistry
 import org.junit.Assert.assertTrue
+
+/** Captures the action to run on the main thread. */
+internal fun SemanticsNodeInteraction.tap(): () -> Boolean {
+    val config = fetchSemanticsNode().config
+    check(SemanticsProperties.Disabled !in config) { "Disabled: $config" }
+    return checkNotNull(config[SemanticsActions.OnClick].action) { "Not clickable: $config" }
+}
+
+/** Fetch both actions before either runs, so even a closing menu gets the second click before redraw. */
+internal fun clickInOneFrame(
+    first: SemanticsNodeInteraction,
+    second: SemanticsNodeInteraction = first,
+    afterFirst: () -> Unit = {},
+) {
+    val click = first.tap()
+    val next = if (second === first) click else second.tap()
+    onMain {
+        click()
+        afterFirst()
+        next()
+    }
+}
 
 /**
  * Every node in the window that has focus (a dialog's, while one is open), as the screen has them

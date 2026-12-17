@@ -346,7 +346,7 @@ class ScanFlowDeviceTest : ScanFilterSteps() {
         nextOnEach(2)
         showPage(2)
         chooseLook(R.string.look_grayscale)
-        click(button(R.string.back))
+        backKey()
         assertEquals(onMain { vm.scan.value!!.pages[1] }, scanImage(2, 2).itemId)
         press(R.string.crop_next)
         scanFilters()

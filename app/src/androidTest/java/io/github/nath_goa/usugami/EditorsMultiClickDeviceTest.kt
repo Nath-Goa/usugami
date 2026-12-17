@@ -2,11 +2,7 @@ package io.github.nath_goa.usugami
 
 import android.app.Application
 import android.content.Intent
-import android.os.SystemClock
-import android.view.InputDevice
-import android.view.MotionEvent
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.platform.ViewRootForTest
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.SemanticsNodeInteraction
@@ -36,6 +32,7 @@ import io.github.nath_goa.usugami.core.page.RedactBox
 import io.github.nath_goa.usugami.core.page.Redaction
 import io.github.nath_goa.usugami.core.page.ShapeItem
 import io.github.nath_goa.usugami.core.page.ShapeKind
+import io.github.nath_goa.usugami.core.page.TextItem
 import io.github.nath_goa.usugami.data.AppLanguages
 import io.github.nath_goa.usugami.ui.MainViewModel
 import io.github.nath_goa.usugami.ui.PdfToolsViewModel
@@ -107,36 +104,6 @@ class EditorsMultiClickDeviceTest {
         onMain { vm.addPdfs(listOf(pdf("alpha.pdf")), replace = true) }
         rule.waitUntil(10_000) { vm.inputs.value.size == 1 }
         return vm
-    }
-
-    /**
-     * Taps each of [targets] in turn, all before the screen can draw again, as a quick double tap or
-     * two fingers can. The touches go straight to the screen in one go on the main thread: the test's
-     * own taps let the screen catch up between them.
-     */
-    private fun tapInOneFrame(vararg targets: SemanticsMatcher) {
-        rule.waitForIdle()
-        val spots = targets.map { matcher ->
-            val node = rule.onNode(matcher).fetchSemanticsNode()
-            val view = (node.root as ViewRootForTest).view
-            view to node.positionInRoot + Offset(node.size.width / 2f, node.size.height / 2f)
-        }
-        onMain {
-            var time = SystemClock.uptimeMillis()
-            for ((view, at) in spots) {
-                val screen = IntArray(2).also(view::getLocationOnScreen)
-                val down = time
-                for (action in listOf(MotionEvent.ACTION_DOWN, MotionEvent.ACTION_UP)) {
-                    // Compose reads the place on the screen, as for a real touch.
-                    val event = MotionEvent.obtain(down, time++, action, at.x + screen[0], at.y + screen[1], 0)
-                    event.source = InputDevice.SOURCE_TOUCHSCREEN
-                    event.offsetLocation(-screen[0].toFloat(), -screen[1].toFloat())
-                    view.dispatchTouchEvent(event)
-                    event.recycle()
-                }
-            }
-        }
-        rule.waitForIdle()
     }
 
     /** The one thread [vm]'s file work (reading a page's size, saving) is done on, in turn. */
@@ -274,10 +241,26 @@ class EditorsMultiClickDeviceTest {
         rule.waitForIdle()
     }
 
+    @Test fun editQuickTapsAddTextOnceAndOnlyTheFirstShape() {
+        val vm = editWithAlpha()
+        fun button(label: Int) = rule.onNode(hasText(string(label)) and hasClickAction())
+        button(R.string.export_kind_text).performSemanticsAction(SemanticsActions.OnClick)
+        val field = hasSetTextAction() and hasAnyAncestor(isDialog())
+        waitFor(field)
+        rule.onNode(field).performTextInput("Hello")
+        clickInOneFrame(button(R.string.crop_done))
+        assertEquals(listOf("Hello"), vm.editItems.value.map { (it as TextItem).text })
+        assertFalse(exists(isDialog()))
+
+        openShapeMenu()
+        clickInOneFrame(button(R.string.edit_item_rectangle), button(R.string.edit_item_ellipse))
+        assertEquals(listOf(ShapeKind.RECTANGLE), vm.editItems.value.filterIsInstance<ShapeItem>().map { it.kind })
+    }
+
     @Test fun editTapWithAJitterOnlyChoosesAndKeepsRedo() {
         val vm = editWithAlpha()
         openShapeMenu()
-        rule.onNode(hasText(string(R.string.edit_item_filled_rectangle)) and hasClickAction()).performClick()
+        rule.onNode(hasText(string(R.string.edit_item_filled_rectangle)) and hasClickAction()).performSemanticsAction(SemanticsActions.OnClick)
         rule.waitUntil(5_000) { vm.editItems.value.size == 1 }
         // A move, then Undo: Redo can bring the move back.
         rule.onNode(hasContentDescription(string(R.string.edit_move_right))).performScrollTo().performClick()
@@ -311,7 +294,7 @@ class EditorsMultiClickDeviceTest {
         assertEquals(pageWidth / 5f, moved.x1 - placed.x1, pageWidth / 50f)
         assertEquals(placed.y1, moved.y1, 0.5f)
         assertFalse(vm.canRedoEdit.value)
-        rule.onNode(hasContentDescription(string(R.string.undo))).performClick()
+        rule.onNode(hasContentDescription(string(R.string.undo))).performSemanticsAction(SemanticsActions.OnClick)
         rule.waitForIdle()
         assertEquals(placed, vm.editItems.value.single())
     }
@@ -319,7 +302,7 @@ class EditorsMultiClickDeviceTest {
     @Test fun editSaveShowsAtOnceThatItIsWorkingEvenWhileFilesAreBusy() {
         val vm = editWithAlpha()
         openShapeMenu()
-        rule.onNode(hasText(string(R.string.edit_item_rectangle)) and hasClickAction()).performClick()
+        rule.onNode(hasText(string(R.string.edit_item_rectangle)) and hasClickAction()).performSemanticsAction(SemanticsActions.OnClick)
         rule.waitUntil(5_000) { vm.editItems.value.size == 1 }
         // Other file work, such as a large PDF's preview being prepared, holds up the save.
         val busy = holdFileOps(vm)
@@ -330,7 +313,7 @@ class EditorsMultiClickDeviceTest {
             assertTrue("Saving shows at once", vm.processing.value)
             rule.onNode(save).assertIsNotEnabled()
             // Nothing more can be added meanwhile: it would be left out of the PDF.
-            rule.onNode(hasText(string(R.string.edit_shape)) and hasClickAction()).performClick()
+            rule.onNode(hasText(string(R.string.edit_shape)) and hasClickAction()).performScrollTo().performClick()
             rule.waitForIdle()
             assertFalse(exists(hasText(string(R.string.edit_item_ellipse)) and hasClickAction()))
         } finally {
@@ -343,7 +326,7 @@ class EditorsMultiClickDeviceTest {
     @Test fun editTextOrShapeTappedWithSaveDoesNotOpenOverTheSaving() {
         val vm = editWithAlpha()
         openShapeMenu()
-        rule.onNode(hasText(string(R.string.edit_item_rectangle)) and hasClickAction()).performClick()
+        rule.onNode(hasText(string(R.string.edit_item_rectangle)) and hasClickAction()).performSemanticsAction(SemanticsActions.OnClick)
         rule.waitUntil(5_000) { vm.editItems.value.size == 1 }
         val placed = vm.editItems.value
         assertEquals(ShapeKind.RECTANGLE, (placed.single() as ShapeItem).kind)
@@ -356,7 +339,7 @@ class EditorsMultiClickDeviceTest {
             // opened in the same moment, would add what it leaves out. They stay closed.
             val busy = holdFileOps(vm)
             try {
-                tapInOneFrame(tool, save)
+                clickInOneFrame(rule.onNode(tool), rule.onNode(save))
                 assertTrue("Saving", vm.processing.value)
                 assertFalse("No text dialog", exists(hasSetTextAction() and hasAnyAncestor(isDialog())))
                 assertFalse("No Shape menu", exists(hasText(string(R.string.edit_item_ellipse)) and hasClickAction()))
@@ -385,46 +368,28 @@ class EditorsMultiClickDeviceTest {
 
     // Page tools
 
-    @Test fun reorganizeUndoTakesBackOneTurnAndRemoveDropsTheTurnedPage() {
+    @Test fun reorganizeQuickTurnsAndDoubleResetUndoOneStepAtATime() {
         val vm = openWithAlpha(R.string.tool_reorganize)
         val first = hasContentDescription(string(R.string.pdf_page_number, 1)) and hasClickAction()
         waitFor(first)
         rule.onNode(first).performScrollTo().performClick()
         val turn = hasContentDescription(string(R.string.rotate_page_right, 1))
         waitFor(turn)
-        rule.onNode(turn).performClick()
-        rule.waitUntil(5_000) { vm.pages.value.first().rotation == 90 }
-        rule.onNode(turn).performClick()
-        rule.waitForIdle()
+        clickInOneFrame(rule.onNode(turn))
         assertEquals(180, vm.pages.value.first().rotation)
-        rule.onNode(hasContentDescription(string(R.string.undo))).performClick()
-        rule.waitForIdle()
+        val undo = rule.onNode(hasContentDescription(string(R.string.undo)))
+        undo.performSemanticsAction(SemanticsActions.OnClick)
         assertEquals(90, vm.pages.value.first().rotation)
 
-        val key = vm.pages.value.first().key
-        rule.onNode(hasContentDescription(string(R.string.remove_page, 1))).performClick()
-        rule.waitForIdle()
-        assertEquals(2, vm.pages.value.size)
-        assertTrue(vm.pages.value.none { it.key == key })
-    }
+        // Remove still finds the page before its new rotation has been drawn.
+        val remaining = vm.pages.value.drop(1)
+        clickInOneFrame(rule.onNode(turn), rule.onNode(hasContentDescription(string(R.string.remove_page, 1))))
+        assertEquals(remaining, vm.pages.value)
 
-    @Test fun reorganizeResetLeavesOneUndoStep() {
-        val vm = openWithAlpha(R.string.tool_reorganize)
-        val first = hasContentDescription(string(R.string.pdf_page_number, 1)) and hasClickAction()
-        waitFor(first)
-        rule.onNode(first).performScrollTo().performClick()
-        val remove = hasContentDescription(string(R.string.remove_page, 1))
-        waitFor(remove)
-        rule.onNode(remove).performClick()
-        rule.waitUntil(5_000) { vm.pages.value.size == 2 }
-        val reset = hasText(string(R.string.pdf_reset_pages)) and hasClickAction()
-        rule.onNode(reset).performScrollTo().performClick()
-        rule.waitForIdle()
+        clickInOneFrame(rule.onNode(hasText(string(R.string.pdf_reset_pages)) and hasClickAction()))
         assertEquals(vm.originalPages(), vm.pages.value)
-        // One Undo brings the change back.
-        rule.onNode(hasContentDescription(string(R.string.undo))).performScrollTo().performClick()
-        rule.waitForIdle()
-        assertEquals(2, vm.pages.value.size)
+        undo.performSemanticsAction(SemanticsActions.OnClick)
+        assertEquals(remaining, vm.pages.value)
     }
 
     @Test fun reorganizeBlankPageAskedForWhileFilesAreBusyIsAddedOnceAndSaved() {
@@ -433,7 +398,7 @@ class EditorsMultiClickDeviceTest {
         waitFor(first)
         rule.onNode(first).performScrollTo().performClick()
         // A change first, so the PDF can be saved.
-        rule.onNode(hasContentDescription(string(R.string.rotate_page_right, 1))).performClick()
+        rule.onNode(hasContentDescription(string(R.string.rotate_page_right, 1))).performSemanticsAction(SemanticsActions.OnClick)
         rule.waitUntil(5_000) { vm.pages.value.first().rotation == 90 }
         val add = hasText(string(R.string.reorganize_add)) and hasClickAction()
         val blank = hasText(string(R.string.reorganize_add_blank)) and hasClickAction()
@@ -444,7 +409,7 @@ class EditorsMultiClickDeviceTest {
         try {
             rule.onNode(add).performScrollTo().performClick()
             waitFor(blank)
-            tapInOneFrame(blank, blank)
+            clickInOneFrame(rule.onNode(blank))
             assertTrue("Adding shows at once", vm.importing.value)
             // Until the page is there, it can't be asked for again, and the PDF can't be saved without it.
             rule.onNode(add).assertIsNotEnabled()
@@ -469,43 +434,45 @@ class EditorsMultiClickDeviceTest {
 
     // Reorganize PDF and Split PDF's page pickers
 
-    @Test fun reorganizeUpdatesThePageRangeAsPagesAreSelected() {
+    @Test fun reorganizeTwoPagesTappedTogetherAreBothSelected() {
         openWithAlpha(R.string.tool_reorganize)
         val page = { n: Int -> hasContentDescription(string(R.string.pdf_page_number, n)) and hasClickAction() }
         waitFor(page(3))
-        rule.onNode(page(2)).performScrollTo().performClick()
-        rule.onNode(page(3)).performScrollTo().performClick()
+        clickInOneFrame(rule.onNode(page(2)), rule.onNode(page(3)))
         val field = rule.onNode(hasSetTextAction() and hasText(string(R.string.reorganize_pages_field)))
         field.assert(hasText("2-3"))
         assertTrue(exists(hasText(string(R.string.reorganize_selected_count, 2, 3))))
         // Each tap goes on from the one before: page 2 unselected, page 1 selected.
-        rule.onNode(page(2)).performScrollTo().performClick()
-        rule.onNode(page(1)).performScrollTo().performClick()
+        clickInOneFrame(rule.onNode(page(2)), rule.onNode(page(1)))
         field.assert(hasText("1,3"))
     }
 
-    @Test fun splitKeepsPagesInSelectionOrder() {
+    @Test fun splitKeepsPagesTappedTogetherInSelectionOrder() {
         openWithAlpha(R.string.tool_split)
         val page = { n: Int -> hasContentDescription(string(R.string.pdf_page_number, n)) and hasClickAction() }
         waitFor(page(3))
-        rule.onNode(page(2)).performScrollTo().performClick()
-        rule.onNode(page(3)).performScrollTo().performClick()
+        clickInOneFrame(rule.onNode(page(2)), rule.onNode(page(3)))
         val field = rule.onNode(hasSetTextAction() and hasText(string(R.string.pdf_selected)))
         field.assert(hasText("2-3"))
         // In the order tapped: page 3 goes, and page 1 comes after page 2.
-        rule.onNode(page(3)).performScrollTo().performClick()
-        rule.onNode(page(1)).performScrollTo().performClick()
+        clickInOneFrame(rule.onNode(page(3)), rule.onNode(page(1)))
         field.assert(hasText("2,1"))
     }
 
-    @Test fun splitExplainsAnInvalidPageSelection() {
+    @Test fun splitWithWrongPagesTappedRepeatedlySaysSoOnce() {
         openWithAlpha(R.string.tool_split)
         val field = hasSetTextAction() and hasText(string(R.string.pdf_selected))
         waitFor(field)
         rule.onNode(field).performScrollTo().performTextInput("abc")
-        val split = hasText(string(R.string.pdf_split_action)) and hasClickAction()
-        rule.onNode(split).performClick()
+        val split = rule.onNode(hasText(string(R.string.pdf_split_action)) and hasClickAction())
         val message = hasText(string(R.string.pdf_pages_format))
+        clickInOneFrame(split)
+        waitFor(message)
+        clickInOneFrame(split)
+        // One short snackbar lasts four seconds. A queued copy would still be showing.
+        rule.mainClock.advanceTimeBy(5_000)
+        assertFalse("The error was repeated", exists(message))
+        split.performSemanticsAction(SemanticsActions.OnClick)
         waitFor(message)
     }
 
@@ -542,7 +509,7 @@ class EditorsMultiClickDeviceTest {
     private fun editWithFilledRectangle(): Pair<PdfToolsViewModel, ShapeItem> {
         val vm = editWithAlpha()
         openShapeMenu()
-        rule.onNode(hasText(string(R.string.edit_item_filled_rectangle)) and hasClickAction()).performClick()
+        rule.onNode(hasText(string(R.string.edit_item_filled_rectangle)) and hasClickAction()).performSemanticsAction(SemanticsActions.OnClick)
         rule.waitUntil(5_000) { vm.editItems.value.size == 1 }
         rule.waitForIdle()
         return vm to vm.editItems.value.single() as ShapeItem
