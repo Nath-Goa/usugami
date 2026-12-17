@@ -11,6 +11,8 @@ import androidx.compose.material3.SheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.SideEffect
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.DialogProperties
@@ -87,4 +89,10 @@ fun UsugamiBottomSheet(
         dragHandle = { BottomSheetDefaults.DragHandle(width = 32.dp, height = 4.dp, color = colors.hairlineStrong) },
         content = content,
     )
+}
+
+internal fun Modifier.blockTouches(): Modifier = pointerInput(Unit) {
+    awaitPointerEventScope {
+        while (true) awaitPointerEvent(PointerEventPass.Initial).changes.forEach { it.consume() }
+    }
 }

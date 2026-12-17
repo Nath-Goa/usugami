@@ -84,7 +84,6 @@ import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.LocalDensity
@@ -130,6 +129,7 @@ import io.github.nath_goa.usugami.ui.kit.QuietButton
 import io.github.nath_goa.usugami.ui.kit.Space
 import io.github.nath_goa.usugami.ui.kit.Usugami
 import io.github.nath_goa.usugami.ui.kit.UsugamiTopBar
+import io.github.nath_goa.usugami.ui.kit.blockTouches
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlin.math.PI
@@ -310,7 +310,7 @@ private fun CropSteps(
         // one is heard coming in.
         val place = when {
             session.side != null -> stringResource(if (session.side == CardSide.FRONT) R.string.card_front else R.string.card_back)
-            scan != null -> stringResource(R.string.scan_place, scan.place, scan.total)
+            scan != null -> stringResource(R.string.reader_page_of_spoken, scan.place, scan.total)
             else -> null
         }
         val pane = if (place == null) title else stringResource(R.string.scan_pane_title, title, place)
@@ -467,7 +467,7 @@ private fun ScanWaiting(scan: ScanQueue?, live: Boolean, snackbar: SnackbarHostS
     Scaffold(
         topBar = {
             UsugamiTopBar(
-                title = { StepTitle(stringResource(R.string.crop_title), scan?.let { stringResource(R.string.scan_place, it.place, it.total) }) },
+                title = { StepTitle(stringResource(R.string.crop_title), scan?.let { stringResource(R.string.reader_page_of_spoken, it.place, it.total) }) },
                 navigationIcon = {
                     GlyphButton(onClick = actions.back) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = stringResource(R.string.back)) }
                 },
@@ -797,15 +797,7 @@ private fun Inert(inert: Boolean, modifier: Modifier = Modifier, slide: Modifier
     Box(slide.then(if (inert) Modifier.clearAndSetSemantics {} else modifier)) {
         content()
         if (inert) {
-            Box(
-                Modifier
-                    .matchParentSize()
-                    .pointerInput(Unit) {
-                        awaitPointerEventScope {
-                            while (true) awaitPointerEvent(PointerEventPass.Initial).changes.forEach { it.consume() }
-                        }
-                    },
-            )
+            Box(Modifier.matchParentSize().blockTouches())
         }
     }
 }

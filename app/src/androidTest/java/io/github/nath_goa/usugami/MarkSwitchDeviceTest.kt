@@ -142,7 +142,7 @@ class MarkSwitchDeviceTest {
         waitUntil("the PDF to be added") { onMain { pdfVm.inputs.value.size } == 1 }
         click(find("page 2") { it.says(app.getString(R.string.pdf_page_number, 2)) && ancestor(it) { n -> n.isClickable } != null })
         click(find("page 2's right button") { it.says(app.getString(R.string.rotate_page_right, 2)) })
-        click(find("the Save button") { it.refresh() && it.says(app.getString(R.string.pdf_reorganize_action)) && ancestor(it) { n -> n.isClickable }?.isEnabled == true })
+        click(find("the Save button") { it.refresh() && it.says(app.getString(R.string.pdf_edit_action)) && ancestor(it) { n -> n.isClickable }?.isEnabled == true })
         find("the result screen") { it.says(app.getString(R.string.result_heading_one)) }
         val file = onMain { pdfVm.result.value!!.single().file }
 
@@ -159,7 +159,7 @@ class MarkSwitchDeviceTest {
         // The arrow on its row opens the size and opacity; a screen reader's step on the size changes
         // the mark on the PDF.
         click(find("the arrow") { it.says(app.getString(R.string.mark_adjust)) })
-        val size = find("the size slider") { it.says(app.getString(R.string.mark_size)) && AccessibilityAction.ACTION_SET_PROGRESS in it.actionList }
+        val size = find("the size slider") { it.says(app.getString(R.string.page_numbers_size)) && AccessibilityAction.ACTION_SET_PROGRESS in it.actionList }
         val progress = Bundle().apply { putFloat(AccessibilityNodeInfo.ACTION_ARGUMENT_PROGRESS_VALUE, 60f) }
         assertTrue(size.performAction(AccessibilityAction.ACTION_SET_PROGRESS.id, progress))
         waitUntil("the size to be kept") { SettingsStore(app).mark.value.style.size == 60 }

@@ -160,7 +160,7 @@ class RatePromptDeviceTest {
         waitUntil("the PDF to be added") { onMain { pdfVm.inputs.value.size } == 1 }
         click(find("page 2") { it.says(app.getString(R.string.pdf_page_number, 2)) && ancestor(it) { n -> n.isClickable } != null })
         click(find("page 2's right button") { it.says(app.getString(R.string.rotate_page_right, 2)) })
-        click(find("the Save button") { it.refresh() && it.says(app.getString(R.string.pdf_reorganize_action)) && ancestor(it) { n -> n.isClickable }?.isEnabled == true })
+        click(find("the Save button") { it.refresh() && it.says(app.getString(R.string.pdf_edit_action)) && ancestor(it) { n -> n.isClickable }?.isEnabled == true })
         find("the result screen", says(R.string.result_heading_one))
         return pdfVm
     }
@@ -181,7 +181,7 @@ class RatePromptDeviceTest {
         assertFalse(why, asked())
         // The result screen still takes the screen reader's place. Its bar's title: share() may have
         // scrolled the heading off a short screen.
-        assertTrue("The result screen still shows ($why)", nodes().any { it.says(app.getString(R.string.result_title)) })
+        assertTrue("The result screen still shows ($why)", nodes().any { it.says(app.getString(R.string.crop_done)) })
     }
 
     @Test fun aResultSharedIsAskedOverOnceARunUntilUsugamiIsStarred() {

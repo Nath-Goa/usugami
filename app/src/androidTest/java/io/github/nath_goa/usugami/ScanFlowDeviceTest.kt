@@ -255,7 +255,7 @@ class ScanFlowDeviceTest {
 
     /** Waits for a scan's crop screen to show its image [place] of [total], and returns that image's session. */
     private fun scanImage(place: Int, total: Int): CropSession {
-        find("image $place of $total on the crop screen") { it.says(app.getString(R.string.scan_place, place, total)) }
+        find("image $place of $total on the crop screen") { it.says(app.getString(R.string.reader_page_of_spoken, place, total)) }
         find("its page found") { it.says(app.getString(R.string.crop_found)) }
         val vm = vm()
         val id = onMain { vm.scan.value!!.pages[place - 1] }
@@ -831,13 +831,13 @@ class ScanFlowDeviceTest {
         val vm = launch()
         fun pane(title: String) = waitUntil("the pane \"$title\"") { nodes().any { it.paneTitle?.toString() == title } }
         takePhotos(3)
-        pane(app.getString(R.string.scan_photos_title))
+        pane(app.getString(R.string.add_from_photos))
         for (number in 1..3) find("photo $number's number") { it.says(app.getString(R.string.pdf_page_number, number)) }
         click(button(R.string.remove_page, 2))
         scanPhotos(2)
         press(R.string.crop_done)
         scanImage(1, 2)
-        pane(app.getString(R.string.scan_pane_title, app.getString(R.string.crop_title), app.getString(R.string.scan_place, 1, 2)))
+        pane(app.getString(R.string.scan_pane_title, app.getString(R.string.crop_title), app.getString(R.string.reader_page_of_spoken, 1, 2)))
         for (label in listOf(R.string.back, R.string.crop_discard, R.string.crop_rotate_left, R.string.crop_rotate_right)) button(label)
         press(R.string.crop_next)
         nextOnEach(2, from = 2)

@@ -121,7 +121,7 @@ internal fun ResultTextCard(preview: TextPreview, enabled: Boolean, onCopy: () -
         Column(Modifier.padding(4.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
-                    stringResource(R.string.result_text_title),
+                    stringResource(R.string.export_kind_text),
                     style = MaterialTheme.typography.titleSmall,
                     modifier = Modifier.padding(start = 12.dp).weight(1f),
                 )

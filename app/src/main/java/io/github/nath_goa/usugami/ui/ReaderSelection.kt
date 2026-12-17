@@ -288,5 +288,5 @@ internal class ReaderSelection(private val session: ReaderSession, private val v
  */
 @Composable
 internal fun ReaderCopyBar(onCopy: () -> Unit, modifier: Modifier = Modifier) {
-    EditToolButton(Icons.Rounded.ContentCopy, stringResource(R.string.reader_copy), active = null, enabled = true, onClick = onCopy, modifier = modifier.width(96.dp))
+    EditToolButton(Icons.Rounded.ContentCopy, stringResource(R.string.copy), active = null, enabled = true, onClick = onCopy, modifier = modifier.width(96.dp))
 }

@@ -294,7 +294,7 @@ private fun LanguagePacksSheet(engine: TranslationEngine, vm: PdfToolsViewModel,
                         vm.deleteLanguagePack(engine, tag)
                     },
                     danger = true,
-                ) { Text(stringResource(R.string.translate_pack_delete_confirm)) }
+                ) { Text(stringResource(R.string.edit_delete)) }
             },
             dismissButton = { QuietButton(onClick = { deleting = null }) { Text(stringResource(R.string.cancel)) } },
         )

@@ -61,8 +61,6 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
-import androidx.compose.ui.input.pointer.PointerEventPass
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.keepScreenOn
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalLayoutDirection
@@ -92,6 +90,7 @@ import io.github.nath_goa.usugami.ui.kit.Usugami
 import io.github.nath_goa.usugami.ui.kit.UsugamiDialog
 import io.github.nath_goa.usugami.ui.kit.UsugamiTopBar
 import io.github.nath_goa.usugami.ui.kit.WellField
+import io.github.nath_goa.usugami.ui.kit.blockTouches
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
@@ -441,15 +440,7 @@ internal fun ReaderScreen(vm: PdfToolsViewModel, preview: Boolean, active: Boole
         }
         // While the PDF is being made, nothing on the screen can be touched, as behind the dialog.
         if (working) {
-            Box(
-                Modifier
-                    .matchParentSize()
-                    .pointerInput(Unit) {
-                        awaitPointerEventScope {
-                            while (true) awaitPointerEvent(PointerEventPass.Initial).changes.forEach { it.consume() }
-                        }
-                    },
-            )
+            Box(Modifier.matchParentSize().blockTouches())
         }
     }
     // Not over the next screen while this one slides away.
@@ -663,7 +654,7 @@ private fun SearchBar(query: String, onQuery: (String) -> Unit, onSearch: () -> 
             if (count > 0 && found.current >= 0) {
                 val spoken = stringResource(R.string.reader_find_count_spoken, found.current + 1, count)
                 Text(
-                    stringResource(R.string.reader_find_count, found.current + 1, count),
+                    stringResource(R.string.reader_page_of, found.current + 1, count),
                     style = Usugami.type.tabular(MaterialTheme.typography.labelLarge),
                     maxLines = 1,
                     modifier = Modifier

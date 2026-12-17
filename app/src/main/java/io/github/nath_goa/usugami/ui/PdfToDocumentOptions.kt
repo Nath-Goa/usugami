@@ -24,7 +24,6 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.SavedStateHandle
 import io.github.nath_goa.usugami.BuildConfig
 import io.github.nath_goa.usugami.R
-import io.github.nath_goa.usugami.core.ExportText
 import io.github.nath_goa.usugami.core.FileNames
 import io.github.nath_goa.usugami.core.isOutOfSpace
 import io.github.nath_goa.usugami.data.AppLanguage
@@ -39,8 +38,10 @@ import io.github.nath_goa.usugami.data.PageNotDrawn
 import io.github.nath_goa.usugami.data.PdfInput
 import io.github.nath_goa.usugami.data.ocrEngine
 import io.github.nath_goa.usugami.data.pagesToDocument
+import io.github.nath_goa.usugami.ui.kit.Note
 import io.github.nath_goa.usugami.ui.kit.Sheet
 import io.github.nath_goa.usugami.ui.kit.SwitchRow
+import io.github.nath_goa.usugami.ui.kit.noted
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -160,14 +161,14 @@ internal fun PdfToDocumentOptions(input: PdfInput, shown: PdfInput, kind: Docume
                     onCheckedChange = { readScans = it },
                     detail = stringResource(R.string.pdf_to_document_read_scans_detail),
                 )
-                AnimatedVisibility(visible = readScans, enter = pdfSectionEnter(), exit = pdfSectionExit(), label = "scan language") {
+                AnimatedVisibility(visible = readScans, enter = Motion.sectionEnter(), exit = Motion.sectionExit(), label = "scan language") {
                     Column(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 8.dp)) {
                         OcrLanguageChip(selected = language, onSelect = { language = it })
                     }
                 }
             }
         } else {
-            Summary(R.string.pdf_to_document_lite_note)
+            Note(R.string.pdf_to_document_lite_note, Modifier.padding(top = 6.dp))
         }
     }
     // Once, here: the button stays on, with the tool's own words, for as long as these options show.
@@ -297,9 +298,6 @@ private fun notesOf(outcome: DocumentOutcome, recognition: Boolean): DocumentNot
     withoutRunning = outcome.withoutRunning,
     picturesLeftOut = outcome.picturesLeftOut,
 )
-
-/** [pages] (zero-based) as a note names them, or null for none. */
-private fun noted(pages: List<Int>): NotedPages? = if (pages.isEmpty()) null else NotedPages(pages.size, ExportText.pagesListed(pages))
 
 /**
  * The notes on a result of PDF to EPUB or PDF to Word, each a paragraph of its own: the pages in as

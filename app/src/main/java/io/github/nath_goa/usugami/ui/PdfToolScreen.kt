@@ -2,8 +2,6 @@ package io.github.nath_goa.usugami.ui
 
 import android.text.format.Formatter
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.EnterTransition
-import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.activity.compose.BackHandler
 import androidx.annotation.PluralsRes
@@ -63,8 +61,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.nestedscroll.nestedScroll
-import androidx.compose.ui.input.pointer.PointerEventPass
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.keepScreenOn
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
@@ -105,12 +101,12 @@ import io.github.nath_goa.usugami.ui.kit.ChoiceChip
 import io.github.nath_goa.usugami.ui.kit.DividedColumn
 import io.github.nath_goa.usugami.ui.kit.GlyphButton
 import io.github.nath_goa.usugami.ui.kit.LinearProgress
+import io.github.nath_goa.usugami.ui.kit.Note
 import io.github.nath_goa.usugami.ui.kit.PaperButton
 import io.github.nath_goa.usugami.ui.kit.PrimaryButton
 import io.github.nath_goa.usugami.ui.kit.QuietButton
 import io.github.nath_goa.usugami.ui.kit.SectionHeading
-import io.github.nath_goa.usugami.ui.kit.Segment
-import io.github.nath_goa.usugami.ui.kit.SegmentedTrack
+import io.github.nath_goa.usugami.ui.kit.Segments
 import io.github.nath_goa.usugami.ui.kit.Sheet
 import io.github.nath_goa.usugami.ui.kit.SheetDivider
 import io.github.nath_goa.usugami.ui.kit.SheetRow
@@ -120,6 +116,7 @@ import io.github.nath_goa.usugami.ui.kit.Usugami
 import io.github.nath_goa.usugami.ui.kit.UsugamiDialog
 import io.github.nath_goa.usugami.ui.kit.UsugamiTopBar
 import io.github.nath_goa.usugami.ui.kit.WellField
+import io.github.nath_goa.usugami.ui.kit.blockTouches
 import io.github.nath_goa.usugami.ui.kit.paper
 import io.github.nath_goa.usugami.ui.kit.rememberHaptics
 import kotlinx.coroutines.delay
@@ -234,15 +231,11 @@ fun PdfToolScreen(
         PdfTool.WATERMARK -> R.string.pdf_watermark_action
         PdfTool.SIGN -> R.string.pdf_sign_action
         PdfTool.WORD, PdfTool.POWERPOINT, PdfTool.EXCEL, PdfTool.EPUB -> R.string.convert
-        PdfTool.REORGANIZE -> R.string.pdf_reorganize_action
         PdfTool.FLATTEN -> R.string.pdf_flatten_action
         PdfTool.REDACT -> R.string.pdf_redact_action
-        PdfTool.PDF_TO_IMAGES_OR_TEXT -> R.string.pdf_to_images_or_text_action
-        PdfTool.PDF_TO_EPUB, PdfTool.PDF_TO_WORD -> R.string.pdf_to_document_action
-        PdfTool.PAGE_LAYOUT -> R.string.pdf_page_layout_action
-        PdfTool.DOCUMENT_INFO, PdfTool.FILL_FORM -> R.string.pdf_document_info_action
+        PdfTool.PDF_TO_IMAGES_OR_TEXT, PdfTool.PDF_TO_EPUB, PdfTool.PDF_TO_WORD -> R.string.pdf_to_images_or_text_action
         // The reader has a screen of its own (ReaderScreen); this screen is never shown for it.
-        PdfTool.READER -> R.string.pdf_edit_action
+        PdfTool.REORGANIZE, PdfTool.PAGE_LAYOUT, PdfTool.DOCUMENT_INFO, PdfTool.FILL_FORM, PdfTool.READER -> R.string.pdf_edit_action
         // The standard edition's own text (see TranslateFeature).
         PdfTool.TRANSLATE -> translateActionLabel()
     }
@@ -323,7 +316,7 @@ fun PdfToolScreen(
             ) {
                 // The bar sits outside the spaced column below and carries its own gap, so the gap opens and
                 // closes with the bar instead of snapping once the bar has gone.
-                AnimatedVisibility(visible = importing, modifier = Modifier.widthIn(max = Space.content), enter = pdfSectionEnter(), exit = pdfSectionExit(), label = "importing") {
+                AnimatedVisibility(visible = importing, modifier = Modifier.widthIn(max = Space.content), enter = Motion.sectionEnter(), exit = Motion.sectionExit(), label = "importing") {
                     LinearProgress(Modifier.padding(bottom = 16.dp).fillMaxWidth())
                 }
                 Column(Modifier.widthIn(max = Space.content).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(16.dp)) {
@@ -390,7 +383,7 @@ fun PdfToolScreen(
                             // The page list carries the gap above it, so the gap opens and closes with the list.
                             Column {
                                 PaperButton(onClick = pickMultiple, enabled = !importing) { Text(stringResource(R.string.add_pdfs)) }
-                                AnimatedVisibility(visible = pageMode, enter = pdfSectionEnter(), exit = pdfSectionExit(), label = "page list") {
+                                AnimatedVisibility(visible = pageMode, enter = Motion.sectionEnter(), exit = Motion.sectionExit(), label = "page list") {
                                     Column(Modifier.padding(top = 16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
                                         MergePages(inputs, pages, vm, drawn)
                                     }
@@ -406,7 +399,7 @@ fun PdfToolScreen(
                                         numberSize, onSize = { numberSize = it },
                                         skipText, onSkip = { skipText = it },
                                     )
-                                    ForAllHint(R.string.page_numbers_for_all_hint)
+                                    Note(R.string.page_numbers_for_all_hint)
                                     PdfBatchList(tool, inputs, vm, drawn, importing, pickMultiple)
                                 }
                                 PdfTool.WATERMARK -> {
@@ -416,7 +409,7 @@ fun PdfToolScreen(
                                         watermarkColor, onColor = { watermarkColor = it },
                                         watermarkOpacity, onOpacity = { watermarkOpacity = it },
                                     )
-                                    ForAllHint(R.string.watermark_for_all_hint)
+                                    Note(R.string.watermark_for_all_hint)
                                     PdfBatchList(tool, inputs, vm, drawn, importing, pickMultiple)
                                 }
                                 else -> {
@@ -505,15 +498,7 @@ fun PdfToolScreen(
         }
         // While the PDF is being made, nothing on the screen can be touched, as behind the dialog.
         if (processing) {
-            Box(
-                Modifier
-                    .matchParentSize()
-                    .pointerInput(Unit) {
-                        awaitPointerEventScope {
-                            while (true) awaitPointerEvent(PointerEventPass.Initial).changes.forEach { it.consume() }
-                        }
-                    },
-            )
+            Box(Modifier.matchParentSize().blockTouches())
         }
     }
 
@@ -695,17 +680,6 @@ private fun PdfBatchList(
     PaperButton(onClick = pickMultiple, enabled = !importing) { Text(stringResource(R.string.add_pdfs)) }
 }
 
-/** A line under the choices a tool makes for several PDFs, saying they go for all of them. */
-@Composable
-private fun ForAllHint(@StringRes text: Int) {
-    Text(
-        stringResource(text),
-        style = MaterialTheme.typography.bodySmall,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-        modifier = Modifier.padding(horizontal = 8.dp),
-    )
-}
-
 /** The run button's words when a tool works on several PDFs or documents: "Compress 3 PDFs", say. */
 @PluralsRes
 private fun manyAction(tool: PdfTool): Int = when (tool) {
@@ -881,7 +855,7 @@ private fun MergeInputs(inputs: List<PdfInput>, vm: PdfToolsViewModel, pageMode:
                 modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 12.dp),
             )
             // Says why Merge can't be pressed yet, and a screen reader says it as it shows.
-            AnimatedVisibility(visible = inputs.size == 1, enter = pdfSectionEnter(), exit = pdfSectionExit(), label = "need two") {
+            AnimatedVisibility(visible = inputs.size == 1, enter = Motion.sectionEnter(), exit = Motion.sectionExit(), label = "need two") {
                 Text(
                     stringResource(R.string.pdf_need_two),
                     color = MaterialTheme.colorScheme.error,
@@ -889,7 +863,7 @@ private fun MergeInputs(inputs: List<PdfInput>, vm: PdfToolsViewModel, pageMode:
                 )
             }
         }
-        AnimatedVisibility(visible = !pageMode, enter = pdfSectionEnter(), exit = pdfSectionExit(), label = "file list") {
+        AnimatedVisibility(visible = !pageMode, enter = Motion.sectionEnter(), exit = Motion.sectionExit(), label = "file list") {
             Column(Modifier.padding(top = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 // One sheet in place of 2.0.1's card for each file, read as one group.
                 Sheet(Modifier.fillMaxWidth()) {
@@ -986,7 +960,7 @@ private fun MergePages(inputs: List<PdfInput>, pages: List<PdfPageRef>, vm: PdfT
                 }
             }
         }
-        AnimatedVisibility(visible = pages.isEmpty(), enter = pdfSectionEnter(), exit = pdfSectionExit(), label = "no pages error") {
+        AnimatedVisibility(visible = pages.isEmpty(), enter = Motion.sectionEnter(), exit = Motion.sectionExit(), label = "no pages error") {
             Text(stringResource(R.string.pdf_need_page), modifier = Modifier.padding(top = 16.dp).padding(horizontal = 8.dp), color = MaterialTheme.colorScheme.error)
         }
     }
@@ -1026,7 +1000,7 @@ private fun SplitOptions(
                 val showRange = mode == SplitMode.SELECTED || mode == SplitMode.CUSTOM || mode == SplitMode.FIXED
                 // While a section animates away it keeps its old labels instead of switching to another mode's.
                 val rangeMode = freezeWhen(!showRange, mode)
-                AnimatedVisibility(visible = showRange, enter = pdfSectionEnter(), exit = pdfSectionExit(), label = "range field") {
+                AnimatedVisibility(visible = showRange, enter = Motion.sectionEnter(), exit = Motion.sectionExit(), label = "range field") {
                     WellField(
                         value = text, onValueChange = onText,
                         label = { Text(stringResource(if (rangeMode == SplitMode.FIXED) R.string.pdf_fixed_hint else if (rangeMode == SplitMode.CUSTOM) R.string.pdf_custom else R.string.pdf_selected)) },
@@ -1038,7 +1012,7 @@ private fun SplitOptions(
                 }
                 val showCombine = mode == SplitMode.SELECTED || mode == SplitMode.CUSTOM
                 val combineMode = freezeWhen(!showCombine, mode)
-                AnimatedVisibility(visible = showCombine, enter = pdfSectionEnter(), exit = pdfSectionExit(), label = "combine switch") {
+                AnimatedVisibility(visible = showCombine, enter = Motion.sectionEnter(), exit = Motion.sectionExit(), label = "combine switch") {
                     // The whole row flips the switch, and its text labels it for a screen reader.
                     SwitchRow(
                         stringResource(if (combineMode == SplitMode.CUSTOM) R.string.pdf_combine_ranges else R.string.pdf_combine_selected),
@@ -1050,7 +1024,7 @@ private fun SplitOptions(
                 }
             }
         }
-        AnimatedVisibility(visible = mode == SplitMode.SELECTED, enter = pdfSectionEnter(), exit = pdfSectionExit(), label = "page picker") {
+        AnimatedVisibility(visible = mode == SplitMode.SELECTED, enter = Motion.sectionEnter(), exit = Motion.sectionExit(), label = "page picker") {
             // In the order typed, which a combined PDF keeps.
             val selected = typedPages(text, input.pageCount).toSet()
             // A page tapped goes at the end; the others keep their order, and ranges stay short.
@@ -1101,26 +1075,16 @@ private fun CompressionSheet(
 }
 
 /** Less, Recommended and Extreme, with [level] chosen (none when it is null). */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun CompressionLevels(level: PdfCompression?, onLevel: (PdfCompression) -> Unit) {
-    SegmentedTrack(level?.let { PdfCompression.entries.indexOf(it) }, PdfCompression.entries.size, Modifier.fillMaxWidth()) {
-        PdfCompression.entries.forEach { item ->
-            Segment(selected = level == item, onClick = { onLevel(item) },
-                label = { SegmentLabel(stringResource(when (item) {
-                    PdfCompression.LESS -> R.string.compression_less
-                    PdfCompression.RECOMMENDED -> R.string.compression_recommended
-                    PdfCompression.EXTREME -> R.string.compression_extreme
-                })) })
-        }
+    Segments(PdfCompression.entries, level, onSelect = onLevel) {
+        stringResource(when (it) {
+            PdfCompression.LESS -> R.string.compression_less
+            PdfCompression.RECOMMENDED -> R.string.compression_recommended
+            PdfCompression.EXTREME -> R.string.compression_extreme
+        })
     }
 }
-
-/** How optional sections on this screen appear: fading in while opening downwards. */
-internal fun pdfSectionEnter(): EnterTransition = Motion.sectionEnter()
-
-/** How optional sections on this screen disappear: fading out while closing upwards. */
-internal fun pdfSectionExit(): ExitTransition = Motion.sectionExit()
 
 /**
  * Animates a page's rotation. Rotations are stored as 0, 90, 180 or 270, so this keeps a running

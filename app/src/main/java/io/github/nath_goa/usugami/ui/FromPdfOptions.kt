@@ -9,7 +9,6 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -49,12 +48,13 @@ import io.github.nath_goa.usugami.data.TextOutcome
 import io.github.nath_goa.usugami.data.ocrEngine
 import io.github.nath_goa.usugami.data.pagesToImages
 import io.github.nath_goa.usugami.data.pagesToText
+import io.github.nath_goa.usugami.ui.kit.Note
 import io.github.nath_goa.usugami.ui.kit.SectionHeading
-import io.github.nath_goa.usugami.ui.kit.Segment
-import io.github.nath_goa.usugami.ui.kit.SegmentedTrack
+import io.github.nath_goa.usugami.ui.kit.Segments
 import io.github.nath_goa.usugami.ui.kit.Sheet
 import io.github.nath_goa.usugami.ui.kit.SwitchRow
 import io.github.nath_goa.usugami.ui.kit.WellField
+import io.github.nath_goa.usugami.ui.kit.noted
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -161,7 +161,7 @@ internal fun FromPdfOptions(input: PdfInput, shown: PdfInput, vm: PdfToolsViewMo
         SectionHeading(stringResource(R.string.export_kind_title), top = 8.dp, bottom = 0.dp)
         // Drawn round the choice, which lies bare in 2.0.1's tree: no node of its own.
         Sheet(Modifier.padding(top = 16.dp).fillMaxWidth(), group = false) {
-            Segments(ExportKind.entries, kind, onSelect = { kind = it }, Modifier.padding(16.dp)) {
+            Segments(ExportKind.entries, kind, onSelect = { kind = it }, modifier = Modifier.padding(16.dp)) {
                 stringResource(if (it == ExportKind.TEXT) R.string.export_kind_text else R.string.export_kind_images)
             }
         }
@@ -169,33 +169,37 @@ internal fun FromPdfOptions(input: PdfInput, shown: PdfInput, vm: PdfToolsViewMo
         if (input.pageCount > 1) {
             PagesChoice(input, shown, pages, onText = { pages = it }, onTap = { change -> pages = change(pages) })
         }
-        AnimatedVisibility(visible = kind == ExportKind.IMAGES, enter = pdfSectionEnter(), exit = pdfSectionExit(), label = "image options") {
+        AnimatedVisibility(visible = kind == ExportKind.IMAGES, enter = Motion.sectionEnter(), exit = Motion.sectionExit(), label = "image options") {
             Column(Modifier.padding(top = 16.dp)) {
                 SectionHeading(stringResource(R.string.export_format), top = 8.dp, bottom = 0.dp)
-                Segments(ExportImageFormat.entries, format, onSelect = { format = it }, Modifier.padding(top = 16.dp)) {
+                Segments(ExportImageFormat.entries, format, onSelect = { format = it }, modifier = Modifier.padding(top = 16.dp)) {
                     stringResource(if (it == ExportImageFormat.PNG) R.string.export_format_png else R.string.export_format_jpg)
                 }
-                Summary(if (format == ExportImageFormat.PNG) R.string.export_format_png_summary else R.string.export_format_jpg_summary)
+                Note(
+                    if (format == ExportImageFormat.PNG) R.string.export_format_png_summary else R.string.export_format_jpg_summary,
+                    Modifier.padding(top = 6.dp),
+                )
                 SectionHeading(stringResource(R.string.export_size), top = 24.dp, bottom = 0.dp)
-                Segments(ExportImageSize.entries, size, onSelect = { size = it }, Modifier.padding(top = 16.dp)) {
+                Segments(ExportImageSize.entries, size, onSelect = { size = it }, modifier = Modifier.padding(top = 16.dp)) {
                     stringResource(
                         when (it) {
-                            ExportImageSize.SMALL -> R.string.export_size_small
-                            ExportImageSize.MEDIUM -> R.string.export_size_medium
-                            ExportImageSize.LARGE -> R.string.export_size_large
+                            ExportImageSize.SMALL -> R.string.number_size_small
+                            ExportImageSize.MEDIUM -> R.string.number_size_medium
+                            ExportImageSize.LARGE -> R.string.number_size_large
                         },
                     )
                 }
-                Summary(
+                Note(
                     when (size) {
                         ExportImageSize.SMALL -> R.string.export_size_small_summary
                         ExportImageSize.MEDIUM -> R.string.export_size_medium_summary
                         ExportImageSize.LARGE -> R.string.export_size_large_summary
                     },
+                    Modifier.padding(top = 6.dp),
                 )
             }
         }
-        AnimatedVisibility(visible = kind == ExportKind.TEXT, enter = pdfSectionEnter(), exit = pdfSectionExit(), label = "text options") {
+        AnimatedVisibility(visible = kind == ExportKind.TEXT, enter = Motion.sectionEnter(), exit = Motion.sectionExit(), label = "text options") {
             Column(Modifier.padding(top = 16.dp)) {
                 Text(stringResource(R.string.export_text_note), style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(horizontal = 8.dp))
                 // Usugami Lite has no text recognition.
@@ -208,14 +212,14 @@ internal fun FromPdfOptions(input: PdfInput, shown: PdfInput, vm: PdfToolsViewMo
                             onCheckedChange = { readScans = it },
                             detail = stringResource(R.string.export_text_read_scans_detail),
                         )
-                        AnimatedVisibility(visible = readScans, enter = pdfSectionEnter(), exit = pdfSectionExit(), label = "text language") {
+                        AnimatedVisibility(visible = readScans, enter = Motion.sectionEnter(), exit = Motion.sectionExit(), label = "text language") {
                             Column(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 8.dp)) {
                                 OcrLanguageChip(selected = language, onSelect = { language = it })
                             }
                         }
                     }
                 } else {
-                    Summary(R.string.export_text_lite_note)
+                    Note(R.string.export_text_lite_note, Modifier.padding(top = 6.dp))
                 }
             }
         }
@@ -228,9 +232,9 @@ internal fun FromPdfOptions(input: PdfInput, shown: PdfInput, vm: PdfToolsViewMo
             singleLine = true,
             modifier = Modifier.padding(top = 16.dp).fillMaxWidth(),
         )
-        AnimatedVisibility(visible = kind == ExportKind.IMAGES, enter = pdfSectionEnter(), exit = pdfSectionExit(), label = "image name") {
+        AnimatedVisibility(visible = kind == ExportKind.IMAGES, enter = Motion.sectionEnter(), exit = Motion.sectionExit(), label = "image name") {
             val example = remember(name, pages, input.pageCount) { exampleImageName(name, pages, input.pageCount) }
-            Summary(R.string.export_images_name_hint, example + "." + format.type.extension)
+            Note(R.string.export_images_name_hint, Modifier.padding(top = 6.dp), example + "." + format.type.extension)
         }
     }
     // Once, here: the button stays on for as long as these options show.
@@ -279,7 +283,7 @@ internal fun PagesChoice(
     WellField(
         value = text,
         onValueChange = onText,
-        label = { Text(stringResource(R.string.export_pages)) },
+        label = { Text(stringResource(R.string.pdf_page_mode)) },
         supportingText = { Text(stringResource(hint)) },
         singleLine = true,
         modifier = Modifier.padding(top = 16.dp).fillMaxWidth(),
@@ -298,32 +302,6 @@ internal fun PagesChoice(
             tappedOnto(current, input.pageCount)?.let { now -> PdfPageSelection.format(if (i in now) now - i else now + i) } ?: current
         }
     }
-}
-
-/** A row of segments, one for each of [items], [selected] chosen. */
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-private fun <T> Segments(items: List<T>, selected: T, onSelect: (T) -> Unit, modifier: Modifier = Modifier, label: @Composable (T) -> String) {
-    SegmentedTrack(items.indexOf(selected).takeIf { it >= 0 }, items.size, modifier.fillMaxWidth()) {
-        items.forEach { item ->
-            Segment(
-                selected = item == selected,
-                onClick = { onSelect(item) },
-                label = { SegmentLabel(label(item)) },
-            )
-        }
-    }
-}
-
-/** A line saying more of the choice above it, on the ground, set in from the screen margin (PDF to EPUB and PDF to Word's too). */
-@Composable
-internal fun Summary(@StringRes text: Int, vararg args: Any) {
-    Text(
-        stringResource(text, *args),
-        style = MaterialTheme.typography.bodySmall,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-        modifier = Modifier.padding(top = 6.dp).padding(horizontal = 8.dp),
-    )
 }
 
 /**
@@ -469,6 +447,3 @@ private fun notesOf(outcome: TextOutcome, recognition: Boolean): ExportNotes? {
     )
     return notes.takeIf { it.noText != null || it.failed != null || it.read != null || it.forms }
 }
-
-/** [pages] (zero-based) as a note names them, or null for none. */
-private fun noted(pages: List<Int>): NotedPages? = if (pages.isEmpty()) null else NotedPages(pages.size, ExportText.pagesListed(pages))

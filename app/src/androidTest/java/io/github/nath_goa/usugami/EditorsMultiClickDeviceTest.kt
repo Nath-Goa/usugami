@@ -291,11 +291,11 @@ class EditorsMultiClickDeviceTest {
 
     @Test fun editDoubleTapOnDoneAddsTheTextOnce() {
         val vm = editWithAlpha()
-        rule.onNode(hasText(string(R.string.edit_text)) and hasClickAction()).performScrollTo().performClick()
+        rule.onNode(hasText(string(R.string.export_kind_text)) and hasClickAction()).performScrollTo().performClick()
         val field = hasSetTextAction() and hasAnyAncestor(isDialog())
         waitFor(field)
         rule.onNode(field).performTextInput("Hello")
-        val done = hasText(string(R.string.sign_done)) and hasClickAction()
+        val done = hasText(string(R.string.crop_done)) and hasClickAction()
         tapInOneFrame(done, done)
         assertEquals(listOf("Hello"), vm.editItems.value.map { (it as TextItem).text })
         assertFalse(exists(isDialog()))
@@ -392,7 +392,7 @@ class EditorsMultiClickDeviceTest {
         rule.waitUntil(5_000) { vm.editItems.value.size == 1 }
         val placed = vm.editItems.value
         val save = hasText(string(R.string.pdf_edit_action)) and hasClickAction()
-        val text = hasText(string(R.string.edit_text)) and hasClickAction()
+        val text = hasText(string(R.string.export_kind_text)) and hasClickAction()
         val shape = hasText(string(R.string.edit_shape)) and hasClickAction()
         rule.onNode(text).performScrollTo()
         for (tool in listOf(text, shape)) {
@@ -478,7 +478,7 @@ class EditorsMultiClickDeviceTest {
         rule.waitUntil(5_000) { vm.pages.value.first().rotation == 90 }
         val add = hasText(string(R.string.reorganize_add)) and hasClickAction()
         val blank = hasText(string(R.string.reorganize_add_blank)) and hasClickAction()
-        val save = hasText(string(R.string.pdf_reorganize_action)) and hasClickAction()
+        val save = hasText(string(R.string.pdf_edit_action)) and hasClickAction()
         rule.onNode(save).assertIsEnabled()
         // The page's size is read with the other file work, which is busy (a large PDF's preview, say).
         val busy = holdFileOps(vm)
@@ -613,7 +613,7 @@ class EditorsMultiClickDeviceTest {
         // …and are used while they still show.
         rule.onNode(blue).performSemanticsAction(SemanticsActions.OnClick)
         rule.onNode(fill).performSemanticsAction(SemanticsActions.OnClick)
-        rule.onNode(hasContentDescription(string(R.string.sign_size)) and SemanticsMatcher.keyIsDefined(SemanticsActions.SetProgress))
+        rule.onNode(hasContentDescription(string(R.string.page_numbers_size)) and SemanticsMatcher.keyIsDefined(SemanticsActions.SetProgress))
             .performSemanticsAction(SemanticsActions.SetProgress) { it(1f) }
         rule.mainClock.autoAdvance = true
         rule.waitForIdle()
@@ -714,7 +714,7 @@ class EditorsMultiClickDeviceTest {
     @Test fun signaturePadClearedMidStrokeStaysEmpty() {
         val (_, pad) = openSignaturePad()
         val clear = hasText(string(R.string.sign_clear)) and hasClickAction()
-        val done = hasText(string(R.string.sign_done)) and hasClickAction()
+        val done = hasText(string(R.string.crop_done)) and hasClickAction()
         rule.onNode(done).assertIsEnabled()
         // One finger signs on; another taps Clear.
         startStroke(pad)
@@ -732,7 +732,7 @@ class EditorsMultiClickDeviceTest {
     @Test fun signatureDoneMidStrokeKeepsTheStrokeDrawn() {
         val (vm, pad) = openSignaturePad()
         startStroke(pad)
-        rule.onNode(hasText(string(R.string.sign_done)) and hasClickAction()).performSemanticsAction(SemanticsActions.OnClick)
+        rule.onNode(hasText(string(R.string.crop_done)) and hasClickAction()).performSemanticsAction(SemanticsActions.OnClick)
         rule.waitForIdle()
         assertEquals(2, vm.signature.value!!.strokes.size)
     }

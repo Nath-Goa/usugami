@@ -404,7 +404,7 @@ class ScreensDeviceTest {
         click(agree)
         onMain { first.recreate() }
         recreatedFrom(first)
-        click(actionButton(R.string.pdf_document_info_action))
+        click(actionButton(R.string.pdf_edit_action))
         PDDocument.load(resultFile(vm)).use { doc ->
             val saved = doc.documentCatalog.getAcroForm(null)
             assertEquals("Ana Lima", saved.getField("name").valueAsString)
@@ -689,7 +689,7 @@ class ScreensDeviceTest {
     @Test fun reorganizeSelectsPagesByTappingAndTypingThenTurnsAndRemovesThem() {
         val activity = launch()
         val pdfVm = openToolWithAlpha(R.string.tool_reorganize, activity)
-        assertFalse("Nothing to save until the pages change", clickable(button(R.string.pdf_reorganize_action)).isEnabled)
+        assertFalse("Nothing to save until the pages change", clickable(button(R.string.pdf_edit_action)).isEnabled)
         find("the bar, with nothing selected") { it.says(app.getString(R.string.reorganize_tap_pages)) }
 
         // A tap selects a page: the field, the bar and the check box say so.
@@ -730,7 +730,7 @@ class ScreensDeviceTest {
         pagesFieldReads("")
         assertTrue("Nothing is selected", onMain { pdfVm.chosenPages.value }.isEmpty())
 
-        click(actionButton(R.string.pdf_reorganize_action))
+        click(actionButton(R.string.pdf_edit_action))
         val result = resultFile(pdfVm)
         assertEquals("alpha_reorganized.pdf", result.name)
         PDDocument.load(result).use { doc ->
@@ -849,12 +849,12 @@ class ScreensDeviceTest {
         assertFalse("Nothing to sign without a signature", clickable(button(R.string.pdf_sign_action)).isEnabled)
         click(find("the card to draw a signature") { it.says(app.getString(R.string.sign_draw)) })
         val pad = find("the signature pad") { it.says(app.getString(R.string.sign_pad)) }
-        assertFalse("Nothing drawn yet", clickable(button(R.string.sign_done)).isEnabled)
+        assertFalse("Nothing drawn yet", clickable(button(R.string.crop_done)).isEnabled)
         drawOn(pad)
         val blue = app.getString(R.string.color_blue)
         click(radio(blue))
         waitUntil("blue ink to be chosen") { radio(blue).chosen }
-        click(actionButton(R.string.sign_done))
+        click(actionButton(R.string.crop_done))
         find("the drawn signature") { it.says(app.getString(R.string.sign_change)) }
 
         // A signature usually goes on the last page, so that is chosen first.
@@ -907,7 +907,7 @@ class ScreensDeviceTest {
     @Test fun reorganizeMovesTurnsAddsAndRemovesPagesWithButtons() {
         val first = launch()
         val firstVm = openToolWithAlpha(R.string.tool_reorganize, first)
-        assertFalse("Nothing to save until the pages change", clickable(button(R.string.pdf_reorganize_action)).isEnabled)
+        assertFalse("Nothing to save until the pages change", clickable(button(R.string.pdf_edit_action)).isEnabled)
         find("the page count") { it.says(app.resources.getQuantityString(R.plurals.page_count, 3, 3)) }
         val (a, b, c) = onMain { firstVm.pages.value }
 
@@ -918,7 +918,7 @@ class ScreensDeviceTest {
         // The bar's buttons are named anew in place: read afresh (see relabelledButton).
         click(find("the turn button, for its new place") { it.refresh() && it.says(app.getString(R.string.rotate_page_right, 2)) })
         waitUntil("page 3 to turn") { onMain { firstVm.pages.value.map { it.rotation } } == listOf(0, 90, 0) }
-        assertTrue("Now there is something to save", clickable(actionButton(R.string.pdf_reorganize_action)).isEnabled)
+        assertTrue("Now there is something to save", clickable(actionButton(R.string.pdf_edit_action)).isEnabled)
 
         // A blank page goes in after the selected page; Undo takes it out again.
         click(findBelow("Add pages") { it.says(app.getString(R.string.reorganize_add)) })
@@ -947,7 +947,7 @@ class ScreensDeviceTest {
         val activity = recreatedFrom(first)
         find("the selected page's buttons, still") { it.says(app.getString(R.string.rotate_page_right, 1)) }
         val pdfVm = onMain { ViewModelProvider(activity)[PdfToolsViewModel::class.java] }
-        click(actionButton(R.string.pdf_reorganize_action))
+        click(actionButton(R.string.pdf_edit_action))
         val result = resultFile(pdfVm)
         assertEquals("alpha_reorganized.pdf", result.name)
         PDDocument.load(result).use { doc ->
@@ -1036,7 +1036,7 @@ class ScreensDeviceTest {
         freshBelow("the first sheet, with the three pages") { it.says(preview) }
         val oneSheet = app.resources.getQuantityString(R.plurals.layout_sheets_made, 1, 1)
         freshBelow("the number of sheets") { it.says(oneSheet) }
-        click(relabelledButton(R.string.pdf_page_layout_action))
+        click(relabelledButton(R.string.pdf_edit_action))
 
         val result = resultFile(pdfVm)
         assertEquals("alpha_layout.pdf", result.name)
@@ -1104,10 +1104,10 @@ class ScreensDeviceTest {
         fun items() = onMain { firstVm.editItems.value }
 
         // Text is typed in a dialog, then put in the middle of the page and chosen; a screen reader hears so.
-        click(editTool(R.string.edit_text))
+        click(editTool(R.string.export_kind_text))
         find("the dialog") { it.says(app.getString(R.string.edit_text_add)) }
         type(find("the text field") { it.isEditable }, "Checked by Ana")
-        click(actionButton(R.string.sign_done))
+        click(actionButton(R.string.crop_done))
         waitUntil("the dialog to close") { nodes().any { it.says(app.getString(R.string.pdf_edit_action)) } }
         val textName = app.getString(R.string.edit_item_text, "Checked by Ana")
         findBelow("the chosen text") { it.says(app.getString(R.string.edit_selected, textName)) }
@@ -1225,10 +1225,10 @@ class ScreensDeviceTest {
         touch(down, MotionEvent.ACTION_DOWN, x, y)
         Thread.sleep(ViewConfiguration.getLongPressTimeout() + 400L)
         touch(down, MotionEvent.ACTION_UP, x, y)
-        click(find("Copy") { it.says(app.getString(R.string.reader_copy)) })
+        click(find("Copy") { it.says(app.getString(R.string.copy)) })
         // Copy puts the word on the clipboard, and the bar goes.
         waitUntil("the word on the clipboard") { onMain { clipboard.primaryClip?.getItemAt(0)?.text?.toString() } == expected }
-        waitUntil("the bar to go") { nodes().none { it.says(app.getString(R.string.reader_copy)) } }
+        waitUntil("the bar to go") { nodes().none { it.says(app.getString(R.string.copy)) } }
 
         // A screen reader's "Copy the text of this page" copies the whole page, with no selecting.
         val pageNow = find("the first page") { it.action(app.getString(R.string.reader_copy_page)) != null && it.says(app.getString(R.string.reader_page_of_spoken, 1, 3)) }
@@ -1733,7 +1733,7 @@ class ScreensDeviceTest {
 
     /** Waits for a scan's crop screen to show its image [place] of [total], and returns that image's session. */
     private fun scanImage(vm: MainViewModel, place: Int, total: Int): CropSession {
-        find("image $place of $total on the crop screen") { it.says(app.getString(R.string.scan_place, place, total)) }
+        find("image $place of $total on the crop screen") { it.says(app.getString(R.string.reader_page_of_spoken, place, total)) }
         find("its page found") { it.says(app.getString(R.string.crop_found)) }
         val id = onMain { vm.scan.value!!.pages[place - 1] }
         waitUntil("image $place's crop screen") { onMain { vm.crop.value?.itemId == id } }
@@ -2441,13 +2441,13 @@ class ScreensDeviceTest {
         val vm = onMain { ViewModelProvider(activity)[MainViewModel::class.java] }
         pickToScan((1..3).map { Uri.fromFile(PagePhotos.jpeg(PagePhotos.photo(), File(app.cacheDir, "test-photos/scan$it.jpg"))) })
 
-        find("the first image's crop step") { it.says(app.getString(R.string.scan_place, 1, 3)) }
+        find("the first image's crop step") { it.says(app.getString(R.string.reader_page_of_spoken, 1, 3)) }
         waitUntil("the images to be added") { onMain { vm.items.value.size == 3 && vm.pendingImports.value == 0 } }
         val ids = onMain { vm.items.value.map { it.id } }
         for (i in 0..1) {
             assertEquals(ids[i], scanImage(vm, i + 1, 3).itemId)
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-                val pane = app.getString(R.string.scan_pane_title, app.getString(R.string.crop_title), app.getString(R.string.scan_place, i + 1, 3))
+                val pane = app.getString(R.string.scan_pane_title, app.getString(R.string.crop_title), app.getString(R.string.reader_page_of_spoken, i + 1, 3))
                 waitUntil("its step to be named with its place") { nodes().any { it.paneTitle?.toString() == pane } }
             }
             press(R.string.crop_next)

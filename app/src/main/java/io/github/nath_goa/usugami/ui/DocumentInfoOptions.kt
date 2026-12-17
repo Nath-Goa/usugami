@@ -201,7 +201,7 @@ private fun AboutPdf(input: PdfInput, info: DocumentDetails, removeAll: Boolean)
     val madeWith = when (apps.size) {
         0 -> null
         1 -> apps[0]
-        else -> stringResource(R.string.docinfo_made_with_both, apps[0], apps[1])
+        else -> stringResource(R.string.result_details, apps[0], apps[1])
     }
     // What Remove all info takes says so once it is chosen.
     fun removable(value: String?) = if (value != null && removeAll) goes else value ?: notSet
@@ -212,7 +212,7 @@ private fun AboutPdf(input: PdfInput, info: DocumentDetails, removeAll: Boolean)
             AboutRow(R.string.docinfo_created, removable(info.created?.let { shownDate(context, locale, it) }))
             AboutRow(R.string.docinfo_changed, removable(info.modified?.let { shownDate(context, locale, it) }))
             AboutRow(R.string.docinfo_made_with, removable(madeWith))
-            AboutRow(R.string.docinfo_pages, String.format(locale, "%d", input.pageCount))
+            AboutRow(R.string.pdf_page_mode, String.format(locale, "%d", input.pageCount))
             AboutRow(R.string.docinfo_version, info.version)
             AboutRow(R.string.docinfo_size, Formatter.formatShortFileSize(context, info.sizeBytes))
         }

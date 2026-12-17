@@ -215,7 +215,7 @@ fun ResultScreen(
         topBar = {
             UsugamiTopBar(
                 scrollBehavior = barScroll,
-                title = { BarTitle(stringResource(R.string.result_title)) },
+                title = { BarTitle(stringResource(R.string.crop_done)) },
                 navigationIcon = {
                     // Not while saving: leaving and converting again would replace the files being saved.
                     GlyphButton(onClick = actions.back, enabled = !busy) {
@@ -516,9 +516,9 @@ private const val ZIP_DIALOG_DELAY_MS = 400L
 private fun resultHeading(kind: OutputType, single: Boolean): Int = when (kind) {
     OutputType.PDF -> if (single) R.string.result_heading_one else R.string.result_heading_many
     OutputType.JPEG, OutputType.PNG -> if (single) R.string.result_heading_image_one else R.string.result_heading_image_many
-    OutputType.TEXT -> if (single) R.string.result_heading_text_one else R.string.result_heading_text_many
-    OutputType.EPUB -> if (single) R.string.result_heading_epub_one else R.string.result_heading_epub_many
-    OutputType.DOCX -> if (single) R.string.result_heading_word_one else R.string.result_heading_word_many
+    OutputType.TEXT -> R.string.result_heading_text_one
+    OutputType.EPUB -> R.string.result_heading_epub_one
+    OutputType.DOCX -> R.string.result_heading_word_one
 }
 
 /**

@@ -62,8 +62,7 @@ import io.github.nath_goa.usugami.data.PictureCompression
 import io.github.nath_goa.usugami.ui.kit.LinearProgress
 import io.github.nath_goa.usugami.ui.kit.PrimaryButton
 import io.github.nath_goa.usugami.ui.kit.QuietButton
-import io.github.nath_goa.usugami.ui.kit.Segment
-import io.github.nath_goa.usugami.ui.kit.SegmentedTrack
+import io.github.nath_goa.usugami.ui.kit.Segments
 import io.github.nath_goa.usugami.ui.kit.SheetDivider
 import io.github.nath_goa.usugami.ui.kit.SwitchRow
 import io.github.nath_goa.usugami.ui.kit.Usugami
@@ -252,15 +251,7 @@ internal fun PictureCompressionOptions(
     )
     if (!value.enabled) return
     val compression = value.level
-    SegmentedTrack(Compression.entries.indexOf(compression), Compression.entries.size, Modifier.fillMaxWidth()) {
-        Compression.entries.forEach { level ->
-            Segment(
-                selected = compression == level,
-                onClick = { onChange(value.copy(level = level)) },
-                label = { SegmentLabel(compressionLabel(level)) },
-            )
-        }
-    }
+    Segments(Compression.entries, compression, onSelect = { onChange(value.copy(level = it)) }) { compressionLabel(it) }
     Spacer(Modifier.height(6.dp))
     AnimatedContent(targetState = compression, transitionSpec = { textSwap() }, label = "compressionSummary") { level ->
         Text(

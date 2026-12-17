@@ -190,7 +190,7 @@ class EditionDeviceTest {
             return
         }
         click(nodes().first { it.text?.contains(app.getString(R.string.ocr_title)) == true })
-        fun chip(language: OcrLanguage) = app.getString(R.string.option_value, app.getString(R.string.ocr_language), app.getString(language.label))
+        fun chip(language: OcrLanguage) = app.getString(R.string.file_problem, app.getString(R.string.ocr_language), app.getString(language.label))
         click(find(chip(AppLanguage.shownIn(main).ocr)))
         click(find(app.getString(OcrLanguage.GERMAN.label)))
         find(chip(OcrLanguage.GERMAN))

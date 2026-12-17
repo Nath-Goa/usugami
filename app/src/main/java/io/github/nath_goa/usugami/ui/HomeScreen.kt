@@ -368,7 +368,7 @@ fun HomeScreen(
         topBar = {
             UsugamiTopBar(
                 scrollBehavior = barScroll,
-                title = { BarTitle(stringResource(R.string.home_title), wordmark = true) },
+                title = { BarTitle(stringResource(R.string.app_name), wordmark = true) },
                 actions = {
                     GlyphButton(onClick = onSettings) {
                         Icon(Icons.Outlined.Settings, contentDescription = stringResource(R.string.settings))

@@ -136,7 +136,7 @@ internal fun SignOptions(
         )
         // Choosing the page and the place comes once there is a signature to place.
         val shown = freezeWhen(signature == null, signature)
-        AnimatedVisibility(visible = signature != null, enter = pdfSectionEnter(), exit = pdfSectionExit(), label = "placement") {
+        AnimatedVisibility(visible = signature != null, enter = Motion.sectionEnter(), exit = Motion.sectionExit(), label = "placement") {
             if (shown != null) {
                 Column(Modifier.padding(top = 16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
                     if (input.pageCount > 1) {
@@ -296,7 +296,7 @@ private fun SignaturePlacer(
     // Size and the steps, on one sheet. Before, these lay bare on the ground: the sheet is only drawn.
     Sheet(Modifier.fillMaxWidth(), group = false) {
         Row(Modifier.padding(horizontal = 16.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text(stringResource(R.string.sign_size), style = MaterialTheme.typography.bodyLarge, modifier = Modifier.clearAndSetSemantics {})
+            Text(stringResource(R.string.page_numbers_size), style = MaterialTheme.typography.bodyLarge, modifier = Modifier.clearAndSetSemantics {})
             Spacer(Modifier.width(16.dp))
             UsugamiSlider(
                 value = current.width,

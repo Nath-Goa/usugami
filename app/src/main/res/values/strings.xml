@@ -7,7 +7,6 @@
     <string name="back">Back</string>
 
     <!-- Home and PDF tools -->
-    <string name="home_title" translatable="false">Usugami</string>
     <string name="home_subtitle">Your files stay on this phone. No ads, account, or uploads.</string>
     <string name="tool_images">Images to PDF</string>
     <string name="tool_images_detail">Camera scans and images to PDF, with text recognition</string>
@@ -108,7 +107,7 @@
         <item quantity="one">Couldn\'t process %2$s. Check the file and free storage.</item>
         <item quantity="other">Couldn\'t process %1$d files: %2$s. Check the files and free storage.</item>
     </plurals>
-    <!-- A file's name, then what is wrong with it or what happened to it, as said of one file. %1$s may also list several names. -->
+    <!-- %1$s names one or more files and %2$s says what happened to them. On an editor chip they give the option and its current value. -->
     <string name="file_problem">%1$s: %2$s</string>
     <!-- A list of file names cut short, in place of the names in a message: %1$s lists the first few, %2$d counts the rest (always 2 or more). -->
     <plurals name="names_and_more">
@@ -265,12 +264,10 @@
     <string name="sign_pad_hint">Sign above the line with your finger.</string>
     <string name="sign_ink">Ink</string>
     <string name="sign_clear">Clear</string>
-    <string name="sign_done">Done</string>
     <string name="sign_page">Page to sign</string>
     <string name="sign_place">Place your signature</string>
     <string name="sign_place_hint">Drag the signature, or tap where it should go.</string>
     <string name="sign_preview_description">Your signature on page %1$d</string>
-    <string name="sign_size">Size</string>
     <string name="sign_size_description">Signature size</string>
     <string name="sign_move_left">Move signature left</string>
     <string name="sign_move_up">Move signature up</string>
@@ -411,7 +408,6 @@
     <string name="tool_flatten">Flatten PDF</string>
     <string name="tool_flatten_detail">Make forms and comments part of the page</string>
     <string name="reorganize_pages_hint" tools:ignore="TypographyDashes">For example: 2,5-7. Or tap the pages below.</string>
-    <string name="pdf_reorganize_action">Save PDF</string>
     <string name="reorganize_add">Add pages</string>
     <string name="reorganize_add_pdf">Pages from a PDF</string>
     <string name="reorganize_add_blank">Blank page</string>
@@ -466,8 +462,6 @@
     <string name="tool_page_layout">Page layout</string>
     <!-- Not "several": that word finds the tools that work on several files at once. -->
     <string name="tool_page_layout_detail">Crop pages, or put two or more on a sheet</string>
-    <!-- The button that saves the PDF with its pages laid out as chosen. -->
-    <string name="pdf_page_layout_action">Save PDF</string>
     <!-- The two things Page layout does (crop pages: choose the part of each page that shows; or put several pages on one sheet of paper), on a two-part switch at its top. -->
     <string name="layout_mode_crop">Crop</string>
     <string name="layout_mode_sheets">Pages per sheet</string>
@@ -498,7 +492,6 @@
     <string name="layout_crop_pages">Pages to crop</string>
     <string name="layout_pages_all">All pages</string>
     <string name="layout_pages_some">Some pages</string>
-    <string name="layout_pages_field">Pages</string>
     <string name="layout_pages_hint" tools:ignore="TypographyDashes">For example: 2,5-7</string>
     <string name="pdf_layout_crop_action">Crop PDF</string>
     <!-- Pages per sheet. A4 and US Letter (existing size_a4, size_letter) are the papers. -->
@@ -528,8 +521,6 @@
     <!-- Under the tool's name on Home. In French, no word that begins with "supprimer": Home's search
          finds Reorganize PDF alone with it ("effacer" or "retirer" can say it here). -->
     <string name="tool_document_info_detail">See, change or remove the title, author and more</string>
-    <!-- The button that saves the PDF with its title, author and the like as chosen. -->
-    <string name="pdf_document_info_action">Save PDF</string>
 
     <!-- Shown under a progress bar for the moment it takes to read the PDF's title, author and the like. -->
     <string name="docinfo_reading">Reading this PDF\'s info…</string>
@@ -551,10 +542,6 @@
     <string name="docinfo_changed">Changed</string>
     <!-- Label of the row naming the apps that made the PDF (such as "Microsoft Word · macOS Quartz PDFContext"). -->
     <string name="docinfo_made_with">Made with</string>
-    <!-- The two apps that made the PDF: the one it was written in, then the one that made the PDF of it. -->
-    <string name="docinfo_made_with_both" translatable="false">%1$s · %2$s</string>
-    <!-- Label of the row giving the number of pages. -->
-    <string name="docinfo_pages">Pages</string>
     <!-- Label of the row giving the PDF's version, such as 1.7. -->
     <string name="docinfo_version">PDF version</string>
     <!-- Label of the row giving how much storage the PDF takes, such as 2.4 MB. -->
@@ -579,16 +566,14 @@
     <string name="tool_pdf_to_images_or_text">PDF to images or text</string>
     <!-- JPG and PNG are names of image formats: keep them as they are. -->
     <string name="tool_pdf_to_images_or_text_detail">Save pages as JPG or PNG, or copy the text</string>
-    <!-- The button that makes the images or the text. -->
+    <!-- The button that converts a PDF to images, text, an e-book or a Word document. -->
     <string name="pdf_to_images_or_text_action">Convert</string>
     <!-- The options of PDF to images or text. A heading over two choices: what the PDF's pages become. -->
     <string name="export_kind_title">Convert to</string>
     <!-- The pages become pictures, one for each page. -->
     <string name="export_kind_images">Images</string>
-    <!-- The pages' text becomes a text file. -->
+    <!-- The pages' text becomes a text file. Also the title of the text card and a tool button in Annotate. Keep it short. -->
     <string name="export_kind_text">Text</string>
-    <!-- A field for the page numbers to convert. -->
-    <string name="export_pages">Pages</string>
     <string name="export_pages_hint" tools:ignore="TypographyDashes">Leave empty for all pages. Or type some, such as 1,3,5-8, or tap the previews.</string>
     <!-- Under the pages field while it is empty: every page is converted. -->
     <string name="export_pages_all">To convert: all pages</string>
@@ -604,9 +589,6 @@
     <string name="export_format_png_summary">Sharpest text and drawings. Larger files.</string>
     <!-- A heading over the image sizes to choose from. -->
     <string name="export_size">Image size</string>
-    <string name="export_size_small">Small</string>
-    <string name="export_size_medium">Medium</string>
-    <string name="export_size_large">Large</string>
     <!-- Under the size chosen. dpi (dots per inch) says how sharp the images are: keep it as it is. -->
     <string name="export_size_small_summary">Fine on a screen, smallest files (100 dpi)</string>
     <string name="export_size_medium_summary">Sharp on a screen and in print (200 dpi)</string>
@@ -648,9 +630,7 @@
     <!-- Said when Usugami opens again after Android closed it while it was making images or a text file of a PDF. -->
     <string name="export_interrupted">Usugami was closed before it had finished. Please try again.</string>
 
-    <!-- The result screen of PDF to images or text. The title of a card showing the text of the text file made. -->
-    <string name="result_text_title">Text</string>
-    <!-- A button on that card: puts the text on the clipboard. -->
+    <!-- Copies text from the result card or the selection in the reader to the clipboard. -->
     <string name="copy">Copy</string>
     <!-- What a screen reader says for the Copy button. -->
     <string name="copy_text">Copy the text</string>
@@ -706,8 +686,6 @@
     <string name="tool_pdf_to_word">PDF to Word</string>
     <!-- What the tool does, under its name on Home. .docx is the ending of a Word document's name: keep it as it is. -->
     <string name="tool_pdf_to_word_detail">Make a document (.docx) you can edit</string>
-    <!-- The button that makes the e-book or the Word document. -->
-    <string name="pdf_to_document_action">Convert</string>
     <!-- Above the choices of PDF to EPUB: what the e-book has. -->
     <string name="pdf_to_epub_note">You get the text in reading order, with its headings, lists, tables and pictures, in an e-book whose text fits any screen.</string>
     <!-- Above the choices of PDF to Word: what the document has. -->
@@ -729,12 +707,10 @@
     <string name="pdf_to_document_no_space">There isn\'t enough free storage. Free up some space, or choose fewer pages.</string>
     <!-- The last line of the "Text recognition isn't available" dialog over PDF to EPUB and PDF to Word. "Read pages without text" is a switch: use its own words. -->
     <string name="pdf_to_document_ocr_retry">To convert now, turn off \"Read pages without text\" and try again. Pages without text then go in as pictures.</string>
-    <!-- The heading of the result of PDF to EPUB: one e-book, or several. -->
+    <!-- The heading over the e-book made by PDF to EPUB. -->
     <string name="result_heading_epub_one">Your e-book is ready</string>
-    <string name="result_heading_epub_many">Your e-books are ready</string>
-    <!-- The heading of the result of PDF to Word: one document, or several. -->
+    <!-- The heading over the document made by PDF to Word. -->
     <string name="result_heading_word_one">Your document is ready</string>
-    <string name="result_heading_word_many">Your documents are ready</string>
     <!-- Said when no app on the phone opens the e-book made, as "No app on this phone can open PDFs." is for PDFs. -->
     <string name="msg_no_epub_app">No app on this phone can open e-books.</string>
     <string name="msg_no_word_app">No app on this phone can open Word documents.</string>
@@ -791,9 +767,9 @@
     <!-- Under "Discard what you made?", when a file was opened while images or a text file made from a PDF weren't saved yet. -->
     <string name="reader_open_discard_files">The file you opened is ready, but what you just made isn\'t saved yet. Save it first if you want to keep it.</string>
     <string name="reader_open_interrupted">Usugami was closed before it had opened your file. Please open it again.</string>
-    <!-- On a small label at the bottom of the reader: the page showing (%1$d) of how many pages (%2$d), as in "3 of 12". -->
+    <!-- The reader's page label and search count show the current page or match (%1$d) out of the total (%2$d), as in "3 of 12". -->
     <string name="reader_page_of">%1$d of %2$d</string>
-    <!-- What a screen reader says of a page, and of that label: "Page 3 of 12". -->
+    <!-- What a screen reader says of a page, as in "Page 3 of 12". Also shown while cropping or filtering a scan. -->
     <string name="reader_page_of_spoken">Page %1$d of %2$d</string>
     <!-- On that label when several pages show at once (zoomed out): the first (%1$d) and last (%2$d) of the pages showing, of how many pages (%3$d), as in "1-3 of 12". -->
     <string name="reader_pages_of">%1$d-%2$d of %3$d</string>
@@ -816,9 +792,7 @@
     <string name="reader_find_previous">Previous match</string>
     <string name="reader_find_next">Next match</string>
     <string name="reader_find_close">Close search</string>
-    <!-- Beside the search field: the match marked (%1$d) of how many were found (%2$d), as in "3 of 17". -->
-    <string name="reader_find_count">%1$d of %2$d</string>
-    <!-- What a screen reader says of that count: "Match 3 of 17". -->
+    <!-- What a screen reader says of the search match count, as in "Match 3 of 17". -->
     <string name="reader_find_count_spoken">Match %1$d of %2$d</string>
     <string name="reader_find_none">Nothing found. Text in scans and pictures can\'t be searched.</string>
     <!-- %1$d is the most matches the reader keeps (2000): there were more. -->
@@ -846,8 +820,6 @@
     <string name="reader_back_to_reading">Back to reading</string>
     <!-- Under Annotate's page and controls, above the name of the PDF it saves. -->
     <string name="reader_save_note">Saving makes a new PDF with what you added. The file you opened stays as it is.</string>
-    <!-- The one button in a bar under the reader's pages while text is selected on them: puts the text selected on the clipboard. -->
-    <string name="reader_copy">Copy</string>
     <!-- What a screen reader offers on a page of the reader: copies all the text of that page, with no selecting. -->
     <string name="reader_copy_page">Copy the text of this page</string>
     <!-- When the text selected in the reader is too long to copy. "PDF to images or text" is the name of one of Usugami's tools, as Home shows it: keep it as that tool is called. -->
@@ -856,16 +828,11 @@
     <string name="reader_copy_unread">The text on page %1$d couldn\'t be read, so nothing was copied.</string>
     <!-- After a long press on a page of the reader that has no text in it, only a picture of a page (a scan, a photo). "PDF to images or text" is the name of one of Usugami's tools, as Home shows it: keep it as that tool is called. -->
     <string name="reader_no_text">This page has no text to select. If it is a scan, PDF to images or text can read it.</string>
-    <!-- Edit PDF was a tool until 2.0.0; it is now Annotate in Read and annotate: text, drawings,
-         highlights, shapes and pictures put on top of a PDF's pages, with the strings below. "Redact
-         PDF" is the name of another tool. Edit PDF's name, description (the next two strings) and
-         hidden words (search_keywords_edit) are never shown: they are kept as hidden words that find
-         Read and annotate in Home's search, so translate them as what people would type to find it. -->
+    <!-- These two strings and search_keywords_edit are hidden search terms for Read and annotate. Translate them as words people would type. -->
     <string name="tool_edit">Edit PDF</string>
     <string name="tool_edit_detail">Add text, drawings, shapes and pictures</string>
     <string name="pdf_edit_action">Save PDF</string>
     <!-- The five tool buttons share one row: keep them short. -->
-    <string name="edit_text">Text</string>
     <string name="edit_draw">Draw</string>
     <string name="edit_highlight">Highlight</string>
     <string name="edit_shape">Shape</string>
@@ -1017,12 +984,10 @@
     <string name="msg_no_browser">No app on this phone can open web links.</string>
 
     <!-- Editor -->
-    <string name="editor_title">Images to PDF</string>
     <string name="empty_title">Turn images into a PDF</string>
     <string name="empty_body">Pick your images, put them in order and convert. Everything happens on this phone. Nothing is uploaded.</string>
     <string name="empty_share_hint">Tip: you can also share images to Usugami from your gallery.</string>
     <string name="add_from_photos">Photos</string>
-    <string name="add_from_files">Files</string>
     <string name="add_from_camera">Take photo</string>
     <!-- Beside "Convert to PDF" on a phone-wide bar; a translation can be just the verb ("Add"). -->
     <string name="add_images">Add images</string>
@@ -1094,8 +1059,6 @@
     <!-- Puts the slider back in the middle, at 0. -->
     <string name="filter_reset_brightness">Reset brightness</string>
     <string name="filter_reset_contrast">Reset contrast</string>
-    <!-- Under the title while a scan's images are cropped one after another, and on its Filters screen for the page shown large, e.g. "Page 2 of 5". -->
-    <string name="scan_place">Page %1$d of %2$d</string>
     <!-- What a screen reader says as each image of a scan, or each side of an ID card, comes in: the step's name (Crop page, or Filters), then which image or side it is, e.g. "Crop page, Page 2 of 5". -->
     <string name="scan_pane_title">%1$s, %2$s</string>
     <!-- How the page looks in the PDF, chosen on the filters step: a heading over the looks. -->
@@ -1115,9 +1078,7 @@
     <string name="look_all_pages">Apply to all pages</string>
 
     <!-- A scan's Photos and Filters screens -->
-    <!-- The title of a scan's first screen: the photos taken so far, before they are cropped. -->
-    <string name="scan_photos_title">Photos</string>
-    <!-- Under the title of that screen. "Done" is the name of the button at its foot (crop_done): use the same word as there. -->
+    <!-- Under the title on a scan's Photos screen. For "Done" use the same word as the button at the bottom (crop_done). -->
     <string name="scan_photos_hint">Take a photo of each page in order, then tap Done to crop them.</string>
     <!-- What a screen reader says for the place of a photo just taken while it is being added to that screen. -->
     <string name="scan_adding_photo">Adding the photo…</string>
@@ -1128,8 +1089,6 @@
     <string name="scan_same_look">Same filter for all pages</string>
 
     <!-- Options -->
-    <!-- An option and its current value on the editor's chips, e.g. "Margin: Small". -->
-    <string name="option_value">%1$s: %2$s</string>
     <string name="option_page_size">Page size</string>
     <string name="option_orientation">Orientation</string>
     <string name="option_margin">Margin</string>
@@ -1198,7 +1157,6 @@
     <string name="cancelling">Cancelling…</string>
 
     <!-- Result -->
-    <string name="result_title">Done</string>
     <string name="result_heading_one">Your PDF is ready</string>
     <string name="result_heading_many">Your PDFs are ready</string>
     <string name="result_details" translatable="false">%1$s · %2$s</string>
@@ -1229,8 +1187,6 @@
     <string name="mark_title">Usugami watermark</string>
     <string name="mark_detail">Adds a small \"Usugami\" in the corner of each page, to support the app.</string>
     <string name="mark_adjust">Watermark size and opacity</string>
-    <string name="mark_size">Size</string>
-    <string name="mark_opacity">Opacity</string>
     <!-- A slider's value, such as "20%". -->
     <string name="mark_percent">%1$d%%</string>
     <string name="mark_preview_description">Page 1 with the Usugami watermark</string>
@@ -1249,8 +1205,6 @@
     <string name="result_heading_image_many">Your images are ready</string>
     <!-- The heading over what a tool made, when it made a plain text file (.txt) from a PDF: one file. -->
     <string name="result_heading_text_one">Your text file is ready</string>
-    <!-- The same, for several text files. -->
-    <string name="result_heading_text_many">Your text files are ready</string>
     <string name="msg_no_image_app">No app on this phone can open images.</string>
     <string name="msg_no_text_app">No app on this phone can open text files.</string>
     <!-- Said when images or text files were to be shared, as "No app on this phone can share PDFs." is for PDFs. -->
@@ -1434,7 +1388,6 @@
     <string name="search_keywords_scan">scan, scanner, CamScanner, camera, photo, document, paper, receipt, crop, enhance, filter, brightness, contrast, black and white, ID card, identity card, passport, driving licence, driver\'s license, scan a document, scan to PDF</string>
     <string name="search_keywords_word">doc, docx, document, Office, convert</string>
     <string name="search_keywords_powerpoint">ppt, pptx, slides, presentation, Office, convert</string>
-    <!-- For the Excel to PDF card, which joins Home in this release. -->
     <string name="search_keywords_excel">xls, xlsx, spreadsheet, sheet, table, workbook, cells, Office, Google Sheets, convert</string>
     <string name="search_keywords_merge">join, combine, append, put together</string>
     <string name="search_keywords_split">separate, cut, divide, extract, break up</string>
@@ -1445,7 +1398,6 @@
     <string name="search_keywords_watermark">stamp, confidential, draft, copyright, overlay</string>
     <string name="search_keywords_compress">shrink, reduce size, smaller, optimize, file size, email, black and white, grayscale, gray, grey, monochrome, make a PDF smaller to email, attachment, upload, target size, file limit, under 1 MB</string>
     <string name="search_keywords_flatten">form, fields, annotations, comments, lock, fillable</string>
-    <!-- For the EPUB to PDF and Redact PDF cards, which join Home in this release. -->
     <string name="search_keywords_epub">epub, ebook, e-book, book, novel</string>
     <string name="search_keywords_redact">redact, black out, hide, censor, conceal, private, sensitive</string>
     <!-- Hidden words that also find Read and annotate when searched for on Home, separated by commas.

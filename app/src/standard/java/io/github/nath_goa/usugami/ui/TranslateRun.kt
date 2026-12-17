@@ -5,7 +5,6 @@ import android.content.res.Resources
 import android.util.Log
 import androidx.lifecycle.viewModelScope
 import io.github.nath_goa.usugami.R
-import io.github.nath_goa.usugami.core.ExportText
 import io.github.nath_goa.usugami.core.isOutOfSpace
 import io.github.nath_goa.usugami.data.NothingToTranslate
 import io.github.nath_goa.usugami.data.OcrProblem
@@ -21,6 +20,7 @@ import io.github.nath_goa.usugami.data.TranslationUnavailableException
 import io.github.nath_goa.usugami.data.currentTranslationEngine
 import io.github.nath_goa.usugami.data.ocrEngine
 import io.github.nath_goa.usugami.data.ocrLanguageFor
+import io.github.nath_goa.usugami.ui.kit.noted
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
@@ -156,9 +156,6 @@ private fun notesOf(outcome: TranslateOutcome, unreadWhy: Int): TranslateNotes? 
     val notes = TranslateNotes(noted(outcome.noText), noted(outcome.unread), unreadWhy, noted(outcome.partly))
     return notes.takeIf { it.noText != null || it.unread != null || it.partly != null }
 }
-
-/** [pages] (zero-based) as a note names them, or null for none. */
-private fun noted(pages: List<Int>): NotedPages? = if (pages.isEmpty()) null else NotedPages(pages.size, ExportText.pagesListed(pages))
 
 /**
  * The language of [input]'s text as [translation] detects it, among the languages it translates;

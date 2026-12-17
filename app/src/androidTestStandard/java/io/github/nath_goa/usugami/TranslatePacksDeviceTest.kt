@@ -71,7 +71,7 @@ class TranslatePacksDeviceTest {
         assertTrue("English isn't listed", nodes().none { node -> english.any { node.says(it) } })
 
         click(find("French's delete button") { it.says(deleteFrench) })
-        click(find("the dialog's Delete") { it.says(app.getString(R.string.translate_pack_delete_confirm)) })
+        click(find("the dialog's Delete") { it.says(app.getString(R.string.edit_delete)) })
         find("the list without packs") { it.says(app.getString(R.string.translate_packs_none)) }
         assertEquals(emptySet<String>(), engine.packs.toSet())
     }

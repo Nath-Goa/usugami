@@ -159,7 +159,7 @@ fun EditorScreen(
                 scrollBehavior = barScroll,
                 title = {
                     Column {
-                        BarTitle(stringResource(R.string.editor_title))
+                        BarTitle(stringResource(R.string.tool_images))
                         // Keeps the last count while the line animates away after the last image goes.
                         val shownCount = freezeWhen(items.isEmpty(), items.size)
                         AnimatedVisibility(
@@ -352,7 +352,7 @@ private fun PageGrid(pages: List<List<ImageItem>>, layout: LayoutSettings, thumb
                 val sideNames = listOf(stringResource(R.string.card_front), stringResource(R.string.card_back))
                 val state = if (!card) sideStates[0].ifEmpty { null }
                 else sideStates.mapIndexedNotNull { i, sideState ->
-                    if (sideState.isEmpty()) null else stringResource(R.string.option_value, sideNames[i], sideState)
+                    if (sideState.isEmpty()) null else stringResource(R.string.file_problem, sideNames[i], sideState)
                 }.joinToString(", ").ifEmpty { null }
                 Column(
                     Modifier
@@ -488,7 +488,7 @@ private fun AddMenu(expanded: () -> Boolean, onDismiss: () -> Unit, onAddPhotos:
             },
         )
         MenuItem(
-            text = { Text(stringResource(R.string.add_from_files)) },
+            text = { Text(stringResource(R.string.pdf_file_mode)) },
             leadingIcon = { Icon(Icons.Rounded.FolderOpen, contentDescription = null) },
             onClick = {
                 if (expanded()) {
@@ -644,7 +644,7 @@ private fun EmptyState(importing: Boolean, onAddPhotos: () -> Unit, onAddFiles: 
         Spacer(Modifier.height(8.dp))
         PaperButton(onClick = onAddFiles, enabled = !importing, modifier = Modifier.widthIn(min = 220.dp), contentPadding = ButtonWithGlyphPadding) {
             ButtonGlyph(Icons.Rounded.FolderOpen)
-            Text(stringResource(R.string.add_from_files))
+            Text(stringResource(R.string.pdf_file_mode))
         }
         Spacer(Modifier.height(8.dp))
         PaperButton(onClick = onTakePhoto, enabled = !importing, modifier = Modifier.widthIn(min = 220.dp), contentPadding = ButtonWithGlyphPadding) {

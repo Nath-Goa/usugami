@@ -99,6 +99,7 @@ import io.github.nath_goa.usugami.ui.kit.ButtonGlyph
 import io.github.nath_goa.usugami.ui.kit.ButtonWithGlyphPadding
 import io.github.nath_goa.usugami.ui.kit.GlyphButton
 import io.github.nath_goa.usugami.ui.kit.LinearProgress
+import io.github.nath_goa.usugami.ui.kit.Note
 import io.github.nath_goa.usugami.ui.kit.PaperButton
 import io.github.nath_goa.usugami.ui.kit.QuietButton
 import io.github.nath_goa.usugami.ui.kit.SectionHeading
@@ -147,19 +148,14 @@ internal fun RedactOptions(input: PdfInput, vm: PdfToolsViewModel) {
     }
     val current = rendered?.takeIf { it.index == pageIndex }
 
-    Text(
-        stringResource(R.string.redact_note),
-        style = MaterialTheme.typography.bodySmall,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-        modifier = Modifier.padding(horizontal = 8.dp),
-    )
+    Note(R.string.redact_note)
     FindText(query, onQuery = { query = it }, finding, enabled = view != null, onFind = { vm.findText(query) })
     // The pages Find text couldn't read all of, kept for the PDF: the user must look at them.
     val unread by vm.redactUnread.collectAsStateWithLifecycle()
     val unreadPages = unread.filter { it in 0 until input.pageCount }
     // While the notice slides away it keeps saying what it said.
     val listed = freezeWhen(unreadPages.isEmpty(), unreadPages)
-    AnimatedVisibility(visible = unreadPages.isNotEmpty(), enter = pdfSectionEnter(), exit = pdfSectionExit(), label = "unread pages") {
+    AnimatedVisibility(visible = unreadPages.isNotEmpty(), enter = Motion.sectionEnter(), exit = Motion.sectionExit(), label = "unread pages") {
         Row(
             verticalAlignment = Alignment.Top,
             modifier = Modifier.padding(horizontal = 8.dp).semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite },
@@ -199,7 +195,7 @@ internal fun RedactOptions(input: PdfInput, vm: PdfToolsViewModel) {
             textAlign = TextAlign.Center,
             modifier = Modifier.padding(start = 8.dp, top = 8.dp, end = 8.dp).fillMaxWidth(),
         )
-        AnimatedVisibility(visible = chosen != null, enter = pdfSectionEnter(), exit = pdfSectionExit(), label = "box controls") {
+        AnimatedVisibility(visible = chosen != null, enter = Motion.sectionEnter(), exit = Motion.sectionExit(), label = "box controls") {
             if (shown != null) {
                 BoxControls(
                     shown,

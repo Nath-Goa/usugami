@@ -21,7 +21,6 @@ import androidx.compose.foundation.systemGestureExclusion
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Remove
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -85,10 +84,10 @@ import io.github.nath_goa.usugami.data.cropPages
 import io.github.nath_goa.usugami.data.pagesPerSheet
 import io.github.nath_goa.usugami.ui.kit.DividedColumn
 import io.github.nath_goa.usugami.ui.kit.GlyphButton
+import io.github.nath_goa.usugami.ui.kit.Note
 import io.github.nath_goa.usugami.ui.kit.QuietButton
 import io.github.nath_goa.usugami.ui.kit.SectionHeading
-import io.github.nath_goa.usugami.ui.kit.Segment
-import io.github.nath_goa.usugami.ui.kit.SegmentedTrack
+import io.github.nath_goa.usugami.ui.kit.Segments
 import io.github.nath_goa.usugami.ui.kit.Sheet
 import io.github.nath_goa.usugami.ui.kit.SwitchRow
 import io.github.nath_goa.usugami.ui.kit.Usugami
@@ -150,7 +149,7 @@ internal class PageLayoutChoices {
             PageLayoutMode.SHEETS -> true
         }
 
-    /** The button's words; null for the tool's own, "Save PDF" (pdf_page_layout_action). */
+    /** The button's words; null for the tool's own, "Save PDF" (pdf_edit_action). */
     @get:StringRes
     val action: Int?
         get() = if (mode == PageLayoutMode.CROP) R.string.pdf_layout_crop_action else null
@@ -215,16 +214,16 @@ internal fun PageLayoutOptions(input: PdfInput, shown: PdfInput, vm: PdfToolsVie
     Column {
         // Drawn round the choice, which lies bare in 2.0.1's tree: no node of its own.
         Sheet(Modifier.fillMaxWidth(), group = false) {
-            Segments(PageLayoutMode.entries, state.mode, Modifier.padding(16.dp), onSelect = { state.mode = it }) {
+            Segments(PageLayoutMode.entries, state.mode, onSelect = { state.mode = it }, modifier = Modifier.padding(16.dp)) {
                 stringResource(if (it == PageLayoutMode.CROP) R.string.layout_mode_crop else R.string.layout_mode_sheets)
             }
         }
-        AnimatedVisibility(visible = state.mode == PageLayoutMode.CROP, enter = pdfSectionEnter(), exit = pdfSectionExit(), label = "crop") {
+        AnimatedVisibility(visible = state.mode == PageLayoutMode.CROP, enter = Motion.sectionEnter(), exit = Motion.sectionExit(), label = "crop") {
             Column(Modifier.padding(top = 16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
                 CropChoices(input, shown, sizes, state)
             }
         }
-        AnimatedVisibility(visible = state.mode == PageLayoutMode.SHEETS, enter = pdfSectionEnter(), exit = pdfSectionExit(), label = "sheets") {
+        AnimatedVisibility(visible = state.mode == PageLayoutMode.SHEETS, enter = Motion.sectionEnter(), exit = Motion.sectionExit(), label = "sheets") {
             Column(Modifier.padding(top = 16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
                 SheetChoices(input, shown, sizes, state)
             }
@@ -257,16 +256,16 @@ private fun CropChoices(input: PdfInput, shown: PdfInput, sizes: List<Pair<Float
     if (input.pageCount > 1) {
         Column {
             SectionHeading(stringResource(R.string.layout_crop_pages), top = 8.dp, bottom = 0.dp)
-            Segments(listOf(false, true), state.somePages, Modifier.padding(top = 16.dp), onSelect = { some ->
+            Segments(listOf(false, true), state.somePages, onSelect = { some ->
                 // "Only this page" is one tap: an empty field starts with the page shown.
                 if (some && state.pagesText.isBlank()) state.pagesText = "${pageIndex + 1}"
                 state.somePages = some
-            }) { stringResource(if (it) R.string.layout_pages_some else R.string.layout_pages_all) }
-            AnimatedVisibility(visible = state.somePages, enter = pdfSectionEnter(), exit = pdfSectionExit(), label = "pages to crop") {
+            }, modifier = Modifier.padding(top = 16.dp)) { stringResource(if (it) R.string.layout_pages_some else R.string.layout_pages_all) }
+            AnimatedVisibility(visible = state.somePages, enter = Motion.sectionEnter(), exit = Motion.sectionExit(), label = "pages to crop") {
                 WellField(
                     value = state.pagesText,
                     onValueChange = { state.pagesText = it },
-                    label = { Text(stringResource(R.string.layout_pages_field)) },
+                    label = { Text(stringResource(R.string.pdf_page_mode)) },
                     supportingText = { Text(stringResource(R.string.layout_pages_hint)) },
                     singleLine = true,
                     modifier = Modifier.padding(top = 16.dp).fillMaxWidth(),
@@ -286,7 +285,7 @@ private fun SheetChoices(input: PdfInput, shown: PdfInput, sizes: List<Pair<Floa
     Segments(SheetLayout.COUNTS, state.perSheet, onSelect = { state.perSheet = it }, described = { counts.getValue(it) }) { "$it" }
     Column {
         SectionHeading(stringResource(R.string.layout_sheets_paper), top = 8.dp, bottom = 0.dp)
-        Segments(SheetLayout.PAPERS, paper, Modifier.padding(top = 16.dp), onSelect = { state.paper = it }) {
+        Segments(SheetLayout.PAPERS, paper, onSelect = { state.paper = it }, modifier = Modifier.padding(top = 16.dp)) {
             stringResource(if (it == PageSize.LETTER) R.string.size_letter else R.string.size_a4)
         }
         Note(R.string.layout_sheets_auto_note, Modifier.padding(top = 6.dp))
@@ -558,43 +557,6 @@ private fun SheetPreview(shown: PdfInput, pageCount: Int, sizes: List<Pair<Float
  * as two upright pages make it, is then 151 dp high.
  */
 private val SheetPreviewLongest = 214.dp
-
-/** A small grey line saying more about the choices around it, on the ground, set in from the screen margin. */
-@Composable
-private fun Note(@StringRes text: Int, modifier: Modifier = Modifier) {
-    Text(
-        stringResource(text),
-        style = MaterialTheme.typography.bodySmall,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-        modifier = modifier.padding(horizontal = 8.dp),
-    )
-}
-
-/**
- * A row of segments, one for each of [items], [selected] chosen. A screen reader says
- * [described] for a segment, when given, in place of its label.
- */
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-private fun <T> Segments(
-    items: List<T>,
-    selected: T,
-    modifier: Modifier = Modifier,
-    onSelect: (T) -> Unit,
-    described: ((T) -> String)? = null,
-    label: @Composable (T) -> String,
-) {
-    SegmentedTrack(items.indexOf(selected).takeIf { it >= 0 }, items.size, modifier.fillMaxWidth()) {
-        items.forEach { item ->
-            Segment(
-                selected = item == selected,
-                onClick = { onSelect(item) },
-                modifier = if (described != null) Modifier.semantics { contentDescription = described(item) } else Modifier,
-                label = { SegmentLabel(label(item)) },
-            )
-        }
-    }
-}
 
 /**
  * Saves [input] as [request] asks, named after [fileName]: its pages cropped, or several of them

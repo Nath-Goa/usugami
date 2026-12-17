@@ -1,6 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources xmlns:tools="http://schemas.android.com/tools">
-    <!-- Standard edition: Google Play services downloads each language's text recognition the first time it is used. -->
     <string name="ocr_detail">Wörter auf diesen Bildern erkennen und dem PDF durchsuchbaren Text hinzufügen. Wenn du eine Sprache zum ersten Mal verwendest, wird ihre Texterkennung heruntergeladen. Dafür ist eine Internetverbindung nötig.</string>
     <string name="about_privacy">Keine Werbung, kein Tracking, kein Konto. Deine Dateien verlassen nie dein Smartphone. Usugami hat die Berechtigung für den Internetzugriff nur, um die Sprachpakete für „PDF übersetzen“ herunterzuladen.</string>
     <string name="about_privacy_standard">Die Texterkennung kommt von den Google Play-Diensten, die das Modell für jede Sprache herunterladen, wenn du sie zum ersten Mal verwendest. Die Google Play-Dienste können außerdem Statistiken darüber an Google senden, wie die Texterkennung und „PDF übersetzen“ genutzt werden, aber niemals deine Dateien oder ihren Text. Usugami Lite und Usugami OCR verwenden keine Google Play-Dienste.</string>
@@ -37,7 +36,6 @@
     <string name="translate_pack_delete">Sprachpaket %1$s löschen</string>
     <string name="translate_pack_delete_title">Sprachpaket %1$s löschen?</string>
     <string name="translate_pack_delete_body">Es wird erneut heruntergeladen (etwa 40 MB), sobald eine Übersetzung es wieder braucht.</string>
-    <string name="translate_pack_delete_confirm">Löschen</string>
     <string name="translate_pack_delete_failed">Das Sprachpaket konnte nicht gelöscht werden. Versuche es noch einmal.</string>
 
     <plurals name="translate_download_title">

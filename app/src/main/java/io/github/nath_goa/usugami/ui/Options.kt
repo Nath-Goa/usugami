@@ -84,7 +84,7 @@ internal fun <T> OptionChip(
     var expanded by remember { mutableStateOf(false) }
     Box {
         // When the chosen value changes length, the chip (and the chips after it) resize smoothly.
-        DropdownChip(stringResource(R.string.option_value, label, value), onClick = { expanded = true }, enabled = enabled)
+        DropdownChip(stringResource(R.string.file_problem, label, value), onClick = { expanded = true }, enabled = enabled)
         DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
             options.forEach { option ->
                 MenuItem(

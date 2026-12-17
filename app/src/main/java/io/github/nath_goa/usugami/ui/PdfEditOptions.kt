@@ -25,7 +25,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Check
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -66,8 +65,7 @@ import io.github.nath_goa.usugami.ui.kit.LightUsugamiColors
 import io.github.nath_goa.usugami.ui.kit.LocalUsugamiColors
 import io.github.nath_goa.usugami.ui.kit.PressIndication
 import io.github.nath_goa.usugami.ui.kit.SectionHeading
-import io.github.nath_goa.usugami.ui.kit.Segment
-import io.github.nath_goa.usugami.ui.kit.SegmentedTrack
+import io.github.nath_goa.usugami.ui.kit.Segments
 import io.github.nath_goa.usugami.ui.kit.Sheet
 import io.github.nath_goa.usugami.ui.kit.SheetDivider
 import io.github.nath_goa.usugami.ui.kit.Usugami
@@ -120,7 +118,6 @@ internal fun FlattenOptions() {
     )
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun PageNumberOptions(
     position: PageNumberPosition,
@@ -139,20 +136,12 @@ internal fun PageNumberOptions(
         SheetDivider()
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text(stringResource(R.string.page_numbers_size), style = MaterialTheme.typography.titleSmall)
-            SegmentedTrack(PageNumberSize.entries.indexOf(size), PageNumberSize.entries.size, Modifier.fillMaxWidth()) {
-                PageNumberSize.entries.forEach { item ->
-                    Segment(
-                        selected = size == item,
-                        onClick = { onSize(item) },
-                        label = {
-                            SegmentLabel(stringResource(when (item) {
-                                PageNumberSize.SMALL -> R.string.number_size_small
-                                PageNumberSize.MEDIUM -> R.string.number_size_medium
-                                PageNumberSize.LARGE -> R.string.number_size_large
-                            }))
-                        },
-                    )
-                }
+            Segments(PageNumberSize.entries, size, onSelect = onSize) {
+                stringResource(when (it) {
+                    PageNumberSize.SMALL -> R.string.number_size_small
+                    PageNumberSize.MEDIUM -> R.string.number_size_medium
+                    PageNumberSize.LARGE -> R.string.number_size_large
+                })
             }
         }
     }
@@ -276,7 +265,6 @@ private fun PositionSpot(selected: Boolean, label: String, onClick: () -> Unit, 
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun WatermarkOptions(
     input: PdfInput,
@@ -305,20 +293,12 @@ internal fun WatermarkOptions(
         SheetDivider()
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text(stringResource(R.string.watermark_opacity), style = MaterialTheme.typography.titleSmall)
-            SegmentedTrack(WatermarkOpacity.entries.indexOf(opacity), WatermarkOpacity.entries.size, Modifier.fillMaxWidth()) {
-                WatermarkOpacity.entries.forEach { item ->
-                    Segment(
-                        selected = opacity == item,
-                        onClick = { onOpacity(item) },
-                        label = {
-                            SegmentLabel(stringResource(when (item) {
-                                WatermarkOpacity.TRANSLUCENT -> R.string.opacity_translucent
-                                WatermarkOpacity.SEMI -> R.string.opacity_semi
-                                WatermarkOpacity.OPAQUE -> R.string.opacity_opaque
-                            }))
-                        },
-                    )
-                }
+            Segments(WatermarkOpacity.entries, opacity, onSelect = onOpacity) {
+                stringResource(when (it) {
+                    WatermarkOpacity.TRANSLUCENT -> R.string.opacity_translucent
+                    WatermarkOpacity.SEMI -> R.string.opacity_semi
+                    WatermarkOpacity.OPAQUE -> R.string.opacity_opaque
+                })
             }
         }
     }

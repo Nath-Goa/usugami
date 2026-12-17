@@ -95,7 +95,7 @@ fun ShareScreen(
         ) {
             Column(Modifier.widthIn(max = Space.content).fillMaxWidth()) {
                 // The bar carries its own gap, so the gap opens and closes with it.
-                AnimatedVisibility(visible = busy, enter = pdfSectionEnter(), exit = pdfSectionExit(), label = "adding") {
+                AnimatedVisibility(visible = busy, enter = Motion.sectionEnter(), exit = Motion.sectionExit(), label = "adding") {
                     LinearProgress(Modifier.padding(bottom = Space.gap).fillMaxWidth())
                 }
                 Column(verticalArrangement = Arrangement.spacedBy(Space.gap)) {
@@ -105,7 +105,7 @@ fun ShareScreen(
                 }
                 // Which tools fit depends on how many PDFs there are, so they show once all are in.
                 val count = inputs.size
-                AnimatedVisibility(visible = !busy && locked.isEmpty() && count > 0, enter = pdfSectionEnter(), exit = pdfSectionExit(), label = "tools") {
+                AnimatedVisibility(visible = !busy && locked.isEmpty() && count > 0, enter = Motion.sectionEnter(), exit = Motion.sectionExit(), label = "tools") {
                     Column {
                         if (count > 1) {
                             Text(

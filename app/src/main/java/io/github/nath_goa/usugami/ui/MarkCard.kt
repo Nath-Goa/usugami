@@ -187,8 +187,8 @@ private fun MarkPanel(
         val beside = maxWidth >= 400.dp
         val sliders: @Composable (Modifier) -> Unit = { modifier ->
             Column(modifier) {
-                MarkSlider(R.string.mark_size, size, 0f..100f, enabled, onSize, onDone)
-                MarkSlider(R.string.mark_opacity, opacity, MarkStyle.MIN_OPACITY.toFloat()..100f, enabled, onOpacity, onDone)
+                MarkSlider(R.string.page_numbers_size, size, 0f..100f, enabled, onSize, onDone)
+                MarkSlider(R.string.watermark_opacity, opacity, MarkStyle.MIN_OPACITY.toFloat()..100f, enabled, onOpacity, onDone)
             }
         }
         if (beside) {

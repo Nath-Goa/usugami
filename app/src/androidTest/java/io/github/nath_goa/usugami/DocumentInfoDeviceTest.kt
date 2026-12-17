@@ -547,7 +547,7 @@ class DocumentInfoDeviceTest {
         val vm = onMain { ViewModelProvider(main)[PdfToolsViewModel::class.java] }
         onMain { vm.addPdfs(listOf(picked()), replace = true) }
 
-        val save = app.getString(R.string.pdf_document_info_action)
+        val save = app.getString(R.string.pdf_edit_action)
         waitUntil("the PDF's title in its field") { "SecretTitle" in fieldTexts() }
         assertFalse("Nothing to save before anything is changed", onMain { enabled(save) })
         press(app.getString(R.string.docinfo_remove_all))

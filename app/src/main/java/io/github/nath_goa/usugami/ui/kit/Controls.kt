@@ -63,17 +63,46 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.takeOrElse
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import io.github.nath_goa.usugami.ui.Motion
+import io.github.nath_goa.usugami.ui.SegmentLabel
 import io.github.nath_goa.usugami.ui.SegmentPadding
 import kotlinx.coroutines.launch
 import kotlin.math.abs
 import kotlin.math.min
 
 // Everything chosen or slid sits in a well cut into the paper; what is chosen is a white thumb on it.
+
+/**
+ * A row of segments, one for each of [items], with none chosen when [selected] is null.
+ * A screen reader says [described] for a segment, when given, in place of its label.
+ */
+@Composable
+internal fun <T> Segments(
+    items: List<T>,
+    selected: T?,
+    onSelect: (T) -> Unit,
+    modifier: Modifier = Modifier,
+    described: ((T) -> String)? = null,
+    label: @Composable (T) -> String,
+) {
+    val index = selected?.let { items.indexOf(it) }
+    SegmentedTrack(index?.takeIf { it >= 0 }, items.size, modifier.fillMaxWidth()) {
+        items.forEach { item ->
+            Segment(
+                selected = item == selected,
+                onClick = { onSelect(item) },
+                modifier = if (described != null) Modifier.semantics { contentDescription = described(item) } else Modifier,
+                label = { SegmentLabel(label(item)) },
+            )
+        }
+    }
+}
 
 /**
  * A segmented choice: a well the width of the row with a thumb under the segment [selectedIndex] of

@@ -120,7 +120,7 @@ internal fun SignaturePadDialog(initial: Signature?, onDone: (Signature) -> Unit
                         .fillMaxWidth()
                         .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal))
                         .padding(horizontal = 16.dp, vertical = 12.dp),
-                ) { Text(stringResource(R.string.sign_done)) }
+                ) { Text(stringResource(R.string.crop_done)) }
             },
         ) { padding ->
             Column(

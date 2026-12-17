@@ -227,7 +227,7 @@ class TranslateToolDeviceTest {
         val vm = openWithAlpha(main)
         val locale = main.resources.configuration.locales[0]
         val target = defaultTarget(AppLanguage.shownIn(main).translationTag(), "fr")
-        fun chip(label: Int, tag: String) = app.getString(R.string.option_value, app.getString(label), languageName(tag, locale))
+        fun chip(label: Int, tag: String) = app.getString(R.string.file_problem, app.getString(label), languageName(tag, locale))
 
         find("From, detected") { it.says(chip(R.string.translate_from, "fr")) }
         find("the detected hint") { it.says(app.getString(R.string.translate_detected)) }
@@ -268,7 +268,7 @@ class TranslateToolDeviceTest {
         val first = launch()
         val vm = openWithAlpha(first)
         val locale = first.resources.configuration.locales[0]
-        fun chip(label: Int, tag: String) = app.getString(R.string.option_value, app.getString(label), languageName(tag, locale))
+        fun chip(label: Int, tag: String) = app.getString(R.string.file_problem, app.getString(label), languageName(tag, locale))
         val target = defaultTarget(AppLanguage.shownIn(first).translationTag(), "fr")
         val to = if (target == "es") "pt" else "es"
 
@@ -372,7 +372,7 @@ class TranslateToolDeviceTest {
             val main = launch()
             val vm = openWithAlpha(main)
             val locale = main.resources.configuration.locales[0]
-            fun chip(label: Int, value: String) = app.getString(R.string.option_value, app.getString(label), value)
+            fun chip(label: Int, value: String) = app.getString(R.string.file_problem, app.getString(label), value)
             val target = defaultTarget(AppLanguage.shownIn(main).translationTag(), "fr")
             val input = onMain { vm.inputs.value.single() }
             find("From, detecting ($order)") { it.says(chip(R.string.translate_from, app.getString(R.string.translate_detecting))) }

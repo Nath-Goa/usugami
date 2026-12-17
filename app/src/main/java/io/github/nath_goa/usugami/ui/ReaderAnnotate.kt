@@ -59,7 +59,7 @@ internal fun ReaderAnnotate(
                 .fillMaxWidth(),
         ) {
             // Outside the spaced column, with its own gap, so the gap opens and closes with the bar (as in PdfToolScreen).
-            AnimatedVisibility(visible = importing, enter = pdfSectionEnter(), exit = pdfSectionExit(), label = "importing") {
+            AnimatedVisibility(visible = importing, enter = Motion.sectionEnter(), exit = Motion.sectionExit(), label = "importing") {
                 LinearProgress(
                     Modifier
                         .padding(bottom = Space.gap)

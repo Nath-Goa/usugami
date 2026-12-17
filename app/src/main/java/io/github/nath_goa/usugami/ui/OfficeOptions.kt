@@ -7,14 +7,12 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AutoStories
 import androidx.compose.material.icons.rounded.Description
 import androidx.compose.material.icons.rounded.Slideshow
 import androidx.compose.material.icons.rounded.TableChart
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
@@ -43,10 +41,10 @@ import io.github.nath_goa.usugami.data.office.OfficeKind
 import io.github.nath_goa.usugami.data.office.OfficeProgress
 import io.github.nath_goa.usugami.data.office.SheetOptions
 import io.github.nath_goa.usugami.ui.kit.LinearProgress
+import io.github.nath_goa.usugami.ui.kit.Note
 import io.github.nath_goa.usugami.ui.kit.QuietButton
 import io.github.nath_goa.usugami.ui.kit.SectionHeading
-import io.github.nath_goa.usugami.ui.kit.Segment
-import io.github.nath_goa.usugami.ui.kit.SegmentedTrack
+import io.github.nath_goa.usugami.ui.kit.Segments
 import io.github.nath_goa.usugami.ui.kit.Sheet
 import io.github.nath_goa.usugami.ui.kit.SheetDivider
 import io.github.nath_goa.usugami.ui.kit.SwitchRow
@@ -121,42 +119,22 @@ internal fun documentBatchEntry(document: OfficeInput): BatchEntry = BatchEntry(
 /** What converts, and what changes, in a few words under the file. */
 @Composable
 internal fun OfficeNote(kind: OfficeKind) {
-    Text(
-        stringResource(
-            when (kind) {
-                OfficeKind.WORD -> R.string.office_note_word
-                OfficeKind.POWERPOINT -> R.string.office_note_powerpoint
-                OfficeKind.EXCEL -> R.string.office_note_excel
-                OfficeKind.EPUB -> R.string.office_note_epub
-            },
-        ),
-        style = MaterialTheme.typography.bodySmall,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-        modifier = Modifier.padding(horizontal = 8.dp),
+    Note(
+        when (kind) {
+            OfficeKind.WORD -> R.string.office_note_word
+            OfficeKind.POWERPOINT -> R.string.office_note_powerpoint
+            OfficeKind.EXCEL -> R.string.office_note_excel
+            OfficeKind.EPUB -> R.string.office_note_epub
+        },
     )
 }
 
 /** The paper size for a book: A5, about a paperback's, or A4 for printing. */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun BookPageOptions(page: PageSize, onPage: (PageSize) -> Unit) {
-    val sizes = listOf(PageSize.A5 to R.string.size_a5, PageSize.A4 to R.string.size_a4)
     SectionHeading(stringResource(R.string.option_page_size), top = 8.dp, bottom = 0.dp)
-    SegmentedTrack(sizes.indexOfFirst { it.first == page }.takeIf { it >= 0 }, sizes.size, Modifier.fillMaxWidth()) {
-        sizes.forEach { (size, label) ->
-            Segment(
-                selected = page == size,
-                onClick = { onPage(size) },
-                label = { SegmentLabel(stringResource(label)) },
-            )
-        }
-    }
-    Text(
-        stringResource(R.string.book_page_note),
-        style = MaterialTheme.typography.bodySmall,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-        modifier = Modifier.padding(horizontal = 8.dp),
-    )
+    Segments(listOf(PageSize.A5, PageSize.A4), page, onSelect = onPage) { label(it) }
+    Note(R.string.book_page_note)
 }
 
 /** The papers a workbook's sheets can be put on: null keeps the one each sheet was set to print on. */

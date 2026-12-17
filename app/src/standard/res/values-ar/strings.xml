@@ -1,39 +1,23 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources xmlns:tools="http://schemas.android.com/tools">
-    <!-- Standard edition: Google Play services downloads each language's text recognition the first time it is used. -->
     <string name="ocr_detail">التعرف على الكلمات في هذه الصور وإضافة نص قابل للبحث إلى ملف PDF. عند استخدام كل لغة لأول مرة، يتم تنزيل ميزة التعرف على النص الخاصة بها، وهذا يتطلب اتصالًا بالإنترنت.</string>
-    <!-- Standard edition: About's privacy note. Usugami Lite and Usugami OCR have no internet permission; this edition has it, only for Translate PDF's language packs. -->
     <string name="about_privacy">بلا إعلانات ولا تتبع ولا حساب. لا تغادر ملفاتك هاتفك أبدًا. لدى Usugami إذن الوصول إلى الإنترنت فقط ليتمكن «ترجمة ملف PDF» من تنزيل حزم اللغات.</string>
-    <!-- Standard edition: About's note on Google Play services, which this edition's text recognition and Translate PDF's library pass usage statistics to. -->
     <string name="about_privacy_standard">يأتي التعرف على النص من خدمات Google Play، التي تنزل النموذج الخاص بكل لغة أول مرة تستخدمها. وقد ترسل خدمات Google Play إلى Google إحصاءات عن كيفية استخدام التعرف على النص و«ترجمة ملف PDF»، لكنها لا ترسل ملفاتك ولا نصوصها أبدًا. أما Usugami Lite وUsugami OCR فلا يستخدمان خدمات Google Play.</string>
 
-    <!-- Translate PDF (this edition only): makes a new PDF of a PDF with its text in another language. Its name on Home and at the top of its screen. -->
     <string name="translate_title">ترجمة ملف PDF</string>
-    <!-- Under the tool's name on Home. -->
     <string name="translate_detail">قراءة ملف PDF بلغة أخرى</string>
-    <!-- Hidden words, separated by commas, that also find Translate PDF in Home's search: words people would type to look for it. -->
     <string name="translate_keywords">ترجم, ترجمة, مترجم, لغة, لغات, لغة أجنبية, ترجمة فورية, ثنائي اللغة, الإنجليزية, الفرنسية, الإسبانية, الألمانية, الهندية, الصينية, اليابانية, العربية, الروسية, translate, translation, language, English, French, Spanish, German, Hindi, Chinese, Japanese, Arabic, Russian</string>
-    <!-- The tool's button, which makes the new PDF. -->
     <string name="translate_action">ترجمة ملف PDF</string>
 
-    <!-- Translate PDF's screen. A heading over the two languages. -->
     <string name="translate_languages">اللغات</string>
-    <!-- A chip, shown as "From: French": the language the PDF is written in. It opens a menu of languages. -->
     <string name="translate_from">من</string>
-    <!-- A chip, shown as "To: English": the language the PDF is translated into. It opens a menu of languages. -->
     <string name="translate_to">إلى</string>
-    <!-- On the From chip ("From: Detecting…") while the PDF's language is worked out from its text. -->
     <string name="translate_detecting">جارٍ الاكتشاف…</string>
-    <!-- On the From chip ("From: Choose") when the PDF's language couldn't be worked out: the user picks it. -->
     <string name="translate_choose">اختر</string>
-    <!-- Under the chips: the From language was worked out from the PDF's text (it can be changed). -->
     <string name="translate_detected">تم اكتشافها من نص ملف PDF.</string>
     <string name="translate_not_detected">لم يتمكن Usugami من معرفة لغة ملف PDF هذا. اختر اللغة.</string>
-    <!-- Under the chips when From and To are the same language: the button is off. -->
     <string name="translate_same">اختر لغتين مختلفتين.</string>
-    <!-- A language pack is what translating from or into a language needs on the phone; it is downloaded once. A button that lists the packs on the phone, and the title of that list. -->
     <string name="translate_packs">حزم اللغات</string>
-    <!-- %1$s lists languages whose packs are on the phone, such as "French and German" (the names as a sentence writes them). -->
     <plurals name="translate_packs_ready" tools:ignore="ImpliedQuantity">
         <item quantity="zero">حزم %1$s موجودة على هذا الهاتف، لذا لا تحتاج الترجمة إلى الإنترنت.</item>
         <item quantity="one">حزمة %1$s موجودة على هذا الهاتف، لذا لا تحتاج الترجمة إلى الإنترنت.</item>
@@ -42,7 +26,6 @@
         <item quantity="many">حزم %1$s موجودة على هذا الهاتف، لذا لا تحتاج الترجمة إلى الإنترنت.</item>
         <item quantity="other">حزم %1$s موجودة على هذا الهاتف، لذا لا تحتاج الترجمة إلى الإنترنت.</item>
     </plurals>
-    <!-- %1$s lists the languages whose packs must be downloaded first, such as "French and German". MB is megabytes. -->
     <plurals name="translate_packs_needed" tools:ignore="ImpliedQuantity">
         <item quantity="zero">يتطلب حزم %1$s، نحو 40 ميغابايت لكل منها. يتم تنزيلها مرة واحدة، وبعد ذلك لا تحتاج الترجمة إلى الإنترنت.</item>
         <item quantity="one">يتطلب حزمة %1$s، نحو 40 ميغابايت. يتم تنزيلها مرة واحدة، وبعد ذلك لا تحتاج الترجمة إلى الإنترنت.</item>
@@ -51,28 +34,18 @@
         <item quantity="many">يتطلب حزم %1$s، نحو 40 ميغابايت لكل منها. يتم تنزيلها مرة واحدة، وبعد ذلك لا تحتاج الترجمة إلى الإنترنت.</item>
         <item quantity="other">يتطلب حزم %1$s، نحو 40 ميغابايت لكل منها. يتم تنزيلها مرة واحدة، وبعد ذلك لا تحتاج الترجمة إلى الإنترنت.</item>
     </plurals>
-    <!-- The pages field, as in PDF to images or text: its hint, said for translating. -->
     <string name="translate_pages_hint" tools:ignore="TypographyDashes">اتركه فارغًا لترجمة كل الصفحات. أو اكتب بعضها، مثل \u200E1,3,5-8، أو اضغط على المعاينات.</string>
-    <!-- Under the pages field while it is empty: every page is translated. -->
     <string name="translate_pages_all">المراد ترجمته: كل الصفحات</string>
-    <!-- %1$d pages are chosen, out of the %2$d pages in the PDF. -->
     <string name="translate_pages_count">المراد ترجمته: %1$d من %2$d</string>
-    <!-- A note under the choices. Scanned pages are pictures of text. The Latin alphabet is the one of English, French, Spanish and the like. Text recognition is downloaded the first time it is used, as in Images to PDF. -->
     <string name="translate_scans_note">تُقرأ الصفحات الممسوحة ضوئيًا (صور النصوص) أولًا بالتعرف على النص. وهو يقرأ اللغات المكتوبة بالأبجدية اللاتينية، والهندية والماراثية. يتم تنزيله في المرة الأولى، وهذا يتطلب اتصالًا بالإنترنت.</string>
 
-    <!-- The list of language packs on the phone. MB is megabytes. -->
     <string name="translate_packs_intro">حجم كل حزمة نحو 40 ميغابايت. ومع وجود الحزم على هذا الهاتف، لا تحتاج الترجمة إلى الإنترنت.</string>
     <string name="translate_packs_none">لا توجد حزم لغات على هذا الهاتف. يتم تنزيلها عندما تحتاج إليها ترجمة ما.</string>
-    <!-- The delete button of a language pack, for a screen reader. %1$s is the language, such as French. -->
     <string name="translate_pack_delete">حذف حزمة %1$s</string>
-    <!-- A dialog's title. %1$s is the language, such as French. -->
     <string name="translate_pack_delete_title">حذف حزمة %1$s؟</string>
     <string name="translate_pack_delete_body">سيتم تنزيلها مرة أخرى، نحو 40 ميغابايت، في المرة التالية التي تحتاج إليها ترجمة.</string>
-    <!-- The dialog's button that deletes the pack. -->
-    <string name="translate_pack_delete_confirm">حذف</string>
     <string name="translate_pack_delete_failed">تعذر حذف حزمة اللغة. حاول مرة أخرى.</string>
 
-    <!-- A dialog before translating, when language packs must be downloaded first. -->
     <plurals name="translate_download_title" tools:ignore="ImpliedQuantity">
         <item quantity="zero">تنزيل حزم اللغات؟</item>
         <item quantity="one">تنزيل حزمة لغة؟</item>
@@ -81,7 +54,6 @@
         <item quantity="many">تنزيل حزم اللغات؟</item>
         <item quantity="other">تنزيل حزم اللغات؟</item>
     </plurals>
-    <!-- %1$s lists the languages whose packs are downloaded, such as "French and German". MB is megabytes. -->
     <plurals name="translate_download_body" tools:ignore="ImpliedQuantity">
         <item quantity="zero">للترجمة، يجب تنزيل حزم %1$s أولًا: نحو 40 ميغابايت لكل منها، عبر الإنترنت. يحدث هذا مرة واحدة، وبعد ذلك لا تحتاج الترجمة إلى الإنترنت.</item>
         <item quantity="one">للترجمة، يجب تنزيل حزمة %1$s أولًا: نحو 40 ميغابايت، عبر الإنترنت. يحدث هذا مرة واحدة، وبعد ذلك لا تحتاج الترجمة إلى الإنترنت.</item>
@@ -92,28 +64,21 @@
     </plurals>
     <string name="translate_download_confirm">تنزيل وترجمة</string>
 
-    <!-- Under the bar while a language pack downloads. %1$s is the language, such as French. -->
     <string name="translate_downloading_one">جارٍ تنزيل حزمة %1$s…</string>
     <string name="translate_downloading">جارٍ تنزيل حزم اللغات…</string>
     <string name="translate_download_note">يحدث هذا مرة واحدة، ويتطلب اتصالًا بالإنترنت.</string>
-    <!-- Under the bar while the pages are translated: the page being translated (%1$d) and how many there are (%2$d). -->
     <string name="translate_progress_page" tools:ignore="PluralsCandidate">جارٍ ترجمة الصفحة\u00A0%1$d من %2$d</string>
 
-    <!-- A dialog's title when translating can't start; its text says why. -->
     <string name="translate_problem_title">تعذرت الترجمة الآن</string>
     <string name="translate_problem_no_internet">يجب تنزيل حزم اللغات اللازمة لذلك، وهذا الهاتف غير متصل بالإنترنت. اتصل بالإنترنت وحاول مرة أخرى.</string>
     <string name="translate_problem_download">تعذر تنزيل حزم اللغات. تحقق من اتصالك بالإنترنت وحاول مرة أخرى.</string>
     <string name="translate_problem_storage">لا توجد مساحة تخزين كافية لحزم اللغات. أفرغ بعض المساحة وحاول مرة أخرى.</string>
     <string name="translate_problem_failed">تعذر بدء الترجمة. حاول مرة أخرى.</string>
-    <!-- The last line of the "Text recognition isn't available" dialog over Translate PDF. "Pages" is the pages field: use its own word. -->
     <string name="translate_ocr_retry">لترجمة الصفحات التي تحتوي على نص الآن، اختر هذه الصفحات فقط في «الصفحات» وحاول مرة أخرى.</string>
-    <!-- No page chosen has text to translate. -->
     <string name="translate_none">لا يوجد في هذه الصفحات نص لترجمته.</string>
-    <!-- No page chosen has text to translate, and those that look scanned couldn't be read. -->
     <string name="translate_none_unreadable">تبدو هذه الصفحات ممسوحة ضوئيًا وتعذرت قراءة نصها، لذا لا يوجد ما يمكن ترجمته.</string>
     <string name="translate_unavailable">الترجمة غير متاحة على هذا الهاتف.</string>
 
-    <!-- The result of Translate PDF: notes on pages left as they were in the new PDF. %1$d counts the pages (never 0), %2$s lists them, such as 3,5-7. -->
     <plurals name="translate_note_no_text" tools:ignore="ImpliedQuantity">
         <item quantity="zero">لم يكن في %1$d صفحة نص للترجمة، وبقيت كما كانت: \u200E%2$s.</item>
         <item quantity="one">لم يكن في الصفحة \u200E%2$s نص للترجمة، وبقيت كما كانت.</item>
@@ -122,7 +87,6 @@
         <item quantity="many">لم يكن في %1$d صفحةً نص للترجمة، وبقيت كما كانت: \u200E%2$s.</item>
         <item quantity="other">لم يكن في %1$d صفحة نص للترجمة، وبقيت كما كانت: \u200E%2$s.</item>
     </plurals>
-    <!-- %1$d counts the pages (never 0), %2$s lists them. Text recognition can't read the PDF's language (its alphabet). -->
     <plurals name="translate_note_unread_language" tools:ignore="ImpliedQuantity">
         <item quantity="zero">تبدو %1$d صفحة ممسوحة ضوئيًا وبقيت كما كانت، لأن التعرف على النص لا يقرأ هذه اللغة: \u200E%2$s.</item>
         <item quantity="one">تبدو الصفحة \u200E%2$s ممسوحة ضوئيًا وبقيت كما كانت، لأن التعرف على النص لا يقرأ هذه اللغة.</item>
@@ -131,7 +95,6 @@
         <item quantity="many">تبدو %1$d صفحةً ممسوحة ضوئيًا وبقيت كما كانت، لأن التعرف على النص لا يقرأ هذه اللغة: \u200E%2$s.</item>
         <item quantity="other">تبدو %1$d صفحة ممسوحة ضوئيًا وبقيت كما كانت، لأن التعرف على النص لا يقرأ هذه اللغة: \u200E%2$s.</item>
     </plurals>
-    <!-- %1$d counts the pages (never 0), %2$s lists them. Text recognition failed on them. -->
     <plurals name="translate_note_unread_failed" tools:ignore="ImpliedQuantity">
         <item quantity="zero">تبدو %1$d صفحة ممسوحة ضوئيًا وبقيت كما كانت، لأن التعرف على النص تعذرت عليه قراءتها: \u200E%2$s.</item>
         <item quantity="one">تبدو الصفحة \u200E%2$s ممسوحة ضوئيًا وبقيت كما كانت، لأن التعرف على النص تعذرت عليه قراءتها.</item>
@@ -140,7 +103,6 @@
         <item quantity="many">تبدو %1$d صفحةً ممسوحة ضوئيًا وبقيت كما كانت، لأن التعرف على النص تعذرت عليه قراءتها: \u200E%2$s.</item>
         <item quantity="other">تبدو %1$d صفحة ممسوحة ضوئيًا وبقيت كما كانت، لأن التعرف على النص تعذرت عليه قراءتها: \u200E%2$s.</item>
     </plurals>
-    <!-- %1$d counts the pages (never 0), %2$s lists them. Some paragraphs were left in the PDF's own language. -->
     <plurals name="translate_note_partly" tools:ignore="ImpliedQuantity">
         <item quantity="zero">في %1$d صفحة، بقي بعض النص كما كان، لأنه تعذرت ترجمته أو لأن هذا الهاتف لا يملك خطًا لهذه اللغة: \u200E%2$s.</item>
         <item quantity="one">في الصفحة \u200E%2$s، بقي بعض النص كما كان: تعذرت ترجمته، أو لا يملك هذا الهاتف خطًا لهذه اللغة.</item>

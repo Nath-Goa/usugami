@@ -60,8 +60,6 @@
     <!-- A dialog's title. %1$s is the language, such as French. -->
     <string name="translate_pack_delete_title">Delete the %1$s pack?</string>
     <string name="translate_pack_delete_body">It downloads again, about 40 MB, the next time a translation needs it.</string>
-    <!-- The dialog's button that deletes the pack. -->
-    <string name="translate_pack_delete_confirm">Delete</string>
     <string name="translate_pack_delete_failed">Couldn\'t delete the language pack. Please try again.</string>
 
     <!-- A dialog before translating, when language packs must be downloaded first. -->

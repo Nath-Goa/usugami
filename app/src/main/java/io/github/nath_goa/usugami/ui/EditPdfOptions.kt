@@ -276,7 +276,7 @@ internal fun EditPdfOptions(
     }
     // Covering text with a filled box hides it only on the page as drawn: say so, and what really removes it.
     val covering = onPage.any { it is ShapeItem && it.isBox && it.filled }
-    AnimatedVisibility(visible = covering, enter = pdfSectionEnter(), exit = pdfSectionExit(), label = "cover hint") {
+    AnimatedVisibility(visible = covering, enter = Motion.sectionEnter(), exit = Motion.sectionExit(), label = "cover hint") {
         Row(Modifier.padding(horizontal = Space.ground), verticalAlignment = Alignment.Top) {
             Icon(Icons.Rounded.Info, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(18.dp))
             Spacer(Modifier.width(8.dp))
@@ -347,7 +347,7 @@ private fun EditToolbar(
                 .padding(4.dp),
         ) {
             val tool = Modifier.weight(1f)
-            EditToolButton(Icons.Rounded.TextFields, stringResource(R.string.edit_text), active = null, enabled = enabled, onClick = onText, modifier = tool)
+            EditToolButton(Icons.Rounded.TextFields, stringResource(R.string.export_kind_text), active = null, enabled = enabled, onClick = onText, modifier = tool)
             EditToolButton(Icons.Rounded.Gesture, stringResource(R.string.edit_draw), active = mode == EditMode.PEN, enabled = enabled, onClick = { onMode(EditMode.PEN) }, modifier = tool)
             EditToolButton(Icons.Rounded.BorderColor, stringResource(R.string.edit_highlight), active = mode == EditMode.HIGHLIGHTER, enabled = enabled, onClick = { onMode(EditMode.HIGHLIGHTER) }, modifier = tool)
             Box(tool) {
@@ -483,7 +483,7 @@ private fun EditProperties(
     // a chosen item to drawing swaps what it holds under one frame. With neither it has no height and
     // draws nothing. It is no AnimatedVisibility of its own: that would be a node 2.0.1 did not have.
     Sheet(Modifier.fillMaxWidth(), group = false) {
-        AnimatedVisibility(visible = selected != null, enter = pdfSectionEnter(), exit = pdfSectionExit(), label = "item controls") {
+        AnimatedVisibility(visible = selected != null, enter = Motion.sectionEnter(), exit = Motion.sectionExit(), label = "item controls") {
             // The item's name over a hairline, then its controls.
             if (item != null) Column(Modifier.fillMaxWidth().animateContentSize(Motion.ui(IntSize.VisibilityThreshold))) {
                 Row(Modifier.padding(start = Space.sheet, end = 4.dp, top = 4.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -529,7 +529,7 @@ private fun EditProperties(
                     }
                     val range = EditLayout.sizeRange(item, pageWidth, pageHeight)
                     LabeledSlider(
-                        label = stringResource(R.string.sign_size),
+                        label = stringResource(R.string.page_numbers_size),
                         value = EditLayout.size(item),
                         range = range,
                         onValue = { ifChosen { onStep(EditLayout.resized(item, it, pageWidth, pageHeight)) } },
@@ -621,7 +621,7 @@ private fun EditProperties(
                 }
             }
         }
-        AnimatedVisibility(visible = drawing, enter = pdfSectionEnter(), exit = pdfSectionExit(), label = "pen controls") {
+        AnimatedVisibility(visible = drawing, enter = Motion.sectionEnter(), exit = Motion.sectionExit(), label = "pen controls") {
             // The next stroke's line width and colour.
             Column(Modifier.fillMaxWidth().padding(top = 4.dp, bottom = 10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 val highlighter = penMode == EditMode.HIGHLIGHTER
@@ -727,7 +727,7 @@ private fun EditTextDialog(initial: String, @StringRes title: Int, onDone: (Stri
             WellField(
                 value = text,
                 onValueChange = { text = it.take(PageText.MAX_LENGTH) },
-                label = { Text(stringResource(R.string.edit_text)) },
+                label = { Text(stringResource(R.string.export_kind_text)) },
                 isError = !drawable,
                 errorMessage = stringResource(R.string.watermark_no_font),
                 // Shown here: a message under the dialog would be hidden by it and by the keyboard.
@@ -741,7 +741,7 @@ private fun EditTextDialog(initial: String, @StringRes title: Int, onDone: (Stri
             )
         },
         confirmButton = {
-            QuietButton(onClick = { onDone(text.trim()) }, enabled = text.isNotBlank() && drawable) { Text(stringResource(R.string.sign_done)) }
+            QuietButton(onClick = { onDone(text.trim()) }, enabled = text.isNotBlank() && drawable) { Text(stringResource(R.string.crop_done)) }
         },
         dismissButton = { QuietButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
     )

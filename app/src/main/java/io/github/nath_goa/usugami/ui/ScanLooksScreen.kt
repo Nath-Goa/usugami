@@ -128,7 +128,7 @@ fun ScanLooksScreen(
     BackHandler(enabled = active, onBack = actions.back)
     val title = stringResource(R.string.filter_title)
     // Which page is shown large, as the crop screen says which image it shows.
-    val place = page?.takeIf { shownPages.size > 1 }?.let { stringResource(R.string.scan_place, shownPages.indexOf(it) + 1, shownPages.size) }
+    val place = page?.takeIf { shownPages.size > 1 }?.let { stringResource(R.string.reader_page_of_spoken, shownPages.indexOf(it) + 1, shownPages.size) }
     Scaffold(
         modifier = Modifier.semantics { paneTitle = title },
         topBar = {

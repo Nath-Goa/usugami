@@ -108,7 +108,7 @@ fun ScanPhotosScreen(
     // With nothing to lose, leaving just ends the scan.
     val leave = { if (empty) actions.discard() else asking = true }
     BackHandler(enabled = active, onBack = leave)
-    val title = stringResource(R.string.scan_photos_title)
+    val title = stringResource(R.string.add_from_photos)
     Scaffold(
         modifier = Modifier.semantics { paneTitle = title },
         topBar = {

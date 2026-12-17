@@ -466,7 +466,7 @@ class MultiClickDeviceTest {
         Thread.sleep(1_100)
         button(R.string.add_images).performClick()
         compose.waitForIdle()
-        inOneFrame(button(R.string.add_from_photos).tap(), button(R.string.add_from_files).tap())
+        inOneFrame(button(R.string.add_from_photos).tap(), button(R.string.pdf_file_mode).tap())
         waitFor("the second photo to be added") { vm.items.value.size == 2 && vm.pendingImports.value == 0 }
         compose.waitForIdle()
         Thread.sleep(500)
