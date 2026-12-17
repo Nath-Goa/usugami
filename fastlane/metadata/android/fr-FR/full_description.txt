@@ -4,14 +4,14 @@ Scannez un document, signez un formulaire ou réduisez un PDF pour l’envoyer p
 <ul>
 <li><b>Numériser un document :</b> prenez des photos avec l'application d'appareil photo de votre téléphone, ou importez des images. Recadrez chaque page bien droite (Usugami la trouve, même blanche sur un bureau blanc), puis choisissez son aspect : original, éclairci, amélioré, très amélioré, niveaux de gris, noir et blanc ou économie d'encre.</li>
 <li><b>Carte d'identité :</b> le recto et le verso d'une carte sur une même page, à sa taille réelle.</li>
-<li><b>Images en PDF :</b> des images JPG, PNG, HEIC, AVIF, WebP, BMP et GIF, recadrées et améliorées de la même façon si vous le voulez, en un seul PDF ou un PDF par image. Les images sont toujours compressées, sans leur position ni leurs autres métadonnées cachées.</li>
+<li><b>Images en PDF :</b> des images JPG, PNG, HEIC, AVIF, WebP, BMP et GIF, recadrées et améliorées de la même façon si vous le voulez, en un seul PDF ou un PDF par image. Vous pouvez désactiver la compression. La position et les autres métadonnées cachées sont toujours supprimées.</li>
 <li><b>Reconnaissance de texte (OCR) :</b> rend le PDF recherchable, en anglais, français, espagnol, hindi, allemand, portugais, indonésien et italien. Open source et intégrée (modèles PP-OCRv5 de PaddleOCR, exécutés par ncnn de Tencent), elle fonctionne toujours hors ligne.</li>
 <li><b>Documents en PDF :</b> fichiers Word, PowerPoint, Excel et EPUB convertis sur votre téléphone, avec leurs styles, tableaux et images.</li>
 </ul>
 
 <b>Lire et annoter</b>
 <ul>
-<li>Ouvrir les PDF et les fichiers Word, Excel, PowerPoint et EPUB depuis toute application avec « Ouvrir avec »</li>
+<li>Ouvrir les PDF (même protégés par mot de passe) et les fichiers Word, Excel, PowerPoint et EPUB depuis toute application avec « Ouvrir avec »</li>
 <li>Zoomer, rechercher, sélectionner et copier du texte, partager et imprimer</li>
 <li>Annoter avec du texte, des dessins, du surlignage, des formes et des images, le tout enregistré dans un nouveau PDF</li>
 </ul>
@@ -20,14 +20,13 @@ Scannez un document, signez un formulaire ou réduisez un PDF pour l’envoyer p
 <ul>
 <li>Diviser, fusionner et réorganiser des PDF : déplacer, faire pivoter, supprimer et ajouter des pages</li>
 <li>Mise en page : recadrer les pages, ou mettre 2, 4, 6 ou 9 pages sur une feuille</li>
-<li>Compresser des PDF, ou les passer en noir et blanc</li>
+<li>Compresser des PDF en choisissant si besoin une taille cible, ou les passer en noir et blanc</li>
 <li>Signer, numéroter les pages ou ajouter un filigrane</li>
-<li>Aplatir les formulaires et les commentaires</li>
+<li>Remplir les champs de texte, cocher les cases et enregistrer une copie modifiable, ou aplatir les formulaires et les commentaires</li>
 <li>Caviarder pour de vrai : ce qui est sous les cadres noirs est retiré, pas seulement masqué</li>
 <li>Infos du document : voir, modifier ou effacer le titre, l'auteur, etc.</li>
 <li>PDF en images ou texte : les pages en JPG ou PNG, ou leur texte, même des scans</li>
 <li>PDF en EPUB et PDF en Word : livre numérique ou document modifiable, avec texte, titres, tableaux et images</li>
-<li>Imprimer, et ouvrir les PDF protégés par mot de passe</li>
 </ul>
 
 <b>Traitement par lots :</b> compressez, numérotez, ajoutez un filigrane, aplatissez ou convertissez plusieurs fichiers à la fois, et enregistrez ou partagez les nouveaux PDF dans un seul fichier ZIP.

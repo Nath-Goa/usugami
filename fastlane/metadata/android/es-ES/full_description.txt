@@ -4,14 +4,14 @@ Escanea un documento, firma un formulario o reduce un PDF para enviarlo por corr
 <ul>
 <li><b>Escanear documento:</b> toma fotos con la aplicación de cámara de tu teléfono o importa imágenes. Recorta cada página bien recta (Usugami puede encontrarla, incluso una hoja blanca sobre una mesa blanca) y luego elige su aspecto: original, aclarado, mejorado, muy mejorado, escala de grises, blanco y negro o ahorro de tinta.</li>
 <li><b>Documento de identidad:</b> el anverso y el reverso de un documento en una página, a su tamaño real.</li>
-<li><b>Imágenes a PDF:</b> imágenes JPG, PNG, HEIC, AVIF, WebP, BMP y GIF, recortadas y mejoradas del mismo modo si quieres, en un solo PDF o uno por imagen. Las imágenes siempre se comprimen, y se eliminan su ubicación y otros metadatos ocultos.</li>
+<li><b>Imágenes a PDF:</b> imágenes JPG, PNG, HEIC, AVIF, WebP, BMP y GIF, recortadas y mejoradas del mismo modo si quieres, en un solo PDF o uno por imagen. Puedes desactivar la compresión de imágenes. La ubicación y otros metadatos ocultos se eliminan siempre.</li>
 <li><b>Reconocimiento de texto (OCR):</b> permite buscar en el PDF, en inglés, francés, español, hindi, alemán, portugués, indonesio e italiano. Es de código abierto y viene integrado (modelos PP-OCRv5 de PaddleOCR, ejecutados por ncnn de Tencent), así que funciona sin conexión, siempre.</li>
 <li><b>Documentos a PDF:</b> archivos de Word, PowerPoint, Excel y EPUB convertidos en tu teléfono, con sus estilos, tablas e imágenes.</li>
 </ul>
 
 <b>Leer y anotar</b>
 <ul>
-<li>Abrir PDF y archivos de Word, Excel, PowerPoint y EPUB desde cualquier aplicación con «Abrir con»</li>
+<li>Abrir PDF (incluso protegidos con contraseña) y archivos de Word, Excel, PowerPoint y EPUB desde cualquier aplicación con «Abrir con»</li>
 <li>Ampliar, buscar texto, seleccionar y copiar texto, compartir e imprimir</li>
 <li>Anotar con texto, dibujos, resaltados, formas e imágenes, que se guardan en un PDF nuevo</li>
 </ul>
@@ -20,14 +20,13 @@ Escanea un documento, firma un formulario o reduce un PDF para enviarlo por corr
 <ul>
 <li>Dividir, unir y reorganizar PDF: mover, girar, eliminar y añadir páginas</li>
 <li>Diseño de página: recortar páginas o poner 2, 4, 6 o 9 páginas en una hoja</li>
-<li>Comprimir PDF o pasarlos a blanco y negro</li>
+<li>Comprimir PDF con un tamaño objetivo opcional o pasarlos a blanco y negro</li>
 <li>Firmar, numerar páginas o añadir una marca de agua</li>
-<li>Acoplar formularios y comentarios</li>
+<li>Rellenar campos de texto, marcar casillas y guardar una copia editable, o acoplar formularios y comentarios</li>
 <li>Censurar de verdad: lo que queda bajo los recuadros negros se elimina, no solo se tapa</li>
 <li>Información del documento: consultar, cambiar o quitar el título, el autor y más</li>
 <li>PDF a imágenes o texto: páginas como JPG o PNG, o su texto, también de escaneos</li>
 <li>PDF a EPUB y PDF a Word: un libro electrónico o un documento que puedes editar, con su texto, títulos, tablas e imágenes</li>
-<li>Imprimir y abrir PDF protegidos con contraseña</li>
 </ul>
 
 <b>Modo por lotes:</b> comprime, numera, añade una marca de agua, acopla o convierte varios archivos a la vez, y guarda o comparte los PDF nuevos en un solo archivo ZIP.

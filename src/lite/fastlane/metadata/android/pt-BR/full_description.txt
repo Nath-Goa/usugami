@@ -4,13 +4,13 @@ Digitalize um documento, assine um formulário ou reduza um PDF para enviar por 
 <ul>
 <li><b>Digitalizar documento:</b> tire fotos com o app de câmera do celular ou importe imagens. Corte cada página e deixe-a reta (o Usugami Lite consegue encontrá-la, até uma folha branca sobre uma mesa branca) e depois escolha o estilo: original, clareado, melhorado, muito melhorado, escala de cinza, preto e branco ou economia de tinta.</li>
 <li><b>Documento de identidade:</b> a frente e o verso de um documento em uma só página, no tamanho real dele.</li>
-<li><b>Imagens para PDF:</b> imagens JPG, PNG, HEIC, AVIF, WebP, BMP e GIF, cortadas e melhoradas do mesmo jeito, se você quiser, em um único PDF ou um por imagem. As imagens são sempre compactadas, e a localização e outros metadados ocultos delas são removidos.</li>
+<li><b>Imagens para PDF:</b> imagens JPG, PNG, HEIC, AVIF, WebP, BMP e GIF, cortadas e melhoradas do mesmo jeito, se você quiser, em um único PDF ou um por imagem. Você pode desativar a compactação das imagens. A localização e outros metadados ocultos são sempre removidos.</li>
 <li><b>Documentos para PDF:</b> arquivos Word, PowerPoint, Excel e EPUB convertidos no seu celular, com seus estilos, tabelas e imagens.</li>
 </ul>
 
 <b>Ler e anotar</b>
 <ul>
-<li>Abra PDFs e arquivos Word, Excel, PowerPoint e EPUB de qualquer app com "Abrir com"</li>
+<li>Abra PDFs (mesmo os protegidos por senha) e arquivos Word, Excel, PowerPoint e EPUB de qualquer app com "Abrir com"</li>
 <li>Dê zoom, busque, selecione e copie texto, compartilhe e imprima</li>
 <li>Faça anotações com texto, desenhos, destaques, formas e imagens, salvas em um novo PDF</li>
 </ul>
@@ -19,14 +19,13 @@ Digitalize um documento, assine um formulário ou reduza um PDF para enviar por 
 <ul>
 <li>Divida, junte e reorganize PDFs: mova, gire, exclua e adicione páginas</li>
 <li>Layout da página: corte páginas ou coloque 2, 4, 6 ou 9 páginas em uma folha</li>
-<li>Compacte PDFs ou deixe-os em preto e branco</li>
+<li>Compacte PDFs com a opção de definir um tamanho alvo ou deixe-os em preto e branco</li>
 <li>Assine, numere páginas ou adicione uma marca-d'água</li>
-<li>Achate formulários e comentários, incorporando-os à página</li>
+<li>Preencha campos de texto, marque caixas e salve uma cópia editável ou achate formulários e comentários, incorporando-os à página</li>
 <li>Censure de verdade: o que fica sob as tarjas pretas é removido, e não só coberto</li>
 <li>Informações do documento: veja, altere ou remova título, autor e mais</li>
 <li>PDF para imagens ou texto: páginas em JPG ou PNG, ou o texto delas</li>
 <li>PDF para EPUB e PDF para Word: um e-book ou um documento que você pode editar, com texto, títulos, tabelas e imagens</li>
-<li>Imprima e abra PDFs protegidos por senha</li>
 </ul>
 
 <b>Modo em lote:</b> compacte, numere, aplique marca-d'água, achate ou converta vários arquivos de uma vez e salve ou compartilhe os novos PDFs em um único arquivo ZIP.

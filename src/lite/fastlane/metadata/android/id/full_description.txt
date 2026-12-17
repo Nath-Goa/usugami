@@ -4,13 +4,13 @@ Pindai dokumen, tanda tangani formulir, atau perkecil PDF untuk dikirim lewat em
 <ul>
 <li><b>Pindai dokumen:</b> ambil foto dengan aplikasi kamera ponsel Anda, atau impor gambar. Pangkas setiap halaman agar lurus (Usugami Lite dapat menemukannya, bahkan halaman putih di atas meja putih), lalu pilih tampilannya: asli, dicerahkan, ditingkatkan, sangat ditingkatkan, skala abu-abu, hitam putih, atau hemat tinta.</li>
 <li><b>Kartu identitas:</b> sisi depan dan belakang kartu di satu halaman, dalam ukuran asli kartu.</li>
-<li><b>Gambar ke PDF:</b> gambar JPG, PNG, HEIC, AVIF, WebP, BMP, dan GIF, dipangkas dan dirapikan dengan cara yang sama jika Anda mau, dalam satu PDF atau satu PDF per gambar. Gambar selalu dikompres, dan lokasi serta metadata tersembunyi lainnya dihapus.</li>
+<li><b>Gambar ke PDF:</b> gambar JPG, PNG, HEIC, AVIF, WebP, BMP, dan GIF, dipangkas dan dirapikan dengan cara yang sama jika Anda mau, dalam satu PDF atau satu PDF per gambar. Anda bisa menonaktifkan kompresi gambar. Lokasi dan metadata tersembunyi lainnya selalu dihapus.</li>
 <li><b>Dokumen ke PDF:</b> file Word, PowerPoint, Excel, dan EPUB dikonversi di ponsel Anda, lengkap dengan gaya, tabel, dan gambarnya.</li>
 </ul>
 
 <b>Baca dan beri anotasi</b>
 <ul>
-<li>Buka PDF serta file Word, Excel, PowerPoint, dan EPUB dari aplikasi apa pun dengan "Buka dengan"</li>
+<li>Buka PDF (termasuk yang dilindungi sandi) serta file Word, Excel, PowerPoint, dan EPUB dari aplikasi apa pun dengan "Buka dengan"</li>
 <li>Zoom, cari teks, pilih dan salin teks, bagikan, dan cetak</li>
 <li>Beri anotasi dengan teks, coretan, sorotan, bentuk, dan gambar, lalu simpan sebagai PDF baru</li>
 </ul>
@@ -19,14 +19,13 @@ Pindai dokumen, tanda tangani formulir, atau perkecil PDF untuk dikirim lewat em
 <ul>
 <li>Pisahkan, gabungkan, dan atur ulang PDF: pindahkan, putar, hapus, dan tambahkan halaman</li>
 <li>Tata letak halaman: pangkas halaman, atau letakkan 2, 4, 6, atau 9 halaman di satu lembar</li>
-<li>Kompres PDF, atau jadikan hitam putih</li>
+<li>Kompres PDF dengan target ukuran jika perlu, atau jadikan hitam putih</li>
 <li>Tanda tangani, dan tambahkan nomor halaman atau tanda air</li>
-<li>Ratakan formulir dan komentar</li>
+<li>Isi kolom teks, centang kotak, dan simpan salinan yang bisa diedit, atau ratakan formulir dan komentar</li>
 <li>Sensor sungguhan: isi di bawah kotak hitam dihapus, bukan sekadar ditutupi</li>
 <li>Info dokumen: lihat, ubah, atau hapus judul, penulis, dan lainnya</li>
 <li>PDF ke gambar atau teks: halaman sebagai JPG atau PNG, atau teksnya</li>
 <li>PDF ke EPUB dan PDF ke Word: e-book atau dokumen yang dapat diedit, dengan teks, judul, tabel, dan gambarnya</li>
-<li>Cetak, dan buka PDF yang dilindungi sandi</li>
 </ul>
 
 <b>Proses massal:</b> kompres, beri nomor halaman, beri tanda air, ratakan, atau konversi banyak file sekaligus, lalu simpan atau bagikan PDF barunya sebagai satu file ZIP.

@@ -4,14 +4,14 @@ Scanne ein Dokument, unterschreibe ein Formular oder verkleinere ein PDF für de
 <ul>
 <li><b>Dokument scannen:</b> Nimm Fotos mit der Kamera-App deines Smartphones auf oder importiere Bilder. Schneide jede Seite gerade zu (Usugami findet sie selbst, sogar ein weißes Blatt auf einem weißen Tisch) und wähle ein Aussehen: Original, Aufgehellt, Verbessert, Stark verbessert, Graustufen, Schwarz-Weiß oder Tintensparend.</li>
 <li><b>Ausweis:</b> Vorder- und Rückseite eines Ausweises auf einer Seite, in Originalgröße.</li>
-<li><b>Bilder in PDF:</b> JPG-, PNG-, HEIC-, AVIF-, WebP-, BMP- und GIF-Bilder, auf Wunsch genauso zugeschnitten und aufbereitet, in einem PDF oder einem PDF pro Bild. Bilder werden immer komprimiert, und ihr Standort und andere versteckte Metadaten werden entfernt.</li>
+<li><b>Bilder in PDF:</b> JPG-, PNG-, HEIC-, AVIF-, WebP-, BMP- und GIF-Bilder, auf Wunsch genauso zugeschnitten und aufbereitet, in einem PDF oder einem PDF pro Bild. Du kannst die Bildkomprimierung ausschalten. Standort und andere versteckte Metadaten werden immer entfernt.</li>
 <li><b>Texterkennung (OCR)</b> erkennt Text auf Englisch, Französisch, Spanisch, Hindi, Deutsch, Portugiesisch, Indonesisch und Italienisch und macht das PDF durchsuchbar. Sie ist Open Source und integriert (die PP-OCRv5-Modelle von PaddleOCR, ausgeführt mit ncnn von Tencent) und funktioniert daher immer offline.</li>
 <li><b>Dokumente in PDF:</b> Word-, PowerPoint-, Excel- und EPUB-Dateien, auf deinem Smartphone umgewandelt, mit Formatierung, Tabellen und Bildern.</li>
 </ul>
 
 <b>Lesen und annotieren</b>
 <ul>
-<li>PDFs sowie Word-, Excel-, PowerPoint- und EPUB-Dateien aus jeder App mit „Öffnen mit“ öffnen</li>
+<li>PDFs (auch passwortgeschützte) sowie Word-, Excel-, PowerPoint- und EPUB-Dateien aus jeder App mit „Öffnen mit“ öffnen</li>
 <li>Zoomen, Text suchen, Text auswählen und kopieren, teilen und drucken</li>
 <li>Mit Text, Zeichnungen, Markierungen, Formen und Bildern annotieren, als neues PDF gespeichert</li>
 </ul>
@@ -20,14 +20,13 @@ Scanne ein Dokument, unterschreibe ein Formular oder verkleinere ein PDF für de
 <ul>
 <li>PDFs aufteilen, zusammenfügen und neu anordnen: Seiten verschieben, drehen, löschen und hinzufügen</li>
 <li>Seitenlayout: Seiten zuschneiden oder 2, 4, 6 oder 9 Seiten auf ein Blatt bringen</li>
-<li>PDFs komprimieren oder in Schwarz-Weiß umwandeln</li>
+<li>PDFs auf Wunsch mit einer Zielgröße komprimieren oder in Schwarz-Weiß umwandeln</li>
 <li>Unterschreiben und Seitenzahlen oder ein Wasserzeichen hinzufügen</li>
-<li>Formulare und Kommentare glätten</li>
+<li>Textfelder ausfüllen, Kästchen ankreuzen und eine bearbeitbare Kopie speichern oder Formulare und Kommentare glätten</li>
 <li>Wirklich schwärzen: Was unter den schwarzen Kästen liegt, wird entfernt, nicht nur verdeckt</li>
 <li>Dokumentinfo: Titel, Autor und mehr ansehen, ändern oder entfernen</li>
 <li>PDF in Bilder oder Text: Seiten als JPG oder PNG oder als Text, auch aus Scans</li>
 <li>PDF in EPUB und PDF in Word: ein E-Book oder ein bearbeitbares Dokument, mit Text, Überschriften, Tabellen und Bildern</li>
-<li>Drucken und passwortgeschützte PDFs öffnen</li>
 </ul>
 
 <b>Stapelverarbeitung:</b> viele Dateien auf einmal komprimieren, nummerieren, mit Wasserzeichen versehen, glätten oder umwandeln und die neuen PDFs als eine ZIP-Datei speichern oder teilen.
