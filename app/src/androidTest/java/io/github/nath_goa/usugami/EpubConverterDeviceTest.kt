@@ -67,7 +67,7 @@ class EpubConverterDeviceTest {
     /** Converts [file], keeping a copy of the PDF in test-results for a look at it. */
     private fun convert(file: File, name: String, page: PageSize = PageSize.A5, progress: (OfficeProgress) -> Unit = {}): File {
         val input = import(file)
-        val pdf = converter.convert(input, name, page, {}, progress).file
+        val pdf = converter.convert(input, name, bookPage = page, check = {}, progress = progress).file
         converter.delete(input)
         return pdf.copyTo(File(results, "$name.pdf"), overwrite = true)
     }
@@ -852,14 +852,14 @@ class EpubConverterDeviceTest {
         val input = import(epub2())
         var cancelled = false
         try {
-            converter.convert(input, "cancelled", PageSize.A5, { if (cancelled) throw CancellationException("Cancelled") }, { if (it.done >= 2) cancelled = true })
+            converter.convert(input, "cancelled", bookPage = PageSize.A5, check = { if (cancelled) throw CancellationException("Cancelled") }, progress = { if (it.done >= 2) cancelled = true })
             fail("Not cancelled")
         } catch (_: CancellationException) {
         }
         assertFalse(File(context.cacheDir, "output/tools/cancelled.pdf").exists())
         assertFalse("Working files removed", File(context.cacheDir, "office-work").exists())
         assertTrue("The picked file stays, for another try", input.file.isFile)
-        assertTrue(converter.convert(input, "after-cancel", {}, {}).pageCount >= 4)
+        assertTrue(converter.convert(input, "after-cancel", check = {}, progress = {}).pageCount >= 4)
         converter.delete(input)
     }
 

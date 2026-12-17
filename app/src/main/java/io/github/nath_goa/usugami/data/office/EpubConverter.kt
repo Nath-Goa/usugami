@@ -287,12 +287,7 @@ internal class EpubConverter(
         var first = true
         while (true) {
             val space = (bottom - y - gap).toInt()
-            if (block.height <= space) {
-                draw(block, item, gap, first)
-                y += gap + block.height
-                break
-            }
-            val parts = block.split(space, force = empty)
+            val parts = if (block.height <= space) block to null else block.split(space, force = empty)
             if (parts == null) {
                 newPage(natural = true)
                 gap = 0
@@ -300,14 +295,10 @@ internal class EpubConverter(
             }
             draw(parts.first, item, gap, first)
             first = false
-            val rest = parts.second
-            if (rest == null) {
-                y += gap + parts.first.height
-                break
-            }
+            y += gap + parts.first.height
+            block = parts.second ?: break
             newPage(natural = true)
             gap = 0
-            block = rest
         }
         empty = false
     }
@@ -440,7 +431,7 @@ internal class EpubConverter(
         is BookPara -> paragraph(item, width)
         is BookImage -> picture(item, width)
         is BookTable -> table(item, width)
-        is BookRule -> RuleBlock(width, (base * 1.2f).units.toInt())
+        BookRule -> RuleBlock(width, (base * 1.2f).units.toInt())
         BookBreak -> null
     }
 
@@ -532,20 +523,14 @@ internal class EpubConverter(
                     CellBox(
                         x = s.left.units + starts[at], width = cellWidth, content = content.takeIf { it.isNotEmpty() }?.let(::StackBlock),
                         fill = if (cell.header) HEADER else null, top = border, left = border, bottom = border, right = border,
-                        verticalAlign = 0, padLeft = pad, padTop = pad, padRight = pad, padBottom = pad,
+                        verticalAlign = 0, padLeft = pad, padTop = pad, padBottom = pad,
                     )
                 },
                 0, false,
             )
         }
         val headerRows = item.rows.takeWhile { row -> row.isNotEmpty() && row.all { it.header } }.size.takeIf { it < item.rows.size } ?: 0
-        return TableBlock(rows, headerRows, 0f)
-    }
-
-    /** A picture on a line of its own, [x] units from the left. */
-    private class PictureBlock(private val picture: Picture, private val width: Int, override val height: Int, private val x: Float) : Block {
-        override fun draw(canvas: Canvas, x: Float, y: Float) = picture.draw(canvas, RectF(x + this.x, y, x + this.x + width, y + height))
-        override fun split(space: Int, force: Boolean): Pair<Block, Block?>? = if (force) this to null else null
+        return TableBlock(rows, headerRows)
     }
 
     /** A short centred line, as books show a horizontal rule. */

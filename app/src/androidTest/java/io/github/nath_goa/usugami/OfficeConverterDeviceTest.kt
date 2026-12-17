@@ -84,7 +84,7 @@ class OfficeConverterDeviceTest {
 
     /** Converts [file], keeping a copy of the PDF in test-results for a look at it. */
     private fun convert(file: File, kind: OfficeKind, name: String, progress: (OfficeProgress) -> Unit = {}): File {
-        val pdf = converter.convert(import(file, kind), name, {}, progress).file
+        val pdf = converter.convert(import(file, kind), name, check = {}, progress = progress).file
         return pdf.copyTo(File(results, "$name.pdf"), overwrite = true)
     }
 
@@ -795,7 +795,7 @@ class OfficeConverterDeviceTest {
             parts = mapOf("word/afchunk.htm" to "<html><body><p>Hello chunk</p></body></html>"),
         )
         try {
-            converter.convert(import(docx, OfficeKind.WORD), "chunk", {}, {})
+            converter.convert(import(docx, OfficeKind.WORD), "chunk", check = {}, progress = {})
             fail("Converted a document whose text Usugami can't read")
         } catch (_: OfficeEmbeddedContent) {
         }
@@ -1371,7 +1371,7 @@ class OfficeConverterDeviceTest {
     @Test fun presentationWithOnlyHiddenSlidesIsRefused() {
         val input = import(presentation("hidden.pptx", onlyHidden = true), OfficeKind.POWERPOINT)
         try {
-            converter.convert(input, "hidden", {}, {})
+            converter.convert(input, "hidden", check = {}, progress = {})
             fail("Converted a presentation with nothing to show")
         } catch (_: OfficeNothingToConvert) {
         }
@@ -1655,7 +1655,7 @@ class OfficeConverterDeviceTest {
         // Cancelled once the third page has started.
         var cancelled = false
         try {
-            converter.convert(input, "cancelled", { if (cancelled) throw CancellationException("Cancelled") }, { if (it.done >= 3) cancelled = true })
+            converter.convert(input, "cancelled", check = { if (cancelled) throw CancellationException("Cancelled") }, progress = { if (it.done >= 3) cancelled = true })
             fail("Not cancelled")
         } catch (_: CancellationException) {
         }
@@ -1663,7 +1663,7 @@ class OfficeConverterDeviceTest {
         assertFalse("Working files removed", File(context.cacheDir, "office-work").exists())
         assertTrue("The picked file stays, for another try", input.file.isFile)
         // It converts fine afterwards.
-        assertEquals(5, converter.convert(input, "after-cancel", {}, {}).pageCount)
+        assertEquals(5, converter.convert(input, "after-cancel", check = {}, progress = {}).pageCount)
         converter.delete(input)
     }
 
@@ -1679,7 +1679,7 @@ class OfficeConverterDeviceTest {
         val started = ArrayList<Int>()
         val drawn = ArrayList<Pair<Int, Int>>()
         val jobs = listOf(ConvertJob(first, "Garden report"), ConvertJob(damaged, "Broken"), ConvertJob(second, "garden report"))
-        val outcomes = converter.convertEach(jobs, PageSize.A5, {}, { started += it }) { if (!it.compressing) drawn += started.last() to it.done }
+        val outcomes = converter.convertEach(jobs, bookPage = PageSize.A5, check = {}, onNext = { started += it }) { if (!it.compressing) drawn += started.last() to it.done }
         assertEquals("Each file in turn", listOf(0, 1, 2), started)
         assertTrue("The damaged file failed", outcomes[1].isFailure)
         val (a, b) = listOf(0, 2).map { outcomes[it].getOrThrow() }
@@ -1697,9 +1697,9 @@ class OfficeConverterDeviceTest {
         try {
             converter.convertEach(
                 listOf(ConvertJob(first, "one"), ConvertJob(second, "two")),
-                PageSize.A5,
-                { if (cancelled) throw CancellationException("Cancelled") },
-                { started += it },
+                bookPage = PageSize.A5,
+                check = { if (cancelled) throw CancellationException("Cancelled") },
+                onNext = { started += it },
             ) { if (started.size == 5 && it.done >= 3) cancelled = true }
             fail("Not cancelled")
         } catch (_: CancellationException) {

@@ -233,8 +233,10 @@ class EpubFormatsTest {
         assertEquals(true, CssValues.bold("700"))
         assertEquals(false, CssValues.bold("normal"))
         assertNull(CssValues.bold("inherit"))
-        assertEquals("1em" to "2em", CssValues.verticalMargins("1em 0 2em"))
-        assertEquals("3em" to "1em", CssValues.horizontalMargins("0 1em 0 3em"))
+        assertEquals(
+            mapOf("margin-top" to "1em", "margin-right" to "0", "margin-bottom" to "2em", "margin-left" to "3em"),
+            SimpleCss.declarations("margin: 1em 0 2em 3em"),
+        )
         assertEquals("serif", CssValues.fontFamily("\"Libre Baskerville\", serif"))
         assertEquals("sans-serif", CssValues.fontFamily("MyFont, sans-serif"))
         assertEquals("monospace", CssValues.fontFamily("'Courier New'"))

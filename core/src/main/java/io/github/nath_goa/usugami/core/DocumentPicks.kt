@@ -15,17 +15,14 @@ object DocumentPicks {
     private const val EPUB_CONTAINER = "META-INF/container.xml"
 
     /**
-     * What a picked file is by its [type] and [name]: one of [KINDS], else [SharedKind.OTHER]
-     * (also a PDF or an image, which this tile doesn't take).
+     * What a picked file is by its [type] and [name]. Only [probe] its contents when neither
+     * identifies it. PDFs and images are known but fall outside [KINDS].
      */
-    fun kindOf(type: String?, name: String?): SharedKind =
-        SharedFiles.kindOf(type, name).takeIf { it in KINDS } ?: SharedKind.OTHER
-
-    /**
-     * Whether neither [type] nor [name] says what the file is, so its content is worth a look
-     * (see [kindOfEntries]).
-     */
-    fun untold(type: String?, name: String?): Boolean = SharedFiles.kindOf(type, name) == SharedKind.OTHER
+    fun kindOf(type: String?, name: String?, probe: () -> SharedKind? = { null }): SharedKind {
+        val raw = SharedFiles.kindOf(type, name)
+        val kind = if (raw == SharedKind.OTHER) probe() else raw
+        return kind?.takeIf { it in KINDS } ?: SharedKind.OTHER
+    }
 
     /**
      * What a ZIP file is by the [names] of its first entries, in order, and by the text of its

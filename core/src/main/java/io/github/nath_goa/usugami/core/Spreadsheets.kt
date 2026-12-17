@@ -1,5 +1,6 @@
 package io.github.nath_goa.usugami.core
 
+import java.time.LocalDate
 import kotlin.math.ceil
 import kotlin.math.floor
 import kotlin.math.roundToInt
@@ -286,16 +287,14 @@ object SheetPages {
         height: Double,
         pagesWide: Int,
         pagesTall: Int,
-        columnBreaks: Set<Int> = emptySet(),
-        rowBreaks: Set<Int> = emptySet(),
         columnTitle: Pair<Double, Int> = 0.0 to -1,
         rowTitle: Pair<Double, Int> = 0.0 to -1,
         most: Int = 100,
     ): Int {
         fun fits(percent: Int): Boolean {
             val s = percent / 100.0
-            if (pagesWide > 0 && count(widths, width, s, columnBreaks, columnTitle.first, columnTitle.second) > pagesWide) return false
-            if (pagesTall > 0 && count(heights, height, s, rowBreaks, rowTitle.first, rowTitle.second) > pagesTall) return false
+            if (pagesWide > 0 && count(widths, width, s, emptySet(), columnTitle.first, columnTitle.second) > pagesWide) return false
+            if (pagesTall > 0 && count(heights, height, s, emptySet(), rowTitle.first, rowTitle.second) > pagesTall) return false
             return true
         }
         // A first guess from the totals; then a percent at a time, as bands break between whole rows.
@@ -456,15 +455,7 @@ object SheetDates {
     }
 
     /** Days from 1 January 1970 to the date given, in the calendar used today. */
-    private fun daysFromCivil(year: Int, month: Int, day: Int): Long {
-        val y = (if (month <= 2) year - 1 else year).toLong()
-        val era = (if (y >= 0) y else y - 399) / 400
-        val yoe = y - era * 400
-        val mp = (month + 9) % 12
-        val doy = (153 * mp + 2) / 5 + day - 1
-        val doe = yoe * 365 + yoe / 4 - yoe / 100 + doy
-        return era * 146_097 + doe - 719_468
-    }
+    private fun daysFromCivil(year: Int, month: Int, day: Int): Long = LocalDate.of(year, month, 1).toEpochDay() + day - 1
 
     private val ISO = Regex("""^(?:(\d{4})-(\d{2})-(\d{2}))?(?:T?(\d{2}):(\d{2})(?::(\d{2}(?:\.\d+)?))?)?$""")
 }

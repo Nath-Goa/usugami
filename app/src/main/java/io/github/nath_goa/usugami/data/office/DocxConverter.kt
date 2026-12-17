@@ -807,7 +807,7 @@ internal class DocxConverter(
             val width = css["width"]?.let(OfficeUnits::cssLength) ?: 0f
             val height = css["height"]?.let(OfficeUnits::cssLength) ?: 0f
             if (width <= 0f || height <= 0f) return
-            // Cropped as a DrawingML picture is: what the author cut off isn't shown, nor kept in the PDF.
+            // As in DrawingML, the crop hides part of the picture. At original resolution the PDF keeps those pixels.
             val picture = ImagePicture(images, p, width, height, crop).let { if (veil > 0f) VeiledPicture(it, veil) else it }
             if (css["position"] == "absolute") {
                 // In front of or behind the text unless text wraps around it; behind when below the text's layer.
@@ -860,25 +860,26 @@ internal class DocxConverter(
             return if (gain < 1f && black > 0f) (1f - gain).coerceIn(0f, 0.9f) else 0f
         }
 
+        private fun OfficeXml.wrapped(target: String, read: () -> Unit) {
+            children {
+                when (name) {
+                    target -> read()
+                    "sdt", "sdtContent", "customXml" -> wrapped(target, read)
+                }
+            }
+        }
+
         private fun table(x: OfficeXml): DocTable {
             var props = TableProps()
             val grid = ArrayList<Float>()
             val rows = ArrayList<DocRow>()
             fun tableStyle() = props.style ?: styles.defaultTableStyle
-            fun rowsIn() {
-                x.children {
-                    when (x.name) {
-                        "tr" -> rows += row(x, tableStyle())
-                        "sdt", "sdtContent", "customXml" -> rowsIn()
-                    }
-                }
-            }
             x.children {
                 when (x.name) {
                     "tblPr" -> props = TableProps.read(x)
                     "tblGrid" -> x.children { if (x.name == "gridCol" && grid.size < MAX_COLUMNS) grid += (x.intAttr("w") ?: 0) / 20f }
                     "tr" -> rows += row(x, tableStyle())
-                    "sdt", "customXml" -> rowsIn()
+                    "sdt", "customXml" -> x.wrapped("tr") { rows += row(x, tableStyle()) }
                 }
             }
             return DocTable(props, grid, rows)
@@ -890,14 +891,6 @@ internal class DocxConverter(
             var header = false
             var gridBefore = 0
             val cells = ArrayList<DocCell>()
-            fun cellsIn() {
-                x.children {
-                    when (x.name) {
-                        "tc" -> cells += cell(x, tableStyle)
-                        "sdt", "sdtContent", "customXml" -> cellsIn()
-                    }
-                }
-            }
             x.children {
                 when (x.name) {
                     "trPr", "tblPrEx" -> x.children {
@@ -911,7 +904,7 @@ internal class DocxConverter(
                         }
                     }
                     "tc" -> cells += cell(x, tableStyle)
-                    "sdt", "customXml" -> cellsIn()
+                    "sdt", "customXml" -> x.wrapped("tc") { cells += cell(x, tableStyle) }
                 }
             }
             return DocRow(cells, height, exact, header, gridBefore)
@@ -1472,12 +1465,6 @@ internal class DocxConverter(
         }
     }
 
-    /** A picture on a line of its own. */
-    private class FloatBlock(private val picture: Picture, private val width: Int, override val height: Int, private val x: Float) : Block {
-        override fun draw(canvas: Canvas, x: Float, y: Float) = picture.draw(canvas, RectF(x + this.x, y, x + this.x + width, y + height))
-        override fun split(space: Int, force: Boolean): Pair<Block, Block?>? = if (force) this to null else null
-    }
-
     /**
      * [items] one under another in [width] units, as in a table cell or a header, on [behind] (the
      * shading under them, if any). Floating pictures go on lines of their own, but those in front of
@@ -1537,7 +1524,7 @@ internal class DocxConverter(
             "left", "inside" -> 0f
             else -> if (f.h.from == "page") f.h.offset.units - pageLeft else f.h.offset.units
         }.coerceIn(min(0f, width - w), max(0f, width - w))
-        return FloatBlock(f.picture, w, h, x)
+        return PictureBlock(f.picture, w, h, x)
     }
 
     /** [picture] turned [turn]; [sideways] when the box it's drawn in is its turned box, not its own. */
@@ -1611,7 +1598,6 @@ internal class DocxConverter(
                 mirrored = props.rtl == true,
                 background = props.shading,
                 tabs = tabs.map { it.toInt() },
-                defaultTab = defaultTab.toInt(),
                 avoidSingleLines = props.widowControl != false,
                 ruleAbove = rule(props.borderTop),
                 ruleBelow = rule(props.borderBottom),
@@ -1706,14 +1692,13 @@ internal class DocxConverter(
                     verticalAlign = cell.verticalAlign,
                     padLeft = if (rtl) m[2] else m[0],
                     padTop = m[1],
-                    padRight = if (rtl) m[0] else m[2],
                     padBottom = m[3],
                 )
             }
             RowBlock(cells, (row.height ?: 0f).units.toInt(), row.exact)
         }
         val headerRows = t.rows.takeWhile { it.header }.size.takeIf { it < t.rows.size } ?: 0
-        return TableBlock(rows, headerRows, 0f)
+        return TableBlock(rows, headerRows)
     }
 
     private companion object {

@@ -371,7 +371,7 @@ class DocumentReadingDeviceTest {
 
         val converter = OfficeConverter(context, engine)
         val office = converter.import(Uri.fromFile(made), nextId++, if (kind == DocumentKind.EPUB) OfficeKind.EPUB else OfficeKind.WORD)
-        val pdf = if (kind == DocumentKind.EPUB) converter.convert(office, "back", PageSize.A4, {}, {}) else converter.convert(office, "back", {}, {})
+        val pdf = if (kind == DocumentKind.EPUB) converter.convert(office, "back", bookPage = PageSize.A4, check = {}, progress = {}) else converter.convert(office, "back", check = {}, progress = {})
         val text = PDDocument.load(pdf.file).use { PDFTextStripper().getText(it) }
         converter.delete(office)
         val expected = letters(FLOW_READING.filter { it != "[picture]" }.joinToString(""))

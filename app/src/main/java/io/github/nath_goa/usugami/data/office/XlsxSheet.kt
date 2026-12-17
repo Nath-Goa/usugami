@@ -199,6 +199,11 @@ internal class RowHeights(private val rows: IntArray, private val heights: Float
 /** A picture on a sheet: part [path], cropped by [crop] as in Office, in [rect] (points from the sheet's top left corner). */
 internal class SheetPicture(val path: String, val crop: FloatArray?, val rect: RectF)
 
+internal fun SheetPicture.covered(rows: RowHeights, columns: ColumnWidths): SheetRange = SheetRange(
+    rows.rowAt(rect.top.toDouble()), columns.columnAt(rect.left.toDouble()),
+    rows.rowAt(max(rect.top, rect.bottom - 0.01f).toDouble()), columns.columnAt(max(rect.left, rect.right - 0.01f).toDouble()),
+)
+
 /** Margins in points. */
 internal class SheetMargins(val left: Float, val right: Float, val top: Float, val bottom: Float, val header: Float, val footer: Float)
 
@@ -444,8 +449,7 @@ internal class SheetPlanner(
         // Text running on past the last column with anything in it still prints: the area reaches as far.
         used = used?.let { if (reach > it.lastColumn) it.copy(lastColumn = reach) else it }
         for (picture in pictures) {
-            val r = picture.rect
-            val covered = SheetRange(rows.rowAt(r.top.toDouble()), widths.columnAt(r.left.toDouble()), rows.rowAt(max(r.top, r.bottom - 0.01f).toDouble()), widths.columnAt(max(r.left, r.right - 0.01f).toDouble()))
+            val covered = picture.covered(rows, widths)
             used = used?.union(covered) ?: covered
         }
         return SheetPlan(

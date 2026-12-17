@@ -60,7 +60,7 @@ class ExcelConverterDeviceTest {
     private fun import(file: File): OfficeInput = converter.import(Uri.fromFile(file), nextId++, OfficeKind.EXCEL)
 
     private fun convert(file: File, options: SheetOptions = SheetOptions()): File =
-        converter.convert(import(file), file.nameWithoutExtension, PageSize.A5, options, {}, {}).file
+        converter.convert(import(file), file.nameWithoutExtension, bookPage = PageSize.A5, sheets = options, check = {}, progress = {}).file
 
     /** Each page's text, with line breaks and runs of spaces as single spaces. */
     private fun pageTexts(file: File): List<String> = PDDocument.load(file).use { doc ->
@@ -357,7 +357,7 @@ class ExcelConverterDeviceTest {
         // A workbook with nothing on its visible sheets converts to nothing, and says so.
         val empty = import(workbook("empty.xlsx", Sheet("Empty", "<sheetData/>")))
         try {
-            converter.convert(empty, "empty", PageSize.A5, SheetOptions(), {}, {})
+            converter.convert(empty, "empty", bookPage = PageSize.A5, sheets = SheetOptions(), check = {}, progress = {})
             fail("Converted a workbook with nothing in it")
         } catch (_: OfficeNothingToConvert) {
         }
@@ -368,7 +368,7 @@ class ExcelConverterDeviceTest {
         val input = import(workbook("long.xlsx", Sheet("Long", "<sheetData>$data</sheetData>")))
         var cancelled = false
         try {
-            converter.convert(input, "cancelled", PageSize.A5, SheetOptions(), { if (cancelled) throw CancellationException("Cancelled") }) {
+            converter.convert(input, "cancelled", bookPage = PageSize.A5, sheets = SheetOptions(), check = { if (cancelled) throw CancellationException("Cancelled") }) {
                 if (it.done >= 3) cancelled = true
             }
             fail("Not cancelled")

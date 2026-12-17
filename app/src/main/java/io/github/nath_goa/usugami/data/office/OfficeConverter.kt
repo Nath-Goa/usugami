@@ -209,24 +209,14 @@ class OfficeConverter(private val context: Context, private val engine: PdfTools
     /**
      * Converts [input] to a PDF named [fileName] in the PDF tools' output folder. [progress] hears of
      * each page, slide or chapter drawn; [check] is called often and throws to cancel, leaving nothing
-     * behind. A book is laid out on A5 pages.
+     * behind. Books use [bookPage] (A5 by default or A4) and workbooks use [sheets].
+     * Word documents and PowerPoint slides keep their own page sizes.
+     * A single file goes through [convertEach] so it gets the same picture options as a batch.
      */
-    fun convert(input: OfficeInput, fileName: String, check: () -> Unit, progress: (OfficeProgress) -> Unit): PdfFile =
-        convert(input, fileName, PageSize.A5, check, progress)
-
-    /** As [convert], with a book laid out on [bookPage] (A5 or A4). Office files keep their own page size. */
-    fun convert(input: OfficeInput, fileName: String, bookPage: PageSize, check: () -> Unit, progress: (OfficeProgress) -> Unit): PdfFile =
-        convert(input, fileName, bookPage, SheetOptions(), check, progress)
-
-    /** As [convert], with a workbook's sheets put on pages as [sheets] says. */
-    fun convert(input: OfficeInput, fileName: String, bookPage: PageSize, sheets: SheetOptions, check: () -> Unit, progress: (OfficeProgress) -> Unit): PdfFile =
-        convert(input, fileName, PictureCompression(), bookPage, sheets, check, progress)
-
-    /** Use one path for a single file and a batch so every file gets the same picture options. */
     fun convert(
         input: OfficeInput,
         fileName: String,
-        pictures: PictureCompression,
+        pictures: PictureCompression = PictureCompression(),
         bookPage: PageSize = PageSize.A5,
         sheets: SheetOptions = SheetOptions(),
         check: () -> Unit = {},
@@ -241,25 +231,7 @@ class OfficeConverter(private val context: Context, private val engine: PdfTools
      */
     fun convertEach(
         jobs: List<ConvertJob>,
-        bookPage: PageSize,
-        check: () -> Unit,
-        onNext: (Int) -> Unit,
-        progress: (OfficeProgress) -> Unit,
-    ): List<Result<PdfFile>> = convertEach(jobs, bookPage, SheetOptions(), check, onNext, progress)
-
-    /** As [convertEach], with workbooks' sheets put on pages as [sheets] says. */
-    fun convertEach(
-        jobs: List<ConvertJob>,
-        bookPage: PageSize,
-        sheets: SheetOptions,
-        check: () -> Unit,
-        onNext: (Int) -> Unit,
-        progress: (OfficeProgress) -> Unit,
-    ): List<Result<PdfFile>> = convertEach(jobs, PictureCompression(), bookPage, sheets, check, onNext, progress)
-
-    fun convertEach(
-        jobs: List<ConvertJob>,
-        pictures: PictureCompression,
+        pictures: PictureCompression = PictureCompression(),
         bookPage: PageSize = PageSize.A5,
         sheets: SheetOptions = SheetOptions(),
         check: () -> Unit = {},

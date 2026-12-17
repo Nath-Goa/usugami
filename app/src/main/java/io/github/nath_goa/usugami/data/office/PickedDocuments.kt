@@ -30,8 +30,7 @@ class DocumentSorter(private val context: Context) {
         val described = uris.map(inbox::describe)
         val kinds = uris.indices.map { i ->
             val (type, name) = described[i]
-            val kind = DocumentPicks.kindOf(type, name)
-            if (!DocumentPicks.untold(type, name)) kind else probeKind(context, uris[i])?.takeIf { it in DocumentPicks.KINDS } ?: kind
+            DocumentPicks.kindOf(type, name) { probeKind(context, uris[i]) }
         }
         val kind = DocumentPicks.chosen(kinds)
         val names = uris.indices.map { i -> described[i].second ?: inbox.fallbackName(uris[i], kinds[i]) }

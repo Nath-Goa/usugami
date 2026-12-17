@@ -21,7 +21,6 @@ internal data class CellBox(
     val verticalAlign: Int,
     val padLeft: Int,
     val padTop: Int,
-    val padRight: Int,
     val padBottom: Int,
 )
 
@@ -97,18 +96,17 @@ internal class RowBlock(private val cells: List<CellBox>, private val minHeight:
 }
 
 /**
- * A table: rows one under another, [x] units from the left edge it's drawn at. Split between pages
- * at a row, or inside a row that won't fit on a page of its own; the first [headerRows] rows repeat
- * at the top of each page.
+ * A table splits between rows or inside a row that won't fit on a page of its own.
+ * The first [headerRows] rows repeat at the top of each page.
  */
-internal class TableBlock(private val rows: List<RowBlock>, private val headerRows: Int, private val x: Float) : Block {
+internal class TableBlock(private val rows: List<RowBlock>, private val headerRows: Int) : Block {
     override val height: Int = rows.sumOf { it.height }
     override val notes: List<NoteSpan> by lazy { rows.flatMap { it.notes } }
 
     override fun draw(canvas: Canvas, x: Float, y: Float) {
         var top = y
         for (row in rows) {
-            row.draw(canvas, x + this.x, top)
+            row.draw(canvas, x, top)
             top += row.height
         }
     }
@@ -132,8 +130,8 @@ internal class TableBlock(private val rows: List<RowBlock>, private val headerRo
             val repeat = if (i >= headerRows) rows.take(headerRows) else emptyList()
             val carried = if (parts == null) listOf(row) else listOfNotNull(parts.second as RowBlock?)
             val tail = carried + rows.drop(i + 1)
-            if (tail.isEmpty()) return TableBlock(head, headerRows, x) to null
-            return TableBlock(head, headerRows, x) to TableBlock(repeat + tail, repeat.size, x)
+            if (tail.isEmpty()) return TableBlock(head, headerRows) to null
+            return TableBlock(head, headerRows) to TableBlock(repeat + tail, repeat.size)
         }
         return this to null
     }

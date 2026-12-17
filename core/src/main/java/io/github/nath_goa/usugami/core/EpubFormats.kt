@@ -434,8 +434,12 @@ object SimpleCss {
             if (name.isEmpty() || value.isEmpty()) continue
             when (name) {
                 "margin" -> {
-                    val (top, bottom) = CssValues.verticalMargins(value) ?: continue
-                    val (left, right) = CssValues.horizontalMargins(value) ?: continue
+                    val parts = value.split(Regex("""\s+"""))
+                    val top = parts[0]
+                    if (top.isEmpty()) continue
+                    val right = parts.getOrElse(1) { top }
+                    val bottom = parts.getOrElse(2) { top }
+                    val left = parts.getOrElse(3) { right }
                     out["margin-top"] = top
                     out["margin-right"] = right
                     out["margin-bottom"] = bottom
@@ -555,26 +559,6 @@ object CssValues {
         "bold", "bolder" -> true
         "normal", "lighter" -> false
         else -> v.toIntOrNull()?.let { it >= 600 }
-    }
-
-    /** The vertical part of a margin shorthand: its top and bottom values. */
-    fun verticalMargins(shorthand: String?): Pair<String, String>? {
-        val parts = shorthand?.trim()?.split(Regex("""\s+"""))?.takeIf { it.isNotEmpty() && it[0].isNotEmpty() } ?: return null
-        return when (parts.size) {
-            1 -> parts[0] to parts[0]
-            2 -> parts[0] to parts[0]
-            else -> parts[0] to parts[2]
-        }
-    }
-
-    /** The horizontal part of a margin shorthand: its left and right values. */
-    fun horizontalMargins(shorthand: String?): Pair<String, String>? {
-        val parts = shorthand?.trim()?.split(Regex("""\s+"""))?.takeIf { it.isNotEmpty() && it[0].isNotEmpty() } ?: return null
-        return when (parts.size) {
-            1 -> parts[0] to parts[0]
-            2, 3 -> parts[1] to parts[1]
-            else -> parts[3] to parts[1]
-        }
     }
 
     /** The generic family ("serif", "sans-serif" or "monospace") for a font-family list, or null when none is clear. */

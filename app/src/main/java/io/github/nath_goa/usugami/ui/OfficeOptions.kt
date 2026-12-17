@@ -75,7 +75,7 @@ internal fun DocumentInputCard(document: OfficeInput, onRemove: () -> Unit, add:
  */
 @Composable
 internal fun DocumentIcon(kind: OfficeKind, modifier: Modifier) {
-    // In 2.0.1 a surface, read as a group: so it stays.
+    // A traversal group so a screen reader reads the icon as one thing.
     Box(modifier.paper().semantics { isTraversalGroup = true }, contentAlignment = Alignment.Center) {
         Icon(
             when (kind) {
@@ -177,7 +177,7 @@ internal fun SheetPageOptions(options: SheetOptions, onChange: (SheetOptions) ->
                 onSelect = { onChange(options.copy(landscape = it)) },
             )
         }
-        // Drawn round the two switches, which lie bare in 2.0.1's tree: no node of its own.
+        // Drawn round the two switches without a node of its own.
         Sheet(Modifier.fillMaxWidth(), group = false) {
             SwitchRow(
                 stringResource(R.string.sheet_fit_width),

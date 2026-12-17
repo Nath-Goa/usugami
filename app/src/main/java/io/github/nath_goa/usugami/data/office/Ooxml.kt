@@ -139,7 +139,7 @@ internal fun <T> withReadingStack(block: () -> T): T {
 private const val READING_STACK = 8L * 1024 * 1024
 
 /** Which vocabulary an element comes from. Element names repeat between them (w:p, a:p, p:sp...). */
-internal enum class Ns { WORD, DRAWING, SLIDE, WORD_DRAWING, PICTURE, COMPATIBILITY, MATH, VML, SHEET, OTHER }
+internal enum class Ns { WORD, SLIDE, VML, SHEET, OTHER }
 
 /**
  * A streaming reader for one XML part. Namespaces are resolved, so elements are matched by their
@@ -149,7 +149,6 @@ internal enum class Ns { WORD, DRAWING, SLIDE, WORD_DRAWING, PICTURE, COMPATIBIL
 internal class OfficeXml private constructor(private val parser: XmlPullParser, private val input: InputStream, private val check: () -> Unit) : Closeable {
     val name: String get() = parser.name
     val ns: Ns get() = namespaceOf(parser.namespace)
-    val depth: Int get() = parser.depth
 
     /** An attribute's value by its local name, whatever its prefix. */
     fun attr(local: String): String? {
@@ -285,24 +284,13 @@ internal class OfficeXml private constructor(private val parser: XmlPullParser, 
             }
         }
 
-        private val known = java.util.concurrent.ConcurrentHashMap<String, Ns>()
-
-        fun namespaceOf(uri: String?): Ns {
-            if (uri.isNullOrEmpty()) return Ns.OTHER
-            return known.getOrPut(uri) {
-                when {
-                    uri.endsWith("/wordprocessingml/2006/main") || uri.endsWith("/ooxml/wordprocessingml/main") -> Ns.WORD
-                    uri.endsWith("/drawingml/2006/main") || uri.endsWith("/ooxml/drawingml/main") -> Ns.DRAWING
-                    uri.endsWith("/presentationml/2006/main") || uri.endsWith("/ooxml/presentationml/main") -> Ns.SLIDE
-                    uri.endsWith("wordprocessingDrawing") -> Ns.WORD_DRAWING
-                    uri.endsWith("/drawingml/2006/picture") || uri.endsWith("/ooxml/drawingml/picture") -> Ns.PICTURE
-                    uri.endsWith("/markup-compatibility/2006") -> Ns.COMPATIBILITY
-                    uri.endsWith("/officeDocument/2006/math") || uri.endsWith("/ooxml/officeDocument/math") -> Ns.MATH
-                    uri == "urn:schemas-microsoft-com:vml" -> Ns.VML
-                    uri.endsWith("/spreadsheetml/2006/main") || uri.endsWith("/ooxml/spreadsheetml/main") -> Ns.SHEET
-                    else -> Ns.OTHER
-                }
-            }
+        fun namespaceOf(uri: String?): Ns = when {
+            uri.isNullOrEmpty() -> Ns.OTHER
+            uri.endsWith("/wordprocessingml/2006/main") || uri.endsWith("/ooxml/wordprocessingml/main") -> Ns.WORD
+            uri.endsWith("/presentationml/2006/main") || uri.endsWith("/ooxml/presentationml/main") -> Ns.SLIDE
+            uri == "urn:schemas-microsoft-com:vml" -> Ns.VML
+            uri.endsWith("/spreadsheetml/2006/main") || uri.endsWith("/ooxml/spreadsheetml/main") -> Ns.SHEET
+            else -> Ns.OTHER
         }
     }
 }

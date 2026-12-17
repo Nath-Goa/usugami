@@ -1,11 +1,9 @@
 package io.github.nath_goa.usugami.data.office
 
 import android.annotation.SuppressLint
-import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
-import android.graphics.Rect
 import android.graphics.RectF
 import android.graphics.Typeface
 import android.icu.lang.UCharacter
@@ -178,7 +176,6 @@ internal data class TextStyle(
 /** Text with each run's look attached, ready for [ParagraphBlock]; [behind] is the shading under it, if any. */
 internal class RichText(private val behind: Int? = null) {
     val text = SpannableStringBuilder()
-    val isEmpty: Boolean get() = text.isEmpty()
 
     /** Whether there's anything but spaces: an inline picture counts. */
     val hasContent: Boolean get() = text.any { !it.isWhitespace() }
@@ -354,9 +351,6 @@ internal class ParagraphBlock private constructor(
         (text as? Spanned)?.let { t -> t.getSpans(0, t.length, NoteSpan::class.java).sortedBy(t::getSpanStart) }.orEmpty()
     }
 
-    /** The widest line, in units: for text that isn't wrapped. */
-    val contentWidth: Float get() = (0 until lines).maxOfOrNull { layout.getLineWidth(it) } ?: 0f
-
     @SuppressLint("WrongConstant")
     private fun build(): StaticLayout {
         val paint = TextPaint(Paint.ANTI_ALIAS_FLAG).also { spec.base.applyTo(it) }
@@ -448,17 +442,17 @@ internal class ParagraphBlock private constructor(
     }
 
     /**
-     * This paragraph cut between its lines into pieces of [size] characters or more, to be placed one
+     * This paragraph cut between its lines into pieces of [PIECE] characters or more, to be placed one
      * after another. A paragraph many pages long takes minutes otherwise, as [split] lays out all that
      * is left of it again at each page break. Lines fill greedily, so the pieces break into lines just
      * where it does, and between pages just where it would.
      */
-    fun pieces(size: Int = PIECE): List<ParagraphBlock> {
-        if (text.length < 2 * size) return listOf(this)
+    fun pieces(): List<ParagraphBlock> {
+        if (text.length < 2 * PIECE) return listOf(this)
         val starts = arrayListOf(0)
         for (line in 1 until lines) {
             val start = layout.getLineStart(line)
-            if (start - starts.last() >= size && text.length - start >= size) starts += start
+            if (start - starts.last() >= PIECE && text.length - start >= PIECE) starts += start
         }
         if (starts.size == 1) return listOf(this)
         return starts.indices.map { i ->
@@ -710,11 +704,10 @@ internal fun interface Picture {
     fun draw(canvas: Canvas, rect: RectF)
 }
 
-/** [bitmap], or the part of it in [crop], stretched over the rectangle. */
-internal class BitmapPicture(private val bitmap: Bitmap, private val crop: Rect? = null) : Picture {
-    override fun draw(canvas: Canvas, rect: RectF) {
-        canvas.drawBitmap(bitmap, crop, rect, Paint(Paint.FILTER_BITMAP_FLAG or Paint.ANTI_ALIAS_FLAG))
-    }
+/** A picture on a line of its own, [x] units from the left. */
+internal class PictureBlock(private val picture: Picture, private val width: Int, override val height: Int, private val x: Float) : Block {
+    override fun draw(canvas: Canvas, x: Float, y: Float) = picture.draw(canvas, RectF(x + this.x, y, x + this.x + width, y + height))
+    override fun split(space: Int, force: Boolean): Pair<Block, Block?>? = if (force) this to null else null
 }
 
 /** A light grey box, with [caption] in it when there is one: for charts and the like. */

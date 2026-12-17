@@ -411,7 +411,6 @@ internal class DocxStyles private constructor(
     private val styles: Map<String, StyleDef>,
     private val defaultRun: RunProps,
     private val defaultPara: ParaProps,
-    val theme: OfficeTheme,
 ) {
     val defaultParagraphStyle: String? = styles.entries.firstOrNull { it.value.type == "paragraph" && it.value.isDefault }?.key
     val defaultTableStyle: String? = styles.entries.firstOrNull { it.value.type == "table" && it.value.isDefault }?.key
@@ -494,7 +493,7 @@ internal class DocxStyles private constructor(
                     }
                 }
             }
-            return DocxStyles(styles, defaultRun, defaultPara, theme)
+            return DocxStyles(styles, defaultRun, defaultPara)
         }
     }
 }

@@ -3,6 +3,7 @@ package io.github.nath_goa.usugami.data.office
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Canvas
+import android.graphics.Paint
 import android.graphics.Rect
 import android.graphics.RectF
 import android.graphics.pdf.PdfDocument
@@ -228,6 +229,6 @@ internal class ImagePicture(
                 rect.top + rect.height() * (1f - max(c[3], 0f) - c[1]) / shownY,
             )
         } ?: rect
-        BitmapPicture(bitmap, source).draw(canvas, target)
+        canvas.drawBitmap(bitmap, source, target, Paint(Paint.FILTER_BITMAP_FLAG or Paint.ANTI_ALIAS_FLAG))
     }
 }

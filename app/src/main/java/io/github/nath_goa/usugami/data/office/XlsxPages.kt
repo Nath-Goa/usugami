@@ -73,12 +73,12 @@ internal class AreaLayout(
             val columnBreaks = plan.columnBreaks.mapNotNullTo(HashSet()) { (it - area.firstColumn).takeIf { i -> i > 0 } }
 
             val shrunk = if (options.fitWidth && !setup.fitToPage) {
-                SheetPages.fitScale(widths, heights, bodyWidth, bodyHeight, 1, 0, emptySet(), rowBreaks, columnTitle, rowTitle, most = setup.scale)
+                SheetPages.fitScale(widths, heights, bodyWidth, bodyHeight, 1, 0, columnTitle, rowTitle, most = setup.scale)
             } else null
             // Smaller is too small to read on paper: a sheet wider still goes on more pages across.
             val floor = min(MIN_FIT_WIDTH, setup.scale)
             val percent = when {
-                setup.fitToPage -> SheetPages.fitScale(widths, heights, bodyWidth, bodyHeight, setup.fitWidth, setup.fitHeight, emptySet(), emptySet(), columnTitle, rowTitle)
+                setup.fitToPage -> SheetPages.fitScale(widths, heights, bodyWidth, bodyHeight, setup.fitWidth, setup.fitHeight, columnTitle, rowTitle)
                 shrunk != null -> max(shrunk, floor)
                 else -> setup.scale
             }
@@ -149,12 +149,7 @@ internal class AreaLayout(
             check()
             if (merge.intersect(area) != null && plan.content.any(merge.firstRow, merge.lastRow, merge.firstColumn, merge.lastColumn)) mark(merge)
         }
-        for (picture in plan.pictures) {
-            val r = picture.rect
-            val rows = plan.rows
-            val columns = plan.columns
-            mark(SheetRange(rows.rowAt(r.top.toDouble()), columns.columnAt(r.left.toDouble()), rows.rowAt(max(r.top, r.bottom - 0.01f).toDouble()), columns.columnAt(max(r.left, r.right - 0.01f).toDouble())))
-        }
+        for (picture in plan.pictures) mark(picture.covered(plan.rows, plan.columns))
         return SheetPages.order(found.map { SheetRefs.rowOf(it) to SheetRefs.columnOf(it) }, downThenOver)
     }
 

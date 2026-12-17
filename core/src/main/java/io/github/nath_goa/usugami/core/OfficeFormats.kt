@@ -14,8 +14,6 @@ object OfficeUnits {
     const val EMU_PER_POINT = 12_700f
 
     fun emu(value: Long): Float = value / EMU_PER_POINT
-    fun twips(value: Int): Float = value / 20f
-    fun halfPoints(value: Int): Float = value / 2f
 
     /**
      * A DrawingML percentage in thousandths of a percent (90000 is 90%): as Office writes it, or as

@@ -111,7 +111,7 @@ internal class CellTexts(
                 val runs = value.runs
                 val held = value.text.take(MAX_CELL_CHARS)
                 if (runs == null || kind == CellKind.FORMULA) {
-                    val (text, color) = numbers.formatText(held, format.numberFormat)
+                    val (text, color) = SpreadsheetNumbers.formatText(held, format.numberFormat)
                     ShownText(lines(text, format.wraps), font, color ?: font.color, resolve(format.horizontal, textSide(text)), number = false, rich = false)
                 } else {
                     ShownText(richText(held, runs, font, format.wraps), font, font.color, resolve(format.horizontal, textSide(held)), number = false, rich = true)
@@ -498,9 +498,6 @@ internal class CellNumbers(locale: Locale) {
     /** [value] in format [code], General in at most [maxChars] characters, with the colour the format asks for. */
     fun format(value: Double, code: String, date1904: Boolean, maxChars: Int): CellText =
         SpreadsheetNumbers.format(value, code, sheetLocale, date1904, maxChars)
-
-    /** [text] in the text section of format [code], with the colour it asks for. */
-    fun formatText(text: String, code: String): CellText = SpreadsheetNumbers.formatText(text, code)
 
     private companion object {
         fun sheetLocale(locale: Locale): SheetLocale {

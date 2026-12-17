@@ -123,7 +123,6 @@ internal class PptxConverter(
 
     private class Shape(
         val kind: Kind,
-        val name: String = "",
         val caption: String? = null,
         val hidden: Boolean = false,
         val ph: Ph? = null,
@@ -220,7 +219,7 @@ internal class PptxConverter(
         abstract val look: RunLook?
         class Text(val text: String, override val look: RunLook?) : Piece()
         class Break(override val look: RunLook?) : Piece()
-        class SlideNumber(val cached: String, override val look: RunLook?) : Piece()
+        class SlideNumber(override val look: RunLook?) : Piece()
     }
 
     /** A paragraph; [math] when it has an equation (a14:m), which this converter can't draw. */
@@ -377,8 +376,6 @@ internal class PptxConverter(
 
     private fun readSp(x: OfficeXml, ctx: Ctx): Shape {
         val isPicture = x.name == "pic"
-        var name = ""
-        var caption: String? = null
         var hidden = false
         var ph: Ph? = null
         var xfrm: Xfrm? = null
@@ -398,11 +395,7 @@ internal class PptxConverter(
             when (x.name) {
                 "nvSpPr", "nvCxnSpPr", "nvPicPr" -> x.children {
                     when (x.name) {
-                        "cNvPr" -> {
-                            name = x.attr("name").orEmpty()
-                            caption = x.attr("descr")?.takeIf { it.isNotBlank() } ?: x.attr("title")?.takeIf { it.isNotBlank() }
-                            hidden = x.flag("hidden", missing = false)
-                        }
+                        "cNvPr" -> hidden = x.flag("hidden", missing = false)
                         "nvPr" -> x.children { if (x.name == "ph") ph = Ph(x.attr("type") ?: "obj", x.intAttr("idx")) }
                     }
                 }
@@ -438,7 +431,7 @@ internal class PptxConverter(
         }
         return Shape(
             kind = if (isPicture) Kind.PICTURE else Kind.SHAPE,
-            name = name, caption = caption, hidden = hidden, ph = ph, xfrm = xfrm,
+            hidden = hidden, ph = ph, xfrm = xfrm,
             geometry = geometry, custom = custom, adjust = adjust,
             fill = if (isPicture) picture else fill,
             groupFill = groupFill && !isPicture,
@@ -517,7 +510,6 @@ internal class PptxConverter(
     }
 
     private fun readGroup(x: OfficeXml, ctx: Ctx): Shape {
-        var name = ""
         var hidden = false
         var xfrm: Xfrm? = null
         var child: Pair<Pair<Float, Float>, Pair<Float, Float>>? = null
@@ -527,10 +519,7 @@ internal class PptxConverter(
         x.children {
             when (x.name) {
                 "nvGrpSpPr" -> x.children {
-                    if (x.name == "cNvPr") {
-                        name = x.attr("name").orEmpty()
-                        hidden = x.flag("hidden", missing = false)
-                    }
+                    if (x.name == "cNvPr") hidden = x.flag("hidden", missing = false)
                 }
                 "grpSpPr" -> x.children {
                     when (x.name) {
@@ -549,14 +538,13 @@ internal class PptxConverter(
         }
         val rect = xfrm?.rect
         return Shape(
-            Kind.GROUP, name = name, hidden = hidden, xfrm = xfrm, children = children, fill = fill, groupFill = groupFill,
+            Kind.GROUP, hidden = hidden, xfrm = xfrm, children = children, fill = fill, groupFill = groupFill,
             childOffset = child?.first ?: (rect?.let { it.x to it.y } ?: (0f to 0f)),
             childExtent = child?.second ?: (rect?.let { it.width to it.height } ?: (0f to 0f)),
         )
     }
 
     private fun readFrame(x: OfficeXml, ctx: Ctx): Shape {
-        var name = ""
         var caption: String? = null
         var hidden = false
         var ph: Ph? = null
@@ -570,7 +558,6 @@ internal class PptxConverter(
                 "nvGraphicFramePr" -> x.children {
                     when (x.name) {
                         "cNvPr" -> {
-                            name = x.attr("name").orEmpty()
                             caption = x.attr("descr")?.takeIf { it.isNotBlank() } ?: x.attr("title")?.takeIf { it.isNotBlank() }
                             hidden = x.flag("hidden", missing = false)
                         }
@@ -602,10 +589,10 @@ internal class PptxConverter(
         }
         val rect = xfrm?.rect
         if (drawing != null && rect != null) {
-            return Shape(Kind.GROUP, name = name, hidden = hidden, xfrm = xfrm, children = drawing!!, childOffset = 0f to 0f, childExtent = rect.width to rect.height)
+            return Shape(Kind.GROUP, hidden = hidden, xfrm = xfrm, children = drawing!!, childOffset = 0f to 0f, childExtent = rect.width to rect.height)
         }
-        if (preview != null) return Shape(Kind.PICTURE, name = name, caption = caption, hidden = hidden, ph = ph, xfrm = xfrm, fill = preview)
-        return Shape(if (table != null) Kind.TABLE else Kind.GRAPHIC, name = name, caption = caption, hidden = hidden, ph = ph, xfrm = xfrm, table = table, chart = chart)
+        if (preview != null) return Shape(Kind.PICTURE, caption = caption, hidden = hidden, ph = ph, xfrm = xfrm, fill = preview)
+        return Shape(if (table != null) Kind.TABLE else Kind.GRAPHIC, caption = caption, hidden = hidden, ph = ph, xfrm = xfrm, table = table, chart = chart)
     }
 
     /** The picture p:oleObj keeps of an embedded object, or null. */
@@ -850,33 +837,22 @@ internal class PptxConverter(
                     level = (x.intAttr("lvl") ?: 0).coerceIn(0, 8)
                     look = readLevelLook(x, ctx)
                 }
-                "r" -> {
+                "r", "fld" -> {
                     var run: RunLook? = null
                     var text = ""
+                    val slideNumber = x.name == "fld" && x.attr("type") == "slidenum"
                     x.children {
                         when (x.name) {
                             "rPr" -> run = readRunLook(x, ctx)
                             "t" -> text += x.text()
                         }
                     }
-                    pieces += Piece.Text(text, run)
+                    pieces += if (slideNumber) Piece.SlideNumber(run) else Piece.Text(text, run)
                 }
                 "br" -> {
                     var run: RunLook? = null
                     x.children { if (x.name == "rPr") run = readRunLook(x, ctx) }
                     pieces += Piece.Break(run)
-                }
-                "fld" -> {
-                    var run: RunLook? = null
-                    var text = ""
-                    val slideNumber = x.attr("type") == "slidenum"
-                    x.children {
-                        when (x.name) {
-                            "rPr" -> run = readRunLook(x, ctx)
-                            "t" -> text += x.text()
-                        }
-                    }
-                    pieces += if (slideNumber) Piece.SlideNumber(text, run) else Piece.Text(text, run)
                 }
                 "endParaRPr" -> end = readRunLook(x, ctx)
             }
@@ -1401,7 +1377,7 @@ internal class PptxConverter(
                     bottom = if (spansDown || (over != null && r < over.lastRow)) Border.NONE else border(3, "bottom", r == lastRow),
                     right = if (table.rtl) startSide else endSide,
                     verticalAlign = cell.anchor ?: 0,
-                    padLeft = margins[0], padTop = margins[1], padRight = margins[2], padBottom = margins[3],
+                    padLeft = margins[0], padTop = margins[1], padBottom = margins[3],
                 )
                 if (spansDown) {
                     Tall(r, min(lastRow, r + cell.rowSpan - 1), box).also { tall += it; coveredBy[start] = it }
@@ -1421,7 +1397,7 @@ internal class PptxConverter(
         }
         val x = rect.x.units
         val y = rect.y.units
-        TableBlock(blocks, 0, 0f).draw(canvas, x, y)
+        TableBlock(blocks, 0).draw(canvas, x, y)
         val tops = blocks.runningFold(0) { acc, row -> acc + row.height }
         for (t in tall) {
             val content = t.box.content ?: continue

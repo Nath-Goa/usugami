@@ -49,7 +49,7 @@ internal class BookTable(val rows: List<List<BookCell>>, val style: BlockStyle) 
 internal class BookCell(val items: List<BookEntry>, val span: Int, val rowSpan: Int, val header: Boolean)
 
 /** A horizontal rule (hr), often a scene break. */
-internal class BookRule(val style: BlockStyle) : BookItem
+internal data object BookRule : BookItem
 
 /** A page break the book's CSS asks for. */
 internal data object BookBreak : BookItem
@@ -265,7 +265,7 @@ internal class XhtmlReader(
             "hr" -> {
                 flushPara()
                 space = max(space, 0.5f * inherited.size)
-                emit(BookRule(blockStyle(inherited)))
+                emit(BookRule)
                 space = max(space, 0.5f * inherited.size)
                 return
             }
@@ -306,14 +306,14 @@ internal class XhtmlReader(
             }
             tag == "ul" || tag == "ol" -> {
                 val ordered = tag == "ol"
-                val format = listStyle(css)?.let { HtmlText.listFormat(it, ordered) } ?: if (css.isListNone()) null
+                val format = css["list-style-type"]?.let { HtmlText.listFormat(it, ordered) } ?: if (css.isListNone()) null
                 else HtmlText.listFormat(p.attr("type")?.takeIf { ordered }, ordered)
                 lists += ListState(format, (p.attr("start")?.trim()?.toIntOrNull() ?: 1) - 1)
                 startBlock(node, inherited.copy(listFormat = format), css, tag) { lists.removeAt(lists.lastIndex) }
             }
             tag == "li" -> {
                 val list = lists.lastOrNull()
-                val format = listStyle(css)?.let { HtmlText.listFormat(it, list?.format != ListNumbering.Format.BULLET) }
+                val format = css["list-style-type"]?.let { HtmlText.listFormat(it, list?.format != ListNumbering.Format.BULLET) }
                     ?: if (css.isListNone()) null else inheritedFrom.listFormat
                 startBlock(node, inherited, css, tag) { label = null }
                 val counter = p.attr("value")?.trim()?.toIntOrNull() ?: ((list?.counter ?: 0) + 1)
@@ -602,9 +602,7 @@ internal class XhtmlReader(
         space = max(space, 0.5f * inherited.size)
     }
 
-    // The list-style shorthand comes as its list-style-type (SimpleCss).
-    private fun listStyle(css: Map<String, String>): String? = css["list-style-type"]
-
+    // SimpleCss expands list-style to list-style-type. An explicit "none" rules out a fallback marker.
     private fun Map<String, String>.isListNone() = this["list-style-type"]?.trim() == "none"
 
     private fun inherit(tag: String, parent: Inherited, css: Map<String, String>, p: XmlPullParser, block: Boolean): Inherited {

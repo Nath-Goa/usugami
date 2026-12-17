@@ -115,27 +115,7 @@ object SpreadsheetNumbers {
         49 to "@",
     )
 
-    private val NAMED_COLOURS = mapOf(
-        "black" to 0x000000,
-        "blue" to 0x0000FF,
-        "cyan" to 0x00FFFF,
-        "green" to 0x00FF00,
-        "magenta" to 0xFF00FF,
-        "red" to 0xFF0000,
-        "white" to 0xFFFFFF,
-        "yellow" to 0xFFFF00,
-    )
-
-    /** Excel's default palette, the colours of [Color1] to [Color56]. */
-    private val PALETTE = intArrayOf(
-        0x000000, 0xFFFFFF, 0xFF0000, 0x00FF00, 0x0000FF, 0xFFFF00, 0xFF00FF, 0x00FFFF,
-        0x800000, 0x008000, 0x000080, 0x808000, 0x800080, 0x008080, 0xC0C0C0, 0x808080,
-        0x9999FF, 0x993366, 0xFFFFCC, 0xCCFFFF, 0x660066, 0xFF8080, 0x0066CC, 0xCCCCFF,
-        0x000080, 0xFF00FF, 0xFFFF00, 0x00FFFF, 0x800080, 0x800000, 0x008080, 0x0000FF,
-        0x00CCFF, 0xCCFFFF, 0xCCFFCC, 0xFFFF99, 0x99CCFF, 0xFF99CC, 0xCC99FF, 0xFFCC99,
-        0x3366FF, 0x33CCCC, 0x99CC00, 0xFFCC00, 0xFF9900, 0xFF6600, 0x666699, 0x969696,
-        0x003366, 0x339966, 0x003300, 0x333300, 0x993300, 0x993366, 0x333399, 0x333333,
-    )
+    private val COLOUR_NAMES = listOf("black", "white", "red", "green", "blue", "yellow", "magenta", "cyan")
 
     /** Codes already read: a sheet uses a handful of them across thousands of cells. */
     private val parsed = object : LinkedHashMap<String, Format>(64, 0.75f, true) {
@@ -474,11 +454,13 @@ object SpreadsheetNumbers {
                     val inner = part.substring(i + 1, end)
                     val name = inner.lowercase()
                     val unit = elapsedUnit(inner)
+                    val colourIndex = COLOUR_NAMES.indexOf(name)
                     when {
-                        name in NAMED_COLOURS -> colour = argb(NAMED_COLOURS.getValue(name))
+                        colourIndex >= 0 -> colour = SheetColors.indexed(colourIndex)
                         name.startsWith("color") -> {
                             val number = name.drop(5).toIntOrNull()
-                            if (number != null && number in 1..56) colour = argb(PALETTE[number - 1])
+                            // Excel's Color1 through Color56 use palette entries 8 through 63.
+                            if (number != null && number in 1..56) SheetColors.indexed(number + 7)?.let { colour = it }
                         }
                         inner.startsWith('<') || inner.startsWith('>') || inner.startsWith('=') -> condition = condition(inner) ?: condition
                         // A currency, [$€-x-euro2] or [$₹-4009], shows its symbol; a bare locale, [$-409], shows nothing.
@@ -587,8 +569,6 @@ object SpreadsheetNumbers {
         val limit = inner.substring(op.length).trim().toDoubleOrNull()?.takeIf { it.isFinite() } ?: return null
         return Condition(op, limit)
     }
-
-    private fun argb(rgb: Int) = rgb or (0xFF shl 24)
 
     /**
      * The section that shows [v], and whether it shows it without its minus, as the negative section

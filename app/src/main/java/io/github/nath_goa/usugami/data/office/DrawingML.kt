@@ -110,7 +110,7 @@ internal sealed class Fill {
     data class Gradient(val stops: List<Pair<Float, Int>>, val angle: Float, val radial: Boolean) : Fill()
 
     /** A picture, with the share of each side cropped off (left, top, right, bottom). */
-    data class Image(val path: String, val crop: FloatArray?, val tile: Boolean) : Fill()
+    data class Image(val path: String, val crop: FloatArray?) : Fill()
 
     /** A single colour standing in for this fill, for text contrast and the like. */
     val mainColor: Int?
@@ -163,7 +163,6 @@ internal fun readFill(x: OfficeXml, pkg: OfficePackage, part: String, scheme: (S
     "blipFill" -> {
         var path: String? = null
         var crop: FloatArray? = null
-        var tile = false
         x.children {
             when (x.name) {
                 "blip" -> path = pkg.target(part, x.relId("embed"))
@@ -171,12 +170,10 @@ internal fun readFill(x: OfficeXml, pkg: OfficePackage, part: String, scheme: (S
                     (x.percentAttr("l") ?: 0) / 100_000f, (x.percentAttr("t") ?: 0) / 100_000f,
                     (x.percentAttr("r") ?: 0) / 100_000f, (x.percentAttr("b") ?: 0) / 100_000f,
                 ).takeIf { c -> c.any { it != 0f } }
-                "tile" -> tile = true
             }
         }
-        path?.let { Fill.Image(it, crop, tile) } ?: Fill.None
+        path?.let { Fill.Image(it, crop) } ?: Fill.None
     }
-    "grpFill" -> null
     else -> null
 }
 

@@ -10,8 +10,6 @@ import java.io.ByteArrayInputStream
 class OfficeFormatsTest {
     @Test fun unitsBecomePoints() {
         assertEquals(72f, OfficeUnits.emu(914_400L), 0.001f)
-        assertEquals(36f, OfficeUnits.twips(720), 0.001f)
-        assertEquals(11f, OfficeUnits.halfPoints(22), 0.001f)
         assertEquals(108f, OfficeUnits.cssLength("1.5in")!!, 0.001f)
         assertEquals(120f, OfficeUnits.cssLength(" 120pt ")!!, 0.001f)
         assertEquals(72f, OfficeUnits.cssLength("2.54cm")!!, 0.001f)

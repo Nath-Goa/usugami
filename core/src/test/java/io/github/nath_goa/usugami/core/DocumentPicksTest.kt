@@ -8,9 +8,7 @@ import io.github.nath_goa.usugami.core.SharedKind.PDF
 import io.github.nath_goa.usugami.core.SharedKind.POWERPOINT
 import io.github.nath_goa.usugami.core.SharedKind.WORD
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
-import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class DocumentPicksTest {
@@ -33,10 +31,11 @@ class DocumentPicksTest {
 
     @Test
     fun onlyAFileWhoseTypeAndNameSayNothingIsLookedInto() {
-        assertTrue(DocumentPicks.untold("application/octet-stream", "download"))
-        assertTrue(DocumentPicks.untold(null, null))
-        assertFalse(DocumentPicks.untold("application/pdf", "alpha.pdf"))
-        assertFalse(DocumentPicks.untold("application/octet-stream", "Book.epub"))
+        assertEquals(WORD, DocumentPicks.kindOf("application/octet-stream", "download") { WORD })
+        assertEquals(EPUB, DocumentPicks.kindOf(null, null) { EPUB })
+        assertEquals(OTHER, DocumentPicks.kindOf("application/pdf", "alpha.pdf") { error("Probed a PDF") })
+        assertEquals(OTHER, DocumentPicks.kindOf("image/jpeg", "photo.jpg") { error("Probed an image") })
+        assertEquals(EPUB, DocumentPicks.kindOf("application/octet-stream", "Book.epub") { error("Probed an EPUB") })
     }
 
     @Test
