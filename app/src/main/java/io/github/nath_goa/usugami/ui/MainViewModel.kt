@@ -596,7 +596,6 @@ class MainViewModel(private val app: Application, private val handle: SavedState
         viewModelScope.launch { _saved.collect { handle[KEY_SAVED] = it } }
         viewModelScope.launch { _crop.collect { handle[KEY_CROP] = it } }
         viewModelScope.launch { _card.collect { handle[KEY_CARD] = it } }
-        // As it came back (see setScan).
         handle[KEY_SCAN] = _scan.value
         // A scan Android closed Usugami in the middle of cropping goes on, once the cleanup is done (see openCrop).
         advanceScan()
@@ -756,7 +755,6 @@ class MainViewModel(private val app: Application, private val handle: SavedState
      */
     fun share(uris: List<Uri>, sharedAs: String?, refused: Int = 0) {
         if (uris.isEmpty()) {
-            // Images are told about as before, other files as shared files.
             if (SharedFiles.kindOf(sharedAs, null) == SharedKind.IMAGE) return addImages(emptyList(), refused)
             if (refused > 0) pluralMessage(R.plurals.msg_share_unreadable, refused)
             return
@@ -830,7 +828,6 @@ class MainViewModel(private val app: Application, private val handle: SavedState
                 if (failed > 0) {
                     if (opened) message(R.string.reader_unreadable) else pluralMessage(R.plurals.msg_share_unreadable, failed)
                 }
-                // One file shared is told about as before; of several, those left out are named.
                 when {
                     noSpace.isEmpty() -> Unit
                     files.size == 1 -> message(R.string.open_no_space)

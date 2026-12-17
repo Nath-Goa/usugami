@@ -10,7 +10,7 @@ import androidx.test.platform.app.InstrumentationRegistry
 import io.github.nath_goa.usugami.data.AppLanguage
 import io.github.nath_goa.usugami.data.AppLanguages
 import io.github.nath_goa.usugami.data.Edition
-import io.github.nath_goa.usugami.ui.translationAvailable
+import io.github.nath_goa.usugami.ui.translateFeature
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -36,7 +36,7 @@ class TranslateAbsentDeviceTest {
     }
 
     @Test fun onlyTheStandardEditionTranslates() {
-        assertEquals(standard, translationAvailable)
+        assertEquals(standard, translateFeature != null)
         // The other editions carry none of its texts.
         @Suppress("DiscouragedApi") // looked up by name: the other editions' R has no such field
         val title = app.resources.getIdentifier("translate_title", "string", app.packageName)

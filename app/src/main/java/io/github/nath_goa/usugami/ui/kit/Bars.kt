@@ -6,6 +6,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.indication
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -14,8 +15,14 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
@@ -31,30 +38,56 @@ import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawOutline
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.max
+import io.github.nath_goa.usugami.R
+import io.github.nath_goa.usugami.ui.BarTitle
 
-/** When a top bar shows the hairline along its lower edge. */
-enum class BarLine {
-    /** As content scrolls under the bar: fully once it has moved 12 dp. */
-    OnScroll,
-
-    /** All the time (the reader). */
-    Always,
-
-    /** Never. */
-    Never,
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+internal fun BackScaffold(
+    title: String,
+    snackbar: SnackbarHostState,
+    onBack: () -> Unit,
+    backLabel: String = stringResource(R.string.back),
+    backEnabled: Boolean = true,
+    actions: @Composable RowScope.() -> Unit = {},
+    content: @Composable (PaddingValues) -> Unit,
+) {
+    // A hairline shows under the bar once the page scrolls under it.
+    val barScroll = TopAppBarDefaults.pinnedScrollBehavior()
+    Scaffold(
+        modifier = Modifier.nestedScroll(barScroll.nestedScrollConnection),
+        topBar = {
+            UsugamiTopBar(
+                scrollBehavior = barScroll,
+                title = { BarTitle(title) },
+                navigationIcon = {
+                    GlyphButton(onClick = onBack, enabled = backEnabled) {
+                        Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = backLabel)
+                    }
+                },
+                actions = actions,
+            )
+        },
+        // A message with nowhere to show would wait, and show up later on another screen.
+        snackbarHost = { SnackbarHost(snackbar) },
+        content = content,
+    )
 }
 
 /**
  * The top bar: solid ground, so at rest it cannot be told from the screen and what scrolls beneath it
  * is hidden, never seen through the title. 60 dp tall below the status bar; with [subtitle] (a title
  * over a second line), tall enough for both lines at any font size. A hairline along its lower edge
- * shows as [line] says. The [title] is a BarTitle and is never clickable.
+ * appears as content scrolls under the bar, fully after 12 dp, or stays visible with [alwaysShowLine].
+ * The [title] is a BarTitle and is never clickable.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -64,7 +97,7 @@ fun UsugamiTopBar(
     navigationIcon: @Composable () -> Unit = {},
     actions: @Composable RowScope.() -> Unit = {},
     scrollBehavior: TopAppBarScrollBehavior? = null,
-    line: BarLine = BarLine.OnScroll,
+    alwaysShowLine: Boolean = false,
     subtitle: Boolean = false,
 ) {
     val ground = Usugami.colors.ground
@@ -83,11 +116,11 @@ fun UsugamiTopBar(
         // After the bar's own content: Material paints its container over whatever is drawn behind.
         modifier = modifier.drawWithContent {
             drawContent()
-            val shown = when (line) {
-                // Read while drawing: it follows the scroll without recomposing.
-                BarLine.OnScroll -> if (scrollBehavior == null) 0f else (-scrollBehavior.state.contentOffset / 12.dp.toPx()).coerceIn(0f, 1f)
-                BarLine.Always -> 1f
-                BarLine.Never -> 0f
+            // Read while drawing: it follows the scroll without recomposing.
+            val shown = when {
+                alwaysShowLine -> 1f
+                scrollBehavior == null -> 0f
+                else -> (-scrollBehavior.state.contentOffset / 12.dp.toPx()).coerceIn(0f, 1f)
             }
             if (shown > 0f) {
                 val width = 1.dp.toPx()
@@ -112,12 +145,12 @@ fun UsugamiTopBar(
 /**
  * The bottom action bar, a top sheet: solid `actionBar`, round at its two top corners, a hairline
  * along its top edge and round those corners only. It clears the navigation bar
- * ([clearNavigationBar]), and holds its [content] at most 480 dp wide in the middle. It goes in a
+ * and holds its [content] at most 480 dp wide in the middle. It goes in a
  * Scaffold's bottomBar; it has no semantics, takes no clicks and never animates out. Where it comes
  * in (the editor), its caller paints the way in; it is laid out in its place from the first frame.
  */
 @Composable
-fun ActionBar(modifier: Modifier = Modifier, clearNavigationBar: Boolean = true, content: @Composable () -> Unit) {
+fun ActionBar(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
     val fill = Usugami.colors.actionBar
     val line = Usugami.colors.hairline
     val sheet = remember(fill, line) {
@@ -144,7 +177,7 @@ fun ActionBar(modifier: Modifier = Modifier, clearNavigationBar: Boolean = true,
         modifier
             .fillMaxWidth()
             .then(sheet)
-            .then(if (clearNavigationBar) Modifier.windowInsetsPadding(WindowInsets.navigationBars) else Modifier)
+            .windowInsetsPadding(WindowInsets.navigationBars)
             .padding(horizontal = 16.dp, vertical = 12.dp),
         contentAlignment = Alignment.Center,
     ) {

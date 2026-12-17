@@ -295,9 +295,7 @@
     <string name="tool_documents">Da documenti a PDF</string>
     <string name="tool_documents_detail">File Word, PowerPoint, Excel ed EPUB, convertiti su questo telefono</string>
     <string name="tool_word">Da Word a PDF</string>
-    <string name="tool_word_detail">Documenti (.docx), convertiti su questo telefono</string>
     <string name="tool_powerpoint">Da PowerPoint a PDF</string>
-    <string name="tool_powerpoint_detail">Diapositive (.pptx), una pagina ciascuna</string>
     <string name="pick_word">Scegli file Word</string>
     <string name="pick_powerpoint">Scegli file PowerPoint</string>
     <string name="add_word">Aggiungi file Word</string>
@@ -327,7 +325,6 @@
         <item quantity="other">%1$d di %2$d diapositive</item>
     </plurals>
     <string name="tool_excel">Da Excel a PDF</string>
-    <string name="tool_excel_detail">Fogli di calcolo (.xlsx), foglio per foglio</string>
     <string name="pick_excel">Scegli file Excel</string>
     <string name="add_excel">Aggiungi file Excel</string>
     <string name="document_excel">Cartella di lavoro Excel</string>
@@ -637,8 +634,6 @@
     <string name="reader_copy_too_long">Il testo è troppo lungo per essere copiato in una volta. Selezionane meno, oppure usa Da PDF a immagini o testo per ottenerlo tutto.</string>
     <string name="reader_copy_unread">Non è stato possibile leggere il testo della pagina %1$d, quindi non è stato copiato nulla.</string>
     <string name="reader_no_text">Questa pagina non ha testo da selezionare. Se è una scansione, Da PDF a immagini o testo può leggerla.</string>
-    <string name="tool_edit">Modifica PDF</string>
-    <string name="tool_edit_detail">Aggiungi testo, disegni, forme e immagini</string>
     <string name="pdf_edit_action">Salva PDF</string>
     <string name="edit_draw">Disegna</string>
     <string name="edit_highlight">Evidenzia</string>
@@ -676,7 +671,6 @@
     <string name="edit_full">Questo PDF non può accogliere altre aggiunte. Salvalo, poi modifica il nuovo PDF per aggiungerne altre.</string>
     <string name="edit_page_edited">Modificata</string>
     <string name="tool_epub">Da EPUB a PDF</string>
-    <string name="tool_epub_detail">E-book (.epub), trasformati in pagine</string>
     <string name="pick_epub">Scegli file EPUB</string>
     <string name="add_epub">Aggiungi file EPUB</string>
     <string name="document_epub">E-book EPUB</string>
@@ -1078,7 +1072,6 @@
     <string name="recent_lost_body">Usugami non può più aprire %1$s. Se il file esiste ancora, puoi trovarlo con l\'app File del telefono.</string>
 
     <string name="shortcut_scan">Scansiona</string>
-    <string name="shortcut_images">Immagini</string>
     <string name="shortcut_merge">Unisci</string>
     <string name="shortcut_compress">Comprimi</string>
     <string name="shortcut_busy">Usugami sta ancora lavorando. Usa di nuovo la scorciatoia quando ha finito.</string>
@@ -1096,21 +1089,17 @@
     <string name="home_search_none">Nessuno strumento corrisponde a “%1$s”</string>
     <string name="search_keywords_images">foto, immagine, immagini, JPEG, JPG, PNG, HEIC, WebP, scansione, scanner, fotocamera, galleria, documento, bianco e nero, OCR</string>
     <string name="search_keywords_scan">scansione, scansiona, scanner, CamScanner, fotocamera, foto, documento, carta, ricevuta, ritaglia, migliora, filtro, luminosità, contrasto, bianco e nero, carta d\'identità, documento d\'identità, passaporto, patente, scansionare un documento in PDF</string>
-    <string name="search_keywords_word">doc, docx, documento, Office, converti</string>
-    <string name="search_keywords_powerpoint">ppt, pptx, diapositive, slide, presentazione, Office, converti</string>
-    <string name="search_keywords_excel">xls, xlsx, foglio di calcolo, foglio, tabella, cartella di lavoro, celle, Office, Fogli Google, Google Sheets, converti</string>
+    <string name="search_keywords_documents">Documenti (.docx), convertiti su questo telefono, doc, docx, documento, Office, converti, Diapositive (.pptx), una pagina ciascuna, ppt, pptx, diapositive, slide, presentazione, Office, converti, Fogli di calcolo (.xlsx), foglio per foglio, xls, xlsx, foglio di calcolo, foglio, tabella, cartella di lavoro, celle, Office, Fogli Google, Google Sheets, converti, E-book (.epub), trasformati in pagine, epub, ebook, e-book, libro, romanzo</string>
     <string name="search_keywords_merge">unisci, unire, combina, accoda, metti assieme</string>
     <string name="search_keywords_split">separa, taglia, dividi, estrai, spezza</string>
     <string name="search_keywords_reorganize">riordina, disponi, ordina, sposta, inserisci, pagina vuota, ruota, gira, capovolgi, orizzontale, verticale, orientamento, elimina, rimuovi, cancella, scarta, togli</string>
-    <string name="search_keywords_edit">commenta, annota, scrivi, testo, penna, disegna, evidenzia, freccia, foto</string>
     <string name="search_keywords_sign">firma, sigla, iniziali, autografo, firma elettronica, firmare un modulo, contratto</string>
     <string name="search_keywords_page_numbers">numerazione, paginazione, numera, piè di pagina, intestazione</string>
     <string name="search_keywords_watermark">timbro, confidenziale, bozza, copyright, sovrapposizione, marchio</string>
     <string name="search_keywords_compress">riduci, riduci dimensioni, rimpicciolisci, ottimizza, dimensione file, email, bianco e nero, scala di grigi, grigio, monocromatico, ridurre per inviare via email, allegato, dimensione desiderata, limite, meno di 1 MB</string>
     <string name="search_keywords_flatten">modulo, campi, annotazioni, commenti, blocca, compilabile</string>
-    <string name="search_keywords_epub">epub, ebook, e-book, libro, romanzo</string>
     <string name="search_keywords_redact">redigi, oscura, annerisci, censura, nascondi, privato, riservato, sensibile</string>
-    <string name="search_keywords_reader">apri, visualizza, visualizzatore, lettore, leggi, guarda, modifica, annotazione, nota, scrivi, digita, penna, evidenzia, forma, freccia, immagine, seleziona, trova, cerca, zoom</string>
+    <string name="search_keywords_reader">apri, visualizza, visualizzatore, lettore, leggi, guarda, modifica, annotazione, nota, scrivi, digita, penna, evidenzia, forma, freccia, immagine, seleziona, trova, cerca, zoom, Modifica PDF, Aggiungi testo, disegni, forme e immagini, commenta, annota, scrivi, testo, penna, disegna, evidenzia, freccia, foto</string>
     <string name="search_keywords_page_layout">ritaglia, taglia, margini, bordi, bordo, n-up, 2-up, 4-up, pagine per foglio, affiancate, dispensa, stampa, carta</string>
     <string name="search_keywords_document_info">metadati, proprietà, dettagli, titolo, autore, oggetto, parole chiave, tag, creatore, produttore, data, privacy, anonimo, pulisci, rimuovi info, XMP</string>
     <string name="search_keywords_pdf_to_images_or_text">JPG, JPEG, PNG, immagine, foto, esporta, estrai, converti, testo, txt, copia, parole, screenshot</string>

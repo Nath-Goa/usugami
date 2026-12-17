@@ -52,7 +52,7 @@ object AppShortcuts {
             val wanted = ShortcutTarget.entries.map { target ->
                 val (icon, short, long) = when (target) {
                     ShortcutTarget.SCAN -> Triple(R.drawable.ic_shortcut_scan, R.string.shortcut_scan, R.string.scan_title)
-                    ShortcutTarget.IMAGES -> Triple(R.drawable.ic_shortcut_images, R.string.shortcut_images, R.string.tool_images)
+                    ShortcutTarget.IMAGES -> Triple(R.drawable.ic_shortcut_images, R.string.export_kind_images, R.string.tool_images)
                     ShortcutTarget.MERGE -> Triple(R.drawable.ic_shortcut_merge, R.string.shortcut_merge, R.string.tool_merge)
                     ShortcutTarget.COMPRESS -> Triple(R.drawable.ic_shortcut_compress, R.string.shortcut_compress, R.string.tool_compress)
                 }

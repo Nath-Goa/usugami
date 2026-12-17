@@ -118,7 +118,6 @@ import io.github.nath_goa.usugami.core.PageLook
 import io.github.nath_goa.usugami.data.ImageItem
 import io.github.nath_goa.usugami.data.OriginalImage
 import io.github.nath_goa.usugami.data.PageCropper
-import io.github.nath_goa.usugami.ui.kit.BarLine
 import io.github.nath_goa.usugami.ui.kit.ButtonGlyph
 import io.github.nath_goa.usugami.ui.kit.ButtonWithGlyphPadding
 import io.github.nath_goa.usugami.ui.kit.CircularProgress
@@ -359,7 +358,6 @@ private fun CropSteps(
                                 TurnIcon(clockwise = true, description = stringResource(R.string.crop_rotate_right))
                             }
                         },
-                        line = BarLine.Never,
                         subtitle = true,
                     )
                 },
@@ -474,7 +472,6 @@ private fun ScanWaiting(scan: ScanQueue?, live: Boolean, snackbar: SnackbarHostS
                         GlyphButton(onClick = actions.stop) { Icon(Icons.Rounded.Close, contentDescription = stringResource(R.string.crop_stop)) }
                     }
                 },
-                line = BarLine.Never,
                 subtitle = true,
             )
         },

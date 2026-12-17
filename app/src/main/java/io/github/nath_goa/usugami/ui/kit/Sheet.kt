@@ -8,7 +8,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.ScrollableState
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
@@ -90,19 +89,15 @@ import kotlin.math.min
 /**
  * A sheet: solid [color], edged with a hairline [border], no shadow. Its content is in `onSurface`
  * (on a lilac sheet, `onLilac`). With [onClick] the whole sheet is one clickable, with no role (as an
- * outlined card's), tinted while pressed; disabled, it shows at half strength. Without [onClick] it is
- * read as a [group] (one node, as Material's card was), or with `group = false` it is no node at all:
- * for a sheet where 2.0.1 had no card, so the tree a device test was written against stays as it was.
+ * outlined card's), tinted while pressed. Without [onClick] it is read as a [group] (one node),
+ * or with `group = false` it is drawn without adding a node to the accessibility tree.
  */
 @Composable
 fun Sheet(
     modifier: Modifier = Modifier,
     onClick: (() -> Unit)? = null,
-    enabled: Boolean = true,
     color: Color = Usugami.colors.sheet,
     border: BorderStroke? = BorderStroke(1.dp, Usugami.colors.hairline),
-    shape: Shape = SheetShape,
-    interactionSource: MutableInteractionSource? = null,
     group: Boolean = true,
     content: @Composable ColumnScope.() -> Unit,
 ) {
@@ -113,20 +108,19 @@ fun Sheet(
     // report their shape), so a sheet that is no node paints its fill and its edge itself. A clickable or
     // group sheet is a node anyway, and a screen reader's focus highlight follows the shape the two report.
     val painted = if (onClick == null && !group) {
-        remember(color, border, shape) { Modifier.sheetDrawing(color, border, shape) }
+        remember(color, border) { Modifier.sheetDrawing(color, border) }
     } else {
-        Modifier.background(color, shape).then(if (border != null) Modifier.border(border, shape) else Modifier)
+        Modifier.background(color, SheetShape).then(if (border != null) Modifier.border(border, SheetShape) else Modifier)
     }
     CompositionLocalProvider(LocalContentColor provides contentColor) {
         Column(
             modifier
-                .then(if (onClick != null && !enabled) Modifier.graphicsLayer { alpha = 0.5f } else Modifier)
                 .then(painted)
-                .clipped(shape)
+                .clipped(SheetShape)
                 .then(
                     when {
                         // The focus outline runs along the shape, inside it, where the clip cuts none of it.
-                        onClick != null -> Modifier.clickable(interactionSource, PressIndication.shaped(shape), enabled, onClick = onClick)
+                        onClick != null -> Modifier.clickable(interactionSource = null, indication = PressIndication.shaped(SheetShape), onClick = onClick)
                         group -> Modifier.semantics { isTraversalGroup = true }
                         else -> Modifier
                     },
@@ -147,7 +141,6 @@ fun SheetRow(
     onClick: (() -> Unit)? = null,
     enabled: Boolean = true,
     icon: ImageVector? = null,
-    iconTint: Color = MaterialTheme.colorScheme.primary,
     minHeight: Dp = 56.dp,
     padding: PaddingValues = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
     role: Role? = null,
@@ -165,7 +158,7 @@ fun SheetRow(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (icon != null) {
-            Icon(icon, contentDescription = null, tint = iconTint, modifier = Modifier.size(Space.icon))
+            Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(Space.icon))
             Spacer(Modifier.width(Space.iconGap))
         }
         Column(Modifier.weight(1f), content = content)
@@ -360,7 +353,7 @@ private val SliceCorner = 16.dp
  * screen margin, [top] above and [bottom] below. A screen reader hears it as a heading.
  */
 @Composable
-fun SectionHeading(text: String, modifier: Modifier = Modifier, top: Dp = Space.headingTop, bottom: Dp = Space.headingBottom) {
+fun SectionHeading(text: String, modifier: Modifier = Modifier, top: Dp, bottom: Dp) {
     Text(
         text,
         style = Usugami.type.section,
@@ -490,16 +483,16 @@ fun Modifier.tile(selected: Boolean, shape: Shape = TileShape, lifted: Boolean =
  * A sheet's fill, under its content, and its [border], over it, painted as Modifier.background and
  * Modifier.border paint them, but by drawing alone: a drawing makes no item of the accessibility tree.
  */
-private fun Modifier.sheetDrawing(color: Color, border: BorderStroke?, shape: Shape): Modifier = this
+private fun Modifier.sheetDrawing(color: Color, border: BorderStroke?): Modifier = this
     .drawWithCache {
-        val outline = shape.createOutline(size, layoutDirection, this)
+        val outline = SheetShape.createOutline(size, layoutDirection, this)
         // In whole pixels, as Modifier.border draws an edge; a hairline is 1 px.
         val width = when {
             border == null -> 0f
             border.width == Dp.Hairline -> 1f
             else -> ceil(border.width.toPx())
         }
-        val ring = if (border != null) shape.concentric(size, layoutDirection, this, width / 2) else null
+        val ring = if (border != null) SheetShape.concentric(size, layoutDirection, this, width / 2) else null
         val stroke = Stroke(width)
         onDrawWithContent {
             drawOutline(outline, color)
@@ -575,32 +568,18 @@ private fun CornerRadius.movedIn(by: Float): CornerRadius =
  * making it an item of the accessibility tree. The layer is taken by placing with it, not with
  * graphicsLayer(): every graphics-layer modifier (clip, alpha, shadow, scale, rotate) makes the node
  * it is set on such an item, and a container that is one while what is inside it changes keeps a
- * device test reading what was there (R17). The kit clips with this, never with clip.
+ * device test reading what was there. The kit clips with this, never with clip.
  */
 fun Modifier.clipped(shape: Shape): Modifier = this then ClippedElement(shape)
 
-private data class ClippedElement(val shape: Shape) : ModifierNodeElement<ClippedNode>() {
-    override fun create() = ClippedNode(shape)
+private data class ClippedElement(val shape: Shape) : ModifierNodeElement<LayeredNode>() {
+    override fun create() = LayeredNode(clipLayer(shape))
 
-    override fun update(node: ClippedNode) = node.clipTo(shape)
+    override fun update(node: LayeredNode) = node.layerWith(clipLayer(shape))
 
     override fun InspectorInfo.inspectableProperties() {
         name = "clipped"
         properties["shape"] = shape
-    }
-}
-
-private class ClippedNode(shape: Shape) : Modifier.Node(), LayoutModifierNode {
-    private var layer = clipLayer(shape)
-
-    /** A new shape: the node is measured and placed again (the update says so), with the new layer. */
-    fun clipTo(shape: Shape) {
-        layer = clipLayer(shape)
-    }
-
-    override fun MeasureScope.measure(measurable: Measurable, constraints: Constraints): MeasureResult {
-        val placeable = measurable.measure(constraints)
-        return layout(placeable.width, placeable.height) { placeable.placeWithLayer(0, 0, layerBlock = layer) }
     }
 }
 
@@ -614,7 +593,7 @@ private fun clipLayer(shape: Shape): GraphicsLayerScope.() -> Unit = {
  * translation, rotation), as Modifier.graphicsLayer does, without making it an item of the
  * accessibility tree: the layer is taken by placing with it, as [clipped] takes its own. State read
  * inside [block] changes the layer without a recomposition. For anything that is not already a node
- * of its own (R17); a button or a merged tile may keep graphicsLayer.
+ * of its own; a button or a merged tile may keep graphicsLayer.
  */
 fun Modifier.layered(block: GraphicsLayerScope.() -> Unit): Modifier = this then LayeredElement(block)
 
@@ -657,7 +636,7 @@ private class LayeredNode(private var block: GraphicsLayerScope.() -> Unit) : Mo
  * rest at its start, or when it does not scroll, it is drawn exactly as without this. Set it on the
  * row BEFORE its scroll (`fadingEdges(scroll).horizontalScroll(scroll)`), or on a LazyRow's own
  * modifier with the row's state, so it fades what shows. It is a mask drawn in one drawWithCache:
- * no graphicsLayer and no clip, so it makes no node (R17) and cuts nothing a child draws up to 16 dp
+ * no graphicsLayer and no clip, so it makes no node and cuts nothing a child draws up to 16 dp
  * above or below the row (a focus outline, a paper edge).
  */
 @Suppress("ComposableModifierFactory") // It animates (see the note above dashedOutline).

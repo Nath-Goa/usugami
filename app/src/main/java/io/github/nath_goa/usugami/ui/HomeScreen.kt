@@ -102,14 +102,6 @@ import io.github.nath_goa.usugami.ui.kit.UsugamiTopBar
 import io.github.nath_goa.usugami.ui.kit.WellField
 import io.github.nath_goa.usugami.ui.kit.stack
 
-// The lists below are written one tool per line, so that a change to one tool changes one line.
-// They must stay above PdfToolSections: a list written below it would still be null when it is built.
-
-/** The tools under "View" on Home: the reader. */
-private val ViewTools = listOf(
-    PdfTool.READER,
-)
-
 /**
  * Documents to PDF, under "Create PDF" on Home after Images to PDF: one card for the Word, PowerPoint,
  * Excel and EPUB converters, which picks files and opens the converter for them. The search finds
@@ -120,7 +112,7 @@ private val DocumentsCard = HomeCard(
     Icons.Rounded.Description,
     R.string.tool_documents,
     R.string.tool_documents_detail,
-    keywords = R.string.search_keywords_word,
+    keywords = R.string.search_keywords_documents,
     alsoFoundAs = listOf(
         PdfTool.WORD,
         PdfTool.POWERPOINT,
@@ -129,165 +121,84 @@ private val DocumentsCard = HomeCard(
     ),
 )
 
-/** The tools under "Organize" on Home, in order: those that change which pages there are and how they lie. */
-private val OrganizeTools = listOf(
-    PdfTool.MERGE,
-    PdfTool.SPLIT,
-    PdfTool.REORGANIZE,
-    PdfTool.PAGE_LAYOUT,
-)
-
-/** The tools under "Edit and sign" on Home, in order: those that add to the pages. */
-private val EditTools = listOf(
-    PdfTool.FILL_FORM,
-    PdfTool.SIGN,
-    PdfTool.PAGE_NUMBERS,
-    PdfTool.WATERMARK,
-)
-
-/** The tools under "Optimize and protect" on Home, in order. */
-private val OptimizeTools = listOf(
-    PdfTool.COMPRESS,
-    PdfTool.REDACT,
-    PdfTool.FLATTEN,
-    PdfTool.DOCUMENT_INFO,
-)
-
-/**
- * The tools under "Convert from PDF" on Home, in order: those that make other files of a PDF.
- * Translate PDF only in the edition that translates (see translationAvailable), so Home, its search
- * and Choose a tool all leave it out elsewhere; PDF to EPUB and PDF to Word are in every edition.
- */
-private val FromPdfTools = listOfNotNull(
-    PdfTool.PDF_TO_IMAGES_OR_TEXT,
-    PdfTool.PDF_TO_EPUB,
-    PdfTool.PDF_TO_WORD,
-    PdfTool.TRANSLATE.takeIf { translationAvailable },
-)
-
-/** The tools that work on PDFs, under their headings, as Home shows them (see [ShareScreen]). */
+/** PDF tools in display order. Home, search and Choose a tool all omit Translate when unavailable. */
 internal val PdfToolSections = listOf(
-    R.string.home_section_view to ViewTools,
-    R.string.home_section_organize to OrganizeTools,
-    R.string.home_section_edit to EditTools,
-    R.string.home_section_optimize to OptimizeTools,
-    R.string.home_section_from_pdf to FromPdfTools,
+    R.string.home_section_view to listOf(
+        PdfTool.READER,
+    ),
+    R.string.home_section_organize to listOf(
+        PdfTool.MERGE,
+        PdfTool.SPLIT,
+        PdfTool.REORGANIZE,
+        PdfTool.PAGE_LAYOUT,
+    ),
+    R.string.home_section_edit to listOf(
+        PdfTool.FILL_FORM,
+        PdfTool.SIGN,
+        PdfTool.PAGE_NUMBERS,
+        PdfTool.WATERMARK,
+    ),
+    R.string.home_section_optimize to listOf(
+        PdfTool.COMPRESS,
+        PdfTool.REDACT,
+        PdfTool.FLATTEN,
+        PdfTool.DOCUMENT_INFO,
+    ),
+    R.string.home_section_from_pdf to listOfNotNull(
+        PdfTool.PDF_TO_IMAGES_OR_TEXT,
+        PdfTool.PDF_TO_EPUB,
+        PdfTool.PDF_TO_WORD,
+        PdfTool.TRANSLATE.takeIf { translateFeature != null },
+    ),
 )
 
-/** A tool's name: on its card on Home and at the top of its screen. */
-@get:StringRes
-internal val PdfTool.title: Int
-    get() = when (this) {
-        PdfTool.SPLIT -> R.string.tool_split
-        PdfTool.MERGE -> R.string.tool_merge
-        PdfTool.COMPRESS -> R.string.tool_compress
-        PdfTool.PAGE_NUMBERS -> R.string.tool_page_numbers
-        PdfTool.WATERMARK -> R.string.tool_watermark
-        PdfTool.FILL_FORM -> R.string.tool_fill_form
-        PdfTool.SIGN -> R.string.tool_sign
-        PdfTool.WORD -> R.string.tool_word
-        PdfTool.POWERPOINT -> R.string.tool_powerpoint
-        PdfTool.EXCEL -> R.string.tool_excel
-        PdfTool.REORGANIZE -> R.string.tool_reorganize
-        PdfTool.FLATTEN -> R.string.tool_flatten
-        PdfTool.EPUB -> R.string.tool_epub
-        PdfTool.REDACT -> R.string.tool_redact
-        PdfTool.PDF_TO_IMAGES_OR_TEXT -> R.string.tool_pdf_to_images_or_text
-        PdfTool.PDF_TO_EPUB -> R.string.tool_pdf_to_epub
-        PdfTool.PDF_TO_WORD -> R.string.tool_pdf_to_word
-        PdfTool.PAGE_LAYOUT -> R.string.tool_page_layout
-        PdfTool.DOCUMENT_INFO -> R.string.tool_document_info
-        PdfTool.READER -> R.string.tool_reader
-        // Its texts are the standard edition's own (see TranslateFeature): the other editions carry none.
-        PdfTool.TRANSLATE -> translateTitle()
-    }
+private class ToolInfo(
+    val icon: ImageVector,
+    @param:StringRes val title: Int,
+    @param:StringRes val detail: Int,
+    @param:StringRes val keywords: Int,
+)
 
-/** What a tool does, in a short line under its name on Home. */
-@get:StringRes
-internal val PdfTool.detail: Int
+private val PdfTool.info: ToolInfo
     get() = when (this) {
-        PdfTool.SPLIT -> R.string.tool_split_detail
-        PdfTool.MERGE -> R.string.tool_merge_detail
-        PdfTool.COMPRESS -> R.string.tool_compress_detail
-        PdfTool.PAGE_NUMBERS -> R.string.tool_page_numbers_detail
-        PdfTool.WATERMARK -> R.string.tool_watermark_detail
-        PdfTool.FILL_FORM -> R.string.tool_fill_form_detail
-        PdfTool.SIGN -> R.string.tool_sign_detail
-        PdfTool.WORD -> R.string.tool_word_detail
-        PdfTool.POWERPOINT -> R.string.tool_powerpoint_detail
-        PdfTool.EXCEL -> R.string.tool_excel_detail
-        PdfTool.REORGANIZE -> R.string.tool_reorganize_detail
-        PdfTool.FLATTEN -> R.string.tool_flatten_detail
-        PdfTool.EPUB -> R.string.tool_epub_detail
-        PdfTool.REDACT -> R.string.tool_redact_detail
-        PdfTool.PDF_TO_IMAGES_OR_TEXT -> R.string.tool_pdf_to_images_or_text_detail
-        PdfTool.PDF_TO_EPUB -> R.string.tool_pdf_to_epub_detail
-        PdfTool.PDF_TO_WORD -> R.string.tool_pdf_to_word_detail
-        PdfTool.PAGE_LAYOUT -> R.string.tool_page_layout_detail
-        PdfTool.DOCUMENT_INFO -> R.string.tool_document_info_detail
-        PdfTool.READER -> R.string.tool_reader_detail
-        PdfTool.TRANSLATE -> translateDetail()
-    }
-
-internal val PdfTool.icon: ImageVector
-    get() = when (this) {
-        PdfTool.SPLIT -> Icons.Rounded.Splitscreen
-        PdfTool.MERGE -> Icons.Rounded.Collections
-        PdfTool.COMPRESS -> Icons.Rounded.Compress
-        PdfTool.PAGE_NUMBERS -> Icons.Rounded.FormatListNumbered
-        PdfTool.WATERMARK -> Icons.AutoMirrored.Rounded.BrandingWatermark
-        PdfTool.FILL_FORM -> Icons.Rounded.Checklist
-        PdfTool.SIGN -> Icons.Rounded.Draw
-        PdfTool.WORD -> Icons.Rounded.Description
-        PdfTool.POWERPOINT -> Icons.Rounded.Slideshow
-        PdfTool.EXCEL -> Icons.Rounded.TableChart
-        PdfTool.REORGANIZE -> Icons.Rounded.GridView
-        PdfTool.FLATTEN -> Icons.Rounded.Layers
-        PdfTool.EPUB -> Icons.Rounded.AutoStories
-        PdfTool.REDACT -> Icons.Rounded.VisibilityOff
-        PdfTool.PDF_TO_IMAGES_OR_TEXT -> Icons.Rounded.Image
+        PdfTool.SPLIT -> ToolInfo(Icons.Rounded.Splitscreen, R.string.tool_split, R.string.tool_split_detail, R.string.search_keywords_split)
+        PdfTool.MERGE -> ToolInfo(Icons.Rounded.Collections, R.string.tool_merge, R.string.tool_merge_detail, R.string.search_keywords_merge)
+        PdfTool.COMPRESS -> ToolInfo(Icons.Rounded.Compress, R.string.tool_compress, R.string.tool_compress_detail, R.string.search_keywords_compress)
+        PdfTool.PAGE_NUMBERS -> ToolInfo(Icons.Rounded.FormatListNumbered, R.string.tool_page_numbers, R.string.tool_page_numbers_detail, R.string.search_keywords_page_numbers)
+        PdfTool.WATERMARK -> ToolInfo(Icons.AutoMirrored.Rounded.BrandingWatermark, R.string.tool_watermark, R.string.tool_watermark_detail, R.string.search_keywords_watermark)
+        PdfTool.FILL_FORM -> ToolInfo(Icons.Rounded.Checklist, R.string.tool_fill_form, R.string.tool_fill_form_detail, R.string.search_keywords_fill_form)
+        PdfTool.SIGN -> ToolInfo(Icons.Rounded.Draw, R.string.tool_sign, R.string.tool_sign_detail, R.string.search_keywords_sign)
+        PdfTool.WORD -> ToolInfo(Icons.Rounded.Description, R.string.tool_word, R.string.tool_documents_detail, R.string.search_keywords_documents)
+        PdfTool.POWERPOINT -> ToolInfo(Icons.Rounded.Slideshow, R.string.tool_powerpoint, R.string.tool_documents_detail, R.string.search_keywords_documents)
+        PdfTool.EXCEL -> ToolInfo(Icons.Rounded.TableChart, R.string.tool_excel, R.string.tool_documents_detail, R.string.search_keywords_documents)
+        PdfTool.REORGANIZE -> ToolInfo(Icons.Rounded.GridView, R.string.tool_reorganize, R.string.tool_reorganize_detail, R.string.search_keywords_reorganize)
+        PdfTool.FLATTEN -> ToolInfo(Icons.Rounded.Layers, R.string.tool_flatten, R.string.tool_flatten_detail, R.string.search_keywords_flatten)
+        PdfTool.EPUB -> ToolInfo(Icons.Rounded.AutoStories, R.string.tool_epub, R.string.tool_documents_detail, R.string.search_keywords_documents)
+        PdfTool.REDACT -> ToolInfo(Icons.Rounded.VisibilityOff, R.string.tool_redact, R.string.tool_redact_detail, R.string.search_keywords_redact)
+        PdfTool.PDF_TO_IMAGES_OR_TEXT -> ToolInfo(Icons.Rounded.Image, R.string.tool_pdf_to_images_or_text, R.string.tool_pdf_to_images_or_text_detail, R.string.search_keywords_pdf_to_images_or_text)
         // An open book and a page with lines to edit: not EPUB to PDF's and Word to PDF's own.
-        PdfTool.PDF_TO_EPUB -> Icons.Rounded.ImportContacts
-        PdfTool.PDF_TO_WORD -> Icons.Rounded.EditNote
-        PdfTool.PAGE_LAYOUT -> Icons.AutoMirrored.Rounded.ViewQuilt
-        PdfTool.DOCUMENT_INFO -> Icons.Rounded.Info
-        PdfTool.READER -> Icons.AutoMirrored.Rounded.MenuBook
-        PdfTool.TRANSLATE -> Icons.Rounded.Translate
+        PdfTool.PDF_TO_EPUB -> ToolInfo(Icons.Rounded.ImportContacts, R.string.tool_pdf_to_epub, R.string.tool_pdf_to_epub_detail, R.string.search_keywords_pdf_to_epub)
+        PdfTool.PDF_TO_WORD -> ToolInfo(Icons.Rounded.EditNote, R.string.tool_pdf_to_word, R.string.tool_pdf_to_word_detail, R.string.search_keywords_pdf_to_word)
+        PdfTool.PAGE_LAYOUT -> ToolInfo(Icons.AutoMirrored.Rounded.ViewQuilt, R.string.tool_page_layout, R.string.tool_page_layout_detail, R.string.search_keywords_page_layout)
+        PdfTool.DOCUMENT_INFO -> ToolInfo(Icons.Rounded.Info, R.string.tool_document_info, R.string.tool_document_info_detail, R.string.search_keywords_document_info)
+        PdfTool.READER -> ToolInfo(Icons.AutoMirrored.Rounded.MenuBook, R.string.tool_reader, R.string.tool_reader_detail, R.string.search_keywords_reader)
+        PdfTool.TRANSLATE -> ToolInfo(
+            Icons.Rounded.Translate,
+            translateFeature?.title ?: R.string.app_label,
+            translateFeature?.detail ?: R.string.app_label,
+            translateFeature?.keywords ?: R.string.app_label,
+        )
     }
 
-/** Hidden words, separated by commas, that also find a tool in Home's search. */
 @get:StringRes
-private val PdfTool.keywords: Int
-    get() = when (this) {
-        PdfTool.SPLIT -> R.string.search_keywords_split
-        PdfTool.MERGE -> R.string.search_keywords_merge
-        PdfTool.COMPRESS -> R.string.search_keywords_compress
-        PdfTool.PAGE_NUMBERS -> R.string.search_keywords_page_numbers
-        PdfTool.WATERMARK -> R.string.search_keywords_watermark
-        PdfTool.FILL_FORM -> R.string.search_keywords_fill_form
-        PdfTool.SIGN -> R.string.search_keywords_sign
-        PdfTool.WORD -> R.string.search_keywords_word
-        PdfTool.POWERPOINT -> R.string.search_keywords_powerpoint
-        PdfTool.EXCEL -> R.string.search_keywords_excel
-        PdfTool.REORGANIZE -> R.string.search_keywords_reorganize
-        PdfTool.FLATTEN -> R.string.search_keywords_flatten
-        PdfTool.EPUB -> R.string.search_keywords_epub
-        PdfTool.REDACT -> R.string.search_keywords_redact
-        PdfTool.PDF_TO_IMAGES_OR_TEXT -> R.string.search_keywords_pdf_to_images_or_text
-        PdfTool.PDF_TO_EPUB -> R.string.search_keywords_pdf_to_epub
-        PdfTool.PDF_TO_WORD -> R.string.search_keywords_pdf_to_word
-        PdfTool.PAGE_LAYOUT -> R.string.search_keywords_page_layout
-        PdfTool.DOCUMENT_INFO -> R.string.search_keywords_document_info
-        PdfTool.READER -> R.string.search_keywords_reader
-        PdfTool.TRANSLATE -> translateKeywords()
-    }
+internal val PdfTool.title: Int get() = info.title
 
-/**
- * A card on Home: Images to PDF, Documents to PDF or Scan document, which have no [tool], or one of
- * the PDF tools. The search also finds it by the texts of the tools it stands for, [alsoFoundAs]:
- * their names as its name, their descriptions and keywords as its other text; and by the texts
- * [alsoFoundBy] (string resources), as its other text, never its name.
- */
+@get:StringRes
+internal val PdfTool.detail: Int get() = info.detail
+
+internal val PdfTool.icon: ImageVector get() = info.icon
+
+/** [alsoFoundAs] gives a card additional names for search and identifies batch converters. */
 private class HomeCard(
     val tool: PdfTool?,
     val icon: ImageVector,
@@ -295,21 +206,11 @@ private class HomeCard(
     @param:StringRes val detail: Int,
     @param:StringRes val keywords: Int,
     val alsoFoundAs: List<PdfTool> = emptyList(),
-    val alsoFoundBy: List<Int> = emptyList(),
 )
 
-/**
- * Edit PDF's name, description and hidden words: Edit PDF, a tool until 2.0.0, is the reader's
- * Annotate, so what found it finds Read and annotate, in every language.
- */
-private val EditPdfWords = listOf(
-    R.string.tool_edit,
-    R.string.tool_edit_detail,
-    R.string.search_keywords_edit,
-)
-
-private fun cards(tools: List<PdfTool>) = tools.map {
-    HomeCard(it, it.icon, it.title, it.detail, it.keywords, alsoFoundBy = if (it == PdfTool.READER) EditPdfWords else emptyList())
+private fun cards(tools: List<PdfTool>) = tools.map { tool ->
+    val info = tool.info
+    HomeCard(tool, info.icon, info.title, info.detail, info.keywords)
 }
 
 /** Scan document, as the search finds it: it shows with its two buttons, as at the top of Home. */
@@ -318,20 +219,11 @@ private val ScanCard = HomeCard(null, Icons.Rounded.DocumentScanner, R.string.sc
 private class HomeSection(@param:StringRes val heading: Int, val cards: List<HomeCard>)
 
 /** Home's sections in order, each a heading over its cards. The search looks through these same cards. */
-private val HomeSections = listOf(
-    HomeSection(R.string.home_section_view, cards(ViewTools)),
-    HomeSection(
-        R.string.home_section_create,
-        listOf(
-            HomeCard(null, Icons.Rounded.PictureAsPdf, R.string.tool_images, R.string.tool_images_detail, R.string.search_keywords_images),
-            DocumentsCard,
-        ),
-    ),
-    HomeSection(R.string.home_section_organize, cards(OrganizeTools)),
-    HomeSection(R.string.home_section_edit, cards(EditTools)),
-    HomeSection(R.string.home_section_optimize, cards(OptimizeTools)),
-    HomeSection(R.string.home_section_from_pdf, cards(FromPdfTools)),
-)
+private val HomeSections = buildList {
+    PdfToolSections.mapTo(this) { (heading, tools) -> HomeSection(heading, cards(tools)) }
+    val images = HomeCard(null, Icons.Rounded.PictureAsPdf, R.string.tool_images, R.string.tool_images_detail, R.string.search_keywords_images)
+    add(1, HomeSection(R.string.home_section_create, listOf(images, DocumentsCard)))
+}
 
 /**
  * Home: Scan document at the top, whose two buttons take a photo ([onScanPhoto]) or pick images
@@ -428,7 +320,7 @@ fun HomeScreen(
                     RecentFilesSection(freezeWhen(recentFiles.isEmpty(), recentFiles), recentActions, onAllRecentFiles)
                 }
                 // 14 above, not 16: lines of text take whole pixels, which costs Home about 2 dp above
-                // Images to PDF, and the row must end where it ended in 2.0.1, on the first screen.
+                // Images to PDF, and the row must fit on the first screen.
                 SearchField(query, onQueryChange, Modifier.padding(start = 16.dp, top = 14.dp, end = 16.dp))
                 // The margins are inside the layer that fades, so the sheets under a Scan block found by
                 // the search are not cut off while it fades.
@@ -474,7 +366,7 @@ private fun RecentFilesSection(files: List<RecentFile>, actions: RecentFileActio
             SectionHeading(stringResource(R.string.recent_title), Modifier.weight(1f).alignByBaseline(), top = 16.dp, bottom = 0.dp)
             QuietButton(onClick = onSeeAll, modifier = Modifier.alignByBaseline()) { Text(stringResource(R.string.recent_see_all)) }
         }
-        // The rows were cards of their own: the sheet round them is only drawn, as no node (R17).
+        // Draw the sheet without adding a node to the accessibility tree.
         Sheet(Modifier.fillMaxWidth(), group = false) {
             DividedColumn {
                 for (file in files.take(HOME_RECENT_FILES)) {
@@ -530,9 +422,6 @@ private fun SearchResults(query: String, open: (HomeCard) -> Unit, onFeedback: (
     val texts = cards.associateWith { card ->
         val names = listOf(stringResource(card.title)) + card.alsoFoundAs.map { stringResource(it.title) }
         val more = listOf(stringResource(card.detail), stringResource(card.keywords)) +
-            card.alsoFoundAs.flatMap { listOf(stringResource(it.detail), stringResource(it.keywords)) } +
-            // Edit PDF, a tool until 2.0.0, is the reader's Annotate: what found it finds the reader, in every language.
-            card.alsoFoundBy.map { stringResource(it) } +
             if (card.tool?.isBatch == true || card.alsoFoundAs.any { it.isBatch }) listOf(batch) else emptyList()
         names.joinToString(" ") to more.joinToString(" ")
     }
@@ -557,7 +446,7 @@ private fun SearchResults(query: String, open: (HomeCard) -> Unit, onFeedback: (
         val tools = found.filter { it !== ScanCard }
         if (tools.isNotEmpty()) {
             if (scan) Spacer(Modifier.height(Space.gap))
-            // The cards found were cards of their own: the sheet round them is only drawn, as no node (R17).
+            // Draw the sheet without adding a node to the accessibility tree.
             Sheet(Modifier.fillMaxWidth(), group = false) {
                 DividedColumn {
                     for (card in tools) ToolCard(card.icon, card.title, card.detail) { open(card) }
@@ -657,7 +546,7 @@ private val ScanLabelSmallest = 11.sp
 @Composable
 internal fun ToolSection(@StringRes heading: Int, cards: @Composable () -> Unit) {
     SectionHeading(stringResource(heading), top = 16.dp, bottom = 8.dp)
-    // The tools were cards of their own: the sheet round them is only drawn, as no node (R17).
+    // Draw the sheet without adding a node to the accessibility tree.
     Sheet(Modifier.fillMaxWidth(), group = false) {
         DividedColumn(content = cards)
     }

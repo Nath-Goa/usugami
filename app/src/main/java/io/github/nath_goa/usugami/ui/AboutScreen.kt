@@ -28,7 +28,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.LibraryBooks
 import androidx.compose.material.icons.automirrored.rounded.OpenInNew
 import androidx.compose.material.icons.rounded.Code
@@ -36,14 +35,10 @@ import androidx.compose.material.icons.rounded.Feedback
 import androidx.compose.material.icons.rounded.Gavel
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.Policy
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
@@ -52,7 +47,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.colorResource
@@ -72,12 +66,11 @@ import io.github.nath_goa.usugami.R
 import io.github.nath_goa.usugami.core.TextBlock
 import io.github.nath_goa.usugami.data.Edition
 import io.github.nath_goa.usugami.data.LegalDocument
+import io.github.nath_goa.usugami.ui.kit.BackScaffold
 import io.github.nath_goa.usugami.ui.kit.DividedColumn
-import io.github.nath_goa.usugami.ui.kit.GlyphButton
 import io.github.nath_goa.usugami.ui.kit.Sheet
 import io.github.nath_goa.usugami.ui.kit.SheetRow
 import io.github.nath_goa.usugami.ui.kit.Space
-import io.github.nath_goa.usugami.ui.kit.UsugamiTopBar
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -85,7 +78,6 @@ import kotlinx.coroutines.withContext
 const val SOURCE_CODE_URL = "https://github.com/Nath-Goa/usugami"
 
 /** The app's version and edition, what it does with data, and its license, notices and source code. */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AboutScreen(
     snackbar: SnackbarHostState,
@@ -94,23 +86,7 @@ fun AboutScreen(
     onSourceCode: () -> Unit,
     onFeedback: () -> Unit,
 ) {
-    // A hairline shows under the bar once the page scrolls under it.
-    val barScroll = TopAppBarDefaults.pinnedScrollBehavior()
-    Scaffold(
-        modifier = Modifier.nestedScroll(barScroll.nestedScrollConnection),
-        topBar = {
-            UsugamiTopBar(
-                scrollBehavior = barScroll,
-                title = { BarTitle(stringResource(R.string.about_title)) },
-                navigationIcon = {
-                    GlyphButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = stringResource(R.string.back))
-                    }
-                },
-            )
-        },
-        snackbarHost = { SnackbarHost(snackbar) },
-    ) { padding ->
+    BackScaffold(stringResource(R.string.about_title), snackbar, onBack) { padding ->
         // The padding goes inside the scrolling area, so the page scrolls behind the navigation bar.
         Column(
             Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(padding).padding(start = 16.dp, top = 8.dp, end = 16.dp, bottom = 16.dp),
@@ -121,7 +97,7 @@ fun AboutScreen(
                 Spacer(Modifier.height(Space.gap))
                 PrivacyNote()
                 Spacer(Modifier.height(Space.gap))
-                // The rows lay on the ground in 2.0.1: their sheet is drawn, and is no node of its own.
+                // Draw the sheet without adding a node to the accessibility tree.
                 Sheet(Modifier.fillMaxWidth(), group = false) {
                     DividedColumn {
                         ListRow(Icons.Rounded.Policy, stringResource(R.string.about_privacy_policy)) { onDocument(LegalDocument.PRIVACY) }
@@ -184,7 +160,7 @@ internal fun AppIcon() {
 
 @Composable
 private fun PrivacyNote(modifier: Modifier = Modifier) {
-    // In place of 2.0.1's surface, read as a group as that was.
+    // A screen reader treats the privacy note as one group.
     Sheet(modifier.fillMaxWidth()) {
         Row(Modifier.padding(16.dp)) {
             Icon(Icons.Rounded.Lock, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
@@ -234,7 +210,6 @@ private sealed interface DocumentContent {
 }
 
 /** Shows one of the bundled legal texts. */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun LegalDocumentScreen(document: LegalDocument, snackbar: SnackbarHostState, onBack: () -> Unit) {
     val assets = LocalContext.current.assets
@@ -245,24 +220,7 @@ fun LegalDocumentScreen(document: LegalDocument, snackbar: SnackbarHostState, on
     // Out here, not in the Crossfade, so the reading position survives rotation: the Crossfade keys
     // its content by the Ready instance, and a recreated screen reads the document into a new one.
     val listState = rememberLazyListState()
-    // A hairline shows under the bar once the page scrolls under it.
-    val barScroll = TopAppBarDefaults.pinnedScrollBehavior()
-    Scaffold(
-        modifier = Modifier.nestedScroll(barScroll.nestedScrollConnection),
-        topBar = {
-            UsugamiTopBar(
-                scrollBehavior = barScroll,
-                title = { BarTitle(stringResource(document.title)) },
-                navigationIcon = {
-                    GlyphButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = stringResource(R.string.back))
-                    }
-                },
-            )
-        },
-        // As on every screen: a message with nowhere to show would wait, and show up later elsewhere.
-        snackbarHost = { SnackbarHost(snackbar) },
-    ) { padding ->
+    BackScaffold(stringResource(document.title), snackbar, onBack) { padding ->
         Crossfade(content, animationSpec = Motion.medium(), label = "document") { state ->
             when (state) {
                 DocumentContent.Loading -> Box(Modifier.fillMaxSize())

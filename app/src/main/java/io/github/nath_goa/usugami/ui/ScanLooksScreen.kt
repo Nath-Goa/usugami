@@ -67,7 +67,6 @@ import io.github.nath_goa.usugami.data.ImageItem
 import io.github.nath_goa.usugami.data.OriginalImage
 import io.github.nath_goa.usugami.data.PageCropper
 import io.github.nath_goa.usugami.data.Thumbnails
-import io.github.nath_goa.usugami.ui.kit.BarLine
 import io.github.nath_goa.usugami.ui.kit.CircularProgress
 import io.github.nath_goa.usugami.ui.kit.GlyphButton
 import io.github.nath_goa.usugami.ui.kit.PressIndication
@@ -133,7 +132,6 @@ fun ScanLooksScreen(
                         Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = stringResource(R.string.back))
                     }
                 },
-                line = BarLine.Never,
                 subtitle = true,
             )
         },

@@ -51,9 +51,6 @@ object Motion {
     /** Material "emphasized decelerate": things arriving on screen. */
     val EnterEasing: Easing = CubicBezierEasing(0.05f, 0.7f, 0.1f, 1f)
 
-    /** Material "emphasized accelerate": things leaving the screen. */
-    val ExitEasing: Easing = CubicBezierEasing(0.3f, 0f, 0.8f, 0.15f)
-
     fun <T> short(): FiniteAnimationSpec<T> = tween(SHORT, easing = FastOutSlowInEasing)
     fun <T> medium(): FiniteAnimationSpec<T> = tween(MEDIUM, easing = FastOutSlowInEasing)
 

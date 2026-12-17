@@ -79,7 +79,6 @@ import io.github.nath_goa.usugami.R
 import io.github.nath_goa.usugami.core.EditStyle
 import io.github.nath_goa.usugami.core.ReaderGeometry
 import io.github.nath_goa.usugami.ui.kit.ActionBar
-import io.github.nath_goa.usugami.ui.kit.BarLine
 import io.github.nath_goa.usugami.ui.kit.GlyphButton
 import io.github.nath_goa.usugami.ui.kit.LinearProgress
 import io.github.nath_goa.usugami.ui.kit.MenuItem
@@ -268,7 +267,7 @@ internal fun ReaderScreen(vm: PdfToolsViewModel, preview: Boolean, active: Boole
                         navigationIcon = {
                             GlyphButton(onClick = ::backToReading) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = stringResource(R.string.reader_back_to_reading)) }
                         },
-                        line = BarLine.Always,
+                        alwaysShowLine = true,
                     )
                 } else if (finding && shown != null) {
                     SearchBar(
@@ -310,14 +309,14 @@ internal fun ReaderScreen(vm: PdfToolsViewModel, preview: Boolean, active: Boole
                                 )
                             }
                         },
-                        line = BarLine.Always,
+                        alwaysShowLine = true,
                     )
                 }
             },
             bottomBar = {
                 // Nothing at all while there is neither: the pages then run under the navigation bar.
                 if (selecting || canSave) {
-                    ActionBar(clearNavigationBar = true) {
+                    ActionBar {
                         Column(
                             Modifier.fillMaxWidth(),
                             horizontalAlignment = Alignment.CenterHorizontally,
@@ -668,7 +667,7 @@ private fun SearchBar(query: String, onQuery: (String) -> Unit, onSearch: () -> 
                 GlyphButton(onClick = { onStep(1) }) { Icon(Icons.Rounded.KeyboardArrowDown, contentDescription = stringResource(R.string.reader_find_next)) }
             }
         },
-        line = BarLine.Always,
+        alwaysShowLine = true,
     )
 }
 

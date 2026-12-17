@@ -66,7 +66,6 @@ import io.github.nath_goa.usugami.R
 import io.github.nath_goa.usugami.core.SignatureLayout
 import io.github.nath_goa.usugami.data.Signature
 import io.github.nath_goa.usugami.data.SignatureInk
-import io.github.nath_goa.usugami.ui.kit.BarLine
 import io.github.nath_goa.usugami.ui.kit.GlyphButton
 import io.github.nath_goa.usugami.ui.kit.PrimaryButton
 import io.github.nath_goa.usugami.ui.kit.QuietButton
@@ -109,7 +108,6 @@ internal fun SignaturePadDialog(initial: Signature?, onDone: (Signature) -> Unit
                     navigationIcon = {
                         GlyphButton(onClick = onDismiss) { Icon(Icons.Rounded.Close, contentDescription = stringResource(R.string.cancel)) }
                     },
-                    line = BarLine.Never,
                 )
             },
             bottomBar = {

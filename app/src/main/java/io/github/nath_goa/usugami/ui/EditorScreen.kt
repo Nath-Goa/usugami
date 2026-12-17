@@ -99,6 +99,7 @@ import io.github.nath_goa.usugami.ui.kit.BlankSheet
 import io.github.nath_goa.usugami.ui.kit.ButtonGlyph
 import io.github.nath_goa.usugami.ui.kit.ButtonWithGlyphPadding
 import io.github.nath_goa.usugami.ui.kit.GlyphButton
+import io.github.nath_goa.usugami.ui.kit.GuardedMenuItem
 import io.github.nath_goa.usugami.ui.kit.LinearProgress
 import io.github.nath_goa.usugami.ui.kit.MenuItem
 import io.github.nath_goa.usugami.ui.kit.PaperButton
@@ -423,38 +424,10 @@ private fun AddMoreCard(onAddPhotos: () -> Unit, onAddFiles: () -> Unit, onTakeP
 
 @Composable
 private fun AddMenu(expanded: () -> Boolean, onDismiss: () -> Unit, onAddPhotos: () -> Unit, onAddFiles: () -> Unit, onTakePhoto: () -> Unit) {
-    // The items can still be tapped while the menu fades out: only the first tap counts.
     DropdownMenu(expanded = expanded(), onDismissRequest = onDismiss) {
-        MenuItem(
-            text = { Text(stringResource(R.string.add_from_photos)) },
-            leadingIcon = { Icon(Icons.Rounded.PhotoLibrary, contentDescription = null) },
-            onClick = {
-                if (expanded()) {
-                    onDismiss()
-                    onAddPhotos()
-                }
-            },
-        )
-        MenuItem(
-            text = { Text(stringResource(R.string.pdf_file_mode)) },
-            leadingIcon = { Icon(Icons.Rounded.FolderOpen, contentDescription = null) },
-            onClick = {
-                if (expanded()) {
-                    onDismiss()
-                    onAddFiles()
-                }
-            },
-        )
-        MenuItem(
-            text = { Text(stringResource(R.string.add_from_camera)) },
-            leadingIcon = { Icon(Icons.Rounded.PhotoCamera, contentDescription = null) },
-            onClick = {
-                if (expanded()) {
-                    onDismiss()
-                    onTakePhoto()
-                }
-            },
-        )
+        GuardedMenuItem(Icons.Rounded.PhotoLibrary, stringResource(R.string.add_from_photos), expanded, onDismiss, onAddPhotos)
+        GuardedMenuItem(Icons.Rounded.FolderOpen, stringResource(R.string.pdf_file_mode), expanded, onDismiss, onAddFiles)
+        GuardedMenuItem(Icons.Rounded.PhotoCamera, stringResource(R.string.add_from_camera), expanded, onDismiss, onTakePhoto)
     }
 }
 

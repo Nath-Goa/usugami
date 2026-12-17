@@ -177,9 +177,6 @@ val BottomSheetShape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp, bott
 /** Dialogs. */
 val DialogShape = RoundedCornerShape(24.dp)
 
-/** Page thumbnails. */
-val PaperShape = RoundedCornerShape(2.dp)
-
 /** Spacing. */
 object Space {
     /** The screen margin: sheets, wells and buttons span 16 … width − 16. */
@@ -194,18 +191,6 @@ object Space {
     /** Between sibling blocks (sheet to sheet, sheet to well). */
     val gap = 12.dp
 
-    /** Around a pair of buttons or a lone well. */
-    val gapWide = 16.dp
-
-    /** From the top bar to the first content. */
-    val bar = 8.dp
-
-    /** Above a section heading (Home: 16). */
-    val headingTop = 24.dp
-
-    /** Below a section heading (Home: 8). */
-    val headingBottom = 10.dp
-
     /** A row's icon. */
     val icon = 24.dp
 
@@ -214,9 +199,6 @@ object Space {
 
     /** Where an icon row's divider starts inside its sheet (16 + 24 + 16). */
     val dividerInset = 56.dp
-
-    /** Free room above anything that carries a stack. */
-    val stack = 18.dp
 
     /** The widest content, centred (the result keeps 480). */
     val content = 560.dp

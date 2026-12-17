@@ -85,6 +85,16 @@ import kotlinx.coroutines.withContext
 import java.io.FileInputStream
 import java.io.InputStream
 
+/** Only Standard supplies these resources and composables. */
+internal class TranslateFeature(
+    @param:StringRes val title: Int,
+    @param:StringRes val detail: Int,
+    @param:StringRes val keywords: Int,
+    @param:StringRes val action: Int,
+    val options: @Composable (PdfInput, PdfInput, PdfToolsViewModel, ToolAction) -> Unit,
+    val notes: @Composable (TranslateNotes?) -> String?,
+)
+
 @Composable
 fun UsugamiApp(
     vm: MainViewModel,
@@ -697,8 +707,7 @@ fun UsugamiApp(
         }
     }
 
-    // The files picked with Documents to PDF open their converter, as its Home tile used to, and go in
-    // as files picked there do: Back from it goes Home.
+    // Documents to PDF opens the matching converter. Back from it goes Home.
     val pickedDocuments by vm.pickedDocuments.collectAsStateWithLifecycle()
     LaunchedEffect(pickedDocuments) {
         val pick = vm.takePickedDocuments() ?: return@LaunchedEffect
@@ -1360,7 +1369,7 @@ fun UsugamiApp(
                         note = listOfNotNull(
                             if (pdfPasswordRemoved) pluralStringResource(R.plurals.pdf_password_removed, files.size) else exportNotesText(notes),
                             documentNotesText(documented),
-                            translateNotesText(translated),
+                            translateFeature?.notes?.invoke(translated),
                         ).joinToString("\n\n").ifEmpty { null },
                         savedFiles = pdfSavedFiles,
                         mark = mark,
@@ -1375,7 +1384,7 @@ fun UsugamiApp(
                 else -> {
                     // Translate PDF is no tool in an edition without translating, whatever route says.
                     val tool = PdfTool.entries.firstOrNull { it.name.equals(current, ignoreCase = true) }
-                        ?.takeIf { it != PdfTool.TRANSLATE || translationAvailable }
+                        ?.takeIf { it != PdfTool.TRANSLATE || translateFeature != null }
                     if (tool == null) {
                         // A route no tool has, kept from a version that had other tools: Home.
                         LaunchedEffect(current) { route = "home" }
@@ -1554,36 +1563,31 @@ fun UsugamiApp(
     }
 
     if (confirmDiscard && route == "images") {
-        UsugamiDialog(
-            onDismissRequest = { confirmDiscard = false },
-            title = { Text(stringResource(R.string.discard_title)) },
-            text = { Text(stringResource(R.string.discard_body)) },
-            confirmButton = {
-                QuietButton(danger = true, onClick = {
-                    confirmDiscard = false
-                    vm.clearAll()
-                    route = "home"
-                }) { Text(stringResource(R.string.discard)) }
+        DiscardDialog(
+            title = stringResource(R.string.discard_title),
+            body = stringResource(R.string.discard_body),
+            onDiscard = {
+                confirmDiscard = false
+                vm.clearAll()
+                route = "home"
             },
-            dismissButton = { QuietButton(onClick = { confirmDiscard = false }) { Text(stringResource(R.string.keep)) } },
+            onKeep = { confirmDiscard = false },
         )
     }
 
     discardWork?.let { action ->
-        UsugamiDialog(
-            onDismissRequest = { discardWork = null },
-            title = { Text(stringResource(R.string.tool_discard_title)) },
-            confirmButton = {
-                QuietButton(danger = true, onClick = {
-                    discardWork = null
-                    when (action) {
-                        "leave" -> exitTool()
-                        "tools" -> openTools()
-                        else -> pdfVm.startOver()
-                    }
-                }) { Text(stringResource(R.string.discard)) }
+        DiscardDialog(
+            title = stringResource(R.string.tool_discard_title),
+            body = null,
+            onDiscard = {
+                discardWork = null
+                when (action) {
+                    "leave" -> exitTool()
+                    "tools" -> openTools()
+                    else -> pdfVm.startOver()
+                }
             },
-            dismissButton = { QuietButton(onClick = { discardWork = null }) { Text(stringResource(R.string.keep)) } },
+            onKeep = { discardWork = null },
         )
     }
 
@@ -1598,40 +1602,23 @@ fun UsugamiApp(
         val notPdf = pdfResult?.none { it.isPdf } == true
         // A file opened, rather than shared, is said to be so.
         val opened = reading != null
-        UsugamiDialog(
-            onDismissRequest = keepPdf,
-            title = {
-                Text(
-                    stringResource(
-                        when {
-                            changes -> R.string.tool_discard_title
-                            notPdf -> R.string.files_discard_title
-                            else -> R.string.pdf_discard_title
-                        },
-                    ),
-                )
+        DiscardDialog(
+            title = stringResource(discardTitle(changes, notPdf)),
+            body = stringResource(
+                when {
+                    changes -> if (opened) R.string.reader_open_discard_changes else R.string.share_discard_changes
+                    notPdf -> if (opened) R.string.reader_open_discard_files else R.string.share_discard_body_files
+                    else -> if (opened) R.string.reader_open_discard_body else R.string.share_discard_body
+                },
+            ),
+            onDiscard = {
+                // Once: a second tap before the dialog has gone finds it answered.
+                if (confirmShare) {
+                    confirmShare = false
+                    shareTarget()?.let(::openForShare)
+                }
             },
-            text = {
-                Text(
-                    stringResource(
-                        when {
-                            changes -> if (opened) R.string.reader_open_discard_changes else R.string.share_discard_changes
-                            notPdf -> if (opened) R.string.reader_open_discard_files else R.string.share_discard_body_files
-                            else -> if (opened) R.string.reader_open_discard_body else R.string.share_discard_body
-                        },
-                    ),
-                )
-            },
-            confirmButton = {
-                QuietButton(danger = true, onClick = {
-                    // Once: a second tap before the dialog has gone finds it answered.
-                    if (confirmShare) {
-                        confirmShare = false
-                        shareTarget()?.let(::openForShare)
-                    }
-                }) { Text(stringResource(R.string.discard)) }
-            },
-            dismissButton = { QuietButton(onClick = keepPdf) { Text(stringResource(R.string.keep)) } },
+            onKeep = keepPdf,
         )
     }
 
@@ -1642,40 +1629,23 @@ fun UsugamiApp(
         // file made, in words of their own.
         val changes = pdfResult == null
         val notPdf = pdfResult?.none { it.isPdf } == true
-        UsugamiDialog(
-            onDismissRequest = { confirmShortcut = null },
-            title = {
-                Text(
-                    stringResource(
-                        when {
-                            changes -> R.string.tool_discard_title
-                            notPdf -> R.string.files_discard_title
-                            else -> R.string.pdf_discard_title
-                        },
-                    ),
-                )
+        DiscardDialog(
+            title = stringResource(discardTitle(changes, notPdf)),
+            body = stringResource(
+                when {
+                    changes -> R.string.shortcut_discard_changes
+                    notPdf -> R.string.shortcut_discard_files
+                    else -> R.string.shortcut_discard_body
+                },
+            ),
+            onDiscard = {
+                // Once: a second tap before the dialog has gone finds it answered.
+                if (confirmShortcut != null) {
+                    confirmShortcut = null
+                    runShortcut(target)
+                }
             },
-            text = {
-                Text(
-                    stringResource(
-                        when {
-                            changes -> R.string.shortcut_discard_changes
-                            notPdf -> R.string.shortcut_discard_files
-                            else -> R.string.shortcut_discard_body
-                        },
-                    ),
-                )
-            },
-            confirmButton = {
-                QuietButton(danger = true, onClick = {
-                    // Once: a second tap before the dialog has gone finds it answered.
-                    if (confirmShortcut != null) {
-                        confirmShortcut = null
-                        runShortcut(target)
-                    }
-                }) { Text(stringResource(R.string.discard)) }
-            },
-            dismissButton = { QuietButton(onClick = { confirmShortcut = null }) { Text(stringResource(R.string.keep)) } },
+            onKeep = { confirmShortcut = null },
         )
     }
     // Files or images shared meanwhile bring their own question, which takes this one's place: two
@@ -1694,40 +1664,41 @@ fun UsugamiApp(
         // known yet: the PDF's words stay).
         val changes = pdfResult == null && !pdfProcessing
         val notPdf = pdfResult?.none { it.isPdf } == true
-        UsugamiDialog(
-            onDismissRequest = keepPdf,
-            title = {
-                Text(
-                    stringResource(
-                        when {
-                            changes -> R.string.tool_discard_title
-                            notPdf -> R.string.files_discard_title
-                            else -> R.string.pdf_discard_title
-                        },
-                    ),
-                )
+        DiscardDialog(
+            title = stringResource(discardTitle(changes, notPdf)),
+            body = stringResource(
+                when {
+                    changes -> R.string.pdf_discard_shared_changes
+                    notPdf -> R.string.files_discard_shared_body
+                    else -> R.string.pdf_discard_shared_body
+                },
+            ),
+            onDiscard = {
+                confirmLeavePdf = false
+                // The editor frees the tool's files once it has opened.
+                route = "images"
             },
-            text = {
-                Text(
-                    stringResource(
-                        when {
-                            changes -> R.string.pdf_discard_shared_changes
-                            notPdf -> R.string.files_discard_shared_body
-                            else -> R.string.pdf_discard_shared_body
-                        },
-                    ),
-                )
-            },
-            confirmButton = {
-                QuietButton(danger = true, onClick = {
-                    confirmLeavePdf = false
-                    // The editor frees the tool's files once it has opened.
-                    route = "images"
-                }) { Text(stringResource(R.string.discard)) }
-            },
-            dismissButton = { QuietButton(onClick = keepPdf) { Text(stringResource(R.string.keep)) } },
+            onKeep = keepPdf,
         )
     }
+}
+
+@StringRes
+private fun discardTitle(changes: Boolean, notPdf: Boolean): Int = when {
+    changes -> R.string.tool_discard_title
+    notPdf -> R.string.files_discard_title
+    else -> R.string.pdf_discard_title
+}
+
+@Composable
+private fun DiscardDialog(title: String, body: String?, onDiscard: () -> Unit, onKeep: () -> Unit) {
+    UsugamiDialog(
+        onDismissRequest = onKeep,
+        title = { Text(title) },
+        text = body?.let { { Text(it) } },
+        confirmButton = { QuietButton(danger = true, onClick = onDiscard) { Text(stringResource(R.string.discard)) } },
+        dismissButton = { QuietButton(onClick = onKeep) { Text(stringResource(R.string.keep)) } },
+    )
 }
 
 /**

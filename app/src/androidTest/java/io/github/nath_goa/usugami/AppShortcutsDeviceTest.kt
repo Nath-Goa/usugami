@@ -68,7 +68,7 @@ class AppShortcutsDeviceTest {
             Configuration(app.resources.configuration).apply { setLocale(Locale.forLanguageTag(AppLanguage.FRENCH.tag)) },
         ).resources
         val longLabels = listOf(R.string.scan_title, R.string.tool_images, R.string.tool_merge, R.string.tool_compress).map(french::getString)
-        val shortLabels = listOf(R.string.shortcut_scan, R.string.shortcut_images, R.string.shortcut_merge, R.string.shortcut_compress)
+        val shortLabels = listOf(R.string.shortcut_scan, R.string.export_kind_images, R.string.shortcut_merge, R.string.shortcut_compress)
             .map(french::getString)
 
         // In French, as the language screen leaves it; in the foreground, which also keeps Android's

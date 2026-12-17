@@ -347,9 +347,7 @@
          the name of the e-book format: keep them as they are. -->
     <string name="tool_documents_detail">Word, PowerPoint, Excel and EPUB files, converted on this phone</string>
     <string name="tool_word">Word to PDF</string>
-    <string name="tool_word_detail">Documents (.docx), converted on this phone</string>
     <string name="tool_powerpoint">PowerPoint to PDF</string>
-    <string name="tool_powerpoint_detail">Slides (.pptx), one page each</string>
     <string name="pick_word">Choose Word files</string>
     <string name="pick_powerpoint">Choose PowerPoint files</string>
     <string name="add_word">Add Word files</string>
@@ -380,7 +378,6 @@
     <!-- Excel to PDF. Excel is the name of Microsoft's app, kept as it is; .xlsx and .xls are file
          extensions. A workbook is an Excel file; a sheet is one of its tabs. -->
     <string name="tool_excel">Excel to PDF</string>
-    <string name="tool_excel_detail">Spreadsheets (.xlsx), sheet by sheet</string>
     <string name="pick_excel">Choose Excel files</string>
     <string name="add_excel">Add Excel files</string>
     <string name="document_excel">Excel workbook</string>
@@ -570,7 +567,8 @@
     <string name="pdf_to_images_or_text_action">Convert</string>
     <!-- The options of PDF to images or text. A heading over two choices: what the PDF's pages become. -->
     <string name="export_kind_title">Convert to</string>
-    <!-- The pages become pictures, one for each page. -->
+    <!-- The pages become pictures, one for each page. Also the Images to PDF shortcut label on the
+         home screen. Keep it to one word of at most about 10 letters. -->
     <string name="export_kind_images">Images</string>
     <!-- The pages' text becomes a text file. Also the title of the text card and a tool button in Annotate. Keep it short. -->
     <string name="export_kind_text">Text</string>
@@ -828,9 +826,6 @@
     <string name="reader_copy_unread">The text on page %1$d couldn\'t be read, so nothing was copied.</string>
     <!-- After a long press on a page of the reader that has no text in it, only a picture of a page (a scan, a photo). "PDF to images or text" is the name of one of Usugami's tools, as Home shows it: keep it as that tool is called. -->
     <string name="reader_no_text">This page has no text to select. If it is a scan, PDF to images or text can read it.</string>
-    <!-- These two strings and search_keywords_edit are hidden search terms for Read and annotate. Translate them as words people would type. -->
-    <string name="tool_edit">Edit PDF</string>
-    <string name="tool_edit_detail">Add text, drawings, shapes and pictures</string>
     <string name="pdf_edit_action">Save PDF</string>
     <!-- The five tool buttons share one row: keep them short. -->
     <string name="edit_draw">Draw</string>
@@ -875,7 +870,6 @@
     <!-- EPUB to PDF. EPUB is the name of the e-book format, kept as it is; .epub is its file extension.
          DRM is the copy protection stores put on many books they sell. A5 and A4 are paper sizes. -->
     <string name="tool_epub">EPUB to PDF</string>
-    <string name="tool_epub_detail">E-books (.epub), laid out as pages</string>
     <string name="pick_epub">Choose EPUB files</string>
     <string name="add_epub">Add EPUB files</string>
     <string name="document_epub">EPUB e-book</string>
@@ -1345,14 +1339,11 @@
     <string name="recent_lost_body">Usugami can no longer open %1$s. If the file still exists, you can find it with your phone\'s Files app.</string>
 
     <!-- Launcher shortcuts -->
-    <!-- The short labels of the four shortcuts a long-press on Usugami's icon shows; their long labels
-         are the names of Home's tiles. -->
+    <!-- A long press on Usugami's icon shows four shortcuts. Images to PDF uses export_kind_images.
+         The long labels are the names of Home's tiles. -->
     <!-- The shortcut that opens the camera for a new scan, as Scan document does. Under a shortcut's
          icon on the phone's home screen: one word, at most about 10 letters. -->
     <string name="shortcut_scan">Scan</string>
-    <!-- The shortcut that opens Images to PDF. Under a shortcut's icon on the phone's home screen: one
-         word, at most about 10 letters. -->
-    <string name="shortcut_images">Images</string>
     <!-- The shortcut that opens Merge PDF. Under a shortcut's icon on the phone's home screen: one
          word, at most about 10 letters. -->
     <string name="shortcut_merge">Merge</string>
@@ -1386,25 +1377,21 @@
          never shown: use the words people would type in this language for what the tool does. -->
     <string name="search_keywords_images">photo, picture, JPEG, JPG, PNG, HEIC, WebP, scan, scanner, camera, gallery, document, black and white, OCR</string>
     <string name="search_keywords_scan">scan, scanner, CamScanner, camera, photo, document, paper, receipt, crop, enhance, filter, brightness, contrast, black and white, ID card, identity card, passport, driving licence, driver\'s license, scan a document, scan to PDF</string>
-    <string name="search_keywords_word">doc, docx, document, Office, convert</string>
-    <string name="search_keywords_powerpoint">ppt, pptx, slides, presentation, Office, convert</string>
-    <string name="search_keywords_excel">xls, xlsx, spreadsheet, sheet, table, workbook, cells, Office, Google Sheets, convert</string>
+    <string name="search_keywords_documents">Documents (.docx), converted on this phone, doc, docx, document, Office, convert, Slides (.pptx), one page each, ppt, pptx, slides, presentation, Office, convert, Spreadsheets (.xlsx), sheet by sheet, xls, xlsx, spreadsheet, sheet, table, workbook, cells, Office, Google Sheets, convert, E-books (.epub), laid out as pages, epub, ebook, e-book, book, novel</string>
     <string name="search_keywords_merge">join, combine, append, put together</string>
     <string name="search_keywords_split">separate, cut, divide, extract, break up</string>
     <string name="search_keywords_reorganize">reorder, rearrange, order, sort, move, insert, blank page, rotate, turn, flip, sideways, upside down, landscape, portrait, orientation, delete, remove, erase, discard, get rid of</string>
-    <string name="search_keywords_edit">annotate, write, type, pen, draw, highlight, markup, arrow, photo</string>
     <string name="search_keywords_sign">signature, initials, autograph, e-sign, sign a form, sign a contract</string>
     <string name="search_keywords_page_numbers">numbering, paginate, pagination, footer, header</string>
     <string name="search_keywords_watermark">stamp, confidential, draft, copyright, overlay</string>
     <string name="search_keywords_compress">shrink, reduce size, smaller, optimize, file size, email, black and white, grayscale, gray, grey, monochrome, make a PDF smaller to email, attachment, upload, target size, file limit, under 1 MB</string>
     <string name="search_keywords_flatten">form, fields, annotations, comments, lock, fillable</string>
-    <string name="search_keywords_epub">epub, ebook, e-book, book, novel</string>
     <string name="search_keywords_redact">redact, black out, hide, censor, conceal, private, sensitive</string>
     <!-- Hidden words that also find Read and annotate when searched for on Home, separated by commas.
          They are never shown: use the words people would type in this language for what the tool
          does. No word that begins with batch, many, several, multiple or bulk: those find the tools
          that work on several files at once. -->
-    <string name="search_keywords_reader">open, view, viewer, reader, look at, edit, annotation, note, write, type, pen, markup, shape, arrow, picture, select, find, zoom</string>
+    <string name="search_keywords_reader">open, view, viewer, reader, look at, edit, annotation, note, write, type, pen, markup, shape, arrow, picture, select, find, zoom, Edit PDF, Add text, drawings, shapes and pictures, annotate, write, type, pen, draw, highlight, markup, arrow, photo</string>
     <!-- Hidden words that also find Page layout when searched for on Home, separated by commas. They
          are never shown: use the words people would type in this language for what the tool does.
          No word that begins with batch, many, several, multiple or bulk: those find the tools that

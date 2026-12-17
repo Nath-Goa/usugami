@@ -29,6 +29,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.MenuDefaults
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedIconButton
+import androidx.compose.material3.Text
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -74,10 +75,9 @@ fun PrimaryButton(
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
     contentPadding: PaddingValues = ButtonPadding,
-    interactionSource: MutableInteractionSource? = null,
     content: @Composable RowScope.() -> Unit,
 ) {
-    val source = interactionSource ?: remember { MutableInteractionSource() }
+    val source = remember { MutableInteractionSource() }
     val scheme = MaterialTheme.colorScheme
     Button(
         onClick = onClick,
@@ -106,10 +106,9 @@ fun TonalButton(
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
     contentPadding: PaddingValues = ButtonPadding,
-    interactionSource: MutableInteractionSource? = null,
     content: @Composable RowScope.() -> Unit,
 ) {
-    val source = interactionSource ?: remember { MutableInteractionSource() }
+    val source = remember { MutableInteractionSource() }
     val scheme = MaterialTheme.colorScheme
     FilledTonalButton(
         onClick = onClick,
@@ -142,11 +141,10 @@ fun PaperButton(
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
     contentPadding: PaddingValues = ButtonPadding,
-    interactionSource: MutableInteractionSource? = null,
     danger: Boolean = false,
     content: @Composable RowScope.() -> Unit,
 ) {
-    val source = interactionSource ?: remember { MutableInteractionSource() }
+    val source = remember { MutableInteractionSource() }
     val scheme = MaterialTheme.colorScheme
     val colors = Usugami.colors
     val ink = if (danger) scheme.error else scheme.primary
@@ -184,12 +182,11 @@ fun QuietButton(
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
     contentPadding: PaddingValues = QuietPadding,
-    interactionSource: MutableInteractionSource? = null,
     danger: Boolean = false,
     contentColor: Color = Color.Unspecified,
     content: @Composable RowScope.() -> Unit,
 ) {
-    val source = interactionSource ?: remember { MutableInteractionSource() }
+    val source = remember { MutableInteractionSource() }
     val scheme = MaterialTheme.colorScheme
     val ink = if (enabled) contentColor.takeOrElse { if (danger) scheme.error else scheme.primary } else scheme.onSurface.copy(alpha = 0.38f)
     // The click is on the box, with the caller's modifier: a description a call site gives is on the
@@ -235,10 +232,9 @@ fun GlyphButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
-    interactionSource: MutableInteractionSource? = null,
     content: @Composable () -> Unit,
 ) {
-    val source = interactionSource ?: remember { MutableInteractionSource() }
+    val source = remember { MutableInteractionSource() }
     IconButton(
         onClick = onClick,
         modifier = modifier.indication(source, PressIndication.glyph(LocalContentColor.current)),
@@ -258,10 +254,9 @@ fun PaperGlyphButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
-    interactionSource: MutableInteractionSource? = null,
     content: @Composable () -> Unit,
 ) {
-    val source = interactionSource ?: remember { MutableInteractionSource() }
+    val source = remember { MutableInteractionSource() }
     val scheme = MaterialTheme.colorScheme
     val colors = Usugami.colors
     // Opaque: over a white page the dark theme's translucent paper would leave the lilac glyph on white.
@@ -291,9 +286,8 @@ fun MenuItem(
     leadingIcon: (@Composable () -> Unit)? = null,
     trailingIcon: (@Composable () -> Unit)? = null,
     enabled: Boolean = true,
-    interactionSource: MutableInteractionSource? = null,
 ) {
-    val source = interactionSource ?: remember { MutableInteractionSource() }
+    val source = remember { MutableInteractionSource() }
     val scheme = MaterialTheme.colorScheme
     DropdownMenuItem(
         text = text,
@@ -308,5 +302,20 @@ fun MenuItem(
             trailingIconColor = scheme.onSurfaceVariant,
         ),
         interactionSource = source,
+    )
+}
+
+/** Items can still be tapped while the menu fades out. Only the first tap counts. */
+@Composable
+internal fun GuardedMenuItem(icon: ImageVector, text: String, isOpen: () -> Boolean, dismiss: () -> Unit, onClick: () -> Unit) {
+    MenuItem(
+        text = { Text(text) },
+        leadingIcon = { Icon(icon, contentDescription = null) },
+        onClick = {
+            if (isOpen()) {
+                dismiss()
+                onClick()
+            }
+        },
     )
 }

@@ -98,19 +98,8 @@ import java.io.File
 import java.util.concurrent.ConcurrentHashMap
 
 /**
- * The PDF tools. Each has a screen at its lowercase name. All but MERGE work on one PDF, except WORD,
- * POWERPOINT, EXCEL and EPUB, which turn one Word, PowerPoint, Excel or EPUB file into a PDF.
- * REORGANIZE works on one PDF and can take pages from others. REDACT removes what is under its boxes for good. COMPRESS, PAGE_NUMBERS,
- * WATERMARK and FLATTEN also work on several PDFs, and WORD, POWERPOINT, EXCEL and EPUB on several
- * files, one after another, each into a PDF of its own (see [isBatch]). PDF_TO_IMAGES_OR_TEXT saves a
- * PDF's pages as images or its text, PDF_TO_EPUB and PDF_TO_WORD make an e-book or a Word document
- * of them whose text flows (see documentKind), PAGE_LAYOUT crops pages or puts several on a sheet,
- * and DOCUMENT_INFO shows and changes a PDF's title, author and the like; each lives in files of its
- * own (see [ToolAction]). READER opens a PDF to read: its pages in one scroll, text to find, select and
- * copy, and, in Annotate (Edit PDF until 2.0.0), text, drawings, shapes and pictures put on its pages.
- * It has a screen of its own (ReaderScreen). TRANSLATE makes a new PDF of a PDF's pages with their
- * text in another language; only the standard edition has it (see translationAvailable), and it
- * lives in that edition's files.
+ * Each tool has a screen at its lowercase name. The reader has its own screen (ReaderScreen).
+ * Only the standard edition has Translate PDF. See [isBatch] for tools that process several files.
  */
 enum class PdfTool {
     SPLIT, MERGE, COMPRESS, PAGE_NUMBERS, WATERMARK, FILL_FORM, SIGN, WORD, POWERPOINT, EPUB,
@@ -912,6 +901,7 @@ class PdfToolsViewModel(private val app: Application, private val handle: SavedS
             if (input.password.isEmpty() || input.id in _views.value || viewJobs[input.id]?.isActive == true) continue
             viewJobs[input.id] = viewModelScope.launch {
                 val job = coroutineContext[Job]!!
+                // If a preview fails, the pages are shown without thumbnails.
                 try {
                     // Stopped if the PDF is put away meanwhile (see setInputs): file work is done one
                     // task at a time, and the next PDF picked would wait for it.
@@ -920,13 +910,9 @@ class PdfToolsViewModel(private val app: Application, private val handle: SavedS
                 } catch (e: CancellationException) {
                     throw e
                 } catch (_: Exception) {
-                    // Its pages are shown without thumbnails.
                 } catch (_: LinkageError) {
-                    // Likewise.
                 } catch (_: StackOverflowError) {
-                    // Likewise.
                 } catch (_: OutOfMemoryError) {
-                    // Likewise.
                 } finally {
                     if (viewJobs[input.id] === job) viewJobs.remove(input.id)
                 }

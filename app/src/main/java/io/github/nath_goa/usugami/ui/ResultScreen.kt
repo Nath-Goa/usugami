@@ -29,7 +29,6 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.OpenInNew
 import androidx.compose.material.icons.automirrored.rounded.TextSnippet
 import androidx.compose.material.icons.rounded.AutoStories
@@ -44,15 +43,11 @@ import androidx.compose.material.icons.rounded.RestartAlt
 import androidx.compose.material.icons.rounded.SaveAs
 import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -69,7 +64,6 @@ import androidx.compose.ui.MotionDurationScale
 import androidx.compose.ui.graphics.GraphicsLayerScope
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.keepScreenOn
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
@@ -92,13 +86,14 @@ import io.github.nath_goa.usugami.core.PdfPageSelection
 import io.github.nath_goa.usugami.core.ZipProgress
 import io.github.nath_goa.usugami.data.MarkSetting
 import io.github.nath_goa.usugami.data.PdfFile
+import io.github.nath_goa.usugami.ui.kit.BackScaffold
 import io.github.nath_goa.usugami.ui.kit.ButtonGlyph
 import io.github.nath_goa.usugami.ui.kit.ButtonWithGlyphPadding
 import io.github.nath_goa.usugami.ui.kit.DividedColumn
 import io.github.nath_goa.usugami.ui.kit.GlyphButton
+import io.github.nath_goa.usugami.ui.kit.GuardedMenuItem
 import io.github.nath_goa.usugami.ui.kit.Haptics
 import io.github.nath_goa.usugami.ui.kit.LinearProgress
-import io.github.nath_goa.usugami.ui.kit.MenuItem
 import io.github.nath_goa.usugami.ui.kit.PrimaryButton
 import io.github.nath_goa.usugami.ui.kit.QuietButton
 import io.github.nath_goa.usugami.ui.kit.Seal
@@ -107,7 +102,6 @@ import io.github.nath_goa.usugami.ui.kit.SheetRow
 import io.github.nath_goa.usugami.ui.kit.TonalButton
 import io.github.nath_goa.usugami.ui.kit.Usugami
 import io.github.nath_goa.usugami.ui.kit.UsugamiDialog
-import io.github.nath_goa.usugami.ui.kit.UsugamiTopBar
 import io.github.nath_goa.usugami.ui.kit.layered
 import io.github.nath_goa.usugami.ui.kit.rememberHaptics
 import io.github.nath_goa.usugami.ui.kit.sheetSlice
@@ -151,7 +145,6 @@ class ResultActions(
  * document (PDF to EPUB, PDF to Word), each with Open, and Share and the ways to save them. The
  * Usugami watermark and Print are only offered when there is a PDF to put it on or print.
  */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ResultScreen(
     files: List<PdfFile>,
@@ -208,23 +201,13 @@ fun ResultScreen(
             arrival.play(haptics)
         }
     }
-    // A hairline shows under the bar once the page scrolls under it.
-    val barScroll = TopAppBarDefaults.pinnedScrollBehavior()
-    Scaffold(
-        modifier = Modifier.nestedScroll(barScroll.nestedScrollConnection),
-        topBar = {
-            UsugamiTopBar(
-                scrollBehavior = barScroll,
-                title = { BarTitle(stringResource(R.string.crop_done)) },
-                navigationIcon = {
-                    // Not while saving: leaving and converting again would replace the files being saved.
-                    GlyphButton(onClick = actions.back, enabled = !busy) {
-                        Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = stringResource(R.string.back_to_editing))
-                    }
-                },
-            )
-        },
-        snackbarHost = { SnackbarHost(snackbar) },
+    BackScaffold(
+        title = stringResource(R.string.crop_done),
+        snackbar = snackbar,
+        onBack = actions.back,
+        backLabel = stringResource(R.string.back_to_editing),
+        // Leaving and converting again would replace the files being saved.
+        backEnabled = !busy,
     ) { padding ->
         // The files (a result can have thousands, one per page of a long PDF split) are in a lazy list,
         // so only those on screen are laid out, and a save that turns their buttons off and on again
@@ -313,11 +296,10 @@ fun ResultScreen(
                                     onSaveAs = { saveAs(file) },
                                     onPrint = onPrint,
                                     saveMenu = saveMenu,
+                                    // Reading the PDF doesn't disturb a save; it is never read while the mark rewrites it.
                                     canOpen = !marking,
                                     canShare = zipProgress == null && !marking,
                                     canSave = idle,
-                                    // Reading the PDF doesn't disturb a save; it is never read while the mark rewrites it.
-                                    canPrint = !marking,
                                 )
                             } else {
                                 FileRow(file, showOpen = true, canOpen = !marking, onOpen = { actions.open(file) }, onPrint = onPrint, sealed = first)
@@ -373,7 +355,7 @@ fun ResultScreen(
                         }
                     }
                     Spacer(Modifier.height(12.dp))
-                    // Where 2.0.1 had buttons on the ground: a sheet drawn round their rows, no node of its own.
+                    // Draw the sheet without adding a node to the accessibility tree.
                     Sheet(Modifier.fillMaxWidth(), group = false) {
                         DividedColumn {
                             actions.saveToDownloads?.let { save ->
@@ -444,28 +426,9 @@ private fun ZipRow(enabled: Boolean, open: MutableState<Boolean>, onShare: () ->
     var menu by open
     Box(Modifier.fillMaxWidth()) {
         ActionRow(Icons.Rounded.FolderZip, stringResource(R.string.zip_button), enabled = enabled) { menu = true }
-        // The items can still be tapped while the menu fades out: only the first tap counts.
         DropdownMenu(expanded = menu && enabled, onDismissRequest = { menu = false }) {
-            MenuItem(
-                text = { Text(stringResource(R.string.zip_share)) },
-                leadingIcon = { Icon(Icons.Rounded.Share, contentDescription = null) },
-                onClick = {
-                    if (menu) {
-                        menu = false
-                        onShare()
-                    }
-                },
-            )
-            MenuItem(
-                text = { Text(stringResource(R.string.zip_save)) },
-                leadingIcon = { Icon(Icons.Rounded.SaveAs, contentDescription = null) },
-                onClick = {
-                    if (menu) {
-                        menu = false
-                        onSave()
-                    }
-                },
-            )
+            GuardedMenuItem(Icons.Rounded.Share, stringResource(R.string.zip_share), { menu }, { menu = false }, onShare)
+            GuardedMenuItem(Icons.Rounded.SaveAs, stringResource(R.string.zip_save), { menu }, { menu = false }, onSave)
         }
     }
 }
@@ -761,7 +724,6 @@ private fun OwnFileRow(
     canOpen: Boolean,
     canShare: Boolean,
     canSave: Boolean,
-    canPrint: Boolean,
 ) {
     Column {
         Row(Modifier.padding(start = 16.dp, top = 16.dp, end = 16.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -796,32 +758,13 @@ private fun OwnFileRow(
                 ) {
                     RowButtonContent(Icons.Rounded.Download, stringResource(R.string.save))
                 }
-                // The items can still be tapped while the menu fades out: only the first tap counts.
                 DropdownMenu(expanded = menuOpen() && canSave, onDismissRequest = { if (menuOpen()) saveMenu.value = null }) {
-                    MenuItem(
-                        text = { Text(stringResource(R.string.save_to_downloads)) },
-                        leadingIcon = { Icon(Icons.Rounded.Download, contentDescription = null) },
-                        onClick = {
-                            if (menuOpen()) {
-                                saveMenu.value = null
-                                onSaveToDownloads?.invoke()
-                            }
-                        },
-                    )
-                    MenuItem(
-                        text = { Text(stringResource(R.string.save_as)) },
-                        leadingIcon = { Icon(Icons.Rounded.SaveAs, contentDescription = null) },
-                        onClick = {
-                            if (menuOpen()) {
-                                saveMenu.value = null
-                                onSaveAs()
-                            }
-                        },
-                    )
+                    GuardedMenuItem(Icons.Rounded.Download, stringResource(R.string.save_to_downloads), ::menuOpen, { saveMenu.value = null }) { onSaveToDownloads?.invoke() }
+                    GuardedMenuItem(Icons.Rounded.SaveAs, stringResource(R.string.save_as), ::menuOpen, { saveMenu.value = null }, onSaveAs)
                 }
             }
             if (onPrint != null) {
-                QuietButton(onClick = onPrint, enabled = canPrint, contentPadding = RowButtonPadding, modifier = Modifier.semantics { contentDescription = printLabel }) {
+                QuietButton(onClick = onPrint, enabled = canOpen, contentPadding = RowButtonPadding, modifier = Modifier.semantics { contentDescription = printLabel }) {
                     RowButtonContent(Icons.Rounded.Print, stringResource(R.string.print))
                 }
             }

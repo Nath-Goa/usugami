@@ -73,13 +73,11 @@ fun UsugamiDialog(
 fun UsugamiBottomSheet(
     onDismissRequest: () -> Unit,
     sheetState: SheetState,
-    modifier: Modifier = Modifier,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val colors = Usugami.colors
     ModalBottomSheet(
         onDismissRequest = onDismissRequest,
-        modifier = modifier,
         sheetState = sheetState,
         shape = BottomSheetShape,
         containerColor = colors.sheetTop,

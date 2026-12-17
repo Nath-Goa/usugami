@@ -279,9 +279,7 @@
     <string name="tool_documents">डॉक्यूमेंट से PDF</string>
     <string name="tool_documents_detail">Word, PowerPoint, Excel और EPUB फ़ाइलें इसी फ़ोन पर PDF में बदलें</string>
     <string name="tool_word">Word से PDF</string>
-    <string name="tool_word_detail">डॉक्यूमेंट (.docx) इसी फ़ोन पर PDF में बदलें</string>
     <string name="tool_powerpoint">PowerPoint से PDF</string>
-    <string name="tool_powerpoint_detail">स्लाइड (.pptx), हर स्लाइड एक पेज</string>
     <string name="pick_word">Word फ़ाइलें चुनें</string>
     <string name="pick_powerpoint">PowerPoint फ़ाइलें चुनें</string>
     <string name="add_word">Word फ़ाइलें जोड़ें</string>
@@ -310,7 +308,6 @@
         <item quantity="other">%2$d में से %1$d स्लाइड</item>
     </plurals>
     <string name="tool_excel">Excel से PDF</string>
-    <string name="tool_excel_detail">स्प्रेडशीट (.xlsx), शीट दर शीट</string>
     <string name="pick_excel">Excel फ़ाइलें चुनें</string>
     <string name="add_excel">Excel फ़ाइलें जोड़ें</string>
     <string name="document_excel">Excel वर्कबुक</string>
@@ -601,8 +598,6 @@
     <string name="reader_copy_too_long">एक बार में कॉपी करने के लिए यह टेक्स्ट बहुत ज़्यादा है। कम टेक्स्ट चुनें, या पूरा टेक्स्ट पाने के लिए \"PDF से इमेज या टेक्स्ट\" टूल इस्तेमाल करें।</string>
     <string name="reader_copy_unread">पेज %1$d का टेक्स्ट पढ़ा नहीं जा सका, इसलिए कुछ भी कॉपी नहीं किया गया।</string>
     <string name="reader_no_text">इस पेज पर चुनने के लिए कोई टेक्स्ट नहीं है। अगर यह स्कैन है, तो \"PDF से इमेज या टेक्स्ट\" टूल इसे पढ़ सकता है।</string>
-    <string name="tool_edit">PDF एडिट करें</string>
-    <string name="tool_edit_detail">टेक्स्ट, ड्रॉइंग, आकृतियां और तस्वीरें जोड़ें</string>
     <string name="pdf_edit_action">PDF सेव करें</string>
     <string name="edit_draw">ड्रॉ करें</string>
     <string name="edit_highlight">हाइलाइट</string>
@@ -640,7 +635,6 @@
     <string name="edit_full">इस PDF में और कुछ नहीं जोड़ा जा सकता। इसे सेव करें, फिर नई PDF को एडिट करके और जोड़ें।</string>
     <string name="edit_page_edited">बदला गया</string>
     <string name="tool_epub">EPUB से PDF</string>
-    <string name="tool_epub_detail">ई-बुक (.epub), पेजों में</string>
     <string name="pick_epub">EPUB फ़ाइलें चुनें</string>
     <string name="add_epub">EPUB फ़ाइलें जोड़ें</string>
     <string name="document_epub">EPUB ई-बुक</string>
@@ -1019,7 +1013,6 @@
     <string name="recent_lost_body">Usugami अब %1$s को नहीं खोल सकता। अगर फ़ाइल अब भी मौजूद है, तो आप उसे अपने फ़ोन के Files ऐप से ढूंढ सकते हैं।</string>
 
     <string name="shortcut_scan">स्कैन</string>
-    <string name="shortcut_images">इमेज</string>
     <string name="shortcut_merge">मर्ज</string>
     <string name="shortcut_compress">कंप्रेस</string>
     <string name="shortcut_busy">Usugami अभी भी काम कर रहा है। काम पूरा होने के बाद शॉर्टकट फिर से इस्तेमाल करें।</string>
@@ -1036,21 +1029,17 @@
     <string name="home_search_none">\"%1$s\" से मेल खाता कोई टूल नहीं मिला</string>
     <string name="search_keywords_images">फ़ोटो, तस्वीर, स्कैन, स्कैनर, कैमरा, गैलरी, डॉक्यूमेंट, ब्लैक एंड व्हाइट, photo, image, scan, scanner, camera, JPEG, JPG, PNG, HEIC, WebP, OCR</string>
     <string name="search_keywords_scan">स्कैन, स्कैनर, कैमरा, फ़ोटो, डॉक्यूमेंट, दस्तावेज़, कागज़, रसीद, बिल, क्रॉप, फ़िल्टर, ब्राइटनेस, चमक, कंट्रास्ट, ब्लैक एंड व्हाइट, आईडी कार्ड, पहचान पत्र, आधार कार्ड, पैन कार्ड, वोटर आईडी, पासपोर्ट, ड्राइविंग लाइसेंस, लाइसेन्स, scan, scanner, CamScanner, camera, photo, document, receipt, crop, enhance, filter, brightness, contrast, ID card, identity card, Aadhaar, Aadhar, PAN card, voter ID, passport, driving licence, driver\'s license, दस्तावेज़ स्कैन करें, scan a document</string>
-    <string name="search_keywords_word">डॉक्यूमेंट, दस्तावेज़, doc, docx, document, Office</string>
-    <string name="search_keywords_powerpoint">स्लाइड, प्रेज़ेंटेशन, ppt, pptx, slides, presentation</string>
-    <string name="search_keywords_excel">स्प्रेडशीट, शीट, टेबल, तालिका, वर्कबुक, सेल, xls, xlsx, spreadsheet, sheet, table, workbook, cells, Office, Google Sheets</string>
+    <string name="search_keywords_documents">डॉक्यूमेंट (.docx) इसी फ़ोन पर PDF में बदलें, डॉक्यूमेंट, दस्तावेज़, doc, docx, document, Office, स्लाइड (.pptx), हर स्लाइड एक पेज, स्लाइड, प्रेज़ेंटेशन, ppt, pptx, slides, presentation, स्प्रेडशीट (.xlsx), शीट दर शीट, स्प्रेडशीट, शीट, टेबल, तालिका, वर्कबुक, सेल, xls, xlsx, spreadsheet, sheet, table, workbook, cells, Office, Google Sheets, ई-बुक (.epub), पेजों में, ई-बुक, किताब, पुस्तक, epub, ebook, book</string>
     <string name="search_keywords_merge">जोड़ें, मिलाएं, एक फ़ाइल, merge, combine, join</string>
     <string name="search_keywords_split">अलग करें, बांटें, निकालें, split, separate, extract</string>
     <string name="search_keywords_reorganize">क्रम बदलें, खिसकाएं, खाली पेज, reorder, rearrange, organize, घुमाएं, उल्टा, सीधा, rotate, turn, हटाएं, मिटाएं, निकालें, delete pages, remove</string>
-    <string name="search_keywords_edit">लिखें, टेक्स्ट, ड्रॉ, हाइलाइट, तीर, edit, annotate, highlight, draw</string>
     <string name="search_keywords_sign">हस्ताक्षर, दस्तख़त, साइन, sign, signature, फ़ॉर्म पर साइन, अनुबंध, sign a form</string>
     <string name="search_keywords_page_numbers">नंबर, क्रमांक, पेज संख्या, page numbers, numbering</string>
     <string name="search_keywords_watermark">मुहर, स्टैम्प, गोपनीय, watermark, stamp</string>
     <string name="search_keywords_compress">छोटा करें, साइज़ घटाएं, कम करें, ब्लैक एंड व्हाइट, श्वेत-श्याम, ग्रेस्केल, ग्रे, स्लेटी, मोनोक्रोम, compress, shrink, reduce size, black and white, grayscale, gray, grey, monochrome, ईमेल के लिए छोटा, अटैचमेंट, email, attachment, upload, आकार सीमा, 1 MB से कम</string>
     <string name="search_keywords_flatten">फ़ॉर्म, फ़ील्ड, टिप्पणी, लॉक, flatten, form</string>
-    <string name="search_keywords_epub">ई-बुक, किताब, पुस्तक, epub, ebook, book</string>
     <string name="search_keywords_redact">छिपाएं, काला करें, गोपनीय, सेंसर, redact, hide, censor</string>
-    <string name="search_keywords_reader">खोलें, खोलना, देखें, देखना, व्यूअर, रीडर, पढ़ना, एडिट, संपादित, एनोटेशन, टिप्पणी, नोट, लिखें, टाइप, पेन, मार्कअप, निशान, शेप, तीर, ऐरो, तस्वीर, सिलेक्ट, ढूंढें, ज़ूम, open, view, viewer, reader, look at, edit, annotation, note, write, type, pen, markup, shape, arrow, picture, select, find, zoom</string>
+    <string name="search_keywords_reader">खोलें, खोलना, देखें, देखना, व्यूअर, रीडर, पढ़ना, एडिट, संपादित, एनोटेशन, टिप्पणी, नोट, लिखें, टाइप, पेन, मार्कअप, निशान, शेप, तीर, ऐरो, तस्वीर, सिलेक्ट, ढूंढें, ज़ूम, open, view, viewer, reader, look at, edit, annotation, note, write, type, pen, markup, shape, arrow, picture, select, find, zoom, PDF एडिट करें, टेक्स्ट, ड्रॉइंग, आकृतियां और तस्वीरें जोड़ें, लिखें, टेक्स्ट, ड्रॉ, हाइलाइट, तीर, edit, annotate, highlight, draw</string>
     <string name="search_keywords_page_layout">क्रॉप, ट्रिम, काटें, मार्जिन, हाशिया, किनारा, किनारे, बॉर्डर, शीट, हर शीट पर पेज, प्रति शीट पेज, दो पेज, चार पेज, अगल-बगल, हैंडआउट, प्रिंट, छपाई, कागज़, पेपर, crop, trim, cut off, margins, edges, border, n-up, 2-up, 4-up, pages per sheet, side by side, handout, print, paper</string>
     <string name="search_keywords_document_info">मेटाडेटा, मेटाडाटा, प्रॉपर्टीज़, विवरण, डिटेल, शीर्षक, टाइटल, लेखक, ऑथर, विषय, कीवर्ड, टैग, क्रिएटर, प्रोड्यूसर, तारीख़, दिनांक, निजता, प्राइवेसी, गुमनाम, अनाम, साफ़ करें, जानकारी हटाएं, metadata, properties, details, title, author, subject, keywords, tags, creator, producer, date, privacy, anonymous, clean, remove info, XMP</string>
     <string name="search_keywords_pdf_to_images_or_text">तस्वीर, फ़ोटो, एक्सपोर्ट, निकालें, कन्वर्ट, इमेज में बदलें, शब्द, कॉपी, स्क्रीनशॉट, JPG, JPEG, PNG, picture, photo, image, export, extract, convert, text, txt, copy, words, screenshot</string>

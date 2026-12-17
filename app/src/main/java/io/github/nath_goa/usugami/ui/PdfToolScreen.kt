@@ -237,7 +237,7 @@ fun PdfToolScreen(
         // The reader has a screen of its own (ReaderScreen); this screen is never shown for it.
         PdfTool.REORGANIZE, PdfTool.PAGE_LAYOUT, PdfTool.DOCUMENT_INFO, PdfTool.FILL_FORM, PdfTool.READER -> R.string.pdf_edit_action
         // The standard edition's own text (see TranslateFeature).
-        PdfTool.TRANSLATE -> translateActionLabel()
+        PdfTool.TRANSLATE -> translateFeature?.action ?: R.string.app_label
     }
     // The pages are drawn from a copy without the password and with annotations drawn in, when the
     // PDF has either: Android's renderer can't open the one and leaves the others out. Add watermark
@@ -484,7 +484,7 @@ fun PdfToolScreen(
                             // The reader has a screen of its own (ReaderScreen); this screen is never shown for it.
                             PdfTool.READER -> Unit
                             // In the standard edition's files (see TranslateFeature); the other editions never show it.
-                            PdfTool.TRANSLATE -> TranslateOptions(inputs[0], drawn(inputs[0]), vm, toolAction)
+                            PdfTool.TRANSLATE -> translateFeature?.options?.invoke(inputs[0], drawn(inputs[0]), vm, toolAction)
                         }
                         // A tool for several PDFs keeps each one's name, also while there is only one.
                         if (tool.isBatch) {

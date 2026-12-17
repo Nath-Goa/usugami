@@ -14,34 +14,28 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.nath_goa.usugami.R
 import io.github.nath_goa.usugami.data.PdfInput
+import io.github.nath_goa.usugami.ui.kit.BackScaffold
 import io.github.nath_goa.usugami.ui.kit.GlyphButton
 import io.github.nath_goa.usugami.ui.kit.LinearProgress
 import io.github.nath_goa.usugami.ui.kit.Sheet
 import io.github.nath_goa.usugami.ui.kit.Space
 import io.github.nath_goa.usugami.ui.kit.Usugami
-import io.github.nath_goa.usugami.ui.kit.UsugamiTopBar
 
 /**
  * Whether the tool takes [count] PDFs shared to Usugami: any PDF tool takes one, and Merge PDF and
@@ -55,7 +49,6 @@ internal fun PdfTool.takesShared(count: Int): Boolean = officeKind == null && (c
  * The tools show once every PDF is in ([receiving] says more are still being copied in), and
  * those with a password are asked for in turn, as in a tool.
  */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ShareScreen(
     vm: PdfToolsViewModel,
@@ -71,19 +64,7 @@ fun ShareScreen(
     val wrongPassword by vm.wrongPassword.collectAsStateWithLifecycle()
     val views by vm.views.collectAsStateWithLifecycle()
     val busy = importing || receiving
-    // A hairline shows under the bar once the page scrolls under it.
-    val barScroll = TopAppBarDefaults.pinnedScrollBehavior()
-    Scaffold(
-        modifier = Modifier.nestedScroll(barScroll.nestedScrollConnection),
-        topBar = {
-            UsugamiTopBar(
-                title = { BarTitle(stringResource(R.string.share_title)) },
-                navigationIcon = { GlyphButton(onClick = onBack) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = stringResource(R.string.back)) } },
-                scrollBehavior = barScroll,
-            )
-        },
-        snackbarHost = { SnackbarHost(snackbar) },
-    ) { padding ->
+    BackScaffold(stringResource(R.string.share_title), snackbar, onBack) { padding ->
         Column(
             Modifier
                 .padding(padding)

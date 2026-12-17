@@ -22,7 +22,6 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.OpenInNew
 import androidx.compose.material.icons.rounded.FolderZip
 import androidx.compose.material.icons.rounded.MoreVert
@@ -30,14 +29,10 @@ import androidx.compose.material.icons.rounded.Print
 import androidx.compose.material.icons.rounded.RemoveCircleOutline
 import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.getValue
@@ -48,8 +43,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
@@ -72,13 +65,13 @@ import io.github.nath_goa.usugami.core.OutputType
 import io.github.nath_goa.usugami.core.RecentFile
 import io.github.nath_goa.usugami.core.ZipArchive
 import io.github.nath_goa.usugami.data.PdfSaver
+import io.github.nath_goa.usugami.ui.kit.BackScaffold
 import io.github.nath_goa.usugami.ui.kit.GlyphButton
-import io.github.nath_goa.usugami.ui.kit.MenuItem
+import io.github.nath_goa.usugami.ui.kit.GuardedMenuItem
 import io.github.nath_goa.usugami.ui.kit.QuietButton
 import io.github.nath_goa.usugami.ui.kit.Space
 import io.github.nath_goa.usugami.ui.kit.Usugami
 import io.github.nath_goa.usugami.ui.kit.UsugamiDialog
-import io.github.nath_goa.usugami.ui.kit.UsugamiTopBar
 import io.github.nath_goa.usugami.ui.kit.sheetSlice
 import kotlinx.coroutines.delay
 import java.text.SimpleDateFormat
@@ -103,7 +96,6 @@ class RecentFileActions(
  * Recent files: every file on the list, newest first, each opened with a tap and shared or taken off
  * the list from its menu, and Clear list, which asks first. Neither deletes a file.
  */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun RecentFilesScreen(
     files: List<RecentFile>,
@@ -116,25 +108,13 @@ fun RecentFilesScreen(
     // The file whose menu is open: one for the whole screen, so the saved state doesn't grow with the list.
     val menu = rememberSaveable { mutableStateOf<String?>(null) }
     val today = rememberToday()
-    // A hairline shows under the bar once the page scrolls under it.
-    val barScroll = TopAppBarDefaults.pinnedScrollBehavior()
-    Scaffold(
-        modifier = Modifier.nestedScroll(barScroll.nestedScrollConnection),
-        topBar = {
-            UsugamiTopBar(
-                scrollBehavior = barScroll,
-                title = { BarTitle(stringResource(R.string.recent_title)) },
-                navigationIcon = {
-                    GlyphButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = stringResource(R.string.back))
-                    }
-                },
-                actions = {
-                    if (files.isNotEmpty()) QuietButton(onClick = { confirmClear = true }) { Text(stringResource(R.string.recent_clear)) }
-                },
-            )
+    BackScaffold(
+        title = stringResource(R.string.recent_title),
+        snackbar = snackbar,
+        onBack = onBack,
+        actions = {
+            if (files.isNotEmpty()) QuietButton(onClick = { confirmClear = true }) { Text(stringResource(R.string.recent_clear)) }
         },
-        snackbarHost = { SnackbarHost(snackbar) },
     ) { padding ->
         if (files.isEmpty()) {
             // Also once the list is cleared: a screen reader hears it.
@@ -274,42 +254,17 @@ internal fun RecentFileRow(
             GlyphButton(onClick = { menu.value = file.uri }, modifier = Modifier.clearAndSetSemantics {}) {
                 Icon(Icons.Rounded.MoreVert, contentDescription = null)
             }
-            // The items can still be tapped while the menu fades out: only the first tap counts.
             DropdownMenu(expanded = menuOpen(), onDismissRequest = { if (menuOpen()) menu.value = null }) {
-                FileMenuItem(Icons.AutoMirrored.Rounded.OpenInNew, stringResource(R.string.open)) {
-                    if (menuOpen()) {
-                        menu.value = null
-                        actions.open(file)
-                    }
-                }
-                FileMenuItem(Icons.Rounded.Share, share) {
-                    if (menuOpen()) {
-                        menu.value = null
-                        actions.share(file)
-                    }
-                }
+                val dismiss = { menu.value = null }
+                GuardedMenuItem(Icons.AutoMirrored.Rounded.OpenInNew, stringResource(R.string.open), ::menuOpen, dismiss) { actions.open(file) }
+                GuardedMenuItem(Icons.Rounded.Share, share, ::menuOpen, dismiss) { actions.share(file) }
                 if (onPrint != null) {
-                    FileMenuItem(Icons.Rounded.Print, print) {
-                        if (menuOpen()) {
-                            menu.value = null
-                            onPrint(file)
-                        }
-                    }
+                    GuardedMenuItem(Icons.Rounded.Print, print, ::menuOpen, dismiss) { onPrint(file) }
                 }
-                FileMenuItem(Icons.Rounded.RemoveCircleOutline, remove) {
-                    if (menuOpen()) {
-                        menu.value = null
-                        actions.remove(file)
-                    }
-                }
+                GuardedMenuItem(Icons.Rounded.RemoveCircleOutline, remove, ::menuOpen, dismiss) { actions.remove(file) }
             }
         }
     }
-}
-
-@Composable
-private fun FileMenuItem(icon: ImageVector, text: String, onClick: () -> Unit) {
-    MenuItem(text = { Text(text) }, leadingIcon = { Icon(icon, contentDescription = null) }, onClick = onClick)
 }
 
 /**

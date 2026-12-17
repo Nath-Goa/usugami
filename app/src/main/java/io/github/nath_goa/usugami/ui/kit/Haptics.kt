@@ -34,9 +34,6 @@ class Haptics internal constructor(private val feedback: HapticFeedback) {
 
     /** Brightness or Contrast snaps to 0. */
     fun snap() = feedback.performHapticFeedback(HapticFeedbackType.SegmentTick)
-
-    /** A word selected in the reader. */
-    fun select() = feedback.performHapticFeedback(HapticFeedbackType.LongPress)
 }
 
 /** The [Haptics] of this place in the app, through Compose's [LocalHapticFeedback]. */

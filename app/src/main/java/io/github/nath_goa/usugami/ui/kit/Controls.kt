@@ -192,18 +192,15 @@ fun SingleChoiceSegmentedButtonRowScope.Segment(
     selected: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
-    enabled: Boolean = true,
     label: @Composable () -> Unit,
 ) {
     val source = remember { MutableInteractionSource() }
     val scheme = MaterialTheme.colorScheme
-    val disabled = scheme.onSurface.copy(alpha = 0.38f)
     SegmentedButton(
         selected = selected,
         onClick = onClick,
         shape = ThumbShape,
         modifier = modifier.indication(source, PressIndication.shaped(ThumbShape, insetVertical = 4.dp)),
-        enabled = enabled,
         colors = SegmentedButtonDefaults.colors(
             activeContainerColor = Color.Transparent,
             activeContentColor = scheme.onSurface,
@@ -211,12 +208,6 @@ fun SingleChoiceSegmentedButtonRowScope.Segment(
             inactiveContainerColor = Color.Transparent,
             inactiveContentColor = scheme.onSurfaceVariant,
             inactiveBorderColor = Color.Transparent,
-            disabledActiveContainerColor = Color.Transparent,
-            disabledActiveContentColor = disabled,
-            disabledActiveBorderColor = Color.Transparent,
-            disabledInactiveContainerColor = Color.Transparent,
-            disabledInactiveContentColor = disabled,
-            disabledInactiveBorderColor = Color.Transparent,
         ),
         border = SegmentedButtonDefaults.borderStroke(Color.Transparent, 0.dp),
         contentPadding = SegmentPadding,
@@ -237,13 +228,12 @@ fun SwitchRow(
     onCheckedChange: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
     detail: String? = null,
-    enabled: Boolean = true,
     padding: PaddingValues = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
 ) {
     Row(
         modifier
             .fillMaxWidth()
-            .toggleable(value = checked, enabled = enabled, role = Role.Switch, onValueChange = onCheckedChange)
+            .toggleable(value = checked, role = Role.Switch, onValueChange = onCheckedChange)
             .heightIn(min = 56.dp)
             .padding(padding),
         verticalAlignment = Alignment.CenterVertically,
@@ -255,7 +245,7 @@ fun SwitchRow(
             }
         }
         Spacer(Modifier.width(16.dp))
-        Switch(checked = checked, onCheckedChange = null, enabled = enabled)
+        Switch(checked = checked, onCheckedChange = null)
     }
 }
 

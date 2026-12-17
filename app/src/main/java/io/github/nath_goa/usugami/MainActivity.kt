@@ -61,11 +61,7 @@ class MainActivity : ComponentActivity() {
         lifecycleScope.launch(shortcutWork) { AppShortcuts.publish(this@MainActivity) }
         // On recreation the shared files were already taken in (and are in the saved state), and so
         // were a file opened and a shortcut used.
-        if (savedInstanceState == null) {
-            handleShare(intent)
-            handleView(intent)
-            handleShortcut(intent)
-        }
+        if (savedInstanceState == null) handleIntent(intent)
         setContent {
             UsugamiTheme(Appearances.forTheme(this)) {
                 UsugamiApp(
@@ -94,6 +90,12 @@ class MainActivity : ComponentActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
+        handleIntent(intent)
+    }
+
+    private fun handleIntent(intent: Intent) {
+        // Reopened from the recent apps, the intent is the one Usugami was started with: already acted on.
+        if (intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0) return
         handleShare(intent)
         handleView(intent)
         handleShortcut(intent)
@@ -116,7 +118,6 @@ class MainActivity : ComponentActivity() {
      * [MainViewModel.share]).
      */
     private fun handleShare(intent: Intent) {
-        if (intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0) return
         val uris = try {
             sharedUris(intent) ?: return
         } catch (_: RuntimeException) {
@@ -124,30 +125,26 @@ class MainActivity : ComponentActivity() {
             // for example) is ignored rather than crashing Usugami.
             return
         }
-        // Only content:// URIs, and none from Usugami itself: a file:// URI or one from our own
-        // FileProvider would make Usugami read its own private files on another app's behalf.
-        val accepted = uris.filter { uri ->
-            uri.scheme == ContentResolver.SCHEME_CONTENT &&
-                // An authority may carry a user ID ("0@authority") that the system strips.
-                uri.authority?.substringAfterLast('@') != "$packageName.files"
-        }
+        val accepted = uris.filter { it.isForeign() }
         viewModel.share(accepted, sharedAs = intent.type, refused = uris.size - accepted.size)
     }
 
     /** A file another app asks Usugami to open ("Open with"): it opens in the reader (see MainViewModel.open). */
     private fun handleView(intent: Intent) {
-        if (intent.action != Intent.ACTION_VIEW || intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0) return
-        // As for shares: only content:// addresses, and none of Usugami's own files.
-        val uri = intent.data?.takeIf { it.scheme == ContentResolver.SCHEME_CONTENT && it.authority?.substringAfterLast('@') != "$packageName.files" }
+        if (intent.action != Intent.ACTION_VIEW) return
+        val uri = intent.data?.takeIf { it.isForeign() }
         viewModel.open(uri, type = intent.type, from = ReadFrom.OUTSIDE)
     }
 
     /** A launcher shortcut used (see AppShortcuts): the screen opens its tool (see MainViewModel.shortcut). */
     private fun handleShortcut(intent: Intent) {
-        // Reopened from the recent apps, the intent is the one Usugami was started with: already acted on.
-        if (intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0) return
         AppShortcuts.targetOf(intent)?.let { viewModel.openShortcut(it.id) }
     }
+
+    // A file:// URI or one from our own FileProvider would make Usugami read its own private
+    // files on another app's behalf. An authority may carry a user ID ("0@authority") that Android strips.
+    private fun Uri.isForeign(): Boolean =
+        scheme == ContentResolver.SCHEME_CONTENT && authority?.substringAfterLast('@') != "$packageName.files"
 
     private fun sharedUris(intent: Intent): List<Uri>? = when (intent.action) {
         // Below API 34 these extras are not type-checked, so a sender can put anything there.

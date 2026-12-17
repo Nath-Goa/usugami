@@ -61,8 +61,7 @@ fun LanguageScreen(onChoose: (AppLanguage) -> Unit) {
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(start = Space.ground, end = Space.ground, bottom = 12.dp),
                 )
-                // Each language was a card of its own on the ground in 2.0.1: the one sheet round them
-                // is drawn, and is no node of its own.
+                // Draw the sheet without adding a node to the accessibility tree.
                 Sheet(Modifier.fillMaxWidth(), group = false) {
                     DividedColumn(inset = 16.dp) {
                         for (language in AppLanguage.entries) {

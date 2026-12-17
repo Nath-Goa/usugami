@@ -73,7 +73,7 @@ import io.github.nath_goa.usugami.data.PdfPageRef
 import io.github.nath_goa.usugami.ui.kit.ButtonGlyph
 import io.github.nath_goa.usugami.ui.kit.ButtonWithGlyphPadding
 import io.github.nath_goa.usugami.ui.kit.GlyphButton
-import io.github.nath_goa.usugami.ui.kit.MenuItem
+import io.github.nath_goa.usugami.ui.kit.GuardedMenuItem
 import io.github.nath_goa.usugami.ui.kit.PaperButton
 import io.github.nath_goa.usugami.ui.kit.PressIndication
 import io.github.nath_goa.usugami.ui.kit.QuietButton
@@ -535,27 +535,8 @@ private fun AddPagesButton(enabled: Boolean, onAddPdf: () -> Unit, onAddBlank: (
             Text(stringResource(R.string.reorganize_add))
         }
         DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
-            // An entry tapped again, or the other one, while the menu fades away adds nothing more.
-            MenuItem(
-                text = { Text(stringResource(R.string.reorganize_add_pdf)) },
-                leadingIcon = { Icon(Icons.Rounded.PictureAsPdf, contentDescription = null) },
-                onClick = {
-                    if (open) {
-                        open = false
-                        onAddPdf()
-                    }
-                },
-            )
-            MenuItem(
-                text = { Text(stringResource(R.string.reorganize_add_blank)) },
-                leadingIcon = { Icon(Icons.AutoMirrored.Rounded.NoteAdd, contentDescription = null) },
-                onClick = {
-                    if (open) {
-                        open = false
-                        onAddBlank()
-                    }
-                },
-            )
+            GuardedMenuItem(Icons.Rounded.PictureAsPdf, stringResource(R.string.reorganize_add_pdf), { open }, { open = false }, onAddPdf)
+            GuardedMenuItem(Icons.AutoMirrored.Rounded.NoteAdd, stringResource(R.string.reorganize_add_blank), { open }, { open = false }, onAddBlank)
         }
     }
 }

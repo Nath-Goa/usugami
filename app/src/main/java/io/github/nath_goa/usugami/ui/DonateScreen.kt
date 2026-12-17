@@ -16,22 +16,15 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.OpenInNew
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
@@ -42,16 +35,15 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import io.github.nath_goa.usugami.R
+import io.github.nath_goa.usugami.ui.kit.BackScaffold
 import io.github.nath_goa.usugami.ui.kit.ButtonGlyph
 import io.github.nath_goa.usugami.ui.kit.ButtonWithGlyphPadding
-import io.github.nath_goa.usugami.ui.kit.GlyphButton
 import io.github.nath_goa.usugami.ui.kit.PrimaryButton
 import io.github.nath_goa.usugami.ui.kit.QuietButton
 import io.github.nath_goa.usugami.ui.kit.Sheet
 import io.github.nath_goa.usugami.ui.kit.SheetDivider
 import io.github.nath_goa.usugami.ui.kit.Space
 import io.github.nath_goa.usugami.ui.kit.Usugami
-import io.github.nath_goa.usugami.ui.kit.UsugamiTopBar
 
 /** Usugami's page on Buy Me a Coffee, which takes donations (see [DonateScreen]). */
 const val DONATE_URL = "https://buymeacoffee.com/usugami"
@@ -64,7 +56,7 @@ const val DONATE_URL = "https://buymeacoffee.com/usugami"
 @Composable
 fun DonateScreen(snackbar: SnackbarHostState, onBack: () -> Unit, onOpenCoffee: () -> Unit, onGitHubSponsors: () -> Unit) {
     DonatePage(title = stringResource(R.string.settings_donate), intro = stringResource(R.string.donate_intro), snackbar = snackbar, onBack = onBack) { textStart ->
-        // The steps lay on the ground in 2.0.1: their sheet is drawn, and is no node of its own.
+        // Draw the sheet without adding a node to the accessibility tree.
         Sheet(Modifier.fillMaxWidth(), group = false) {
             DonateStep(1, stringResource(R.string.donate_coffee_step_open)) {
                 StepLink(stringResource(R.string.donate_coffee_detail), stringResource(R.string.donate_open_coffee), onOpenCoffee)
@@ -110,26 +102,9 @@ fun GitHubSponsorsScreen(snackbar: SnackbarHostState, onBack: () -> Unit, onOpen
  * A page of steps to donate: its [title] on the bar, the [intro], then [content], which is given
  * where a step's text starts, for the lines between the steps.
  */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun DonatePage(title: String, intro: String, snackbar: SnackbarHostState, onBack: () -> Unit, content: @Composable ColumnScope.(textStart: Dp) -> Unit) {
-    // A hairline shows under the bar once the page scrolls under it.
-    val barScroll = TopAppBarDefaults.pinnedScrollBehavior()
-    Scaffold(
-        modifier = Modifier.nestedScroll(barScroll.nestedScrollConnection),
-        topBar = {
-            UsugamiTopBar(
-                scrollBehavior = barScroll,
-                title = { BarTitle(title) },
-                navigationIcon = {
-                    GlyphButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = stringResource(R.string.back))
-                    }
-                },
-            )
-        },
-        snackbarHost = { SnackbarHost(snackbar) },
-    ) { padding ->
+    BackScaffold(title, snackbar, onBack) { padding ->
         // The padding goes inside the scrolling area, so the page scrolls behind the navigation bar.
         Column(
             Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(padding).padding(start = 16.dp, top = 8.dp, end = 16.dp, bottom = 16.dp),
