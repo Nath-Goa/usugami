@@ -3,7 +3,6 @@ package io.github.nath_goa.usugami.data
 import android.content.Context
 import android.net.Uri
 import android.os.Parcelable
-import android.provider.OpenableColumns
 import io.github.nath_goa.usugami.core.SharedKind
 import kotlinx.parcelize.Parcelize
 import java.io.File
@@ -31,9 +30,7 @@ class ShareInbox(private val context: Context) {
             null
         }
         val name = try {
-            context.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { c ->
-                if (c.moveToFirst() && !c.isNull(0)) c.getString(0).substringAfterLast('/').takeIf { it.isNotBlank() } else null
-            }
+            context.contentResolver.queryDisplayName(uri)
         } catch (_: Exception) {
             null
         }
@@ -59,17 +56,7 @@ class ShareInbox(private val context: Context) {
         val file = File(dir, "$id")
         try {
             val source = context.contentResolver.openInputStream(uri) ?: throw IOException("Could not open the file")
-            source.use { input ->
-                file.outputStream().use { output ->
-                    val buffer = ByteArray(64 * 1024)
-                    while (true) {
-                        check()
-                        val read = input.read(buffer)
-                        if (read < 0) break
-                        output.write(buffer, 0, read)
-                    }
-                }
-            }
+            source.use { it.copy(file, check) }
             return SharedFile(id, file.path, name, kind)
         } catch (t: Throwable) {
             file.delete()

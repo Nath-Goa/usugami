@@ -8,7 +8,6 @@ import com.tom_roush.pdfbox.cos.COSFloat
 import com.tom_roush.pdfbox.cos.COSInteger
 import com.tom_roush.pdfbox.cos.COSName
 import com.tom_roush.pdfbox.cos.COSNumber
-import com.tom_roush.pdfbox.cos.COSObject
 import com.tom_roush.pdfbox.cos.COSStream
 import com.tom_roush.pdfbox.cos.COSString
 import com.tom_roush.pdfbox.pdmodel.PDDocument
@@ -30,7 +29,6 @@ import io.github.nath_goa.usugami.core.Type1Reordering
 import java.io.ByteArrayOutputStream
 import java.security.MessageDigest
 import java.util.BitSet
-import java.util.Collections
 import java.util.IdentityHashMap
 import java.util.TreeMap
 import java.util.zip.Inflater
@@ -576,7 +574,7 @@ internal object FontRenumbering {
         fun use(item: COSBase?) {
             if (item != null) users[item] = (users[item] ?: 0) + 1
         }
-        fun planned(list: COSDictionary): List<COSDictionary> = list.values.mapNotNull { (it.resolved() as? COSDictionary)?.takeIf { font -> font in fonts } }
+        fun planned(list: COSDictionary): List<COSDictionary> = list.values.mapNotNull { (it.resolve() as? COSDictionary)?.takeIf { font -> font in fonts } }
         val fields = FieldFonts()
         // The dictionaries an edge other than a /DR entry led to (an item of an array counts as one).
         val reached: MutableSet<COSBase> = identitySet()
@@ -594,7 +592,7 @@ internal object FontRenumbering {
             when (item) {
                 is COSDictionary -> {
                     for ((key, value) in item.entrySet()) {
-                        val v = value.resolved()
+                        val v = value.resolve()
                         if (v is COSStream && v in noted) holders.getOrPut(v) { ArrayList() } += Holder(item, key, -1)
                         if (v is COSDictionary || v is COSArray) {
                             if (key != COSName.DR) reached += v
@@ -611,7 +609,7 @@ internal object FontRenumbering {
                     when (val list = item.getDictionaryObject(COSName.FONT)) {
                         is COSArray -> (list.takeIf { it.size() > 0 }?.getObject(0) as? COSDictionary)?.let { if (it in fonts) failed += it }
                         is COSDictionary -> {
-                            for ((name, value) in list.entrySet()) (value.resolved() as? COSDictionary)?.takeIf { it in fonts }?.let { namesOf.getOrPut(it) { HashSet() } += name }
+                            for ((name, value) in list.entrySet()) (value.resolve() as? COSDictionary)?.takeIf { it in fonts }?.let { namesOf.getOrPut(it) { HashSet() } += name }
                             val listed = planned(list)
                             if (listed.isNotEmpty()) resourceLists += item to listed
                         }
@@ -624,7 +622,7 @@ internal object FontRenumbering {
                     }
                 }
                 is COSArray -> for (i in 0 until item.size()) {
-                    val v = item.get(i).resolved()
+                    val v = item.get(i).resolve()
                     if (v is COSStream && v in noted) holders.getOrPut(v) { ArrayList() } += Holder(item, null, i)
                     if (v is COSDictionary || v is COSArray) {
                         reached += v
@@ -673,7 +671,7 @@ internal object FontRenumbering {
 
     /** Whether every form, pattern, soft mask and Type 3 font [resources] lists was come to by a reading. */
     private fun everyDrawingRead(resources: COSDictionary, came: Set<COSDictionary>): Boolean {
-        fun values(kind: COSName) = ((resources.getDictionaryObject(kind) as? COSDictionary)?.values ?: emptyList()).map { it.resolved() }
+        fun values(kind: COSName) = ((resources.getDictionaryObject(kind) as? COSDictionary)?.values ?: emptyList()).map { it.resolve() }
         for (xobject in values(COSName.XOBJECT)) if (xobject is COSStream && xobject.getCOSName(COSName.SUBTYPE) == COSName.FORM && xobject !in came) return false
         for (pattern in values(COSName.PATTERN)) if (pattern is COSStream && pattern !in came) return false
         for (font in values(COSName.FONT)) if (font is COSDictionary && font.getCOSName(COSName.SUBTYPE) == COSName.TYPE3 && font !in came) return false
@@ -2014,17 +2012,6 @@ internal object FontRenumbering {
     }
 
     private fun integer(value: COSBase?): Int? = (value as? COSInteger)?.longValue()?.takeIf { it in Int.MIN_VALUE..Int.MAX_VALUE }?.toInt()
-
-    private fun items(array: COSBase?): List<COSBase?> {
-        val list = array?.resolved() as? COSArray ?: return emptyList()
-        return (0 until list.size()).map { list.getObject(it) }
-    }
-
-    private fun COSBase?.resolved(): COSBase? = if (this is COSObject) `object` else this
-
-    private fun BitSet.codes(): Sequence<Int> = generateSequence(nextSetBit(0).takeIf { it >= 0 }) { nextSetBit(it + 1).takeIf { next -> next >= 0 } }
-
-    private fun <T> identitySet(): MutableSet<T> = Collections.newSetFromMap(IdentityHashMap())
 
     /** The code that keeps its number where the map gives no space: PDFBox and the other viewers size a space by it. */
     private const val PINNED = 32

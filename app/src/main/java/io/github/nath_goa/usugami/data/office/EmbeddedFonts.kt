@@ -16,9 +16,9 @@ import com.tom_roush.pdfbox.text.PDFTextStripper
 import com.tom_roush.pdfbox.util.Matrix
 import com.tom_roush.pdfbox.util.Vector
 import io.github.nath_goa.usugami.core.TrueTypeSubset
+import io.github.nath_goa.usugami.data.identitySet
 import java.io.ByteArrayInputStream
 import java.io.StringWriter
-import java.util.Collections
 import java.util.IdentityHashMap
 
 /**
@@ -96,9 +96,9 @@ internal object EmbeddedFonts {
      * should a font be drawn there, it is left whole rather than lose letters.
      */
     private fun unscannedFontFiles(doc: PDDocument): Set<COSBase> {
-        val files = Collections.newSetFromMap(IdentityHashMap<COSBase, Boolean>())
+        val files = identitySet<COSBase>()
         // Resource dictionaries walked, from where the scan looks and from where it doesn't.
-        val walked = List(2) { Collections.newSetFromMap(IdentityHashMap<COSDictionary, Boolean>()) }
+        val walked = List(2) { identitySet<COSDictionary>() }
 
         fun fontFile(font: COSDictionary): COSBase? {
             val descendant = (font.getDictionaryObject(COSName.DESCENDANT_FONTS) as? COSArray)?.getObject(0) as? COSDictionary

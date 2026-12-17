@@ -12,10 +12,7 @@ import io.github.nath_goa.usugami.core.ImageFileType
 import io.github.nath_goa.usugami.core.Webp
 import io.github.nath_goa.usugami.core.isOutOfSpace
 import java.io.File
-import java.io.FilterOutputStream
 import java.io.IOException
-import java.io.InputStream
-import java.io.OutputStream
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -54,7 +51,7 @@ class ImageStore(context: Context) {
             val type = resolver.openInputStream(uri)?.use { raw ->
                 val input = raw.buffered(64 * 1024)
                 input.mark(ImageFileType.HEADER_BYTES)
-                val type = typeOf(input)?.takeIf(::canRead) ?: return ImportResult.Unsupported
+                val type = imageTypeOf(input)?.takeIf(::canRead) ?: return ImportResult.Unsupported
                 input.reset()
                 tmp.outputStream().use { input.copyTo(it, 64 * 1024) }
                 type
@@ -106,7 +103,7 @@ class ImageStore(context: Context) {
         dir.mkdirs()
         var stored: File? = null
         try {
-            val type = file.inputStream().use { typeOf(it) }?.takeIf(::canRead) ?: return ImportResult.Unsupported
+            val type = file.inputStream().use(::imageTypeOf)?.takeIf(::canRead) ?: return ImportResult.Unsupported
             val format = storedFormat(type) ?: return null
             val target = fileFor(id, format)
             if (!file.renameTo(target)) return null
@@ -119,12 +116,6 @@ class ImageStore(context: Context) {
             stored?.delete()
             return ImportResult.Failed
         }
-    }
-
-    /** The type of image [input] starts with, read from its first bytes; null when it is none Usugami takes. */
-    private fun typeOf(input: InputStream): ImageFileType? {
-        val header = ByteArray(ImageFileType.HEADER_BYTES)
-        return ImageFileType.of(header.copyOf(readFully(input, header)))
     }
 
     /** The format an image of [type] is stored in as it is; null for one stored converted (see [converted]). */
@@ -170,7 +161,7 @@ class ImageStore(context: Context) {
             val format = if (lossless) ImageFormat.PNG else ImageFormat.JPEG
             val file = fileFor(id, format)
             try {
-                WriteFailure(file.outputStream()).use { out ->
+                FailureKeeping(file.outputStream()).use { out ->
                     val written = if (lossless) bitmap.compress(Bitmap.CompressFormat.PNG, 100, out)
                     else bitmap.compress(Bitmap.CompressFormat.JPEG, CONVERTED_JPEG_QUALITY, out)
                     // Storage running full is told apart from an image that can't be encoded.
@@ -210,10 +201,7 @@ class ImageStore(context: Context) {
     }
 
     /** The first bytes of [file], as many as [Webp.isLossyOpaque] reads. */
-    private fun header(file: File): ByteArray = file.inputStream().use { input ->
-        val header = ByteArray(Webp.HEADER_BYTES)
-        header.copyOf(readFully(input, header))
-    }
+    private fun header(file: File): ByteArray = file.inputStream().use { readAtMost(it, Webp.HEADER_BYTES) }
 
     /**
      * The image now in the store at [file], turned as [orientation] says; Failed, and the file
@@ -355,34 +343,6 @@ class ImageStore(context: Context) {
         val time = Instant.ofEpochMilli(taken?.takeIf { it > 0 } ?: System.currentTimeMillis()).atZone(ZoneId.systemDefault())
         val extension = pickerName.substringAfterLast('.', "").takeIf { it.isNotEmpty() }?.let { ".$it" }.orEmpty()
         return "Photo_" + time.format(DateTimeFormatter.ofPattern("yyyyMMdd_HHmmss", Locale.ROOT)) + extension
-    }
-
-    private fun readFully(input: InputStream, buffer: ByteArray): Int {
-        var total = 0
-        while (total < buffer.size) {
-            val n = input.read(buffer, total, buffer.size - total)
-            if (n < 0) break
-            total += n
-        }
-        return total
-    }
-
-    /**
-     * Passes what is written on to [out], keeping the failure of a write: Bitmap.compress catches
-     * it and only says it failed.
-     */
-    private class WriteFailure(out: OutputStream) : FilterOutputStream(out) {
-        var failure: IOException? = null
-            private set
-
-        override fun write(b: ByteArray, off: Int, len: Int) {
-            try {
-                out.write(b, off, len)
-            } catch (e: IOException) {
-                failure = e
-                throw e
-            }
-        }
     }
 
     companion object {

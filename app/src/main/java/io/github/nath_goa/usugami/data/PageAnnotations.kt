@@ -12,8 +12,6 @@ import com.tom_roush.pdfbox.pdmodel.interactive.form.PDAcroForm
 import com.tom_roush.pdfbox.pdmodel.interactive.form.PDField
 import com.tom_roush.pdfbox.pdmodel.interactive.form.PDFieldFactory
 import com.tom_roush.pdfbox.pdmodel.interactive.form.PDNonTerminalField
-import java.util.Collections
-import java.util.IdentityHashMap
 
 /**
  * A page's annotations read entry by entry, and the parts of one annotation read one at a time.
@@ -96,7 +94,7 @@ internal object PageAnnotations {
      */
     fun fieldsOf(form: PDAcroForm): List<PDField> {
         val fields = ArrayList<PDField>()
-        val seen: MutableSet<COSDictionary> = Collections.newSetFromMap(IdentityHashMap())
+        val seen: MutableSet<COSDictionary> = identitySet()
         fun walk(entries: COSArray?, parent: PDNonTerminalField?) {
             if (entries == null) return
             for (index in 0 until entries.size()) {
@@ -128,7 +126,7 @@ internal object PageAnnotations {
      */
     fun dropUnreadableFields(form: PDAcroForm, nameless: Boolean = false): () -> Unit {
         val dropped = ArrayList<Triple<COSArray, Int, COSBase>>()
-        val seen: MutableSet<COSDictionary> = Collections.newSetFromMap(IdentityHashMap())
+        val seen: MutableSet<COSDictionary> = identitySet()
         fun walk(entries: COSArray?, parent: PDNonTerminalField?) {
             if (entries == null) return
             for (index in entries.size() - 1 downTo 0) {

@@ -19,6 +19,7 @@ import io.github.nath_goa.usugami.core.ImageFileType
 import io.github.nath_goa.usugami.core.ImageTransform
 import io.github.nath_goa.usugami.data.ImageOrientation
 import io.github.nath_goa.usugami.data.OriginalPixels
+import io.github.nath_goa.usugami.data.copy
 import io.github.nath_goa.usugami.data.originalJpeg
 import io.github.nath_goa.usugami.data.toMatrix
 import java.io.Closeable
@@ -48,17 +49,7 @@ internal class OfficeOriginals(private val dir: File, private val check: () -> U
         if (paths.containsKey(path)) return paths[path]
         val id = sources.size
         val file = File(dir, "picture-$id")
-        (open(path) ?: return null).use { input ->
-            file.outputStream().use { out ->
-                val chunk = ByteArray(64 * 1024)
-                while (true) {
-                    check()
-                    val n = input.read(chunk)
-                    if (n < 0) break
-                    out.write(chunk, 0, n)
-                }
-            }
-        }
+        (open(path) ?: return null).use { it.copy(file, check) }
         val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
         BitmapFactory.decodeFile(file.path, bounds)
         val native = bounds.outWidth > 0 && bounds.outHeight > 0

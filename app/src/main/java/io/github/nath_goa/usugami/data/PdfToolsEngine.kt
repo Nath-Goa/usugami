@@ -6,9 +6,9 @@ import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.net.Uri
 import android.os.Parcelable
-import android.provider.OpenableColumns
 import io.github.nath_goa.usugami.core.Compressor
 import io.github.nath_goa.usugami.core.FileNames
+import io.github.nath_goa.usugami.core.OpenedFiles
 import io.github.nath_goa.usugami.core.OutputType
 import io.github.nath_goa.usugami.core.PageFrame
 import io.github.nath_goa.usugami.core.PageNumberPosition
@@ -46,7 +46,6 @@ import com.tom_roush.pdfbox.util.Matrix
 import java.io.File
 import java.io.IOException
 import java.util.BitSet
-import java.util.Collections
 import java.util.IdentityHashMap
 import kotlinx.coroutines.CancellationException
 import kotlinx.parcelize.Parcelize
@@ -196,17 +195,7 @@ class PdfToolsEngine(private val context: Context) {
         deleteViews(inputInfo)
         try {
             val input = context.contentResolver.openInputStream(uri) ?: throw IOException("Could not open PDF")
-            input.use { source ->
-                file.outputStream().use { target ->
-                    val buffer = ByteArray(64 * 1024)
-                    while (true) {
-                        check()
-                        val read = source.read(buffer)
-                        if (read < 0) break
-                        target.write(buffer, 0, read)
-                    }
-                }
-            }
+            input.use { it.copy(file, check) }
             if (!hasPdfHeader(file)) throw IOException("This file is not a PDF")
             return inspect(inputInfo, password)
         } catch (e: InvalidPasswordException) {
@@ -311,7 +300,7 @@ class PdfToolsEngine(private val context: Context) {
                 // What each page names of the lists of resources it is drawn with (null: it can't be
                 // read with certainty), read once; and every list a page of the PDF is drawn with.
                 val readings = sourcePages.map { page -> lazy { XObjectCleanup.namedBy(page) } }
-                val pageLists = Collections.newSetFromMap(IdentityHashMap<COSDictionary, Boolean>())
+                val pageLists = identitySet<COSDictionary>()
                 sourcePages.mapNotNullTo(pageLists) { it.resources?.cosObject }
                 // Whether pages outside a part meet a list of pictures, patterns or graphics states
                 // its forms, patterns or soft masks hold (see XObjectCleanup.Sharing): what the pages
@@ -516,7 +505,7 @@ class PdfToolsEngine(private val context: Context) {
      */
     private fun listedOff(layers: COSDictionary): COSDictionary {
         val config = layers.getDictionaryObject(COSName.D) as COSDictionary
-        val on = Collections.newSetFromMap(IdentityHashMap<COSBase, Boolean>())
+        val on = identitySet<COSBase>()
         (config.getDictionaryObject(COSName.ON) as? COSArray)?.let { listed -> for (i in 0 until listed.size()) listed.getObject(i)?.let(on::add) }
         val off = COSArray()
         (layers.getDictionaryObject(COSName.OCGS) as? COSArray)?.let { groups ->
@@ -575,7 +564,7 @@ class PdfToolsEngine(private val context: Context) {
      * PDFBox would take such a page out where the tree first lists it, not where the user chose.
      */
     private fun eachOnce(all: List<PDPage>): Boolean =
-        all.mapTo(Collections.newSetFromMap(IdentityHashMap<COSDictionary, Boolean>())) { it.cosObject }.size == all.size
+        all.mapTo(identitySet<COSDictionary>()) { it.cosObject }.size == all.size
 
     /**
      * The in-place path, what 1.6.5's two page tools did: the pages of [doc] ([all]) that [pages] leaves
@@ -1192,7 +1181,7 @@ class PdfToolsEngine(private val context: Context) {
             }
             val maxDimension = minOf(4000, (maxPageSide * level.dpi / 72f).toInt().coerceAtLeast(1))
             val grayer = if (gray) PdfGray(doc, maxDimension, level, scratchDir, check) else null
-            val seen = Collections.newSetFromMap(IdentityHashMap<COSDictionary, Boolean>())
+            val seen = identitySet<COSDictionary>()
             val done = IdentityHashMap<COSBase, PDImageXObject?>()
             for (page in doc.pages) {
                 check()
@@ -1409,7 +1398,7 @@ class PdfToolsEngine(private val context: Context) {
         // A lone page in the tree's place, which PDFBox reads as a tree holding it.
         if (root.getCOSName(COSName.TYPE) == COSName.PAGE) return false
         val pages = ArrayList<COSDictionary>()
-        val sound = walkPageTree(root, Collections.newSetFromMap(IdentityHashMap<COSDictionary, Boolean>()).apply { add(root) }, pages)
+        val sound = walkPageTree(root, identitySet<COSDictionary>().apply { add(root) }, pages)
         var changed = false
         for (page in pages) {
             if (page.getCOSName(COSName.TYPE) != null) continue
@@ -1477,25 +1466,14 @@ class PdfToolsEngine(private val context: Context) {
      * InputStream.readNBytes, which needs API 33.
      */
     private fun hasPdfHeader(file: File): Boolean {
-        val expected = "%PDF-".toByteArray()
-        val start = ByteArray(1024)
-        val read = file.inputStream().use { input ->
-            var total = 0
-            while (total < start.size) {
-                val count = input.read(start, total, start.size - total)
-                if (count < 0) break
-                total += count
-            }
-            total
-        }
-        return (0..read - expected.size).any { at -> expected.indices.all { start[at + it] == expected[it] } }
+        val start = ByteArray(OpenedFiles.HEADER)
+        val read = file.inputStream().use { readFully(it, start) }
+        return OpenedFiles.isPdf(start, read)
     }
 
     /** The name the file at [uri] is shown under, if its app gives one. */
     internal fun displayName(uri: Uri): String? = try {
-        context.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { c ->
-            if (c.moveToFirst() && !c.isNull(0)) c.getString(0).substringAfterLast('/').takeIf { it.isNotBlank() } else null
-        }
+        context.contentResolver.queryDisplayName(uri)
     } catch (_: Exception) { null }
 }
 

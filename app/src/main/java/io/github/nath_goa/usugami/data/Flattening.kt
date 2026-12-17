@@ -27,7 +27,6 @@ import com.tom_roush.pdfbox.pdmodel.interactive.form.PDTextField
 import com.tom_roush.pdfbox.util.Matrix
 import io.github.nath_goa.usugami.core.AppearancePlacement
 import java.io.IOException
-import java.util.Collections
 import java.util.IdentityHashMap
 
 /**
@@ -66,7 +65,7 @@ internal object Flattening {
         if (fields.isEmpty() && !annotated) throw NothingToFlatten(dynamicXfa)
 
         // The widgets of the fields left as they are, which stay on their pages.
-        val keptWidgets = identitySet()
+        val keptWidgets = identitySet<COSDictionary>()
         var kept = 0
         if (form != null) {
             if (hasXfa) {
@@ -78,7 +77,7 @@ internal object Flattening {
                 // form says is out of date, would come out blank or wrong: it stays a field, value
                 // and all, for viewers to draw, rather than be lost.
                 val undrawn = redrawFields(form, fields, check)
-                val keep = identitySet()
+                val keep = identitySet<COSDictionary>()
                 for (field in undrawn) {
                     keep += field.cosObject
                     // Its parents too: taking a parent off the form would take the field with it.
@@ -93,7 +92,7 @@ internal object Flattening {
                 // A widget with a look that can't be placed on its page (its rectangle, or the look's box
                 // or matrix, is damaged) fails PDFBox's flatten as well, where nothing of it can be
                 // drawn: it is taken off its page, as every widget of the fields flattened is.
-                val unplaceable = identitySet()
+                val unplaceable = identitySet<COSDictionary>()
                 for (field in fields) {
                     if (field !is PDTerminalField || field.cosObject in keep) continue
                     for (widget in field.widgets) if (unplaced(widget)) unplaceable += widget.cosObject
@@ -215,8 +214,6 @@ internal object Flattening {
     private fun drawable(widget: PDAnnotationWidget) =
         PageAnnotations.lookOf(widget)?.let(PageAnnotations::boxOf)?.let { it.width > 0f && it.height > 0f } == true
 
-    private fun identitySet(): MutableSet<COSDictionary> = Collections.newSetFromMap(IdentityHashMap())
-
     /** Takes [widgets] off the pages they are on: returns those pages, each with its annotations as they were. */
     private fun takeOff(doc: PDDocument, widgets: Set<COSDictionary>): List<Pair<COSDictionary, List<COSBase>>> {
         if (widgets.isEmpty()) return emptyList()
@@ -234,7 +231,7 @@ internal object Flattening {
     /** Puts the widgets [takeOff] took off back on their pages, where they were among the annotations still there. */
     private fun putBack(away: List<Pair<COSDictionary, List<COSBase>>>, widgets: Set<COSDictionary>) {
         for ((page, items) in away) {
-            val left = identitySet().apply { page.getCOSArray(COSName.ANNOTS)?.forEach { item -> item.dictionary()?.let(::add) } }
+            val left = identitySet<COSDictionary>().apply { page.getCOSArray(COSName.ANNOTS)?.forEach { item -> item.dictionary()?.let(::add) } }
             page.setItem(COSName.ANNOTS, COSArray().apply { items.filter { it.dictionary().let { d -> d in widgets || d in left } }.forEach(::add) })
         }
     }
@@ -317,11 +314,11 @@ internal object Flattening {
         val form = doc.documentCatalog.getAcroForm(null)
         val owners = IdentityHashMap<COSDictionary, PDTerminalField>()
         if (form != null) for (field in PageAnnotations.fieldsOf(form)) if (field is PDTerminalField) field.widgets.forEach { owners[it.cosObject] = field }
-        val seen = identitySet()
+        val seen = identitySet<COSDictionary>()
         val fields = under.mapNotNull { owners[it.cosObject] }.filter { seen.add(it.cosObject) }
-        val undrawn = identitySet()
+        val undrawn = identitySet<COSDictionary>()
         if (form != null && fields.isNotEmpty()) redrawFields(form, fields, check).mapTo(undrawn) { it.cosObject }
-        val baked = identitySet()
+        val baked = identitySet<COSDictionary>()
         under.filter { annotation -> owners[annotation.cosObject]?.let { it.cosObject in undrawn } != true }.mapTo(baked) { it.cosObject }
         if (baked.isEmpty()) return
 

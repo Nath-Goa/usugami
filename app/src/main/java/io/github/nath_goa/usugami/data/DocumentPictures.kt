@@ -26,9 +26,7 @@ import io.github.nath_goa.usugami.core.isOutOfSpace
 import java.io.Closeable
 import java.io.File
 import java.io.FileOutputStream
-import java.io.FilterOutputStream
 import java.io.IOException
-import java.io.OutputStream
 import java.nio.ByteBuffer
 import java.util.IdentityHashMap
 import java.util.Locale
@@ -501,28 +499,9 @@ internal class DocumentPictures(private val media: File, private val drawer: () 
 
 /** Writes [bitmap] into [target]: a PNG when [png], else a JPEG at [DocumentPictures.JPEG_QUALITY]. A failure to write the file goes up as it is. */
 internal fun writePicture(bitmap: Bitmap, target: File, png: Boolean) {
-    PictureOut(FileOutputStream(target)).use { out ->
+    FailureKeeping(FileOutputStream(target)).use { out ->
         val written = bitmap.compress(if (png) Bitmap.CompressFormat.PNG else Bitmap.CompressFormat.JPEG, if (png) 100 else DocumentPictures.JPEG_QUALITY, out)
         // Android's encoder swallows the file's failure (the storage full, say) and only says false.
         if (!written) throw out.failure ?: IOException("Couldn't encode a picture")
-    }
-}
-
-/** A stream that keeps the [failure] of a write, which Bitmap.compress swallows. */
-private class PictureOut(out: OutputStream) : FilterOutputStream(out) {
-    var failure: IOException? = null
-        private set
-
-    override fun write(b: Int) = kept { out.write(b) }
-
-    override fun write(b: ByteArray, off: Int, len: Int) = kept { out.write(b, off, len) }
-
-    private inline fun kept(write: () -> Unit) {
-        try {
-            write()
-        } catch (e: IOException) {
-            failure = e
-            throw e
-        }
     }
 }

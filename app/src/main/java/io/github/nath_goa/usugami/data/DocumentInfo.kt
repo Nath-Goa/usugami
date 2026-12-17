@@ -23,8 +23,6 @@ import java.io.InputStream
 import java.security.SecureRandom
 import java.time.ZoneId
 import java.util.ArrayDeque
-import java.util.Collections
-import java.util.IdentityHashMap
 import java.util.Locale
 
 /**
@@ -182,7 +180,7 @@ internal object DocumentInfo {
         val trailer = doc.document.trailer
         trailer.removeItem(COSName.INFO)
         (trailer.getDictionaryObject(COSName.ROOT) as? COSDictionary)?.removeItem(SPIDER_INFO)
-        val seen = Collections.newSetFromMap(IdentityHashMap<COSBase, Boolean>())
+        val seen = identitySet<COSBase>()
         val pending = ArrayDeque<COSBase>()
         seen.add(trailer)
         pending.push(trailer)
@@ -279,7 +277,7 @@ internal object DocumentInfo {
         return try {
             val filters = filtersOf(stream) ?: return null
             if (filters.isEmpty()) {
-                val bytes = stream.createInputStream().use { readAtMost(it, XmpPacket.MAX_BYTES + 1) }
+                val bytes = stream.createInputStream().use { it.readAtMost(XmpPacket.MAX_BYTES + 1, bufferSize = 64 * 1024) }
                 return bytes.takeIf { it.size <= XmpPacket.MAX_BYTES }
             }
             stream.createRawInputStream().use { raw ->
@@ -340,17 +338,6 @@ internal object DocumentInfo {
     }
 
     private class TooLong : IOException("Longer than an XMP packet may be")
-
-    private fun readAtMost(input: InputStream, limit: Int): ByteArray {
-        val out = ByteArrayOutputStream()
-        val buffer = ByteArray(64 * 1024)
-        while (out.size() < limit) {
-            val read = input.read(buffer, 0, minOf(buffer.size, limit - out.size()))
-            if (read < 0) break
-            out.write(buffer, 0, read)
-        }
-        return out.toByteArray()
-    }
 }
 
 /** What Document info shows of [input]; [marks] tells whether it has a signature that still holds. */

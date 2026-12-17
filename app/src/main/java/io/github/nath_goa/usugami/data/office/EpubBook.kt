@@ -6,6 +6,7 @@ import io.github.nath_goa.usugami.core.EpubProtection
 import io.github.nath_goa.usugami.core.HtmlEntities
 import io.github.nath_goa.usugami.core.HtmlText
 import io.github.nath_goa.usugami.core.XmlPrefix
+import io.github.nath_goa.usugami.data.readFully
 import org.xmlpull.v1.XmlPullParser
 import java.io.BufferedInputStream
 import java.io.Closeable
@@ -373,16 +374,6 @@ internal object LenientXml {
             }
         }
         return parser
-    }
-
-    private fun readFully(input: InputStream, into: ByteArray): Int {
-        var total = 0
-        while (total < into.size) {
-            val n = input.read(into, total, into.size - total)
-            if (n < 0) break
-            total += n
-        }
-        return total
     }
 
     private fun readFully(input: Reader, into: CharArray): Int {

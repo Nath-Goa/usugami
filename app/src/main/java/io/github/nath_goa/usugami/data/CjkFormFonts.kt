@@ -17,8 +17,6 @@ import com.tom_roush.pdfbox.pdmodel.interactive.form.PDTerminalField
 import com.tom_roush.pdfbox.pdmodel.interactive.form.PDVariableText
 import java.io.ByteArrayOutputStream
 import java.io.IOException
-import java.util.Collections
-import java.util.IdentityHashMap
 
 /**
  * The fonts of Chinese, Japanese and Korean forms that PDFBox reads but can't write text in:
@@ -203,7 +201,7 @@ internal object CjkFormFonts {
     /** The [key] a field (or a widget) has or inherits: its own, or a parent's. */
     private fun inherited(field: COSDictionary, key: COSName): COSBase? {
         // A parent that is its own ancestor would never end otherwise.
-        val seen = Collections.newSetFromMap(IdentityHashMap<COSDictionary, Boolean>())
+        val seen = identitySet<COSDictionary>()
         var node: COSDictionary? = field
         while (node != null && seen.add(node)) {
             node.getDictionaryObject(key)?.let { return it }

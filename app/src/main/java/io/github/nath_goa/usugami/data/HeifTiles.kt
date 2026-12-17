@@ -130,16 +130,7 @@ internal object HeifTiles {
     }
 
     /** The type of picture in the file at [path], by its first bytes. */
-    private fun typeOf(path: String): ImageFileType? = File(path).inputStream().use { input ->
-        val header = ByteArray(ImageFileType.HEADER_BYTES)
-        var read = 0
-        while (read < header.size) {
-            val count = input.read(header, read, header.size - read)
-            if (count < 0) break
-            read += count
-        }
-        ImageFileType.of(header.copyOf(read))
-    }
+    private fun typeOf(path: String): ImageFileType? = File(path).inputStream().use(::imageTypeOf)
 
     /** The track of the file's main picture: the one marked as such, or else the first. */
     private fun pictureTrack(extractor: MediaExtractor): Int? {

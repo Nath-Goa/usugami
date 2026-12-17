@@ -6,7 +6,6 @@ import com.tom_roush.pdfbox.cos.COSName
 import com.tom_roush.pdfbox.pdmodel.PDDocument
 import com.tom_roush.pdfbox.pdmodel.PDPage
 import com.tom_roush.pdfbox.pdmodel.font.PDFont
-import com.tom_roush.pdfbox.pdmodel.graphics.state.RenderingMode
 import com.tom_roush.pdfbox.pdmodel.interactive.action.PDActionURI
 import com.tom_roush.pdfbox.pdmodel.interactive.annotation.PDAnnotationLink
 import com.tom_roush.pdfbox.text.PDFTextStripper
@@ -23,10 +22,8 @@ import io.github.nath_goa.usugami.core.TurnedLines
 import io.github.nath_goa.usugami.core.WebLinks
 import io.github.nath_goa.usugami.core.isOutOfSpace
 import java.io.Writer
-import java.util.Collections
 import java.util.IdentityHashMap
 import kotlin.math.abs
-import kotlin.math.atan2
 import kotlin.math.hypot
 import kotlin.math.max
 import kotlin.math.min
@@ -114,13 +111,13 @@ internal class PageLineReader(
     private val families = IdentityHashMap<PDFont, FlowFamily>()
 
     /** With [flow]: the glyphs of the page drawn filled and outlined in one colour, as bold is made of a font without a bold face. */
-    private val outlinedBold: MutableSet<TextPosition> = Collections.newSetFromMap(IdentityHashMap())
+    private val outlinedBold: MutableSet<TextPosition> = identitySet()
 
     /** With [flow]: the page's glyphs that run up or down it or upside down, in the order read. */
     private val turned = ArrayList<Turned>()
 
     /** With [flow]: the page's lines that are a bullet or a number set apart from its text (see [markEnd]). */
-    private val markerLines: MutableSet<SourceLine> = Collections.newSetFromMap(IdentityHashMap())
+    private val markerLines: MutableSet<SourceLine> = identitySet()
 
     /** With [flow]: the page's lines of one glyph, with it (see [withoutStacked]). */
     private val singles = IdentityHashMap<SourceLine, Placed>()
@@ -471,7 +468,7 @@ internal class PageLineReader(
             return
         }
         // With [flow], they stay in the line's text, raised.
-        val raised: MutableSet<TextPosition> = Collections.newSetFromMap(IdentityHashMap())
+        val raised: MutableSet<TextPosition> = identitySet()
         for (run in notes) for (i in run) piece[i]?.let { raised += it.glyph }
         val line = made(piece, raised, links) ?: return
         lines += line

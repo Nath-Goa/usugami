@@ -39,7 +39,6 @@ import java.io.File
 import java.io.IOException
 import java.io.InputStream
 import java.io.OutputStream
-import java.util.Collections
 import java.util.IdentityHashMap
 import java.util.zip.Deflater
 import kotlin.coroutines.cancellation.CancellationException
@@ -107,25 +106,25 @@ internal class PdfGray(
     private val removedGray = IdentityHashMap<COSDictionary, GraySpace>()
 
     /** The resources of every content stream read, in order, for the sweep. */
-    private val visited = Collections.newSetFromMap(IdentityHashMap<COSDictionary, Boolean>())
+    private val visited = identitySet<COSDictionary>()
     private val visitOrder = ArrayList<Res>()
 
     /** The groups of soft masks met: the sweep leaves them as they are. */
-    private val maskGroups = Collections.newSetFromMap(IdentityHashMap<COSStream, Boolean>())
+    private val maskGroups = identitySet<COSStream>()
 
     /** Forms, patterns and Type 3 fonts without resources of their own, with those they were read under. */
     private val inheritedFrom = IdentityHashMap<COSBase, COSDictionary?>()
 
     /** /DA strings done, so a field that is also its widget is read once. */
-    private val daDone = Collections.newSetFromMap(IdentityHashMap<COSDictionary, Boolean>())
+    private val daDone = identitySet<COSDictionary>()
 
     /** Resources dictionaries [protect] has marked already: a graphics state met again marks its caller's at no cost. */
-    private val protectedRoots = Collections.newSetFromMap(IdentityHashMap<COSDictionary, Boolean>())
+    private val protectedRoots = identitySet<COSDictionary>()
 
     private var operators = 0
 
     /** The gray JPEGs pass 1 put in place of pictures in colour ([turnedGray]). */
-    private val fromColour = Collections.newSetFromMap(IdentityHashMap<COSStream, Boolean>())
+    private val fromColour = identitySet<COSStream>()
 
     /**
      * Pass 1's picture, decoded and scaled by Compress, as a one-component DeviceGray JPEG at
@@ -948,7 +947,7 @@ internal class PdfGray(
     private fun formTexts() {
         val form = doc.documentCatalog.cosObject.getDictionaryObject(COSName.ACRO_FORM) as? COSDictionary ?: return
         textColor(form)
-        val seen = Collections.newSetFromMap(IdentityHashMap<COSDictionary, Boolean>())
+        val seen = identitySet<COSDictionary>()
         fun walk(fields: COSArray?, depth: Int) {
             if (fields == null || depth > MAX_FIELD_DEPTH) return
             for (i in 0 until fields.size()) {
@@ -1039,7 +1038,7 @@ internal class PdfGray(
      */
     private fun protect(resources: COSDictionary) {
         if (!protectedRoots.add(resources)) return
-        val seen = Collections.newSetFromMap(IdentityHashMap<COSDictionary, Boolean>())
+        val seen = identitySet<COSDictionary>()
         fun mark(dict: COSDictionary?, depth: Int) {
             if (dict == null || depth > MAX_PROTECT_DEPTH || !seen.add(dict)) return
             (dict.getDictionaryObject(COSName.COLORSPACE) as? COSDictionary)?.let { useOf(it).neverPrune = true }
@@ -1266,21 +1265,4 @@ internal fun floats(array: COSArray): FloatArray? {
     val values = FloatArray(array.size())
     for (i in values.indices) values[i] = (array.getObject(i) as? COSNumber)?.floatValue() ?: return null
     return values
-}
-
-/** Reads [buffer] full, or as much as there is; returns how much was read. */
-internal fun readFully(input: InputStream, buffer: ByteArray): Int {
-    var total = 0
-    while (total < buffer.size) {
-        val n = input.read(buffer, total, buffer.size - total)
-        if (n < 0) break
-        total += n
-    }
-    return total
-}
-
-/** At most [limit] bytes of [input]. */
-private fun readAtMost(input: InputStream, limit: Int): ByteArray {
-    val buffer = ByteArray(limit.coerceAtLeast(0))
-    return buffer.copyOf(readFully(input, buffer))
 }

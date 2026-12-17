@@ -8,8 +8,6 @@ import com.tom_roush.pdfbox.cos.COSObject
 import com.tom_roush.pdfbox.cos.COSStream
 import com.tom_roush.pdfbox.cos.COSString
 import com.tom_roush.pdfbox.pdmodel.PDDocument
-import java.util.Collections
-import java.util.IdentityHashMap
 
 /**
  * The names a PDF gives its layers, its page numbers and the places its links jump to, which no
@@ -201,6 +199,4 @@ internal object NameCleanup {
             }
         }
     }
-
-    private fun <T> identitySet(): MutableSet<T> = Collections.newSetFromMap(IdentityHashMap())
 }

@@ -30,7 +30,7 @@ internal fun probeKind(context: Context, uri: Uri): SharedKind? = try {
     context.contentResolver.openInputStream(uri)?.use { input ->
         val limited = Limited(input, PROBE_BYTES.toLong())
         val start = ByteArray(OpenedFiles.HEADER)
-        val read = readUpTo(limited, start)
+        val read = readFully(limited, start)
         when {
             OpenedFiles.isPdf(start, read) -> SharedKind.PDF
             // Read on from where the start left off: the bytes already read, then the rest, all within the limit.
@@ -40,17 +40,6 @@ internal fun probeKind(context: Context, uri: Uri): SharedKind? = try {
     }
 } catch (_: Exception) {
     null
-}
-
-/** Fills [bytes] from [input] as far as it goes, and says how many it read: a stream may give fewer bytes than asked for at a time. */
-private fun readUpTo(input: InputStream, bytes: ByteArray): Int {
-    var count = 0
-    while (count < bytes.size) {
-        val read = input.read(bytes, count, bytes.size - count)
-        if (read < 0) break
-        count += read
-    }
-    return count
 }
 
 /** What the ZIP file [zip] is by its first entries, as soon as they tell (see [DocumentPicks.kindOfEntries]). */
@@ -69,13 +58,7 @@ private fun kindOfZip(zip: ZipInputStream): SharedKind? {
 /** At most [max] bytes of the entry [zip] is at, as text, trimmed. */
 private fun readText(zip: InputStream, max: Int): String {
     val bytes = ByteArray(max)
-    var count = 0
-    // A stream may give fewer bytes than asked for at a time.
-    while (count < max) {
-        val read = zip.read(bytes, count, max - count)
-        if (read < 0) break
-        count += read
-    }
+    val count = readFully(zip, bytes)
     return String(bytes, 0, count, Charsets.UTF_8).trim()
 }
 

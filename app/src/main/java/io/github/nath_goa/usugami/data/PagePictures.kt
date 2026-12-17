@@ -48,17 +48,7 @@ class PagePictures(private val context: Context) {
         val file = File(dir, "$id.picture")
         try {
             val input = context.contentResolver.openInputStream(uri) ?: return null
-            input.use { source ->
-                file.outputStream().use { target ->
-                    val buffer = ByteArray(64 * 1024)
-                    while (true) {
-                        check()
-                        val read = source.read(buffer)
-                        if (read < 0) break
-                        target.write(buffer, 0, read)
-                    }
-                }
-            }
+            input.use { it.copy(file, check) }
             val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
             BitmapFactory.decodeFile(file.path, bounds)
             if (bounds.outWidth <= 0 || bounds.outHeight <= 0) {
@@ -92,16 +82,7 @@ class PagePictures(private val context: Context) {
     }
 
     /** The first bytes of [file], as many as [Webp.isLossyOpaque] reads, more than [ImageFileType.of] needs. */
-    private fun header(file: File): ByteArray = file.inputStream().use { input ->
-        val header = ByteArray(Webp.HEADER_BYTES)
-        var read = 0
-        while (read < header.size) {
-            val count = input.read(header, read, header.size - read)
-            if (count < 0) break
-            read += count
-        }
-        header.copyOf(read)
-    }
+    private fun header(file: File): ByteArray = file.inputStream().use { readAtMost(it, Webp.HEADER_BYTES) }
 
     companion object {
         /** Kinds of picture stored as JPEG; the rest are stored losslessly. */

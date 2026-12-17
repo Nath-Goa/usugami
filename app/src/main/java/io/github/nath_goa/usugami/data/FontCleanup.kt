@@ -12,7 +12,6 @@ import com.tom_roush.pdfbox.cos.COSInteger
 import com.tom_roush.pdfbox.cos.COSName
 import com.tom_roush.pdfbox.cos.COSNull
 import com.tom_roush.pdfbox.cos.COSNumber
-import com.tom_roush.pdfbox.cos.COSObject
 import com.tom_roush.pdfbox.cos.COSStream
 import com.tom_roush.pdfbox.cos.COSString
 import com.tom_roush.pdfbox.pdfparser.PDFStreamParser
@@ -37,7 +36,6 @@ import java.nio.charset.CharacterCodingException
 import java.nio.charset.CodingErrorAction
 import java.security.MessageDigest
 import java.util.BitSet
-import java.util.Collections
 import java.util.IdentityHashMap
 import java.util.TreeMap
 import kotlin.math.ceil
@@ -2261,9 +2259,6 @@ internal object FontCleanup {
 
     // ---- Helpers ----
 
-    /** The codes in this set, in order. */
-    private fun BitSet.codes(): Sequence<Int> = generateSequence(nextSetBit(0).takeIf { it >= 0 }) { nextSetBit(it + 1).takeIf { next -> next >= 0 } }
-
     /**
      * A stream's bytes decoded. A font program says how long it is (/Length1), which the bytes are
      * read into at once rather than into one buffer after another twice as long (a program of 20 MB
@@ -2308,14 +2303,4 @@ internal object FontCleanup {
         val number = (value as? COSNumber)?.floatValue() ?: return null
         return if (number == floor(number) && number in -1e9f..1e9f) number.toInt() else null
     }
-
-    /** The items of [array], resolved; none when it is no array. */
-    private fun items(array: COSBase?): List<COSBase?> {
-        val list = array?.resolve() as? COSArray ?: return emptyList()
-        return (0 until list.size()).map { list.getObject(it) }
-    }
-
-    private fun COSBase.resolve(): COSBase? = if (this is COSObject) `object` else this
-
-    private fun <T> identitySet(): MutableSet<T> = Collections.newSetFromMap(IdentityHashMap())
 }

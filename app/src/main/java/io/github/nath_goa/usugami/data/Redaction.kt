@@ -17,7 +17,6 @@ import com.tom_roush.pdfbox.cos.COSBase
 import com.tom_roush.pdfbox.cos.COSDictionary
 import com.tom_roush.pdfbox.cos.COSName
 import com.tom_roush.pdfbox.cos.COSNumber
-import com.tom_roush.pdfbox.cos.COSObject
 import com.tom_roush.pdfbox.cos.COSStream
 import com.tom_roush.pdfbox.cos.COSString
 import com.tom_roush.pdfbox.pdmodel.PDDocument
@@ -53,7 +52,6 @@ import java.io.IOException
 import java.io.Writer
 import java.security.MessageDigest
 import java.text.Bidi
-import java.util.Collections
 import java.util.IdentityHashMap
 import java.util.TreeSet
 import kotlin.math.IEEErem
@@ -461,14 +459,7 @@ internal object Redactor {
     /** The text [stream] holds, as a text string of a PDF is read; of a very long one, its start. */
     private fun streamText(stream: COSStream): String? = try {
         stream.createInputStream().use { input ->
-            val bytes = ByteArray(MAX_TEXT_STREAM)
-            var count = 0
-            while (count < bytes.size) {
-                val n = input.read(bytes, count, bytes.size - count)
-                if (n < 0) break
-                count += n
-            }
-            COSString(bytes.copyOf(count)).string
+            COSString(readAtMost(input, MAX_TEXT_STREAM)).string
         }
     } catch (_: IOException) {
         null
@@ -1836,10 +1827,6 @@ internal object Redactor {
             field.getCOSArray(COSName.KIDS)?.let { collectFields(it, into, seen) }
         }
     }
-
-    private fun COSBase.resolve(): COSBase? = if (this is COSObject) `object` else this
-
-    private fun <T> identitySet(): MutableSet<T> = Collections.newSetFromMap(IdentityHashMap())
 
     /** What a redacted page keeps besides its size, turn, picture and parent: the other page boxes and its unit. */
     private val KEPT_PAGE_KEYS = listOf(

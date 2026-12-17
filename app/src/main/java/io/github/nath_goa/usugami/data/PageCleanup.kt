@@ -16,7 +16,6 @@ import com.tom_roush.pdfbox.pdmodel.interactive.documentnavigation.destination.P
 import com.tom_roush.pdfbox.pdmodel.interactive.documentnavigation.destination.PDPageDestination
 import com.tom_roush.pdfbox.pdmodel.interactive.documentnavigation.outline.PDOutlineItem
 import java.io.IOException
-import java.util.Collections
 import java.util.IdentityHashMap
 
 /**
@@ -598,6 +597,4 @@ internal object PageCleanup {
     /** The types of a tag's references to marked content and to objects, such as annotations. */
     private val MARKED_CONTENT = COSName.getPDFName("MCR")
     private val OBJECT = COSName.getPDFName("OBJR")
-
-    private fun <T> identitySet(): MutableSet<T> = Collections.newSetFromMap(IdentityHashMap())
 }

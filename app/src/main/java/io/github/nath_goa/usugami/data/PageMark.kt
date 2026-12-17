@@ -22,8 +22,6 @@ import java.io.IOException
 import java.io.RandomAccessFile
 import java.math.BigDecimal
 import java.math.RoundingMode
-import java.util.Collections
-import java.util.IdentityHashMap
 import kotlin.math.abs
 
 /**
@@ -161,7 +159,7 @@ class PageMark(context: Context) {
     private fun markPages(doc: PDDocument, pages: List<PDPage>, mark: MarkStyle, check: () -> Unit, appendedAt: Long?): Set<COSDictionary> {
         val form = form(doc, mark)
         val before = stream(doc, "q\n").apply { setItem(MARKER, COSBoolean.TRUE) }
-        val changed = Collections.newSetFromMap(IdentityHashMap<COSDictionary, Boolean>())
+        val changed = identitySet<COSDictionary>()
         for (page in pages) {
             check()
             changed += page.cosObject
@@ -344,7 +342,7 @@ class PageMark(context: Context) {
      */
     private fun signatures(doc: PDDocument, file: File): List<COSDictionary> {
         val found = ArrayList<COSDictionary>()
-        val seen = Collections.newSetFromMap(IdentityHashMap<COSDictionary, Boolean>())
+        val seen = identitySet<COSDictionary>()
         fun take(value: COSBase?) {
             if (value is COSDictionary && value.containsKey(COSName.BYTERANGE) && seen.add(value)) found += value
         }

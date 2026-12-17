@@ -56,17 +56,7 @@ internal object ReaderFiles {
     /** Copies [source] to [target], 64 KB at a time, [check] between; a copy cut short is deleted. */
     fun copy(source: File, target: File, check: () -> Unit) {
         try {
-            source.inputStream().use { input ->
-                target.outputStream().use { output ->
-                    val buffer = ByteArray(64 * 1024)
-                    while (true) {
-                        check()
-                        val read = input.read(buffer)
-                        if (read < 0) break
-                        output.write(buffer, 0, read)
-                    }
-                }
-            }
+            source.inputStream().use { it.copy(target, check) }
         } catch (t: Throwable) {
             target.delete()
             throw t

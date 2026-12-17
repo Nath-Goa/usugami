@@ -19,8 +19,6 @@ import io.github.nath_goa.usugami.core.FileNames
 import io.github.nath_goa.usugami.core.PageSize
 import io.github.nath_goa.usugami.core.SheetLayout
 import java.io.IOException
-import java.util.Collections
-import java.util.IdentityHashMap
 
 /**
  * Page layout's Crop: saves [input] with each of [pages] (zero-based; null: all) cropped to [share]
@@ -69,7 +67,7 @@ internal object PageCropping {
         val chosen = pages?.toHashSet()
         require(chosen == null || (chosen.isNotEmpty() && chosen.all { it in all.indices })) { "No such pages among ${all.size}: $pages" }
         // Cropping again would crop inside the new box: what shows of the page has changed.
-        val cropped = Collections.newSetFromMap(IdentityHashMap<COSDictionary, Boolean>())
+        val cropped = identitySet<COSDictionary>()
         for ((index, page) in all.withIndex()) {
             if (chosen != null && index !in chosen) continue
             if (!cropped.add(page.cosObject)) continue

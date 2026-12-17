@@ -40,7 +40,6 @@ import io.github.nath_goa.usugami.core.TranslatedPages
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.IOException
-import java.util.Collections
 import java.util.IdentityHashMap
 import kotlin.math.ceil
 import kotlin.math.max
@@ -398,7 +397,7 @@ private class PdfTranslator(
             return
         }
 
-        val replaced = Collections.newSetFromMap(IdentityHashMap<SourceBlock, Boolean>()).apply { drawn.forEach { add(it.first) } }
+        val replaced = identitySet<SourceBlock>().apply { drawn.forEach { add(it.first) } }
         val kept = blocks.filter { it !in replaced }
         var colors: List<TranslationOverlay.Colors> = emptyList()
         var fits: List<Fit> = emptyList()
@@ -720,7 +719,7 @@ private class PdfTranslator(
      * form it draws (not one drawn inline in its content). True when that can't be told.
      */
     private fun showsImage(page: PDPage): Boolean = try {
-        showsImage(page.resources, Collections.newSetFromMap(IdentityHashMap()), 0)
+        showsImage(page.resources, identitySet(), 0)
     } catch (_: IOException) {
         true
     } catch (_: RuntimeException) {
@@ -775,7 +774,7 @@ private class PdfTranslator(
         view.pages.forEachIndexed { i, page -> indexOf[page.cosObject] = i }
         val newIndex = HashMap<Int, Int>()
         pages.forEachIndexed { i, index -> newIndex[index] = i }
-        val seen = Collections.newSetFromMap(IdentityHashMap<COSDictionary, Boolean>())
+        val seen = identitySet<COSDictionary>()
         var count = 0
         val root = PDDocumentOutline()
 

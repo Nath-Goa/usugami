@@ -11,7 +11,6 @@ import com.tom_roush.pdfbox.cos.COSBase
 import com.tom_roush.pdfbox.cos.COSDictionary
 import com.tom_roush.pdfbox.cos.COSName
 import com.tom_roush.pdfbox.cos.COSNumber
-import com.tom_roush.pdfbox.cos.COSObject
 import com.tom_roush.pdfbox.cos.COSStream
 import com.tom_roush.pdfbox.cos.COSString
 import com.tom_roush.pdfbox.pdfparser.PDFStreamParser
@@ -28,7 +27,6 @@ import java.io.ByteArrayOutputStream
 import java.io.IOException
 import java.io.InputStream
 import java.util.BitSet
-import java.util.Collections
 import java.util.IdentityHashMap
 import java.util.zip.CRC32
 import kotlin.math.max
@@ -1137,8 +1135,4 @@ internal object XObjectCleanup {
             }
         }
     }
-
-    private fun COSBase.resolve(): COSBase? = if (this is COSObject) `object` else this
-
-    private fun <T> identitySet(): MutableSet<T> = Collections.newSetFromMap(IdentityHashMap())
 }

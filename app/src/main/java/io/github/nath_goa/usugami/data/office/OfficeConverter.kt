@@ -3,7 +3,6 @@ package io.github.nath_goa.usugami.data.office
 import android.content.Context
 import android.net.Uri
 import android.os.Parcelable
-import android.provider.OpenableColumns
 import io.github.nath_goa.usugami.core.FileNames
 import io.github.nath_goa.usugami.core.OfficeContainer
 import io.github.nath_goa.usugami.core.OfficeFileType
@@ -13,7 +12,10 @@ import io.github.nath_goa.usugami.data.PdfFile
 import io.github.nath_goa.usugami.data.PdfInput
 import io.github.nath_goa.usugami.data.PdfToolsEngine
 import io.github.nath_goa.usugami.data.PictureCompression
+import io.github.nath_goa.usugami.data.copy
 import io.github.nath_goa.usugami.data.moveCopy
+import io.github.nath_goa.usugami.data.queryDisplayName
+import io.github.nath_goa.usugami.data.readFully
 import kotlinx.parcelize.Parcelize
 import java.io.File
 import java.io.IOException
@@ -127,17 +129,7 @@ class OfficeConverter(private val context: Context, private val engine: PdfTools
         val file = File(inputDir, "$id.${kind.extension}")
         try {
             val source = context.contentResolver.openInputStream(uri) ?: throw IOException("Could not open the file")
-            source.use { input ->
-                file.outputStream().use { output ->
-                    val buffer = ByteArray(64 * 1024)
-                    while (true) {
-                        check()
-                        val read = input.read(buffer)
-                        if (read < 0) break
-                        output.write(buffer, 0, read)
-                    }
-                }
-            }
+            source.use { it.copy(file, check) }
             verify(file, kind, check)
             return OfficeInput(id, file.path, displayName(uri) ?: "${kind.fallbackName}.${kind.extension}", kind)
         } catch (t: Throwable) {
@@ -173,15 +165,7 @@ class OfficeConverter(private val context: Context, private val engine: PdfTools
      */
     fun verify(file: File, kind: OfficeKind, check: () -> Unit) {
         val header = ByteArray(8)
-        val read = file.inputStream().use { input ->
-            var total = 0
-            while (total < header.size) {
-                val count = input.read(header, total, header.size - total)
-                if (count < 0) break
-                total += count
-            }
-            total
-        }
+        val read = file.inputStream().use { readFully(it, header) }
         if (read < header.size) throw OfficeNotRecognized()
         if (kind == OfficeKind.EPUB) return verifyBook(file, header, check)
         when (OfficeFileType.container(header)) {
@@ -367,9 +351,7 @@ class OfficeConverter(private val context: Context, private val engine: PdfTools
 
     /** The name of the file at [uri], as the app it comes from gives it, or null. */
     fun displayName(uri: Uri): String? = try {
-        context.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { c ->
-            if (c.moveToFirst() && !c.isNull(0)) c.getString(0).substringAfterLast('/').takeIf { it.isNotBlank() } else null
-        }
+        context.contentResolver.queryDisplayName(uri)
     } catch (_: Exception) {
         null
     } ?: uri.lastPathSegment?.substringAfterLast('/')?.takeIf { it.isNotBlank() }

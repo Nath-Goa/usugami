@@ -5,11 +5,8 @@ import com.tom_roush.pdfbox.cos.COSBase
 import com.tom_roush.pdfbox.cos.COSDictionary
 import com.tom_roush.pdfbox.cos.COSName
 import com.tom_roush.pdfbox.cos.COSNull
-import com.tom_roush.pdfbox.cos.COSObject
 import com.tom_roush.pdfbox.cos.COSStream
 import com.tom_roush.pdfbox.cos.COSString
-import java.util.Collections
-import java.util.IdentityHashMap
 
 /**
  * What a PDF would keep of things Redact PDF takes out, because something that stays still leads
@@ -59,7 +56,7 @@ internal object Leftovers {
     fun emptyTags(root: COSBase?) {
         val seen = identitySet<COSBase>()
         val pending = ArrayDeque<COSBase>()
-        val top = root.resolved()
+        val top = root.resolve()
         top?.let(pending::add)
         while (pending.isNotEmpty()) {
             when (val item = pending.removeLast()) {
@@ -91,7 +88,7 @@ internal object Leftovers {
      * of it is.
      */
     fun emptyThreads(threads: COSBase?) {
-        val list = threads.resolved() as? COSArray ?: return
+        val list = threads.resolve() as? COSArray ?: return
         val seen = identitySet<COSBase>()
         for (i in 0 until list.size()) emptyThread(list.getObject(i), seen)
     }
@@ -120,8 +117,8 @@ internal object Leftovers {
     private fun emptyArticles(thread: COSBase?, bead: COSBase?, seen: MutableSet<COSBase>) {
         val articles = ArrayDeque<COSBase>()
         val parts = ArrayDeque<COSBase>()
-        thread.resolved()?.let(articles::add)
-        bead.resolved()?.let(parts::add)
+        thread.resolve()?.let(articles::add)
+        bead.resolve()?.let(parts::add)
         while (articles.isNotEmpty() || parts.isNotEmpty()) {
             if (parts.isNotEmpty()) {
                 val part = parts.removeLast() as? COSDictionary ?: continue
@@ -222,7 +219,7 @@ internal object Leftovers {
         val pending = ArrayDeque<COSBase>()
         pending += catalog
         while (pending.isNotEmpty()) {
-            val item = pending.removeLast().resolved() ?: continue
+            val item = pending.removeLast().resolve() ?: continue
             when (item) {
                 is COSArray -> if (seen.add(item)) for (i in 0 until item.size()) item.get(i)?.let(pending::add)
                 is COSDictionary -> {
@@ -252,7 +249,7 @@ internal object Leftovers {
                     }
                     // Only the files are taken out of such a list: whatever else an entry holds stays as it is.
                     (item.getDictionaryObject(COSName.PROPERTIES) as? COSDictionary)?.takeIf { it !is COSStream }?.let { lists ->
-                        for (entry in lists.values) when (val list = entry.resolved()) {
+                        for (entry in lists.values) when (val list = entry.resolve()) {
                             is COSArray -> for (i in list.size() - 1 downTo 0) if (isFile(list.getObject(i))) list.remove(i)
                             is COSDictionary -> if (list !is COSStream) list.removeItem(MARKED_CONTENT_FILES)
                             else -> Unit
@@ -275,7 +272,7 @@ internal object Leftovers {
     fun pageTree(root: COSBase?): MutableSet<COSBase> {
         val nodes = identitySet<COSBase>()
         val pending = ArrayDeque<COSBase>()
-        root.resolved()?.let(pending::add)
+        root.resolve()?.let(pending::add)
         while (pending.isNotEmpty()) {
             val node = pending.removeLast() as? COSDictionary ?: continue
             if (node is COSStream || !nodes.add(node)) continue
@@ -320,8 +317,4 @@ internal object Leftovers {
     /** Whether [item] is a file specification: it says so, or names a file or holds one. */
     private fun isFile(item: COSBase?): Boolean =
         item is COSDictionary && item !is COSStream && (item.getCOSName(COSName.TYPE) == FILE_SPECIFICATION || FILE_KEYS.any(item::containsKey))
-
-    private fun COSBase?.resolved(): COSBase? = if (this is COSObject) `object` else this
-
-    private fun <T> identitySet(): MutableSet<T> = Collections.newSetFromMap(IdentityHashMap())
 }

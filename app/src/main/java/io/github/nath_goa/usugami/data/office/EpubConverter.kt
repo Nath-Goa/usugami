@@ -16,6 +16,7 @@ import io.github.nath_goa.usugami.core.CssSheet
 import io.github.nath_goa.usugami.core.HtmlText
 import io.github.nath_goa.usugami.core.PageSize
 import io.github.nath_goa.usugami.core.SimpleCss
+import io.github.nath_goa.usugami.data.readAtMost
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
@@ -191,7 +192,7 @@ internal class EpubConverter(
     private fun sheet(path: String): CssSheet? = sheets.getOrPut(path) {
         try {
             archive.open(path)?.use { input ->
-                val bytes = input.readNBytesCompat(MAX_CSS)
+                val bytes = input.readAtMost(MAX_CSS, bufferSize = 16 * 1024)
                 SimpleCss.parse(String(bytes, Charsets.UTF_8).removePrefix("\uFEFF"))
             }
         } catch (e: Exception) {
@@ -568,16 +569,4 @@ internal class EpubConverter(
         val BORDER = Color.rgb(0x9E, 0x9E, 0x9E)
         val HEADER = Color.rgb(0xF0, 0xF0, 0xF0)
     }
-}
-
-/** Up to [limit] bytes of the stream (InputStream.readNBytes is Android 13 and newer). */
-private fun java.io.InputStream.readNBytesCompat(limit: Int): ByteArray {
-    val out = java.io.ByteArrayOutputStream()
-    val buffer = ByteArray(16 * 1024)
-    while (out.size() < limit) {
-        val n = read(buffer, 0, min(buffer.size, limit - out.size()))
-        if (n < 0) break
-        out.write(buffer, 0, n)
-    }
-    return out.toByteArray()
 }
