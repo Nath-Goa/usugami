@@ -3,7 +3,7 @@ Builds the text-recognition models of Usugami OCR (app/src/ocr/assets/ocr/) from
 official ONNX exports of PaddleOCR PP-OCRv5 on Hugging Face (Apache License 2.0):
 
 - PP-OCRv5_mobile_det: finds the lines of text on a page
-- latin_PP-OCRv5_mobile_rec: reads English, French and Spanish
+- latin_PP-OCRv5_mobile_rec: reads English, French, Spanish, German, Portuguese, Indonesian and Italian
 - devanagari_PP-OCRv5_mobile_rec: reads Hindi (and English words in Hindi text)
 
 Each ONNX file is downloaded at a pinned revision and checked against its SHA-256, then converted
@@ -40,16 +40,15 @@ ASSETS = ROOT / "app" / "src" / "ocr" / "assets" / "ocr"
 CHECKSUMS = ROOT / "tools" / "ocr-models.sha256"
 PNNX_VERSION = "20261020"
 
-# name: (Hugging Face repository, revision, SHA-256 of inference.onnx, SHA-256 of inference.yml,
-#        pnnx input shapes, has a character list)
+# name: (Hugging Face repository, revision, SHA-256 of inference.onnx,
+#        SHA-256 of inference.yml for models with a character list, pnnx input shapes)
 MODELS = {
     "PP-OCRv5_mobile_det": (
         "PaddlePaddle/PP-OCRv5_mobile_det_onnx",
         "e6f4fa85f00e168c862bc462aebca69eef9b3d3d",
         "a431985659dc921974177a95adcfbb90fd9e51989a5e04d70d0b75f597b6e61d",
-        "98069072e1b6b37d727fd9d9f11725faa46d6ea0de012f2ed26caea011c37699",
+        None,
         ["inputshape=[1,3,320,320]f32", "inputshape2=[1,3,256,256]f32"],
-        False,
     ),
     "latin_PP-OCRv5_mobile_rec": (
         "PaddlePaddle/latin_PP-OCRv5_mobile_rec_onnx",
@@ -57,7 +56,6 @@ MODELS = {
         "7888113072263cb471b93f66dd5e2ad70548dc526fa1ace760d0d973dd121498",
         "0bbe984570f597af3638e50bdf2e8276f3ab26a61966096538b3b0d1849f5c84",
         ["inputshape=[1,3,48,160]f32", "inputshape2=[1,3,48,256]f32"],
-        True,
     ),
     "devanagari_PP-OCRv5_mobile_rec": (
         "PaddlePaddle/devanagari_PP-OCRv5_mobile_rec_onnx",
@@ -65,7 +63,6 @@ MODELS = {
         "cb789212ce96c69d3e74728ae4309d179281d68cb3945d0616b67cafab41c986",
         "9bd172dd26440c8ce94d1cde5d5baea6aefdc7cf3c5c8492e0beedef656d4e54",
         ["inputshape=[1,3,48,160]f32", "inputshape2=[1,3,48,256]f32"],
-        True,
     ),
 }
 
@@ -150,14 +147,14 @@ def main():
     staged = work / "assets"
     staged.mkdir(exist_ok=True)
     made = []
-    for name, (repo, revision, onnx_sha, yml_sha, shapes, has_dictionary) in MODELS.items():
+    for name, (repo, revision, onnx_sha, yml_sha, shapes) in MODELS.items():
         onnx = work / f"{name}.onnx"
         download(repo, revision, "inference.onnx", onnx, onnx_sha)
         param, model = convert(pnnx, onnx, shapes, work, name)
         shutil.copyfile(param, staged / f"{name}.ncnn.param")
         shutil.copyfile(model, staged / f"{name}.ncnn.bin")
         made += [f"{name}.ncnn.param", f"{name}.ncnn.bin"]
-        if has_dictionary:
+        if yml_sha is not None:
             yml = work / f"{name}.yml"
             download(repo, revision, "inference.yml", yml, yml_sha)
             write_dictionary(yml, staged / f"{name}.dict.txt")
