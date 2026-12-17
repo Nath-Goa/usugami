@@ -1,5 +1,6 @@
 package io.github.nath_goa.usugami.core
 
+import io.github.nath_goa.usugami.core.type1Number as number
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -11,12 +12,6 @@ import java.io.ByteArrayOutputStream
 
 class Type1ReorderingTest {
     // ---- Writing a font in LibreOffice's layout: every byte of it is made here ----
-
-    private fun bytes(vararg values: Int) = ByteArray(values.size) { values[it].toByte() }
-    private fun latin(s: String) = s.toByteArray(Charsets.ISO_8859_1)
-    private fun text(b: ByteArray) = String(b, Charsets.ISO_8859_1)
-
-    private fun number(value: Int) = bytes(value + 139)
 
     /** An outline: the width first (hsbw), then one line that only the glyph [n] draws. */
     private fun outline(n: Int, width: Int = 100 + n) = number(0) + number(width) + bytes(13) + number(n) + number(0) + bytes(21) + number(50) + number(n) + bytes(5, 9, 14)
@@ -34,15 +29,6 @@ class Type1ReorderingTest {
         bytes(11),
         number(1) + number(3) + bytes(12, 16, 12, 17, 10, 11),
     )
-
-    private fun encrypt(plain: ByteArray, key: Int): ByteArray {
-        var r = key
-        return ByteArray(plain.size) { i ->
-            val c = (plain[i].toInt() and 0xFF) xor (r shr 8)
-            r = ((c + r) * 52845 + 22719) and 0xFFFF
-            c.toByte()
-        }
-    }
 
     private fun hidden(outline: ByteArray) = encrypt(bytes(7, 7, 7, 7) + outline, 4330)
 

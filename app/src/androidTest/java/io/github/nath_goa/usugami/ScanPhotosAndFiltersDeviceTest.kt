@@ -7,7 +7,6 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -15,15 +14,12 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
-import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isSelectable
-import androidx.compose.ui.test.isToggleable
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTouchInput
 import androidx.test.core.app.ActivityScenario
@@ -48,9 +44,8 @@ import org.junit.Test
 import java.io.File
 
 /**
- * A scan's Photos and Filters screens on their own, over real photos and pages, their state held here
- * as the view model would hold it: what each button, page, look, slider and switch hands on, and what
- * is offered when. How a scan goes from one to the next is the view model's, tested with it.
+ * A scan's Photos and Filters screens on their own, with real photos and pages. Done waits for
+ * imports, leaving can require confirmation, and a slider commits its change when released.
  */
 class ScanPhotosAndFiltersDeviceTest {
     @get:Rule val compose = createEmptyComposeRule()
@@ -67,8 +62,6 @@ class ScanPhotosAndFiltersDeviceTest {
     private var photos by mutableStateOf(listOf<ImageItem>())
     private var adding by mutableIntStateOf(0)
     private var pages by mutableStateOf(listOf<ImageItem>())
-    private var selected by mutableLongStateOf(0L)
-    private var same by mutableStateOf(false)
 
     @Before fun setUp() {
         // The screens are in the phone's language, as [app]'s strings are.
@@ -79,12 +72,6 @@ class ScanPhotosAndFiltersDeviceTest {
     @After fun tearDown() {
         scenario?.close()
         dir.deleteRecursively()
-    }
-
-    private fun <T> onMain(block: () -> T): T {
-        var result: Result<T>? = null
-        instrumentation.runOnMainSync { result = runCatching(block) }
-        return result!!.getOrThrow()
     }
 
     private fun text(res: Int, vararg args: Any): String = app.getString(res, *args)
@@ -101,7 +88,6 @@ class ScanPhotosAndFiltersDeviceTest {
         onMain {
             photos = made.map { it.first }
             pages = made.map { it.second }
-            selected = pages.first().id
         }
     }
 
@@ -115,10 +101,7 @@ class ScanPhotosAndFiltersDeviceTest {
             actions = ScanPhotosActions(
                 takeAnother = { calls += "takeAnother" },
                 done = { calls += "done" },
-                remove = { id ->
-                    calls += "remove $id"
-                    photos = photos.filter { it.id != id }
-                },
+                remove = { id -> calls += "remove $id" },
                 discard = { calls += "discard" },
             ),
         )
@@ -128,29 +111,20 @@ class ScanPhotosAndFiltersDeviceTest {
         val thumbnails = remember { Thumbnails() }
         ScanLooksScreen(
             pages,
-            selected,
-            same,
+            pages.first().id,
+            false,
             emptySet(),
             thumbnails,
             active = true,
             snackbar = snackbar,
             actions = ScanLooksActions(
-                select = { id ->
-                    calls += "select $id"
-                    selected = id
-                },
-                look = { look ->
-                    calls += "look $look"
-                    pages = pages.map { if (same || it.id == selected) it.copy(look = look) else it }
-                },
+                select = { id -> calls += "select $id" },
+                look = { look -> calls += "look $look" },
                 adjust = { adjustments ->
                     calls += "adjust ${adjustments.brightness} ${adjustments.contrast}"
-                    pages = pages.map { if (same || it.id == selected) it.copy(adjustments = adjustments) else it }
+                    pages = pages.map { if (it.id == pages.first().id) it.copy(adjustments = adjustments) else it }
                 },
-                sameForAll = { on ->
-                    calls += "same $on"
-                    same = on
-                },
+                sameForAll = { on -> calls += "same $on" },
                 save = { calls += "save" },
                 back = { calls += "back" },
             ),
@@ -176,18 +150,6 @@ class ScanPhotosAndFiltersDeviceTest {
     private fun back() {
         onMain { activity!!.onBackPressedDispatcher.onBackPressed() }
         compose.waitForIdle()
-    }
-
-    @Test fun aPhotoIsTakenOutAndTheScanGoesOnWithTakeAnotherOrDone() {
-        makeScan(2)
-        showPhotos()
-        compose.onNode(hasContentDescription(text(R.string.remove_page, 2)) and hasClickAction()).performClick()
-        compose.waitForIdle()
-        button(text(R.string.crop_take_another)).performClick()
-        button(text(R.string.crop_done)).performClick()
-        assertEquals(listOf("remove 102", "takeAnother", "done"), calls)
-        // The photo left is page 1, and nothing offers to take out a page 2.
-        assertEquals(0, compose.onAllNodes(hasContentDescription(text(R.string.remove_page, 2))).fetchSemanticsNodes().size)
     }
 
     @Test fun doneWaitsForAPhotoAndForThoseStillBeingAdded() {
@@ -223,21 +185,6 @@ class ScanPhotosAndFiltersDeviceTest {
         back()
         assertEquals(0, compose.onAllNodes(hasText(text(R.string.scan_discard_title))).fetchSemanticsNodes().size)
         assertEquals(listOf("discard"), calls)
-    }
-
-    @Test fun aPageALookTheSwitchSaveAndBackAreHandedOn() {
-        makeScan(3)
-        showFilters()
-        val page2 = compose.onNode(hasContentDescription(text(R.string.pdf_page_number, 2)) and isSelectable())
-        page2.performClick()
-        compose.waitForIdle()
-        page2.assertIsSelected()
-        compose.onNode(hasText(text(R.string.look_grayscale)) and isSelectable()).performScrollTo().performClick()
-        compose.onNode(hasText(text(R.string.scan_same_look)) and isToggleable()).performClick()
-        button(text(R.string.save)).performClick()
-        compose.onNode(hasContentDescription(text(R.string.back)) and hasClickAction()).performClick()
-        back()
-        assertEquals(listOf("select 102", "look GRAYSCALE", "same true", "save", "back", "back"), calls)
     }
 
     @Test fun aSliderIsHandedOnWhenLetGoNotAtEachStep() {

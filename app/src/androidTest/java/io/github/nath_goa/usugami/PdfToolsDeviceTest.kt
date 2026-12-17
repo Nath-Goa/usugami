@@ -108,17 +108,6 @@ class PdfToolsDeviceTest {
         bitmap.recycle()
     }
 
-    /** Every character of the text layer, with where and how it is drawn. */
-    private fun glyphs(file: File): List<TextPosition> = ArrayList<TextPosition>().also { glyphs ->
-        PDDocument.load(file).use { doc ->
-            object : PDFTextStripper() {
-                override fun processTextPosition(text: TextPosition) {
-                    glyphs += text
-                }
-            }.getText(doc)
-        }
-    }
-
     /** The angle of a character's baseline, in degrees anticlockwise. */
     private fun TextPosition.angle(): Double = Math.toDegrees(atan2(textMatrix.shearY, textMatrix.scaleX).toDouble())
 

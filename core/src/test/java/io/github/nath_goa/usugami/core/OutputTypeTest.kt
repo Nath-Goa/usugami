@@ -9,7 +9,7 @@ class OutputTypeTest {
 
     @Test
     fun aFilesTypeIsReadFromItsEnding() {
-        // A name whose ending says nothing else is a PDF's, as every file Usugami made before 2.0.0 is.
+        // A name whose ending says nothing else is a PDF's.
         for (name in listOf("Report.pdf", "REPORT.PDF", "scan", "notes.doc")) assertEquals(name, OutputType.PDF, OutputType.ofName(name))
         assertEquals(OutputType.JPEG, OutputType.ofName("p.jpg"))
         assertEquals(OutputType.JPEG, OutputType.ofName("p.JPEG"))

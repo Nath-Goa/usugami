@@ -31,8 +31,6 @@ import org.junit.Test
 import java.io.File
 import java.util.Locale
 import java.util.concurrent.CancellationException
-import java.util.zip.ZipEntry
-import java.util.zip.ZipOutputStream
 import kotlin.math.abs
 
 /**
@@ -62,11 +60,6 @@ class ExcelConverterDeviceTest {
     private fun convert(file: File, options: SheetOptions = SheetOptions()): File =
         converter.convert(import(file), file.nameWithoutExtension, bookPage = PageSize.A5, sheets = options, check = {}, progress = {}).file
 
-    /** Each page's text, with line breaks and runs of spaces as single spaces. */
-    private fun pageTexts(file: File): List<String> = PDDocument.load(file).use { doc ->
-        (1..doc.numberOfPages).map { n -> PDFTextStripper().apply { startPage = n; endPage = n }.getText(doc).replace(Regex("""\s+"""), " ") }
-    }
-
     /** Each page's size in points. */
     private fun pageSizes(file: File): List<Pair<Float, Float>> = PDDocument.load(file).use { doc ->
         doc.pages.map { it.mediaBox.width to it.mediaBox.height }
@@ -87,32 +80,19 @@ class ExcelConverterDeviceTest {
     }
 
     /** The first letter of [word] on page [number] (from 1), in points from the page's top left corner. */
-    private fun word(file: File, number: Int, word: String): TextPosition = PDDocument.load(file).use { doc ->
-        val glyphs = ArrayList<TextPosition>()
-        object : PDFTextStripper() {
-            override fun processTextPosition(text: TextPosition) {
-                glyphs += text
-            }
-        }.apply { startPage = number; endPage = number }.getText(doc)
+    private fun word(file: File, number: Int, word: String): TextPosition {
+        val glyphs = glyphs(file, number)
         val text = glyphs.joinToString("") { it.unicode }
         val at = text.indexOf(word)
         assertTrue("\"$word\" is on page $number: $text", at >= 0)
-        glyphs[at]
+        return glyphs[at]
     }
 
     // ---- Writing small workbooks ----
 
     private class Sheet(val name: String, val body: String, val hidden: Boolean = false)
 
-    private fun zip(name: String, parts: Map<String, Any>): File = File(work, name).also { file ->
-        ZipOutputStream(file.outputStream()).use { zip ->
-            for ((path, content) in parts) {
-                zip.putNextEntry(ZipEntry(path))
-                zip.write(if (content is ByteArray) content else (content as String).toByteArray())
-                zip.closeEntry()
-            }
-        }
-    }
+    private fun zip(name: String, parts: Map<String, Any>) = zipOf(work, name, parts)
 
     /** A workbook of [sheets] with [STYLES] and shared strings [strings]; [names] are its defined names' XML. */
     private fun workbook(name: String, vararg sheets: Sheet, strings: List<String> = emptyList(), names: String = "", extra: Map<String, Any> = emptyMap()): File {

@@ -5,7 +5,6 @@ import android.content.Intent
 import android.graphics.Bitmap
 import android.net.Uri
 import android.os.Parcel
-import android.os.SystemClock
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
@@ -45,28 +44,13 @@ class WorkingFilesDeviceTest {
     private val instrumentation = InstrumentationRegistry.getInstrumentation()
     private val app = instrumentation.targetContext.applicationContext as Application
 
-    private fun <T> onMain(block: () -> T): T {
-        var result: Result<T>? = null
-        instrumentation.runOnMainSync { result = runCatching(block) }
-        return result!!.getOrThrow()
-    }
-
-    private fun waitUntil(what: String, millis: Long = 10_000, condition: () -> Boolean) {
-        val deadline = SystemClock.uptimeMillis() + millis
-        while (!onMain(condition)) {
-            check(SystemClock.uptimeMillis() < deadline) { "Timed out waiting for $what" }
-            Thread.sleep(50)
-        }
-    }
+    private fun waitUntil(what: String, millis: Long = 10_000, condition: () -> Boolean) =
+        pollUntil(what, millis, 50, true, condition = condition)
 
     private fun file(path: String) = File(app.cacheDir, path).apply { parentFile!!.mkdirs(); writeText("x") }
 
     /** A small picture outside Usugami's working folders, to import. */
-    private fun photo(name: String): Uri {
-        val file = File(app.cacheDir, "test-photos/$name").apply { parentFile!!.mkdirs() }
-        file.outputStream().use { Bitmap.createBitmap(40, 30, Bitmap.Config.ARGB_8888).compress(Bitmap.CompressFormat.JPEG, 80, it) }
-        return Uri.fromFile(file)
-    }
+    private fun photo(name: String) = smallJpeg(File(app.cacheDir, "test-photos/$name"))
 
     private fun imageCopies(): Set<String> = File(app.cacheDir, "images").list().orEmpty().toSet()
 

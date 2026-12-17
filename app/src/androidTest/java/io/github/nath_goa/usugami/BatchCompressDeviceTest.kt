@@ -1,17 +1,11 @@
 package io.github.nath_goa.usugami
 
-import android.app.Application
-import android.content.ContentUris
 import android.graphics.Bitmap
 import android.graphics.Color
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
-import android.os.SystemClock
-import android.provider.MediaStore
-import androidx.core.content.FileProvider
 import androidx.lifecycle.SavedStateHandle
-import androidx.test.platform.app.InstrumentationRegistry
 import com.tom_roush.pdfbox.pdmodel.PDDocument
 import com.tom_roush.pdfbox.pdmodel.PDPage
 import com.tom_roush.pdfbox.pdmodel.PDPageContentStream
@@ -20,17 +14,13 @@ import com.tom_roush.pdfbox.pdmodel.font.PDType1Font
 import com.tom_roush.pdfbox.pdmodel.graphics.image.JPEGFactory
 import io.github.nath_goa.usugami.core.Compressor
 import io.github.nath_goa.usugami.core.SizeTarget
-import io.github.nath_goa.usugami.data.AppLanguages
 import io.github.nath_goa.usugami.data.GrayOutcome
 import io.github.nath_goa.usugami.data.PdfCompression
 import io.github.nath_goa.usugami.data.PdfFile
 import io.github.nath_goa.usugami.ui.KeptResult
 import io.github.nath_goa.usugami.ui.PdfTool
 import io.github.nath_goa.usugami.ui.PdfToolsViewModel
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
-import kotlinx.coroutines.withTimeout
-import org.junit.After
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -46,35 +36,10 @@ import java.io.File
  * PDFs with a password asked for in turn, each PDF of the result saved on its own, and Black and
  * white for all of them.
  */
-class BatchCompressDeviceTest {
-    private val instrumentation = InstrumentationRegistry.getInstrumentation()
-    private val app = instrumentation.targetContext.applicationContext as Application
-    private val models = ArrayList<PdfToolsViewModel>()
-
-    private fun <T> onMain(block: () -> T): T {
-        var result: Result<T>? = null
-        instrumentation.runOnMainSync { result = runCatching(block) }
-        return result!!.getOrThrow()
-    }
-
-    private fun waitUntil(what: String, condition: () -> Boolean) {
-        val deadline = SystemClock.uptimeMillis() + 30_000
-        while (!onMain(condition)) {
-            check(SystemClock.uptimeMillis() < deadline) { "Timed out waiting for $what" }
-            Thread.sleep(50)
-        }
-    }
-
-    private fun newViewModel(handle: SavedStateHandle = SavedStateHandle()) = onMain { PdfToolsViewModel(app, handle) }.also { models += it }
-
-    private val picked = File(app.cacheDir, "output/test-picked")
-
+class BatchCompressDeviceTest : BatchFilesTest(30_000) {
     /** A test PDF the way a picker gives it: a content:// URI with a display name. */
-    private fun pdf(fixture: String, name: String = fixture): Uri {
-        val file = File(picked, name).apply { parentFile!!.mkdirs() }
-        instrumentation.context.assets.open(fixture).use { input -> file.outputStream().use(input::copyTo) }
-        return FileProvider.getUriForFile(app, "${app.packageName}.files", file)
-    }
+    private fun pdf(fixture: String, name: String = fixture) =
+        providerUri(copyAsset(fixture, picked, name))
 
     /** A one-page "scan", a photo of noise stored at high quality, which compressing shrinks a lot. */
     private fun scan(name: String): Uri {
@@ -89,13 +54,13 @@ class BatchCompressDeviceTest {
             doc.save(file)
         }
         bitmap.recycle()
-        return FileProvider.getUriForFile(app, "${app.packageName}.files", file)
+        return providerUri(file)
     }
 
     /** A PDF that can't get smaller (see [compactPdf]), the way a picker gives it. */
     private fun compact(name: String): Uri {
         val file = compactPdf(File(picked, name).apply { parentFile!!.mkdirs() }, "ALREADY COMPACT")
-        return FileProvider.getUriForFile(app, "${app.packageName}.files", file)
+        return providerUri(file)
     }
 
     /**
@@ -120,7 +85,7 @@ class BatchCompressDeviceTest {
             }
             doc.save(file)
         }
-        return FileProvider.getUriForFile(app, "${app.packageName}.files", file)
+        return providerUri(file)
     }
 
     /** A one-page PDF of a gradient Black and white can't turn gray ([addUnconvertibleMeshPage]), the way a picker gives it. */
@@ -130,37 +95,18 @@ class BatchCompressDeviceTest {
             addUnconvertibleMeshPage(doc)
             doc.save(file)
         }
-        return FileProvider.getUriForFile(app, "${app.packageName}.files", file)
+        return providerUri(file)
     }
 
     /** A file that isn't a PDF at all, picked as one. */
     private fun broken(name: String): Uri {
         val file = File(picked, name).apply { parentFile!!.mkdirs(); writeText("not a PDF") }
-        return FileProvider.getUriForFile(app, "${app.packageName}.files", file)
-    }
-
-    /** In Usugami's language, which may not be English. */
-    private val strings get() = AppLanguages.localized(app).resources
-
-    private fun nextMessage(vm: PdfToolsViewModel) = runBlocking { withTimeout(30_000) { vm.messages.first() } }
-
-    private fun add(vm: PdfToolsViewModel, vararg uris: Uri) {
-        onMain { vm.addPdfs(uris.toList(), replace = false) }
-        waitUntil("the PDFs to be added") { !vm.importing.value }
+        return providerUri(file)
     }
 
     private fun compressAll(vm: PdfToolsViewModel) {
         onMain { vm.runCompressAll() }
         waitUntil("the PDFs to be compressed") { !vm.processing.value }
-    }
-
-    @After fun tearDown() {
-        for (vm in models) {
-            onMain { vm.reset() }
-            // Its cleanup would delete the copies the next test makes.
-            runBlocking { vm.awaitFileWork() }
-        }
-        picked.deleteRecursively()
     }
 
     /** PDFs picked together that can't be opened are named, in one message, rather than one "that PDF" for them all. */
@@ -370,9 +316,9 @@ class BatchCompressDeviceTest {
             nextMessage(again)
             onMain { again.saveToDownloads() }
             assertEquals(strings.getString(R.string.pdf_saved_downloads), nextMessage(again))
-            assertEquals(listOf(first.name, second.name), downloads(stamp).map { it.second }.sorted())
+            assertEquals(listOf(first.name, second.name), downloads(app, stamp).map { it.second }.sorted())
         } finally {
-            downloads(stamp).forEach { app.contentResolver.delete(it.first, null, null) }
+            downloads(app, stamp).forEach { app.contentResolver.delete(it.first, null, null) }
             target.delete()
         }
     }
@@ -397,26 +343,16 @@ class BatchCompressDeviceTest {
             assertEquals(strings.getString(R.string.msg_save_failed), nextMessage(vm))
             assertEquals("The PDF copied before the failure is saved", setOf(files[0].name), onMain { vm.savedFiles.value })
             assertFalse(onMain { vm.saved.value })
-            assertEquals(listOf(files[0].name), downloads(stamp).map { it.second })
+            assertEquals(listOf(files[0].name), downloads(app, stamp).map { it.second })
 
             pdfs[1].setReadable(true, false)
             onMain { vm.saveToDownloads() }
             assertEquals(strings.getString(R.string.pdf_saved_downloads), nextMessage(vm))
             assertTrue(onMain { vm.saved.value })
-            assertEquals("None copied twice", files.map { it.name }, downloads(stamp).map { it.second }.sorted())
+            assertEquals("None copied twice", files.map { it.name }, downloads(app, stamp).map { it.second }.sorted())
         } finally {
             pdfs[1].setReadable(true, false)
-            downloads(stamp).forEach { app.contentResolver.delete(it.first, null, null) }
-        }
-    }
-
-    /** Usugami's PDFs in Downloads whose names start with [prefix]: their entries and names. */
-    private fun downloads(prefix: String): List<Pair<Uri, String>> {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return emptyList()
-        val collection = MediaStore.Downloads.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY)
-        val columns = arrayOf(MediaStore.Downloads._ID, MediaStore.Downloads.DISPLAY_NAME)
-        return app.contentResolver.query(collection, columns, "${MediaStore.Downloads.DISPLAY_NAME} LIKE ?", arrayOf("$prefix%"), null)!!.use { c ->
-            buildList { while (c.moveToNext()) add(ContentUris.withAppendedId(collection, c.getLong(0)) to c.getString(1)) }
+            downloads(app, stamp).forEach { app.contentResolver.delete(it.first, null, null) }
         }
     }
 }

@@ -2,9 +2,7 @@ package io.github.nath_goa.usugami
 
 import android.graphics.Bitmap
 import android.graphics.Color
-import android.graphics.pdf.PdfRenderer
 import android.net.Uri
-import android.os.ParcelFileDescriptor
 import androidx.test.platform.app.InstrumentationRegistry
 import com.tom_roush.pdfbox.contentstream.PDContentStream
 import com.tom_roush.pdfbox.contentstream.operator.Operator
@@ -15,12 +13,9 @@ import com.tom_roush.pdfbox.cos.COSString
 import com.tom_roush.pdfbox.pdfparser.PDFStreamParser
 import com.tom_roush.pdfbox.pdmodel.PDDocument
 import com.tom_roush.pdfbox.pdmodel.PDPage
-import com.tom_roush.pdfbox.pdmodel.PDPageContentStream
 import com.tom_roush.pdfbox.pdmodel.common.PDRectangle
 import com.tom_roush.pdfbox.pdmodel.font.PDType1Font
 import com.tom_roush.pdfbox.pdmodel.graphics.form.PDFormXObject
-import com.tom_roush.pdfbox.text.PDFTextStripper
-import com.tom_roush.pdfbox.text.TextPosition
 import io.github.nath_goa.usugami.core.PageFrame
 import io.github.nath_goa.usugami.core.PageNumberPosition
 import io.github.nath_goa.usugami.core.PageNumberSize
@@ -63,9 +58,7 @@ class PdfEditingDeviceTest {
 
     private fun import(file: File): PdfInput = engine.import(Uri.fromFile(file), nextId++)
 
-    private fun asset(name: String): File = File(context.cacheDir, name).also { target ->
-        InstrumentationRegistry.getInstrumentation().context.assets.open(name).use { input -> target.outputStream().use(input::copyTo) }
-    }
+    private fun asset(name: String) = copyAsset(name, context.cacheDir)
 
     private fun save(file: File, name: String): File = file.copyTo(File(results, name), overwrite = true)
 
@@ -75,73 +68,11 @@ class PdfEditingDeviceTest {
      */
     private fun text(file: File): String = glyphsByPage(file).flatten().joinToString("") { it.unicode }.filterNot(Char::isWhitespace)
 
-    /**
-     * Four pages, each with a caption in the middle only:
-     * 1. A4, upright
-     * 2. A4, turned clockwise (/Rotate 90)
-     * 3. A4 with a crop box that leaves a 100-point border off on every side
-     * 4. landscape A4, turned anticlockwise (/Rotate 270)
-     */
-    private fun mixedPages(name: String): File = File(context.cacheDir, name).also { file ->
-        PDDocument().use { doc ->
-            val landscape = PDRectangle(PDRectangle.A4.height, PDRectangle.A4.width)
-            for ((index, box) in listOf(PDRectangle.A4, PDRectangle.A4, PDRectangle.A4, landscape).withIndex()) {
-                val page = PDPage(box)
-                when (index) {
-                    1 -> page.rotation = 90
-                    2 -> page.cropBox = PDRectangle(100f, 100f, box.width - 200f, box.height - 200f)
-                    3 -> page.rotation = 270
-                }
-                doc.addPage(page)
-                PDPageContentStream(doc, page).use { content ->
-                    content.beginText()
-                    content.setFont(PDType1Font.HELVETICA, 14f)
-                    content.newLineAtOffset(box.width / 2 - 40, box.height / 2)
-                    content.showText("CAPTION ${listOf("A", "B", "C", "D")[index]}")
-                    content.endText()
-                }
-            }
-            doc.save(file)
-        }
-    }
+    private fun mixedPages(name: String) = mixedPages(File(context.cacheDir, name), PDType1Font.HELVETICA, 14f, 40)
 
-    /** Page [index] of [file] as shown, [scale] pixels per point, on white. */
-    private fun render(file: File, index: Int, scale: Float = 2f): Bitmap =
-        ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_ONLY).use { descriptor ->
-            PdfRenderer(descriptor).use { renderer ->
-                renderer.openPage(index).use { page ->
-                    Bitmap.createBitmap((page.width * scale).toInt(), (page.height * scale).toInt(), Bitmap.Config.ARGB_8888).also {
-                        it.eraseColor(Color.WHITE)
-                        page.render(it, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
-                    }
-                }
-            }
-        }
-
-    /** Pixels of [bitmap] that [match], as (x, y) with y down. */
-    private fun pixels(bitmap: Bitmap, match: (Int) -> Boolean): List<Pair<Int, Int>> {
-        val all = IntArray(bitmap.width * bitmap.height)
-        bitmap.getPixels(all, 0, bitmap.width, 0, 0, bitmap.width, bitmap.height)
-        return all.indices.filter { match(all[it]) }.map { it % bitmap.width to it / bitmap.width }
-    }
+    private fun render(file: File, index: Int, scale: Float = 2f) = renderPage(file, index, scale)
 
     private fun dark(pixel: Int) = Color.red(pixel) < 128 && Color.green(pixel) < 128 && Color.blue(pixel) < 128
-
-    /** Every character on each page, with its position on the page as shown (y down). */
-    private fun glyphsByPage(file: File): List<List<TextPosition>> = PDDocument.load(file).use { doc ->
-        (1..doc.numberOfPages).map { number ->
-            ArrayList<TextPosition>().also { glyphs ->
-                object : PDFTextStripper() {
-                    override fun processTextPosition(text: TextPosition) {
-                        glyphs += text
-                    }
-                }.apply {
-                    startPage = number
-                    endPage = number
-                }.getText(doc)
-            }
-        }
-    }
 
     @Test fun turningPagesChangesOnlyTheirTurn() {
         val source = import(mixedPages("mixed.pdf"))

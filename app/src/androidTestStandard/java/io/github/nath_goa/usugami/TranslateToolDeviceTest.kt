@@ -5,17 +5,12 @@ import android.content.Intent
 import android.content.res.Configuration
 import android.graphics.Paint
 import android.graphics.pdf.PdfDocument
-import android.net.Uri
-import android.os.Bundle
 import android.os.SystemClock
 import android.view.accessibility.AccessibilityNodeInfo
 import android.view.accessibility.AccessibilityNodeInfo.AccessibilityAction
-import androidx.core.content.FileProvider
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModelProvider
 import androidx.test.platform.app.InstrumentationRegistry
-import androidx.test.runner.lifecycle.ActivityLifecycleMonitorRegistry
-import androidx.test.runner.lifecycle.Stage
 import io.github.nath_goa.usugami.core.FileNames
 import io.github.nath_goa.usugami.core.ToolSearch
 import io.github.nath_goa.usugami.data.AppLanguage
@@ -195,7 +190,7 @@ class TranslateToolDeviceTest {
         onMain { activity!!.finish() }
         launch()
         type(find("the search field") { it.isEditable }, "translation")
-        find("Translate PDF found") { it.says(title) && ancestorClickable(it) }
+        find("Translate PDF found") { it.says(title) && clickableAncestor(it) != null }
 
         // Each language finds it by its own words for translating.
         val words = mapOf(
@@ -287,7 +282,7 @@ class TranslateToolDeviceTest {
 
         // Kept when the activity is recreated, as on rotation.
         onMain { first.recreate() }
-        recreatedFrom(first)
+        activity = awaitRecreation(first)
         find("From, still German") { it.says(chip(R.string.translate_from, "de")) }
         findBelow("still page 2 of three") { it.says(oneOfThree) }
 
@@ -474,64 +469,21 @@ class TranslateToolDeviceTest {
         return vm
     }
 
-    /** The activity Android made in place of [old], as on rotation. */
-    private fun recreatedFrom(old: MainActivity): MainActivity {
-        var found: MainActivity? = null
-        waitUntil("the activity to be recreated") {
-            val resumed = onMain { ActivityLifecycleMonitorRegistry.getInstance().getActivitiesInStage(Stage.RESUMED) }
-            found = (resumed.singleOrNull() as? MainActivity)?.takeIf { it !== old }
-            found != null
-        }
-        return found!!.also { activity = it }
-    }
-
     /** A test PDF the way a picker gives it: a content:// URI with a display name. */
-    private fun pdf(fixture: String): Uri {
-        val file = File(picked, fixture).apply { parentFile!!.mkdirs() }
-        instrumentation.context.assets.open(fixture).use { input -> file.outputStream().use(input::copyTo) }
-        return FileProvider.getUriForFile(app, "${app.packageName}.files", file)
-    }
+    private fun pdf(fixture: String) =
+        providerUri(copyAsset(fixture, picked))
 
     /** The tool's button, Translate PDF, in the bar at the bottom (not the screen's title, which says the same). */
     private fun actionButton(): AccessibilityNodeInfo =
-        clickable(find("the Translate PDF button") { it.says(app.getString(R.string.translate_action)) && ancestorClickable(it) })
+        clickable(find("the Translate PDF button") { it.says(app.getString(R.string.translate_action)) && clickableAncestor(it) != null })
 
-    private fun <T> onMain(block: () -> T): T {
-        var result: Result<T>? = null
-        instrumentation.runOnMainSync { result = runCatching(block) }
-        return result!!.getOrThrow()
-    }
+    private fun waitUntil(what: String, condition: () -> Boolean) =
+        pollUntil(what, 10_000, 100, false, condition = condition)
 
-    private fun waitUntil(what: String, condition: () -> Boolean) {
-        val deadline = SystemClock.uptimeMillis() + 10_000
-        while (!condition()) {
-            check(SystemClock.uptimeMillis() < deadline) { "Timed out waiting for $what" }
-            Thread.sleep(100)
-        }
-    }
-
-    /** Every node in the window that has focus (a dialog's or a menu's, while one is open). */
-    private fun nodes(): List<AccessibilityNodeInfo> {
-        val all = ArrayList<AccessibilityNodeInfo>()
-        fun walk(node: AccessibilityNodeInfo) {
-            all += node
-            for (i in 0 until node.childCount) node.getChild(i)?.let(::walk)
-        }
-        instrumentation.uiAutomation.rootInActiveWindow?.let(::walk)
-        return all
-    }
-
-    private fun find(what: String, match: (AccessibilityNodeInfo) -> Boolean): AccessibilityNodeInfo {
-        var found: AccessibilityNodeInfo? = null
-        try {
-            waitUntil(what) {
-                found = nodes().firstOrNull(match)
-                found != null
-            }
-        } catch (e: IllegalStateException) {
-            throw IllegalStateException("${e.message}. On screen: ${nodes().mapNotNull { it.text ?: it.contentDescription }}", e)
-        }
-        return found!!
+    private fun find(what: String, match: (AccessibilityNodeInfo) -> Boolean) = try {
+        findNode(what, 10_000, match)
+    } catch (e: IllegalStateException) {
+        throw IllegalStateException("${e.message}. On screen: ${nodes().mapNotNull { it.text ?: it.contentDescription }}", e)
     }
 
     /** Like [find], for what may be further down: Compose leaves what is off the screen out of the tree, so this scrolls down. */
@@ -543,19 +495,5 @@ class TranslateToolDeviceTest {
             Thread.sleep(500)
         }
         return find(what, match)
-    }
-
-    private fun AccessibilityNodeInfo.says(text: String) = this.text?.toString() == text || contentDescription?.toString() == text
-
-    private fun ancestorClickable(node: AccessibilityNodeInfo): Boolean = generateSequence(node) { it.parent }.any { it.isClickable }
-
-    private fun clickable(node: AccessibilityNodeInfo): AccessibilityNodeInfo =
-        checkNotNull(generateSequence(node) { it.parent }.firstOrNull { it.isClickable }) { "Nothing to click at $node" }
-
-    private fun click(node: AccessibilityNodeInfo) = assertTrue(clickable(node).performAction(AccessibilityNodeInfo.ACTION_CLICK))
-
-    private fun type(field: AccessibilityNodeInfo, text: String) {
-        val arguments = Bundle().apply { putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, text) }
-        assertTrue(field.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, arguments))
     }
 }

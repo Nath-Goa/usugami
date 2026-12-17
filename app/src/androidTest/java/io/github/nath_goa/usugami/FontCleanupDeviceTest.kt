@@ -1,9 +1,6 @@
 package io.github.nath_goa.usugami
 
 import android.graphics.Color
-import android.graphics.pdf.PdfRenderer
-import android.os.ParcelFileDescriptor
-import androidx.core.graphics.createBitmap
 import androidx.test.platform.app.InstrumentationRegistry
 import com.tom_roush.fontbox.ttf.TTFParser
 import com.tom_roush.pdfbox.android.PDFBoxResourceLoader
@@ -134,13 +131,7 @@ class FontCleanupDeviceTest {
     }
 
     /** [source] after FontCleanup.forget with the pages [going] going and the others staying, saved as [name]. */
-    private fun forget(source: File, name: String, going: Set<Int>): File = File(dir, name).also { out ->
-        PDDocument.load(source).use { doc ->
-            val pages = doc.pages.toList()
-            FontCleanup.forget(doc, pages.filterIndexed { i, _ -> i !in going }, pages.filterIndexed { i, _ -> i in going })
-            doc.save(out)
-        }
-    }
+    private fun forget(source: File, name: String, going: Set<Int>) = forgetCounting(source, name, going, renumber = false).first
 
     // ---- Looking at PDFs ----
 
@@ -261,15 +252,7 @@ class FontCleanupDeviceTest {
     }
 
     /** Page [index] of [file] as Android draws it, 2 pixels a point, on white. */
-    private fun render(file: File, index: Int): IntArray = ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_ONLY).use { descriptor ->
-        PdfRenderer(descriptor).use { renderer ->
-            renderer.openPage(index).use { page ->
-                val bitmap = createBitmap(page.width * 2, page.height * 2).apply { eraseColor(Color.WHITE) }
-                page.render(bitmap, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
-                IntArray(bitmap.width * bitmap.height).also { bitmap.getPixels(it, 0, bitmap.width, 0, 0, bitmap.width, bitmap.height) }
-            }
-        }
-    }
+    private fun render(file: File, index: Int) = renderPage(file, index, 2f).pixelArray()
 
     private fun text(file: File, index: Int): String = PDDocument.load(file).use { doc ->
         PDFTextStripper().apply {
@@ -311,8 +294,7 @@ class FontCleanupDeviceTest {
     }
 
     @Test fun libreOfficesOwnOneByteFontForgetsTheLettersOnlyThePageThatGoesShowed() {
-        val source = File(dir, "libreoffice-letter.pdf")
-        instrumentation.context.assets.open("libreoffice-letter.pdf").use { input -> source.outputStream().use(input::copyTo) }
+        val source = libreOfficeLetter()
         PDDocument.load(source).use { doc -> assertEquals("The map spells the name to begin with", sorted("山田太郎様"), letters(fontsOf(doc).single())) }
 
         val result = forget(source, "libreoffice-letter-forgotten.pdf", going = setOf(0))
@@ -340,9 +322,9 @@ class FontCleanupDeviceTest {
         }
     }
 
-    private fun libreOfficeLetter(): File = File(dir, "libreoffice-letter.pdf").also { source ->
-        instrumentation.context.assets.open("libreoffice-letter.pdf").use { input -> source.outputStream().use(input::copyTo) }
-    }
+    private fun asset(name: String) = copyAsset(name, dir)
+
+    private fun libreOfficeLetter() = asset("libreoffice-letter.pdf")
 
     @Test fun libreOfficesFontIsNumberedAgainSoThePageThatStaysTellsNothingOfTheOrder() {
         // LibreOffice numbers 山田太郎 様 1, 2, 3, 4...: page 2's 太郎 keeps 3 and 4, which say that
@@ -442,7 +424,6 @@ class FontCleanupDeviceTest {
         // by the width of code 32. The pages that stay show 84 of its letters before page 2 (that goes)
         // shows the rest, so code 32 is the same letter in every version of the document: the font is
         // numbered again around it, and two versions differing only on page 2 come out the same.
-        fun asset(name: String) = File(dir, name).also { file -> instrumentation.context.assets.open(name).use { input -> file.outputStream().use(input::copyTo) } }
         val one = asset("cairo-many-v1.pdf")
         val two = asset("cairo-many-v2.pdf")
         assertEquals("Without numbering again, the font tells", 1, forgetCounting(one, "cairo-many-told.pdf", going = setOf(1), renumber = false).second)
@@ -482,33 +463,48 @@ class FontCleanupDeviceTest {
         }
     }
 
+    private fun renumberedFontsAreEqual(
+        one: File,
+        two: File,
+        prefix: String,
+        fonts: (File) -> List<String>,
+        expectedCount: Int,
+        aloneTelling: Int?,
+        checkAgain: Boolean = true,
+        extra: (File, File) -> Unit = { _, _ -> },
+    ) {
+        val (aloneOne, told) = forgetCounting(one, "$prefix-v1-forgotten.pdf", going = setOf(1), renumber = false)
+        val (aloneTwo, _) = forgetCounting(two, "$prefix-v2-forgotten.pdf", going = setOf(1), renumber = false)
+        if (aloneTelling != null) assertEquals("Forgetting alone leaves the font telling", aloneTelling, told)
+        assertTrue("Forgetting alone leaves the two versions different", fonts(aloneOne) != fonts(aloneTwo))
+        val (first, telling) = forgetCounting(one, "$prefix-v1-renumbered.pdf", going = setOf(1), renumber = true)
+        val (second, secondTelling) = forgetCounting(two, "$prefix-v2-renumbered.pdf", going = setOf(1), renumber = true)
+        assertEquals("Numbered again, no font tells", 0, telling)
+        assertEquals(0, secondTelling)
+        val kept = fonts(first)
+        assertEquals("All fonts are there, whole", expectedCount, kept.size)
+        assertEquals("Two versions that differ on page 2 only have the same fonts", kept, fonts(second))
+        extra(first, second)
+        assertSamePage(one, first, 0)
+        assertSamePage(one, first, 2)
+        assertSamePage(two, second, 2)
+        assertEquals(text(first, 2), text(second, 2))
+        // A CID font whose first code depends on first use is counted again on the second pass.
+        val (again, againTelling) = forgetCounting(first, "$prefix-v1-again.pdf", going = setOf(1), renumber = true)
+        if (checkAgain) assertEquals(0, againTelling)
+        assertEquals(kept, fonts(again))
+    }
+
     @Test fun aCairoFontOfACffProgramIsNumberedAgainSoTwoVersionsOfThePageThatGoesComeOutTheSame() {
         // cairo writes a Type 1 font of a CFF program (Latin letters by name) with its glyphs, its charset, its
         // names and its map in the order the document first used its letters. Page 2 (that goes) shows other
         // letters in the two versions, so the glyphs the pages that stay need come in other orders and the
         // font's tag differs. Numbered again, the glyphs come in the order of their codes, the map lists the
         // codes in order and the program holds no gap: the two versions come out the same, down to the tag.
-        fun asset(name: String) = File(dir, name).also { file -> instrumentation.context.assets.open(name).use { input -> file.outputStream().use(input::copyTo) } }
-        val one = asset("cairo-cff-v1.pdf")
-        val two = asset("cairo-cff-v2.pdf")
-        val (aloneOne, _) = forgetCounting(one, "cff-v1-forgotten.pdf", going = setOf(1), renumber = false)
-        val (aloneTwo, _) = forgetCounting(two, "cff-v2-forgotten.pdf", going = setOf(1), renumber = false)
-        assertTrue("Forgetting alone leaves the two versions different", cffFonts(aloneOne) != cffFonts(aloneTwo))
-        val (first, telling) = forgetCounting(one, "cff-v1-renumbered.pdf", going = setOf(1), renumber = true)
-        val (second, secondTelling) = forgetCounting(two, "cff-v2-renumbered.pdf", going = setOf(1), renumber = true)
-        assertEquals("Numbered again, it doesn't tell", 0, telling)
-        assertEquals(0, secondTelling)
-        val fonts = cffFonts(first)
-        assertEquals("The font is there, whole", 1, fonts.size)
-        assertEquals("Two versions that differ on page 2 only have the same font", fonts, cffFonts(second))
-        assertSamePage(one, first, 0)
-        assertSamePage(one, first, 2)
-        assertSamePage(two, second, 2)
-        assertEquals(text(first, 2), text(second, 2))
-        // A second run changes nothing.
-        val (again, againTelling) = forgetCounting(first, "cff-v1-again.pdf", going = setOf(1), renumber = true)
-        assertEquals(0, againTelling)
-        assertEquals(fonts, cffFonts(again))
+        renumberedFontsAreEqual(
+            asset("cairo-cff-v1.pdf"), asset("cairo-cff-v2.pdf"), "cff", ::cffFonts,
+            expectedCount = 1, aloneTelling = null,
+        )
     }
 
     /** What a cairo Type0 font of a CFF program keyed by CID holds that could tell of the order: its program, name, widths and map, whole. */
@@ -531,27 +527,10 @@ class FontCleanupDeviceTest {
         // same letter in every version: the font is numbered again around it (its codes, its widths, its
         // map and its glyphs in the order of the letters, no gap), and the two versions come out the same,
         // down to the tag.
-        fun asset(name: String) = File(dir, name).also { file -> instrumentation.context.assets.open(name).use { input -> file.outputStream().use(input::copyTo) } }
-        val one = asset("cairo-cid-v1.pdf")
-        val two = asset("cairo-cid-v2.pdf")
-        val (aloneOne, aloneTelling) = forgetCounting(one, "cid-v1-forgotten.pdf", going = setOf(1), renumber = false)
-        val (aloneTwo, _) = forgetCounting(two, "cid-v2-forgotten.pdf", going = setOf(1), renumber = false)
-        assertEquals("Forgetting alone leaves the font telling", 1, aloneTelling)
-        assertTrue("Forgetting alone leaves the two versions different", cidFonts(aloneOne) != cidFonts(aloneTwo))
-        val (first, telling) = forgetCounting(one, "cid-v1-renumbered.pdf", going = setOf(1), renumber = true)
-        val (second, secondTelling) = forgetCounting(two, "cid-v2-renumbered.pdf", going = setOf(1), renumber = true)
-        assertEquals("Numbered again, it doesn't tell", 0, telling)
-        assertEquals(0, secondTelling)
-        val fonts = cidFonts(first)
-        assertEquals("The font is there, whole", 1, fonts.size)
-        assertEquals("Two versions that differ on page 2 only have the same font", fonts, cidFonts(second))
-        assertSamePage(one, first, 0)
-        assertSamePage(one, first, 2)
-        assertSamePage(two, second, 2)
-        assertEquals(text(first, 2), text(second, 2))
-        // A second run changes nothing (the font is counted again as it is for any font that leaves its first code to the pages' first use, as the other kinds are).
-        val (again, _) = forgetCounting(first, "cid-v1-again.pdf", going = setOf(1), renumber = true)
-        assertEquals(fonts, cidFonts(again))
+        renumberedFontsAreEqual(
+            asset("cairo-cid-v1.pdf"), asset("cairo-cid-v2.pdf"), "cid", ::cidFonts,
+            expectedCount = 1, aloneTelling = 1, checkAgain = false,
+        )
     }
 
     private fun type1Program(font: COSDictionary): ByteArray? {
@@ -582,31 +561,14 @@ class FontCleanupDeviceTest {
         // letters in the two versions, so the codes the pages that stay show differ too. Numbered again, the
         // letters take the codes of their order and the program is written without a gap (and without the
         // number): the two versions come out the same, in the font and in what the pages that stay draw.
-        fun asset(name: String) = File(dir, name).also { file -> instrumentation.context.assets.open(name).use { input -> file.outputStream().use(input::copyTo) } }
-        val one = asset("libreoffice-type1-v1.pdf")
-        val two = asset("libreoffice-type1-v2.pdf")
-        val (aloneOne, aloneTelling) = forgetCounting(one, "type1-v1-forgotten.pdf", going = setOf(1), renumber = false)
-        val (aloneTwo, _) = forgetCounting(two, "type1-v2-forgotten.pdf", going = setOf(1), renumber = false)
-        assertEquals("Forgetting alone leaves the font telling", 1, aloneTelling)
-        assertTrue("Forgetting alone leaves the two versions different", type1Fonts(aloneOne) != type1Fonts(aloneTwo))
-        val (first, telling) = forgetCounting(one, "type1-v1-renumbered.pdf", going = setOf(1), renumber = true)
-        val (second, secondTelling) = forgetCounting(two, "type1-v2-renumbered.pdf", going = setOf(1), renumber = true)
-        assertEquals("Numbered again, it doesn't tell", 0, telling)
-        assertEquals(0, secondTelling)
-        val fonts = type1Fonts(first)
-        assertEquals("The font is there, whole", 1, fonts.size)
-        assertEquals("Two versions that differ on page 2 only have the same font", fonts, type1Fonts(second))
-        val program = PDDocument.load(first).use { doc -> type1Program(fontsOf(doc).first { type1Program(it) != null })!! }
-        assertTrue("The font's number is left out of the program's clear text", !String(program, Charsets.ISO_8859_1).contains("UniqueID"))
-        assertTrue("What page 3 draws is the same in the two", content(first, 2).contentEquals(content(second, 2)))
-        assertSamePage(one, first, 0)
-        assertSamePage(one, first, 2)
-        assertSamePage(two, second, 2)
-        assertEquals(text(first, 2), text(second, 2))
-        // A second run changes nothing.
-        val (again, againTelling) = forgetCounting(first, "type1-v1-again.pdf", going = setOf(1), renumber = true)
-        assertEquals(0, againTelling)
-        assertEquals(fonts, type1Fonts(again))
+        renumberedFontsAreEqual(
+            asset("libreoffice-type1-v1.pdf"), asset("libreoffice-type1-v2.pdf"), "type1", ::type1Fonts,
+            expectedCount = 1, aloneTelling = 1,
+        ) { first, second ->
+            val program = PDDocument.load(first).use { doc -> type1Program(fontsOf(doc).first { type1Program(it) != null })!! }
+            assertTrue("The font's number is left out of the program's clear text", !String(program, Charsets.ISO_8859_1).contains("UniqueID"))
+            assertTrue("What page 3 draws is the same in the two", content(first, 2).contentEquals(content(second, 2)))
+        }
     }
 
     @Test fun aCairoTypeOneFontOfALatinEncodingIsNumberedAgainWithItsCodesKeptSoTwoVersionsOfThePageThatGoesComeOutTheSame() {
@@ -616,34 +578,17 @@ class FontCleanupDeviceTest {
         // order of the glyphs in both programs, the maps and the widths differ. Numbered again, the Latin
         // font's glyphs come in the order of their names (its codes stay), the other's in the order of its
         // letters, and the two versions come out the same, down to the tag.
-        fun asset(name: String) = File(dir, name).also { file -> instrumentation.context.assets.open(name).use { input -> file.outputStream().use(input::copyTo) } }
-        val one = asset("cairo-type1-v1.pdf")
-        val two = asset("cairo-type1-v2.pdf")
-        val (aloneOne, aloneTelling) = forgetCounting(one, "cairo-type1-v1-forgotten.pdf", going = setOf(1), renumber = false)
-        val (aloneTwo, _) = forgetCounting(two, "cairo-type1-v2-forgotten.pdf", going = setOf(1), renumber = false)
-        assertEquals("Forgetting alone leaves the fonts telling", 1, aloneTelling)
-        assertTrue("Forgetting alone leaves the two versions different", type1Fonts(aloneOne) != type1Fonts(aloneTwo))
-        val (first, telling) = forgetCounting(one, "cairo-type1-v1-renumbered.pdf", going = setOf(1), renumber = true)
-        val (second, secondTelling) = forgetCounting(two, "cairo-type1-v2-renumbered.pdf", going = setOf(1), renumber = true)
-        assertEquals("Numbered again, they don't tell", 0, telling)
-        assertEquals(0, secondTelling)
-        val fonts = type1Fonts(first)
-        assertEquals("Both fonts are there, whole", 2, fonts.size)
-        assertEquals("Two versions that differ on page 2 only have the same fonts", fonts, type1Fonts(second))
-        PDDocument.load(first).use { doc ->
-            val latin = fontsOf(doc).filter { it.getDictionaryObject(COSName.ENCODING) == COSName.WIN_ANSI_ENCODING && type1Program(it) != null }
-            assertEquals("The Latin font keeps its encoding", 1, latin.size)
-            assertTrue("Neither program holds a font number", fontsOf(doc).mapNotNull(::type1Program).none { String(it, Charsets.ISO_8859_1).contains("UniqueID") })
+        renumberedFontsAreEqual(
+            asset("cairo-type1-v1.pdf"), asset("cairo-type1-v2.pdf"), "cairo-type1", ::type1Fonts,
+            expectedCount = 2, aloneTelling = 1,
+        ) { first, second ->
+            PDDocument.load(first).use { doc ->
+                val latin = fontsOf(doc).filter { it.getDictionaryObject(COSName.ENCODING) == COSName.WIN_ANSI_ENCODING && type1Program(it) != null }
+                assertEquals("The Latin font keeps its encoding", 1, latin.size)
+                assertTrue("Neither program holds a font number", fontsOf(doc).mapNotNull(::type1Program).none { String(it, Charsets.ISO_8859_1).contains("UniqueID") })
+            }
+            assertTrue("What page 3 draws is the same in the two", content(first, 2).contentEquals(content(second, 2)))
         }
-        assertTrue("What page 3 draws is the same in the two", content(first, 2).contentEquals(content(second, 2)))
-        assertSamePage(one, first, 0)
-        assertSamePage(one, first, 2)
-        assertSamePage(two, second, 2)
-        assertEquals(text(first, 2), text(second, 2))
-        // A second run changes nothing.
-        val (again, againTelling) = forgetCounting(first, "cairo-type1-v1-again.pdf", going = setOf(1), renumber = true)
-        assertEquals(0, againTelling)
-        assertEquals(fonts, type1Fonts(again))
     }
 
     /** What numbers a Type 3 font's codes: its names, widths and map, each procedure's bytes in the order of its codes, the pictures' names and the font's name. */
@@ -684,7 +629,6 @@ class FontCleanupDeviceTest {
         // naming their pictures by what the pictures are, the two come out the same, down to the font's
         // name tag. The two documents are LibreOffice's own (LibreOffice for Windows 26.8.3, with the Noto
         // Color Emoji font), not made here.
-        fun asset(name: String) = File(dir, name).also { file -> instrumentation.context.assets.open(name).use { input -> file.outputStream().use(input::copyTo) } }
         val one = asset("libreoffice-emoji-v1.pdf")
         val two = asset("libreoffice-emoji-v2.pdf")
         assertEquals("Without numbering again, both fonts tell", 2, forgetCounting(one, "emoji-v1-told.pdf", going = setOf(0), renumber = false).second)
@@ -1128,7 +1072,7 @@ class FontCleanupDeviceTest {
         }
         fun names(font: COSDictionary) = ((font.getDictionaryObject(COSName.ENCODING) as COSDictionary).getDictionaryObject(COSName.DIFFERENCES) as COSArray).map { it.resolved().toString() }
         fun drawn(file: File) = PDDocument.load(file).use { doc ->
-            PDFRenderer(doc).renderImage(1, 2f).let { IntArray(it.width * it.height).also { pixels -> it.getPixels(pixels, 0, it.width, 0, 0, it.width, it.height) } }
+            PDFRenderer(doc).renderImage(1, 2f).pixelArray()
         }
         val before = PDDocument.load(source).use { doc -> names(fontsOf(doc).single()) }
 
@@ -1289,7 +1233,7 @@ class FontCleanupDeviceTest {
             doc.save(source)
         }
         fun drawn(file: File, index: Int) = PDDocument.load(file).use { doc ->
-            PDFRenderer(doc).renderImage(index, 2f).let { IntArray(it.width * it.height).also { pixels -> it.getPixels(pixels, 0, it.width, 0, 0, it.width, it.height) } }
+            PDFRenderer(doc).renderImage(index, 2f).pixelArray()
         }
 
         val result = forget(source, "pdfjs-space-forgotten.pdf", going = setOf(0))

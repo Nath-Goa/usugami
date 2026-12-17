@@ -8,7 +8,6 @@ import android.graphics.PointF
 import android.graphics.pdf.PdfRenderer
 import android.net.Uri
 import android.os.ParcelFileDescriptor
-import android.os.SystemClock
 import androidx.core.content.FileProvider
 import androidx.lifecycle.SavedStateHandle
 import androidx.test.platform.app.InstrumentationRegistry
@@ -85,19 +84,8 @@ class PageMarkDeviceTest {
         SettingsStore(app).setMark(MarkSetting())
     }
 
-    private fun <T> onMain(block: () -> T): T {
-        var result: Result<T>? = null
-        InstrumentationRegistry.getInstrumentation().runOnMainSync { result = runCatching(block) }
-        return result!!.getOrThrow()
-    }
-
-    private fun waitUntil(what: String, condition: () -> Boolean) {
-        val deadline = SystemClock.uptimeMillis() + 15_000
-        while (!condition()) {
-            check(SystemClock.uptimeMillis() < deadline) { "Timed out waiting for $what" }
-            Thread.sleep(100)
-        }
-    }
+    private fun waitUntil(what: String, condition: () -> Boolean) =
+        pollUntil(what, 15_000, 100, false, condition = condition)
 
     /**
      * Three pages: A4 upright, Letter turned a quarter clockwise with a crop box smaller than the page,

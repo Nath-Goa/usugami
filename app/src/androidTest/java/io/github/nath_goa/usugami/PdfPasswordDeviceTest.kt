@@ -1,15 +1,11 @@
 package io.github.nath_goa.usugami
 
 import android.app.Application
-import android.net.Uri
-import android.os.SystemClock
-import androidx.core.content.FileProvider
 import androidx.lifecycle.SavedStateHandle
 import androidx.test.platform.app.InstrumentationRegistry
 import io.github.nath_goa.usugami.data.PdfInput
 import io.github.nath_goa.usugami.ui.PdfToolsViewModel
 import io.github.nath_goa.usugami.ui.renderPdfPage
-import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -25,39 +21,18 @@ class PdfPasswordDeviceTest {
     private val app = instrumentation.targetContext.applicationContext as Application
     private var vm: PdfToolsViewModel? = null
 
-    private fun <T> onMain(block: () -> T): T {
-        var result: Result<T>? = null
-        instrumentation.runOnMainSync { result = runCatching(block) }
-        return result!!.getOrThrow()
-    }
-
-    private fun waitUntil(what: String, condition: () -> Boolean) {
-        val deadline = SystemClock.uptimeMillis() + 10_000
-        while (!onMain(condition)) {
-            check(SystemClock.uptimeMillis() < deadline) { "Timed out waiting for $what" }
-            Thread.sleep(50)
-        }
-    }
+    private fun waitUntil(what: String, condition: () -> Boolean) =
+        pollUntil(what, 10_000, 50, true, condition = condition)
 
     /** A test PDF the way a picker gives it: a content:// URI with a display name. */
-    private fun pdf(fixture: String, name: String = fixture): Uri {
-        val file = File(app.cacheDir, "output/test-picked/$name").apply { parentFile!!.mkdirs() }
-        instrumentation.context.assets.open(fixture).use { input -> file.outputStream().use(input::copyTo) }
-        return FileProvider.getUriForFile(app, "${app.packageName}.files", file)
-    }
+    private fun pdf(fixture: String, name: String = fixture) =
+        providerUri(copyAsset(fixture, File(app.cacheDir, "output/test-picked"), name))
 
     private fun newViewModel(handle: SavedStateHandle = SavedStateHandle()) = onMain { PdfToolsViewModel(app, handle) }.also { vm = it }
 
     private fun copies(): Set<String> = File(app.cacheDir, "pdf-inputs").list().orEmpty().toSet()
 
-    @After fun tearDown() {
-        vm?.let { vm ->
-            onMain { vm.reset() }
-            // Its cleanup would delete the copies the next test makes.
-            runBlocking { vm.awaitFileWork() }
-        }
-        File(app.cacheDir, "output/test-picked").deleteRecursively()
-    }
+    @After fun tearDown() = cleanUp(listOfNotNull(vm), File(app.cacheDir, "output/test-picked"))
 
     @Test fun lockedPdfsAreAskedForOneAtATime() {
         val vm = newViewModel()

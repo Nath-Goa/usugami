@@ -19,7 +19,6 @@ import com.tom_roush.pdfbox.pdmodel.PDPage
 import com.tom_roush.pdfbox.pdmodel.common.PDRectangle
 import com.tom_roush.pdfbox.pdmodel.font.PDType0Font
 import com.tom_roush.pdfbox.text.PDFTextStripper
-import com.tom_roush.pdfbox.text.TextPosition
 import io.github.nath_goa.usugami.data.OcrLanguage
 import io.github.nath_goa.usugami.data.PdfFile
 import io.github.nath_goa.usugami.data.PdfOcr
@@ -54,17 +53,6 @@ class BuiltInOcrDeviceTest {
     private fun fixture(name: String): File = File(dir, name).also { target ->
         InstrumentationRegistry.getInstrumentation().context.assets.open(name).use { input ->
             target.outputStream().use(input::copyTo)
-        }
-    }
-
-    /** The text layer's characters, with where and how each is drawn. */
-    private fun glyphs(file: File): List<TextPosition> = ArrayList<TextPosition>().also { glyphs ->
-        PDDocument.load(file).use { doc ->
-            object : PDFTextStripper() {
-                override fun processTextPosition(text: TextPosition) {
-                    glyphs += text
-                }
-            }.getText(doc)
         }
     }
 
@@ -237,7 +225,6 @@ class BuiltInOcrDeviceTest {
         IdCardOcrCheck.run(context, engine, File(dir, "id-card"))
     }
 
-    /** The native bridge turns bad input into exceptions instead of crashing the app. */
     /**
      * Every character the models' dictionaries can give has a glyph in the text layer's font, rather
      * than becoming a space, and those beyond U+FFFF, which it can't have, are written in their

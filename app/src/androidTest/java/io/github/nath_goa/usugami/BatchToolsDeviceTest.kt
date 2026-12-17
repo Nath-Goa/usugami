@@ -1,27 +1,18 @@
 package io.github.nath_goa.usugami
 
-import android.app.Application
 import android.net.Uri
-import android.os.SystemClock
-import androidx.core.content.FileProvider
 import androidx.lifecycle.SavedStateHandle
-import androidx.test.platform.app.InstrumentationRegistry
 import com.tom_roush.pdfbox.pdmodel.PDDocument
 import com.tom_roush.pdfbox.text.PDFTextStripper
-import com.tom_roush.pdfbox.text.TextPosition
 import io.github.nath_goa.usugami.core.PageNumberPosition
 import io.github.nath_goa.usugami.core.PageNumberSize
 import io.github.nath_goa.usugami.core.PageSize
-import io.github.nath_goa.usugami.data.AppLanguages
 import io.github.nath_goa.usugami.data.WatermarkColor
 import io.github.nath_goa.usugami.data.WatermarkOpacity
 import io.github.nath_goa.usugami.data.office.OfficeKind
 import io.github.nath_goa.usugami.ui.PdfTool
 import io.github.nath_goa.usugami.ui.PdfToolsViewModel
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
-import kotlinx.coroutines.withTimeout
-import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
@@ -39,51 +30,13 @@ import java.util.zip.ZipOutputStream
  * files, through the view model: the same choices for all, each file's own name, the files made into
  * PDFs in turn, and a file that can't be made named, saying why, while the others are made.
  */
-class BatchToolsDeviceTest {
-    private val instrumentation = InstrumentationRegistry.getInstrumentation()
-    private val app = instrumentation.targetContext.applicationContext as Application
-    private val models = ArrayList<PdfToolsViewModel>()
-
-    private fun <T> onMain(block: () -> T): T {
-        var result: Result<T>? = null
-        instrumentation.runOnMainSync { result = runCatching(block) }
-        return result!!.getOrThrow()
-    }
-
-    private fun waitUntil(what: String, condition: () -> Boolean) {
-        val deadline = SystemClock.uptimeMillis() + 60_000
-        while (!onMain(condition)) {
-            check(SystemClock.uptimeMillis() < deadline) { "Timed out waiting for $what" }
-            Thread.sleep(50)
-        }
-    }
-
-    private fun newViewModel(handle: SavedStateHandle = SavedStateHandle()) = onMain { PdfToolsViewModel(app, handle) }.also { models += it }
-
-    private val picked = File(app.cacheDir, "output/test-picked")
-
-    /** A file the way a picker gives it: a content:// URI with a display name. */
-    private fun uri(file: File): Uri = FileProvider.getUriForFile(app, "${app.packageName}.files", file)
-
+class BatchToolsDeviceTest : BatchFilesTest(60_000) {
     /** A test file from the assets, picked as [name]. */
-    private fun asset(fixture: String, name: String = fixture): Uri {
-        val file = File(picked, name).apply { parentFile!!.mkdirs() }
-        instrumentation.context.assets.open(fixture).use { input -> file.outputStream().use(input::copyTo) }
-        return uri(file)
-    }
+    private fun asset(fixture: String, name: String = fixture) =
+        providerUri(copyAsset(fixture, picked, name))
 
     /** A file made by [make], picked as [name]. */
-    private fun made(name: String, make: (File) -> File): Uri = uri(make(File(picked, name).apply { parentFile!!.mkdirs() }))
-
-    /** In Usugami's language, which may not be English. */
-    private val strings get() = AppLanguages.localized(app).resources
-
-    private fun nextMessage(vm: PdfToolsViewModel) = runBlocking { withTimeout(30_000) { vm.messages.first() } }
-
-    private fun add(vm: PdfToolsViewModel, vararg uris: Uri) {
-        onMain { vm.addPdfs(uris.toList(), replace = false) }
-        waitUntil("the PDFs to be added") { !vm.importing.value }
-    }
+    private fun made(name: String, make: (File) -> File): Uri = providerUri(make(File(picked, name).apply { parentFile!!.mkdirs() }))
 
     private fun addDocuments(vm: PdfToolsViewModel, kind: OfficeKind, vararg uris: Uri) {
         onMain { vm.addDocuments(uris.toList(), kind) }
@@ -99,28 +52,8 @@ class BatchToolsDeviceTest {
     private fun text(file: File): String = PDDocument.load(file).use { PDFTextStripper().getText(it) }
 
     /** Each page's digits in its bottom-right corner, where page numbers go there (A4 pages). */
-    private fun cornerNumbers(file: File): List<String> = PDDocument.load(file).use { doc ->
-        (1..doc.numberOfPages).map { number ->
-            val glyphs = ArrayList<TextPosition>()
-            object : PDFTextStripper() {
-                override fun processTextPosition(text: TextPosition) {
-                    glyphs += text
-                }
-            }.apply {
-                startPage = number
-                endPage = number
-            }.getText(doc)
-            glyphs.filter { it.unicode.single().isDigit() && it.x > 595 - 100 && it.y > 842 - 72 }.joinToString("") { it.unicode }
-        }
-    }
-
-    @After fun tearDown() {
-        for (vm in models) {
-            onMain { vm.reset() }
-            // Its cleanup would delete the copies the next test makes.
-            runBlocking { vm.awaitFileWork() }
-        }
-        picked.deleteRecursively()
+    private fun cornerNumbers(file: File): List<String> = glyphsByPage(file).map { glyphs ->
+        glyphs.filter { it.unicode.single().isDigit() && it.x > 595 - 100 && it.y > 842 - 72 }.joinToString("") { it.unicode }
     }
 
     @Test fun everyPdfGetsTheWatermarkUnderItsOwnName() {

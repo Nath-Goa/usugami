@@ -118,11 +118,12 @@ class TextDetectionTest {
         assertEquals(listOf(1, 3, 0, 2), ReadingOrder.of(lines))
     }
 
+    private fun turned(quad: OcrQuad, radians: Double) = quad.map {
+        OcrPoint((it.x * cos(radians) - it.y * sin(radians)).toFloat(), (it.x * sin(radians) + it.y * cos(radians)).toFloat())
+    }
+
     @Test fun readingOrderFollowsTiltedAndUpsideDownPages() {
         val angle = Math.toRadians(12.0)
-        fun turned(quad: OcrQuad, radians: Double) = quad.map {
-            OcrPoint((it.x * cos(radians) - it.y * sin(radians)).toFloat(), (it.x * sin(radians) + it.y * cos(radians)).toFloat())
-        }
         // Lines 30 apart with only 10 between them, tilted by 12°: their upright bounds overlap.
         val page = (0 until 5).map { box(0f, it * 30f, 400f, it * 30f + 20f) }
         val tilted = page.map { turned(it, angle) }
@@ -225,9 +226,6 @@ class TextDetectionTest {
 
     @Test fun joinedLinesKeepTheirAngleAndDirection() {
         val angle = Math.toRadians(8.0)
-        fun turned(quad: OcrQuad, radians: Double) = quad.map {
-            OcrPoint((it.x * cos(radians) - it.y * sin(radians)).toFloat(), (it.x * sin(radians) + it.y * cos(radians)).toFloat())
-        }
         val tilted = TextLines.merge(listOf(turned(box(0f, 0f, 50f, 20f), angle), turned(box(58f, 0f, 200f, 20f), angle))).single().quad
         assertEquals(200f, tilted.width, 0.01f)
         assertEquals(8.0, Math.toDegrees(kotlin.math.atan2((tilted.corners[1].y - tilted.corners[0].y).toDouble(), (tilted.corners[1].x - tilted.corners[0].x).toDouble())), 0.01)

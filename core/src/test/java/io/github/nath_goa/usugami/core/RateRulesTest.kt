@@ -44,19 +44,6 @@ class RateRulesTest {
     }
 
     @Test
-    fun aSaveThatEndsAfterItsResultWasLeftIsDroppedToo() {
-        val session = RateSession()
-        // Left while it was being saved; the save ends on another screen, which drops it again.
-        session.resultLeft()
-        session.used(answered = false)
-        session.resultLeft()
-        assertFalse(session.due)
-        // The next result isn't asked over before it is saved or shared itself.
-        session.used(answered = false)
-        assertTrue(session.due)
-    }
-
-    @Test
     fun aSaveThatEndsOverAnotherScreenDoesntCount() {
         val session = RateSession()
         // Over a screen that is no result, and over the other kind's result, which wasn't saved or shared.

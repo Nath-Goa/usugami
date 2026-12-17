@@ -1,14 +1,8 @@
 package io.github.nath_goa.usugami
 
-import android.app.Application
-import android.graphics.Bitmap
-import android.graphics.Color
 import android.graphics.Rect
 import android.net.Uri
-import android.os.SystemClock
-import androidx.core.content.FileProvider
 import androidx.lifecycle.SavedStateHandle
-import androidx.test.platform.app.InstrumentationRegistry
 import com.tom_roush.pdfbox.android.PDFBoxResourceLoader
 import com.tom_roush.pdfbox.pdmodel.PDDocument
 import com.tom_roush.pdfbox.pdmodel.PDPage
@@ -16,7 +10,6 @@ import com.tom_roush.pdfbox.pdmodel.PDPageContentStream
 import com.tom_roush.pdfbox.pdmodel.common.PDRectangle
 import io.github.nath_goa.usugami.core.ReadFrom
 import io.github.nath_goa.usugami.core.SharedKind
-import io.github.nath_goa.usugami.data.AppLanguages
 import io.github.nath_goa.usugami.data.PdfInput
 import io.github.nath_goa.usugami.data.ReaderDocument
 import io.github.nath_goa.usugami.data.ReaderFiles
@@ -24,15 +17,11 @@ import io.github.nath_goa.usugami.data.Redactor
 import io.github.nath_goa.usugami.ui.Found
 import io.github.nath_goa.usugami.ui.MainViewModel
 import io.github.nath_goa.usugami.ui.PdfTool
-import io.github.nath_goa.usugami.ui.PdfToolsViewModel
 import kotlinx.coroutines.MainScope
-import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
-import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.withTimeoutOrNull
-import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -52,56 +41,11 @@ import kotlin.math.floor
  * reader's drawing: the sharp part of a page drawn when zoomed lines up with the whole page's picture,
  * as does what Find text finds; a long PDF is searched a few pages at a time from the page showing.
  */
-class ReaderDeviceTest {
-    private val instrumentation = InstrumentationRegistry.getInstrumentation()
-    private val app = instrumentation.targetContext.applicationContext as Application
-    private val models = ArrayList<PdfToolsViewModel>()
-    private val picked = File(app.cacheDir, "output/test-picked")
-    private val inbox = File(app.cacheDir, "shared")
-
-    private fun <T> onMain(block: () -> T): T {
-        var result: Result<T>? = null
-        instrumentation.runOnMainSync { result = runCatching(block) }
-        return result!!.getOrThrow()
-    }
-
-    private fun waitUntil(what: String, condition: () -> Boolean) {
-        val deadline = SystemClock.uptimeMillis() + 30_000
-        while (!onMain(condition)) {
-            check(SystemClock.uptimeMillis() < deadline) { "Timed out waiting for $what" }
-            Thread.sleep(50)
-        }
-    }
-
-    private fun main(handle: SavedStateHandle = SavedStateHandle()) = onMain { MainViewModel(app, handle) }.also { runBlocking { it.awaitShares() } }
-
-    private fun tools(handle: SavedStateHandle = SavedStateHandle()) = onMain { PdfToolsViewModel(app, handle) }.also { models += it }
-
-    /** A file the way another app has it: a content:// URI with a name, whose type the provider tells by the name. */
-    private fun shared(name: String, fixture: String? = null, text: String = "not a PDF"): Uri {
-        val file = File(picked, name).apply { parentFile!!.mkdirs() }
-        if (fixture != null) instrumentation.context.assets.open(fixture).use { input -> file.outputStream().use(input::copyTo) } else file.writeText(text)
-        return FileProvider.getUriForFile(app, "${app.packageName}.files", file)
-    }
-
-    /** In Usugami's language, which may not be English. */
-    private val strings get() = AppLanguages.localized(app).resources
-
-    private fun next(messages: Flow<String>) = runBlocking { withTimeout(30_000) { messages.first() } }
-
+class ReaderDeviceTest : SharedFilesTest() {
     /** Opens [uri] in [vm] as [from] does, and waits until it is in, or has failed. */
     private fun open(vm: MainViewModel, uri: Uri?, type: String? = null, from: ReadFrom = ReadFrom.OUTSIDE) {
         onMain { vm.open(uri, type, from) }
         runBlocking { vm.awaitShares() }
-    }
-
-    @After fun tearDown() {
-        for (vm in models) {
-            onMain { vm.reset() }
-            runBlocking { vm.awaitFileWork() }
-        }
-        picked.deleteRecursively()
-        inbox.deleteRecursively()
     }
 
     @Test fun aFileOpenedIsCopiedInAndWaitsForTheReader() {
@@ -217,7 +161,7 @@ class ReaderDeviceTest {
 
         // An old binary .doc: the converter's own message, and neither document nor PDF.
         val old = File(picked, "minutes.doc").apply { writeBytes(OLD_DOC + ByteArray(1024)) }
-        open(vm, FileProvider.getUriForFile(app, "${app.packageName}.files", old))
+        open(vm, providerUri(old))
         val other = tools()
         onMain { other.addShared(vm.takeSharedFiles()) }
         assertEquals(strings.getString(R.string.office_legacy_word), next(other.messages))
@@ -251,21 +195,6 @@ class ReaderDeviceTest {
             ReaderFiles.clear(app)
         }
         assertFalse(folder.exists())
-    }
-
-    /** The bounds of [bitmap]'s dark pixels within [area], or null when there are none. */
-    private fun darkIn(bitmap: Bitmap, area: Rect): Rect? {
-        val row = IntArray(area.width())
-        var found: Rect? = null
-        for (y in area.top until area.bottom) {
-            bitmap.getPixels(row, 0, row.size, area.left, y, row.size, 1)
-            for (i in row.indices) {
-                if (Color.red(row[i]) >= 128) continue
-                val x = area.left + i
-                found = found?.apply { union(x, y, x + 1, y + 1) } ?: Rect(x, y, x + 1, y + 1)
-            }
-        }
-        return found
     }
 
     @Test fun partsOfAPageAreDrawnWhereTheWholePageHasThem() {
@@ -334,7 +263,7 @@ class ReaderDeviceTest {
             doc.save(file)
         }
         val tools = tools()
-        onMain { tools.addPdfs(listOf(FileProvider.getUriForFile(app, "${app.packageName}.files", file)), replace = true) }
+        onMain { tools.addPdfs(listOf(providerUri(file)), replace = true) }
         waitUntil("the PDF to be taken in") { tools.inputs.value.size == 1 && !tools.importing.value }
         onMain { tools.reader.show(tools.inputs.value.single()) }
         waitUntil("the PDF to be ready to show") { tools.reader.session.value != null }

@@ -79,7 +79,7 @@ class PdfPageSelectionTest {
         assertEquals(listOf(2, 3), PdfPageSelection.selected("३-४", 6))
         assertEquals(listOf(1, 5), PdfPageSelection.selected("۲,۶", 6))
         assertEquals(listOf(0, 3), PdfPageSelection.read("1،4", 6))
-        // Anything else is as wrong as before.
+        // Anything else is invalid.
         assertThrows(IllegalArgumentException::class.java) { PdfPageSelection.selected("٧", 6) }
         assertThrows(IllegalArgumentException::class.java) { PdfPageSelection.selected("١؛٢", 6) }
     }

@@ -9,7 +9,6 @@ import android.os.SystemClock
 import android.system.ErrnoException
 import android.system.Os
 import android.system.OsConstants
-import androidx.core.content.FileProvider
 import androidx.core.content.IntentCompat
 import androidx.lifecycle.SavedStateHandle
 import androidx.test.platform.app.InstrumentationRegistry
@@ -49,19 +48,8 @@ class ResultZipDeviceTest {
     private val app = instrumentation.targetContext.applicationContext as Application
     private val picked = File(app.cacheDir, "output/test-zip")
 
-    private fun <T> onMain(block: () -> T): T {
-        var result: Result<T>? = null
-        instrumentation.runOnMainSync { result = runCatching(block) }
-        return result!!.getOrThrow()
-    }
-
-    private fun waitUntil(what: String, condition: () -> Boolean) {
-        val deadline = SystemClock.uptimeMillis() + 20_000
-        while (!onMain(condition)) {
-            check(SystemClock.uptimeMillis() < deadline) { "Timed out waiting for $what" }
-            Thread.sleep(50)
-        }
-    }
+    private fun waitUntil(what: String, condition: () -> Boolean) =
+        pollUntil(what, 20_000, 50, true, condition = condition)
 
     private fun <T> first(flow: Flow<T>): T = runBlocking { withTimeout(20_000) { flow.first() } }
 
@@ -70,20 +58,14 @@ class ResultZipDeviceTest {
         File(app.cacheDir, "test-zip-photos").deleteRecursively()
     }
 
-    /** A file the way a picker gives it: a content:// URI from Usugami's file provider. */
-    private fun uriFor(file: File): Uri = FileProvider.getUriForFile(app, "${app.packageName}.files", file)
-
     /** A PDF from the test assets, picked. */
-    private fun pdf(fixture: String): Uri {
-        val file = File(picked, fixture).apply { parentFile!!.mkdirs() }
-        instrumentation.context.assets.open(fixture).use { input -> file.outputStream().use(input::copyTo) }
-        return uriFor(file)
-    }
+    private fun pdf(fixture: String) =
+        providerUri(copyAsset(fixture, picked))
 
     /** An empty document, as the "Save as" screen makes one. */
     private fun newDocument(name: String): Pair<File, Uri> {
         val file = File(picked, name).apply { parentFile!!.mkdirs(); writeBytes(ByteArray(0)) }
-        return file to uriFor(file)
+        return file to providerUri(file)
     }
 
     /** alpha.pdf (three pages) split into one PDF per page, each named by its page after "alpha". */
@@ -193,7 +175,7 @@ class ResultZipDeviceTest {
         val document = File(picked, "cancelled.zip").apply { parentFile!!.mkdirs(); delete() }
         Os.mkfifo(document.path, "600".toInt(8))
         onMain {
-            vm.saveZipTo(uriFor(document))
+            vm.saveZipTo(providerUri(document))
             vm.cancelZip()
         }
         val reader = Executors.newSingleThreadExecutor()

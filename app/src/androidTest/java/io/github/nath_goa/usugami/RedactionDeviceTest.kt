@@ -300,22 +300,6 @@ class RedactionDeviceTest {
         }
     }
 
-    /** Each page's characters, with their place on the page as shown (y down). */
-    private fun glyphsByPage(file: File): List<List<TextPosition>> = PDDocument.load(file).use { doc ->
-        (1..doc.numberOfPages).map { number ->
-            ArrayList<TextPosition>().also { glyphs ->
-                object : PDFTextStripper() {
-                    override fun processTextPosition(text: TextPosition) {
-                        glyphs += text
-                    }
-                }.apply {
-                    startPage = number
-                    endPage = number
-                }.getText(doc)
-            }
-        }
-    }
-
     /** The glyphs of each place [word] is written on [page], found by PDFBox's own text extraction. */
     private fun occurrences(page: List<TextPosition>, word: String): List<List<TextPosition>> {
         val text = page.joinToString("") { it.unicode }
@@ -339,17 +323,7 @@ class RedactionDeviceTest {
     }
 
     /** Page [index] of [file] as shown, [scale] pixels per point, on white. */
-    private fun render(file: File, index: Int, scale: Float = 1f): Bitmap =
-        ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_ONLY).use { descriptor ->
-            PdfRenderer(descriptor).use { renderer ->
-                renderer.openPage(index).use { page ->
-                    createBitmap((page.width * scale).toInt(), (page.height * scale).toInt()).also {
-                        it.eraseColor(Color.WHITE)
-                        page.render(it, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
-                    }
-                }
-            }
-        }
+    private fun render(file: File, index: Int, scale: Float = 1f) = renderPage(file, index, scale)
 
     /**
      * Page [index] of [file] as shown, [shown] points big (from the PDF itself), on white, drawn
@@ -367,8 +341,6 @@ class RedactionDeviceTest {
                 }
             }
         }
-
-    private fun pixels(bitmap: Bitmap): IntArray = IntArray(bitmap.width * bitmap.height).also { bitmap.getPixels(it, 0, bitmap.width, 0, 0, bitmap.width, bitmap.height) }
 
     /** Every pixel of [box] in [bitmap] is black (but for its rounded edges). */
     private fun allBlack(bitmap: Bitmap, box: RedactBox): Boolean {
@@ -457,19 +429,11 @@ class RedactionDeviceTest {
         val file = File(context.cacheDir, "unseen-spaces.pdf")
         val font = PDType1Font.HELVETICA
         fun width(text: String) = font.getStringWidth(text) / 1000f * 14f
-        PDDocument().use { doc ->
-            val page = PDPage(PDRectangle.A4).also(doc::addPage)
-            page.resources = PDResources().apply { put(COSName.getPDFName("F1"), font) }
-            val unseen = "/Span <</ActualText <FEFF00AD>>> BDC ( ) Tj EMC"
-            val content = listOf(
-                "BT /F1 14 Tf 1 0 0 1 72 700 Tm (Hello Wolf) Tj", unseen, "${width("Hello Wolf")} 0 Td (gang Tiff) Tj", unseen,
-                "${width("gang Tiff")} 0 Td (linger here) Tj ET",
-                // A line drawn from right to left, letter by letter: its space is a space.
-                "BT /F1 14 Tf 1 0 0 1 300 600 Tm (X) Tj 1 0 0 1 286 600 Tm ( ) Tj 1 0 0 1 272 600 Tm (Y) Tj ET",
-            ).joinToString("\n")
-            page.setContents(PDStream(doc, content.byteInputStream()))
-            doc.save(file)
-        }
+        unseenSpacesPdf(
+            file,
+            // A line drawn from right to left, letter by letter: its space is a space.
+            "BT /F1 14 Tf 1 0 0 1 300 600 Tm (X) Tj 1 0 0 1 286 600 Tm ( ) Tj 1 0 0 1 272 600 Tm (Y) Tj ET",
+        )
         val source = import(file)
         val box = engine.findText(source, "Wolfgang Tifflinger").single().single()
         val start = 72f + width("Hello ")

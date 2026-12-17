@@ -5,10 +5,8 @@ import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.RectF
-import android.graphics.pdf.PdfRenderer
 import android.net.Uri
 import android.os.Debug
-import android.os.ParcelFileDescriptor
 import android.text.Layout
 import androidx.exifinterface.media.ExifInterface
 import androidx.test.platform.app.InstrumentationRegistry
@@ -55,8 +53,6 @@ import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import java.util.concurrent.CancellationException
 import java.util.zip.DeflaterOutputStream
-import java.util.zip.ZipEntry
-import java.util.zip.ZipOutputStream
 import kotlin.math.abs
 
 /**
@@ -88,70 +84,17 @@ class OfficeConverterDeviceTest {
         return pdf.copyTo(File(results, "$name.pdf"), overwrite = true)
     }
 
-    /** Each page's text, with line breaks and runs of spaces as single spaces. */
-    private fun pageTexts(file: File): List<String> = PDDocument.load(file).use { doc ->
-        (1..doc.numberOfPages).map { n -> PDFTextStripper().apply { startPage = n; endPage = n }.getText(doc).replace(Regex("""\s+"""), " ") }
-    }
-
     /**
      * The size [glyph] is drawn at, in points. Pages are drawn scaled (in tenths of a point), which
      * TextPosition.fontSizeInPt leaves out; the rendering matrix has it.
      */
     private fun size(glyph: TextPosition) = glyph.yScale
 
-    /** The characters of page [number] (1-based), with their fonts and sizes. */
-    private fun glyphs(file: File, number: Int): List<TextPosition> = PDDocument.load(file).use { doc ->
-        ArrayList<TextPosition>().also { found ->
-            object : PDFTextStripper() {
-                override fun processTextPosition(text: TextPosition) {
-                    found += text
-                }
-            }.apply { startPage = number; endPage = number }.getText(doc)
-        }
-    }
-
-    /** The first letter of the first place [word] is written on page [number]. */
-    private fun word(file: File, number: Int, word: String): TextPosition {
-        val all = glyphs(file, number)
-        // A glyph can stand for more than one letter, such as the "fi" ligature.
-        val starts = IntArray(all.size)
-        val text = StringBuilder()
-        all.forEachIndexed { i, glyph ->
-            starts[i] = text.length
-            text.append(glyph.unicode)
-        }
-        val at = text.indexOf(word)
-        assertTrue("\"$word\" is on page $number", at >= 0)
-        return all[starts.indexOfFirst { it >= at }]
-    }
-
-    /** Page [index] of [file], [scale] pixels per point, on white. */
-    private fun render(file: File, index: Int, scale: Float): Bitmap =
-        ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_ONLY).use { descriptor ->
-            PdfRenderer(descriptor).use { renderer ->
-                renderer.openPage(index).use { page ->
-                    Bitmap.createBitmap((page.width * scale).toInt(), (page.height * scale).toInt(), Bitmap.Config.ARGB_8888).also {
-                        it.eraseColor(Color.WHITE)
-                        page.render(it, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
-                    }
-                }
-            }
-        }
-
-    private fun near(expected: Float, actual: Float, tolerance: Float = 1.5f) =
-        assertTrue("expected $expected, got $actual", abs(expected - actual) <= tolerance)
+    private fun render(file: File, index: Int, scale: Float) = renderPage(file, index, scale)
 
     // ---- Writing small Office files ----
 
-    private fun zip(name: String, parts: Map<String, Any>): File = File(work, name).also { file ->
-        ZipOutputStream(file.outputStream()).use { zip ->
-            for ((path, content) in parts) {
-                zip.putNextEntry(ZipEntry(path))
-                zip.write(if (content is ByteArray) content else (content as String).toByteArray())
-                zip.closeEntry()
-            }
-        }
-    }
+    private fun zip(name: String, parts: Map<String, Any>) = zipOf(work, name, parts)
 
     private fun png(width: Int, height: Int): ByteArray {
         val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)

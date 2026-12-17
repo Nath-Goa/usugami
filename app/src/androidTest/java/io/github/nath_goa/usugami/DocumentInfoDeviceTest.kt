@@ -5,10 +5,8 @@ import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.Color
 import android.net.Uri
-import android.os.SystemClock
 import android.view.View
 import android.view.ViewGroup
-import android.view.accessibility.AccessibilityNodeInfo
 import android.view.accessibility.AccessibilityNodeInfo.AccessibilityAction
 import androidx.compose.ui.platform.ViewRootForTest
 import androidx.compose.ui.semantics.SemanticsActions
@@ -538,7 +536,7 @@ class DocumentInfoDeviceTest {
         // Below View, Create PDF, Organize and Edit and sign: scrolled to, as a screen reader would.
         var scrolls = 0
         while (onMain { button(tool) } == null && scrolls++ < 10) {
-            accessibilityNodes().firstOrNull { AccessibilityAction.ACTION_SCROLL_DOWN in it.actionList }
+            nodes().firstOrNull { AccessibilityAction.ACTION_SCROLL_DOWN in it.actionList }
                 ?.performAction(AccessibilityAction.ACTION_SCROLL_DOWN.id)
             Thread.sleep(500)
         }
@@ -547,6 +545,7 @@ class DocumentInfoDeviceTest {
         val vm = onMain { ViewModelProvider(main)[PdfToolsViewModel::class.java] }
         onMain { vm.addPdfs(listOf(picked()), replace = true) }
 
+        checkToolInput(tool, "report.pdf")
         val save = app.getString(R.string.pdf_edit_action)
         waitUntil("the PDF's title in its field") { "SecretTitle" in fieldTexts() }
         assertFalse("Nothing to save before anything is changed", onMain { enabled(save) })
@@ -559,20 +558,9 @@ class DocumentInfoDeviceTest {
         assertEquals("report_info.pdf", onMain { vm.result.value?.single()?.name })
     }
 
-    private fun <T> onMain(block: () -> T): T {
-        var result: Result<T>? = null
-        instrumentation.runOnMainSync { result = runCatching(block) }
-        return result!!.getOrThrow()
-    }
-
     /** Waits until [condition], asked on the main thread, holds. */
-    private fun waitUntil(what: String, condition: () -> Boolean) {
-        val deadline = SystemClock.uptimeMillis() + 15_000
-        while (!onMain(condition)) {
-            check(SystemClock.uptimeMillis() < deadline) { "Timed out waiting for $what" }
-            Thread.sleep(100)
-        }
-    }
+    private fun waitUntil(what: String, condition: () -> Boolean) =
+        pollUntil(what, 15_000, 100, true, condition = condition)
 
     private fun newViewModel(handle: SavedStateHandle) = onMain { PdfToolsViewModel(app, handle) }.also { viewModels += it }
 
@@ -580,17 +568,6 @@ class DocumentInfoDeviceTest {
     private fun picked(): Uri {
         val file = File(app.cacheDir, "output/test-picked/report.pdf").apply { parentFile!!.mkdirs() }
         return FileProvider.getUriForFile(app, "${app.packageName}.files", infoPdf(file))
-    }
-
-    /** What a screen reader is told of the screen, for scrolling it. */
-    private fun accessibilityNodes(): List<AccessibilityNodeInfo> {
-        val all = ArrayList<AccessibilityNodeInfo>()
-        fun walk(node: AccessibilityNodeInfo) {
-            all += node
-            for (i in 0 until node.childCount) node.getChild(i)?.let(::walk)
-        }
-        instrumentation.uiAutomation.rootInActiveWindow?.let(::walk)
-        return all
     }
 
     /** The screen's content as Compose has it now, merged as a screen reader hears it. On the main thread. */

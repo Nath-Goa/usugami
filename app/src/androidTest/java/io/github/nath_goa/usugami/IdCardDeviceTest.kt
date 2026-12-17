@@ -6,7 +6,6 @@ import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
 import android.net.Uri
-import android.os.SystemClock
 import androidx.exifinterface.media.ExifInterface
 import androidx.lifecycle.SavedStateHandle
 import androidx.test.platform.app.InstrumentationRegistry
@@ -310,19 +309,8 @@ class IdCardDeviceTest {
         runBlocking { restored.awaitFileWork() }
     }
 
-    private fun waitUntil(what: String, condition: () -> Boolean) {
-        val deadline = SystemClock.uptimeMillis() + 15_000
-        while (!onMain(condition)) {
-            check(SystemClock.uptimeMillis() < deadline) { "Timed out waiting for $what" }
-            Thread.sleep(50)
-        }
-    }
-
-    private fun <T> onMain(block: () -> T): T {
-        var result: Result<T>? = null
-        instrumentation.runOnMainSync { result = runCatching(block) }
-        return result!!.getOrThrow()
-    }
+    private fun waitUntil(what: String, condition: () -> Boolean) =
+        pollUntil(what, 15_000, 50, true, condition = condition)
 
     /**
      * A card's side, [CARD_WIDTH] × [CARD_HEIGHT], in [paper]: a photo box, lines of print and a

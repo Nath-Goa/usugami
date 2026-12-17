@@ -1,20 +1,15 @@
 package io.github.nath_goa.usugami
 
 import android.app.Application
-import android.graphics.Bitmap
 import android.graphics.Color
 import android.graphics.Rect
 import androidx.core.graphics.createBitmap
 import androidx.test.platform.app.InstrumentationRegistry
 import com.tom_roush.pdfbox.android.PDFBoxResourceLoader
-import com.tom_roush.pdfbox.cos.COSName
 import com.tom_roush.pdfbox.pdmodel.PDDocument
 import com.tom_roush.pdfbox.pdmodel.PDPage
 import com.tom_roush.pdfbox.pdmodel.PDPageContentStream
-import com.tom_roush.pdfbox.pdmodel.PDResources
 import com.tom_roush.pdfbox.pdmodel.common.PDRectangle
-import com.tom_roush.pdfbox.pdmodel.common.PDStream
-import com.tom_roush.pdfbox.pdmodel.font.PDType1Font
 import com.tom_roush.pdfbox.pdmodel.graphics.image.LosslessFactory
 import io.github.nath_goa.usugami.core.TextSelection
 import io.github.nath_goa.usugami.data.ReaderDocument
@@ -41,21 +36,6 @@ class ReaderTextDeviceTest {
 
     @After fun tearDown() {
         dir.deleteRecursively()
-    }
-
-    /** The bounds of the dark pixels of [bitmap] within [area]; null when there are none. */
-    private fun darkIn(bitmap: Bitmap, area: Rect): Rect? {
-        val row = IntArray(area.width())
-        var found: Rect? = null
-        for (y in area.top until area.bottom) {
-            bitmap.getPixels(row, 0, row.size, area.left, y, row.size, 1)
-            for (i in row.indices) {
-                if (Color.red(row[i]) >= 128) continue
-                val x = area.left + i
-                found = found?.apply { union(x, y, x + 1, y + 1) } ?: Rect(x, y, x + 1, y + 1)
-            }
-        }
-        return found
     }
 
     @Test fun textIsSelectedWhereItShowsOnATurnedPage() {
@@ -131,19 +111,7 @@ class ReaderTextDeviceTest {
     @Test fun aSpaceThatTakesNoRoomSplitsNoWord() {
         PDFBoxResourceLoader.init(app)
         val file = File(dir, "unseen-spaces.pdf").apply { parentFile!!.mkdirs() }
-        val font = PDType1Font.HELVETICA
-        fun width(text: String) = font.getStringWidth(text) / 1000f * 14f
-        PDDocument().use { doc ->
-            val page = PDPage(PDRectangle.A4).also(doc::addPage)
-            page.resources = PDResources().apply { put(COSName.getPDFName("F1"), font) }
-            val unseen = "/Span <</ActualText <FEFF00AD>>> BDC ( ) Tj EMC"
-            val content = listOf(
-                "BT /F1 14 Tf 1 0 0 1 72 700 Tm (Hello Wolf) Tj", unseen, "${width("Hello Wolf")} 0 Td (gang Tiff) Tj", unseen,
-                "${width("gang Tiff")} 0 Td (linger here) Tj ET",
-            ).joinToString("\n")
-            page.setContents(PDStream(doc, content.byteInputStream()))
-            doc.save(file)
-        }
+        unseenSpacesPdf(file)
         val document = ReaderDocument.open(file, listOf(595f to 842f)) { PDDocument.load(file) }
         try {
             val glyphs = runBlocking { document.glyphs(0) }

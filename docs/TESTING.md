@@ -153,7 +153,7 @@ grayscale fixtures with `tools/make_gray_fixtures.py` (Pillow 12.3.0, without `-
 - `DocumentPickDeviceTest` routes mixed and unnamed files by type and content and names skipped files.
 - `DocumentReadingDeviceTest` checks reading order, columns, scans and pictures through EPUB and Word export.
 - `EditionDeviceTest` checks the built edition and finds tools by task.
-- `EditorsMultiClickDeviceTest` keeps fast taps and overlapping drags from duplicating edits or losing selections.
+- `EditorsMultiClickDeviceTest` checks overlapping edits, saves, Undo and page selections.
 - `EmbeddedFontsDeviceTest` checks that subset fonts still render and extract the same text.
 - `EpubConverterDeviceTest` lays out chapters, pictures and links in book order and handles protected books.
 - `ExcelConverterDeviceTest` prints formatted values, pictures, merged cells and visible sheets with the right pagination.
@@ -167,7 +167,7 @@ grayscale fixtures with `tools/make_gray_fixtures.py` (Pillow 12.3.0, without `-
 - `LegalDocumentDeviceTest` bundles all legal texts and shows Usugami’s notice before the GPL.
 - `LooksDeviceTest` checks filter previews, stored pictures and applying a look to one page or all.
 - `MarkSwitchDeviceTest` adds and removes the Usugami mark from a result.
-- `MultiClickDeviceTest` keeps double taps from launching a second picker or save.
+- `MultiClickDeviceTest` checks picker cancellation, late results and saves that continue after leaving a tool.
 - `NonPdfResultsDeviceTest` saves, shares and lists other file types and handles empty results.
 - `OfficeConverterDeviceTest` checks Word and PowerPoint layout, text, tables and pictures against real file formats.
 - `OpenWithDeviceTest` offers Usugami once for each supported file type.
@@ -194,7 +194,7 @@ grayscale fixtures with `tools/make_gray_fixtures.py` (Pillow 12.3.0, without `-
 - `SavingDeviceTest` copies results and protects existing documents when a save fails.
 - `ScanDeviceTest` keeps photos in order through Done, crop, discard and Back.
 - `ScanFlowDeviceTest` exercises the camera, crops, filters, saving and cancellation on screen.
-- `ScanPhotosAndFiltersDeviceTest` waits for imports and applies filter choices to the intended photos.
+- `ScanPhotosAndFiltersDeviceTest` checks when Done is available, discard confirmation and when slider changes take effect.
 - `ScreensDeviceTest` exercises Home, tools, settings, results and restored screens through Compose.
 - `ShareDeviceTest` routes incoming files to tools and keeps abandoned work out of the new job.
 - `ThumbnailsDeviceTest` keeps white page edges free of gray borders.

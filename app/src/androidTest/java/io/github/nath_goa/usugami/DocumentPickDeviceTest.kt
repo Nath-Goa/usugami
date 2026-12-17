@@ -33,12 +33,6 @@ class DocumentPickDeviceTest {
     private val app = instrumentation.targetContext.applicationContext as Application
     private val picked = File(app.cacheDir, "output/test-picked")
 
-    private fun <T> onMain(block: () -> T): T {
-        var result: Result<T>? = null
-        instrumentation.runOnMainSync { result = runCatching(block) }
-        return result!!.getOrThrow()
-    }
-
     private fun main() = onMain { MainViewModel(app, SavedStateHandle()) }.also { runBlocking { it.awaitShares() } }
 
     /** A file the way a picker gives it: a content:// URI with a display name, and a type by its extension. */

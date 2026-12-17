@@ -238,6 +238,10 @@ class GrayDeviceTest {
         }
     }
 
+    private fun stream(doc: PDDocument, content: String) = doc.document.createCOSStream().apply {
+        createOutputStream(COSName.FLATE_DECODE).use { it.write(content.toByteArray()) }
+    }
+
     /**
      * Colour nothing shows is no change: on a page in black, a link without an appearance whose border
      * is 0 wide (as LaTeX's hidden links are), and a coloured form and a colour photo the page lists but
@@ -247,10 +251,7 @@ class GrayDeviceTest {
         val original = File(context.cacheDir, "hidden.pdf")
         PDDocument().use { doc ->
             fun numbers(vararg values: Float) = COSArray().apply { values.forEach { add(COSFloat(it)) } }
-            fun stream(content: String) = doc.document.createCOSStream().apply {
-                createOutputStream(COSName.FLATE_DECODE).use { it.write(content.toByteArray()) }
-            }
-            val unused = stream("1 0 0 rg 0 0 60 40 re f").apply {
+            val unused = stream(doc, "1 0 0 rg 0 0 60 40 re f").apply {
                 setItem(COSName.TYPE, COSName.XOBJECT)
                 setItem(COSName.SUBTYPE, COSName.FORM)
                 setItem(COSName.BBOX, numbers(0f, 0f, 60f, 40f))
@@ -272,7 +273,7 @@ class GrayDeviceTest {
                     setItem("Photo", photo)
                 })
             })
-            page.cosObject.setItem(COSName.CONTENTS, stream("0 g 20 300 100 50 re f\n"))
+            page.cosObject.setItem(COSName.CONTENTS, stream(doc, "0 g 20 300 100 50 re f\n"))
             val link = COSDictionary().apply {
                 setItem(COSName.TYPE, COSName.ANNOT)
                 setItem(COSName.SUBTYPE, COSName.getPDFName("Link"))
@@ -298,13 +299,10 @@ class GrayDeviceTest {
     @Test fun whatCantBeTurnedGrayIsSaidAndTheRestIsDone() {
         val original = File(context.cacheDir, "partly.pdf")
         PDDocument().use { doc ->
-            fun stream(content: String) = doc.document.createCOSStream().apply {
-                createOutputStream(COSName.FLATE_DECODE).use { it.write(content.toByteArray()) }
-            }
             val font = COSDictionary().apply { setItem("F1", PDType1Font.HELVETICA.cosObject) }
             PDPage(PDRectangle(300f, 400f)).also(doc::addPage).cosObject.apply {
                 setItem(COSName.RESOURCES, COSDictionary().apply { setItem(COSName.FONT, font) })
-                setItem(COSName.CONTENTS, stream("BT /F1 24 Tf 1 0 0 rg 20 300 Td (Red text) Tj ET\n"))
+                setItem(COSName.CONTENTS, stream(doc, "BT /F1 24 Tf 1 0 0 rg 20 300 Td (Red text) Tj ET\n"))
             }
             addUnconvertibleMeshPage(doc)
             val bad = COSArray().apply {
@@ -316,7 +314,7 @@ class GrayDeviceTest {
                     setItem(COSName.FONT, font)
                     setItem(COSName.COLORSPACE, COSDictionary().apply { setItem("Bad", bad) })
                 })
-                setItem(COSName.CONTENTS, stream("/Bad cs 1 0 0 0 0 sc 20 200 100 80 re f\nBT /F1 18 Tf 1 0 0 rg 140 230 Td (Beside) Tj ET\n"))
+                setItem(COSName.CONTENTS, stream(doc, "/Bad cs 1 0 0 0 0 sc 20 200 100 80 re f\nBT /F1 18 Tf 1 0 0 rg 140 230 Td (Beside) Tj ET\n"))
             }
             doc.save(original)
         }
@@ -677,9 +675,7 @@ class GrayDeviceTest {
         bitmap.recycle()
     }
 
-    private fun asset(name: String): File = File(context.cacheDir, name).also { target ->
-        InstrumentationRegistry.getInstrumentation().context.assets.open(name).use { input -> target.outputStream().use(input::copyTo) }
-    }
+    private fun asset(name: String) = copyAsset(name, context.cacheDir)
 
     private fun maskGroup(doc: PDDocument): COSStream {
         val states = doc.getPage(0).resources.cosObject.getDictionaryObject(COSName.EXT_G_STATE) as COSDictionary
@@ -935,10 +931,6 @@ private fun render(file: File, page: Int): Bitmap = ParcelFileDescriptor.open(fi
             }
         }
     }
-}
-
-private fun pixels(bitmap: Bitmap): IntArray = IntArray(bitmap.width * bitmap.height).also {
-    bitmap.getPixels(it, 0, bitmap.width, 0, 0, bitmap.width, bitmap.height)
 }
 
 private fun spread(pixel: Int): Int {

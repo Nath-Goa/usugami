@@ -1,24 +1,17 @@
 package io.github.nath_goa.usugami
 
 import android.app.Activity
-import android.app.Application
 import android.app.Instrumentation
-import android.content.ClipData
 import android.content.Intent
 import android.graphics.Bitmap
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
-import android.os.SystemClock
 import android.provider.MediaStore
-import android.view.KeyEvent
 import android.view.accessibility.AccessibilityNodeInfo
 import android.view.accessibility.AccessibilityNodeInfo.AccessibilityAction
 import androidx.core.content.IntentCompat
 import androidx.lifecycle.ViewModelProvider
-import androidx.test.platform.app.InstrumentationRegistry
-import androidx.test.runner.lifecycle.ActivityLifecycleMonitorRegistry
-import androidx.test.runner.lifecycle.Stage
 import io.github.nath_goa.usugami.core.Compression
 import io.github.nath_goa.usugami.core.CropQuad
 import io.github.nath_goa.usugami.core.LookAdjustments
@@ -50,10 +43,7 @@ import java.io.File
  * hears and does on its screens, and Start over on a scan's PDF, after which the images picked on the
  * empty pages screen are a scan again, while Images to PDF opened on its own adds them as they are.
  */
-class ScanFlowDeviceTest {
-    private val instrumentation = InstrumentationRegistry.getInstrumentation()
-    private val app = instrumentation.targetContext.applicationContext as Application
-    private val automation = instrumentation.uiAutomation
+class ScanFlowDeviceTest : ScanFilterSteps() {
     private var activity: MainActivity? = null
 
     @Before fun setUp() {
@@ -72,19 +62,10 @@ class ScanFlowDeviceTest {
         File(app.cacheDir, "test-photos").deleteRecursively()
     }
 
-    private fun <T> onMain(block: () -> T): T {
-        var result: Result<T>? = null
-        instrumentation.runOnMainSync { result = runCatching(block) }
-        return result!!.getOrThrow()
-    }
+    private fun screenDump() = ". On screen: ${texts()}"
 
-    private fun waitUntil(what: String, condition: () -> Boolean) {
-        val deadline = SystemClock.uptimeMillis() + 10_000
-        while (!condition()) {
-            check(SystemClock.uptimeMillis() < deadline) { "Timed out waiting for $what. On screen: ${texts()}" }
-            Thread.sleep(100)
-        }
-    }
+    override fun waitUntil(what: String, condition: () -> Boolean) =
+        pollUntil(what, 10_000, 100, false, ::screenDump, condition)
 
     /** Starts Usugami on Home, the language already chosen. */
     private fun launch(): MainViewModel {
@@ -97,22 +78,11 @@ class ScanFlowDeviceTest {
     /** The view model of the activity showing. */
     private fun vm(): MainViewModel = onMain { ViewModelProvider(activity!!)[MainViewModel::class.java] }
 
-    /** The resumed MainActivity once it is a new one, after [old] was recreated. */
-    private fun recreatedFrom(old: MainActivity) {
-        var found: MainActivity? = null
-        waitUntil("the activity to be recreated") {
-            val resumed = onMain { ActivityLifecycleMonitorRegistry.getInstance().getActivitiesInStage(Stage.RESUMED) }
-            found = (resumed.singleOrNull() as? MainActivity)?.takeIf { it !== old }
-            found != null
-        }
-        activity = found
-    }
-
     /** The phone turned: the activity is recreated, its view models kept. */
     private fun turned() {
         val old = activity!!
         onMain { old.recreate() }
-        recreatedFrom(old)
+        activity = awaitRecreation(old, ::screenDump)
     }
 
     /**
@@ -125,87 +95,20 @@ class ScanFlowDeviceTest {
             old.viewModelStore.clear()
             old.recreate()
         }
-        recreatedFrom(old)
-    }
-
-    /** Every node in the window that has focus (a dialog's, while one is open). */
-    private fun nodes(): List<AccessibilityNodeInfo> {
-        val all = ArrayList<AccessibilityNodeInfo>()
-        fun walk(node: AccessibilityNodeInfo) {
-            all += node
-            for (i in 0 until node.childCount) node.getChild(i)?.let(::walk)
-        }
-        automation.rootInActiveWindow?.let(::walk)
-        return all
+        activity = awaitRecreation(old, ::screenDump)
     }
 
     private fun texts() = nodes().mapNotNull { it.text?.toString() }
 
-    private fun find(what: String, match: (AccessibilityNodeInfo) -> Boolean): AccessibilityNodeInfo {
-        var found: AccessibilityNodeInfo? = null
-        waitUntil(what) {
-            found = nodes().firstOrNull(match)
-            found != null
-        }
-        return found!!
-    }
-
-    private fun AccessibilityNodeInfo.says(text: String) = this.text?.toString() == text || contentDescription?.toString() == text
+    override fun find(what: String, match: (AccessibilityNodeInfo) -> Boolean) =
+        findNode(what, 10_000, match, ::screenDump)
 
     private fun says(label: Int, vararg args: Any) = app.getString(label, *args).let { text -> nodes().any { it.says(text) } }
 
-    /** The nearest of [node] and its parents that [match]es, if any. */
-    private fun ancestor(node: AccessibilityNodeInfo, match: (AccessibilityNodeInfo) -> Boolean): AccessibilityNodeInfo? {
-        var target: AccessibilityNodeInfo? = node
-        while (target != null && !match(target)) target = target.parent
-        return target
-    }
-
-    /** Whether one of the nodes under [this] [match]es. */
-    private fun AccessibilityNodeInfo.holds(match: (AccessibilityNodeInfo) -> Boolean): Boolean =
-        (0 until childCount).any { i -> getChild(i)?.let { match(it) || it.holds(match) } == true }
-
-    private fun click(node: AccessibilityNodeInfo) {
-        val target = checkNotNull(ancestor(node) { it.isClickable }) { "Nothing to click at $node" }
-        assertTrue(target.performAction(AccessibilityNodeInfo.ACTION_CLICK))
-    }
-
     /** The button labelled [label] (with [args]). */
     private fun button(label: Int, vararg args: Any) = app.getString(label, *args).let { text ->
-        find("the \"$text\" button") { it.says(text) && ancestor(it) { node -> node.isClickable } != null }
+        find("the \"$text\" button") { it.says(text) && clickableAncestor(it) != null }
     }
-
-    /** Presses the enabled button [label] once it can be: one on a screen still sliding in may not be pressable yet. */
-    private fun press(label: Int) {
-        val text = app.getString(label)
-        waitUntil("\"$text\" to be pressed") {
-            nodes().firstOrNull { it.says(text) && ancestor(it) { node -> node.isClickable }?.isEnabled == true }
-                ?.let { ancestor(it) { node -> node.isClickable }!!.performAction(AccessibilityNodeInfo.ACTION_CLICK) } == true
-        }
-    }
-
-    /**
-     * The Back key, once Usugami's window has the focus: a dialog can leave the screen before its
-     * window gives the focus back, and a key pressed in between would be lost.
-     */
-    private fun backKey() {
-        waitUntil("Usugami to have the focus") {
-            onMain { ActivityLifecycleMonitorRegistry.getInstance().getActivitiesInStage(Stage.RESUMED).any { it is MainActivity && it.hasWindowFocus() } }
-        }
-        instrumentation.sendKeyDownUpSync(KeyEvent.KEYCODE_BACK)
-    }
-
-    /**
-     * Whether a radio button, check box or switch is on, as Usugami says now: the node may come from
-     * the accessibility cache, which isn't always told when it changes.
-     */
-    // isChecked gives way to getChecked() from Android 16, which older devices don't have.
-    @Suppress("DEPRECATION")
-    private val AccessibilityNodeInfo.chosen: Boolean
-        get() {
-            refresh()
-            return isChecked
-        }
 
     /**
      * Stands in for the camera app: "takes" a page on a table into the file Usugami gives it, each
@@ -253,15 +156,7 @@ class ScanFlowDeviceTest {
         says(R.string.scan_photos_hint) && !says(R.string.scan_adding_photo) && says(R.string.remove_page, count) && !says(R.string.remove_page, count + 1)
     }
 
-    /** Waits for a scan's crop screen to show its image [place] of [total], and returns that image's session. */
-    private fun scanImage(place: Int, total: Int): CropSession {
-        find("image $place of $total on the crop screen") { it.says(app.getString(R.string.reader_page_of_spoken, place, total)) }
-        find("its page found") { it.says(app.getString(R.string.crop_found)) }
-        val vm = vm()
-        val id = onMain { vm.scan.value!!.pages[place - 1] }
-        waitUntil("image $place's crop screen") { onMain { vm.crop.value?.itemId == id } }
-        return onMain { vm.crop.value!! }
-    }
+    private fun scanImage(place: Int, total: Int) = awaitCropSession(place, total, ::vm)
 
     /** Next on each of a scan's [total] images, from its image [from] on: its Filters screen then shows. */
     private fun nextOnEach(total: Int, from: Int = 1) {
@@ -272,39 +167,13 @@ class ScanFlowDeviceTest {
         scanFilters()
     }
 
-    /** Waits for a scan's Filters screen. */
-    private fun scanFilters() = find("the scan's filters") { it.says(app.getString(R.string.filter_title)) }
-
-    /** Page [number] in the row of a scan's pages on its Filters screen, chosen like a radio button. */
-    private fun scanPage(number: Int): AccessibilityNodeInfo {
-        val label = app.getString(R.string.pdf_page_number, number)
-        val page = find("page $number in the row of the scan's pages") { it.says(label) && ancestor(it) { node -> node.isCheckable } != null }
-        return ancestor(page) { it.isCheckable }!!
-    }
-
-    /**
-     * Shows the scan's page [number] large on its Filters screen, tapped as a screen reader does until it
-     * is: a page on a screen still sliding in may not take the tap yet (see [press]).
-     */
-    private fun showPage(number: Int) = waitUntil("page $number to be shown") {
-        val page = scanPage(number)
-        if (!page.chosen) page.performAction(AccessibilityNodeInfo.ACTION_CLICK)
-        page.chosen
-    }
-
-    /** The Filters screen's Same filter for all pages switch. */
-    private fun sameFilterSwitch(): AccessibilityNodeInfo {
-        val label = app.getString(R.string.scan_same_look)
-        return checkNotNull(ancestor(find("the \"$label\" switch") { it.says(label) }) { it.isCheckable })
-    }
-
     /**
      * The look [label], like a radio button, scrolled to as a screen reader would: along the looks' own
      * row (the row of the scan's pages above it may scroll too), towards the look, before those shown or after.
      */
-    private fun look(label: Int): AccessibilityNodeInfo {
+    override fun look(label: Int): AccessibilityNodeInfo {
         val name = app.getString(label)
-        val names = LOOKS.map(app::getString)
+        val names = LOOK_IDS.map(app::getString)
         val (left, right) = AccessibilityAction.ACTION_SCROLL_LEFT to AccessibilityAction.ACTION_SCROLL_RIGHT
         // Only a look still on the screen: the accessibility cache may keep one the row has scrolled away.
         fun AccessibilityNodeInfo.shows(look: String) = says(look) && refresh()
@@ -324,21 +193,6 @@ class ScanFlowDeviceTest {
         return found!!
     }
 
-    /**
-     * Chooses the look [label] for the page shown (or every page, with the switch on), and waits for it
-     * to be the one chosen: a look on a screen still sliding in may not take the tap yet (see [press]).
-     */
-    private fun chooseLook(label: Int) = waitUntil("${app.getString(label)} to be chosen") {
-        val choice = look(label)
-        if (!choice.chosen) choice.performAction(AccessibilityNodeInfo.ACTION_CLICK)
-        choice.chosen
-    }
-
-    /** The slider [label] (Brightness or Contrast). */
-    private fun slider(label: Int) = find("the ${app.getString(label)} slider") {
-        it.says(app.getString(label)) && AccessibilityAction.ACTION_SET_PROGRESS in it.actionList
-    }
-
     /** The corner [name] moved [steps] steps left with a screen reader's action. */
     private fun moveLeft(name: Int, steps: Int) {
         val left = app.getString(R.string.edit_move_left)
@@ -347,8 +201,6 @@ class ScanFlowDeviceTest {
             assertTrue(corner.performAction(corner.action(left)!!.id))
         }
     }
-
-    private fun AccessibilityNodeInfo.action(label: String): AccessibilityAction? = actionList.firstOrNull { it.label == label }
 
     /** Where the top-left corner is on the image after [session]'s page found was moved [steps] steps left: each 0.4% of the photo's long side. */
     private fun movedLeft(session: CropSession, steps: Int): Float =
@@ -380,27 +232,7 @@ class ScanFlowDeviceTest {
         (1..count).map { Uri.fromFile(PagePhotos.jpeg(PagePhotos.photo(), File(app.cacheDir, "test-photos/$name$it.jpg"))) }
 
     /** Picks the images at [uris] with the button [label] (Home's Upload images, or the pages screen's Photos), the picker stood in for. */
-    private fun pick(label: Int, uris: List<Uri>) {
-        val picked = Instrumentation.ActivityResult(
-            Activity.RESULT_OK,
-            Intent().apply {
-                data = uris[0]
-                clipData = ClipData.newRawUri(null, uris[0]).apply { uris.drop(1).forEach { addItem(ClipData.Item(it)) } }
-            },
-        )
-        // The photo picker, or the file picker where there is none.
-        val pickers = setOf(MediaStore.ACTION_PICK_IMAGES, "androidx.activity.result.contract.action.PICK_IMAGES", Intent.ACTION_OPEN_DOCUMENT, Intent.ACTION_GET_CONTENT)
-        val picker = object : Instrumentation.ActivityMonitor() {
-            override fun onStartActivity(intent: Intent) = picked.takeIf { intent.action in pickers }
-        }
-        instrumentation.addMonitor(picker)
-        try {
-            press(label)
-            waitUntil("the picker") { picker.hits == 1 }
-        } finally {
-            instrumentation.removeMonitor(picker)
-        }
-    }
+    private fun pick(label: Int, uris: List<Uri>) = pickScan(uris) { press(label) }
 
     /** The pages screen's pages made into a PDF, whose result screen then shows. */
     private fun pdfMade(vm: MainViewModel) {
@@ -514,7 +346,7 @@ class ScanFlowDeviceTest {
         nextOnEach(2)
         showPage(2)
         chooseLook(R.string.look_grayscale)
-        backKey()
+        click(button(R.string.back))
         assertEquals(onMain { vm.scan.value!!.pages[1] }, scanImage(2, 2).itemId)
         press(R.string.crop_next)
         scanFilters()
@@ -833,8 +665,13 @@ class ScanFlowDeviceTest {
         takePhotos(3)
         pane(app.getString(R.string.add_from_photos))
         for (number in 1..3) find("photo $number's number") { it.says(app.getString(R.string.pdf_page_number, number)) }
+        val photos = onMain { vm.scan.value!!.pages }
         click(button(R.string.remove_page, 2))
         scanPhotos(2)
+        val kept = listOf(photos[0], photos[2])
+        assertEquals(kept, onMain { vm.scan.value!!.pages })
+        assertEquals(kept, onMain { vm.items.value.map { it.id } })
+        assertFalse(says(R.string.remove_page, 3))
         press(R.string.crop_done)
         scanImage(1, 2)
         pane(app.getString(R.string.scan_pane_title, app.getString(R.string.crop_title), app.getString(R.string.reader_page_of_spoken, 1, 2)))
@@ -861,13 +698,5 @@ class ScanFlowDeviceTest {
         waitUntil("every page with page 2's") { onMain { vm.items.value.all { it.look == PageLook.INK_SAVER && it.adjustments == LookAdjustments(contrast = 25) } } }
         press(R.string.save)
         editor()
-    }
-
-    private companion object {
-        /** The looks' names. */
-        val LOOKS = listOf(
-            R.string.look_original, R.string.look_lighten, R.string.look_enhanced, R.string.look_super_enhanced,
-            R.string.look_grayscale, R.string.look_black_white, R.string.look_ink_saver,
-        )
     }
 }

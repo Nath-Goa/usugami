@@ -6,10 +6,8 @@ import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.Point
 import android.graphics.Typeface
-import android.graphics.pdf.PdfRenderer
 import android.net.Uri
 import android.os.Debug
-import android.os.ParcelFileDescriptor
 import android.os.SystemClock
 import android.util.Log
 import androidx.core.graphics.createBitmap
@@ -37,7 +35,6 @@ import com.tom_roush.pdfbox.pdmodel.interactive.documentnavigation.outline.PDDoc
 import com.tom_roush.pdfbox.pdmodel.interactive.documentnavigation.outline.PDOutlineItem
 import com.tom_roush.pdfbox.pdmodel.interactive.documentnavigation.outline.PDOutlineNode
 import com.tom_roush.pdfbox.text.PDFTextStripper
-import com.tom_roush.pdfbox.text.TextPosition
 import com.tom_roush.pdfbox.util.Matrix
 import io.github.nath_goa.usugami.core.Redaction
 import io.github.nath_goa.usugami.core.TextBlocks
@@ -195,12 +192,11 @@ class PdfTranslationDeviceTest {
         }
     }
 
-    private fun articlePdf(name: String = "article.pdf", edit: (PDDocument) -> Unit = {}): File = File(dir, name).also { file ->
+    private fun articlePdf(name: String = "article.pdf"): File = File(dir, name).also { file ->
         PDDocument().use { doc ->
             val page = PDPage(PDRectangle.A4)
             doc.addPage(page)
             article(page, doc)
-            edit(doc)
             doc.save(file)
         }
     }
@@ -244,18 +240,7 @@ class PdfTranslationDeviceTest {
     }.replace(Regex("\\s+"), " ")
 
     /** The glyphs of the text on [page] of [file], where they are drawn. */
-    private fun glyphs(file: File, page: Int): List<TextPosition> = ArrayList<TextPosition>().also { glyphs ->
-        PDDocument.load(file).use { doc ->
-            object : PDFTextStripper() {
-                override fun processTextPosition(text: TextPosition) {
-                    glyphs += text
-                }
-            }.apply {
-                startPage = page + 1
-                endPage = page + 1
-            }.getText(doc)
-        }
-    }
+    private fun glyphs(file: File, page: Int) = glyphs(file, number = page + 1)
 
     /** The lines of [page] of [file] as drawn: each its glyphs' text from left to right, spaces together as one. */
     private fun drawnLines(file: File, page: Int): List<String> =
@@ -265,17 +250,7 @@ class PdfTranslationDeviceTest {
         }
 
     /** [page] of [file] drawn [perPoint] pixels to the point. */
-    private fun render(file: File, page: Int, perPoint: Float = 2f): Bitmap =
-        ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_ONLY).use { fd ->
-            PdfRenderer(fd).use { renderer ->
-                renderer.openPage(page).use { p ->
-                    createBitmap((p.width * perPoint).toInt(), (p.height * perPoint).toInt()).also {
-                        it.eraseColor(Color.WHITE)
-                        p.render(it, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
-                    }
-                }
-            }
-        }
+    private fun render(file: File, page: Int, perPoint: Float = 2f) = renderPage(file, page, perPoint)
 
     /** How many dark pixels [bitmap] (2 pixels to the point) has in the box from [left], [top] to [right], [bottom] points, y down. */
     private fun darkIn(bitmap: Bitmap, left: Float, top: Float, right: Float, bottom: Float): Int {

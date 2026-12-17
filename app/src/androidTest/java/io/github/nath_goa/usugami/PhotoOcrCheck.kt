@@ -11,9 +11,6 @@ import android.graphics.Rect
 import android.graphics.Shader
 import android.graphics.Typeface
 import android.util.Log
-import com.tom_roush.pdfbox.pdmodel.PDDocument
-import com.tom_roush.pdfbox.text.PDFTextStripper
-import com.tom_roush.pdfbox.text.TextPosition
 import io.github.nath_goa.usugami.core.Compression
 import io.github.nath_goa.usugami.core.LayoutSettings
 import io.github.nath_goa.usugami.core.Margin
@@ -146,16 +143,5 @@ internal object PhotoOcrCheck {
         file.outputStream().use { stored.compress(Bitmap.CompressFormat.JPEG, 85, it) }
         stored.recycle()
         return title
-    }
-
-    /** The text layer's characters, with where and how each is drawn. */
-    private fun glyphs(file: File): List<TextPosition> = ArrayList<TextPosition>().also { glyphs ->
-        PDDocument.load(file).use { doc ->
-            object : PDFTextStripper() {
-                override fun processTextPosition(text: TextPosition) {
-                    glyphs += text
-                }
-            }.getText(doc)
-        }
     }
 }

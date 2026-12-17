@@ -37,9 +37,12 @@ import com.tom_roush.pdfbox.pdmodel.interactive.form.PDAcroForm
 import com.tom_roush.pdfbox.pdmodel.interactive.form.PDCheckBox
 import com.tom_roush.pdfbox.pdmodel.interactive.form.PDTextField
 import com.tom_roush.pdfbox.pdmodel.interactive.form.PDXFAResource
+import com.tom_roush.pdfbox.text.PDFTextStripper
 import io.github.nath_goa.usugami.data.PdfInput
 import io.github.nath_goa.usugami.data.PdfPageRef
 import java.io.File
+import java.util.zip.ZipEntry
+import java.util.zip.ZipOutputStream
 
 // Made-up PDFs for Reorganize PDF and Flatten PDF, built here rather than stored.
 
@@ -671,6 +674,71 @@ fun withDamagedAnnotations(file: File): File = file.also {
         }
         square.setItem(COSName.RECT, COSName.getPDFName("Nothing"))
         extra.cosObject.setItem(COSName.KIDS, COSInteger.get(7))
+        doc.save(file)
+    }
+}
+
+/** Each page's text, with line breaks and runs of spaces as single spaces. */
+internal fun pageTexts(file: File, trim: Boolean = false): List<String> = PDDocument.load(file).use { doc ->
+    (1..doc.numberOfPages).map { n ->
+        val text = PDFTextStripper().apply { startPage = n; endPage = n }.getText(doc).replace(Regex("""\s+"""), " ")
+        if (trim) text.trim() else text
+    }
+}
+
+internal fun zipOf(work: File, name: String, parts: Map<String, Any>): File = File(work, name).also { file ->
+    ZipOutputStream(file.outputStream()).use { zip ->
+        for ((path, content) in parts) {
+            zip.putNextEntry(ZipEntry(path))
+            zip.write(if (content is ByteArray) content else (content as String).toByteArray())
+            zip.closeEntry()
+        }
+    }
+}
+
+/**
+ * Four pages, each with a black caption across the middle of its top half:
+ * 1. A4, upright
+ * 2. A4, turned clockwise (/Rotate 90)
+ * 3. A4 with a crop box that leaves a 100-point border off on every side
+ * 4. landscape A4, turned anticlockwise (/Rotate 270)
+ */
+internal fun mixedPages(file: File, font: PDType1Font, size: Float, offset: Int): File = file.also {
+    PDDocument().use { doc ->
+        val landscape = PDRectangle(PDRectangle.A4.height, PDRectangle.A4.width)
+        for ((index, box) in listOf(PDRectangle.A4, PDRectangle.A4, PDRectangle.A4, landscape).withIndex()) {
+            val page = PDPage(box)
+            when (index) {
+                1 -> page.rotation = 90
+                2 -> page.cropBox = PDRectangle(100f, 100f, box.width - 200f, box.height - 200f)
+                3 -> page.rotation = 270
+            }
+            doc.addPage(page)
+            PDPageContentStream(doc, page).use { content ->
+                content.beginText()
+                content.setFont(font, size)
+                content.newLineAtOffset(box.width / 2 - offset, box.height / 2)
+                content.showText("CAPTION ${listOf("A", "B", "C", "D")[index]}")
+                content.endText()
+            }
+        }
+        doc.save(file)
+    }
+}
+
+internal fun unseenSpacesPdf(file: File, vararg extra: String) {
+    val font = PDType1Font.HELVETICA
+    fun width(text: String) = font.getStringWidth(text) / 1000f * 14f
+    PDDocument().use { doc ->
+        val page = PDPage(PDRectangle.A4).also(doc::addPage)
+        page.resources = PDResources().apply { put(COSName.getPDFName("F1"), font) }
+        val unseen = "/Span <</ActualText <FEFF00AD>>> BDC ( ) Tj EMC"
+        val content = listOf(
+            "BT /F1 14 Tf 1 0 0 1 72 700 Tm (Hello Wolf) Tj", unseen, "${width("Hello Wolf")} 0 Td (gang Tiff) Tj", unseen,
+            "${width("gang Tiff")} 0 Td (linger here) Tj ET",
+            *extra,
+        ).joinToString("\n")
+        page.setContents(PDStream(doc, content.byteInputStream()))
         doc.save(file)
     }
 }

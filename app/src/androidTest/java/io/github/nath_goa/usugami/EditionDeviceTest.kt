@@ -196,29 +196,6 @@ class EditionDeviceTest {
         find(chip(OcrLanguage.GERMAN))
     }
 
-    /** Every node in the window that has focus (the sheet's, once it is open). */
-    private fun nodes(): List<AccessibilityNodeInfo> {
-        val all = ArrayList<AccessibilityNodeInfo>()
-        fun walk(node: AccessibilityNodeInfo) {
-            all += node
-            for (i in 0 until node.childCount) node.getChild(i)?.let(::walk)
-        }
-        instrumentation.uiAutomation.rootInActiveWindow?.let(::walk)
-        return all
-    }
-
-    private fun find(text: String, match: (AccessibilityNodeInfo) -> Boolean = { true }): AccessibilityNodeInfo {
-        val deadline = SystemClock.uptimeMillis() + 10_000
-        while (true) {
-            nodes().firstOrNull { (it.text?.toString() == text || it.contentDescription?.toString() == text) && match(it) }?.let { return it }
-            check(SystemClock.uptimeMillis() < deadline) { "Timed out waiting for \"$text\"" }
-            Thread.sleep(100)
-        }
-    }
-
-    private fun click(node: AccessibilityNodeInfo) {
-        var target: AccessibilityNodeInfo? = node
-        while (target != null && !target.isClickable) target = target.parent
-        assertTrue(checkNotNull(target) { "Nothing to click at $node" }.performAction(AccessibilityNodeInfo.ACTION_CLICK))
-    }
+    private fun find(text: String, match: (AccessibilityNodeInfo) -> Boolean = { true }) =
+        findNode("\"$text\"", 10_000, { it.says(text) && match(it) })
 }

@@ -3,7 +3,6 @@ package io.github.nath_goa.usugami
 import android.app.Application
 import android.content.Intent
 import android.os.Bundle
-import android.os.SystemClock
 import android.view.accessibility.AccessibilityNodeInfo
 import android.view.accessibility.AccessibilityNodeInfo.AccessibilityAction
 import androidx.test.platform.app.InstrumentationRegistry
@@ -74,23 +73,6 @@ class TranslateAbsentDeviceTest {
         assertTrue("No Translate PDF on Home: $seen", seen.none { it.contains("Translate", ignoreCase = true) })
     }
 
-    /** Every node in the window that has focus. */
-    private fun nodes(): List<AccessibilityNodeInfo> {
-        val all = ArrayList<AccessibilityNodeInfo>()
-        fun walk(node: AccessibilityNodeInfo) {
-            all += node
-            for (i in 0 until node.childCount) node.getChild(i)?.let(::walk)
-        }
-        instrumentation.uiAutomation.rootInActiveWindow?.let(::walk)
-        return all
-    }
-
-    private fun find(what: String, match: (AccessibilityNodeInfo) -> Boolean): AccessibilityNodeInfo {
-        val deadline = SystemClock.uptimeMillis() + 10_000
-        while (true) {
-            nodes().firstOrNull(match)?.let { return it }
-            check(SystemClock.uptimeMillis() < deadline) { "Timed out waiting for $what" }
-            Thread.sleep(100)
-        }
-    }
+    private fun find(what: String, match: (AccessibilityNodeInfo) -> Boolean) =
+        findNode(what, 10_000, match)
 }

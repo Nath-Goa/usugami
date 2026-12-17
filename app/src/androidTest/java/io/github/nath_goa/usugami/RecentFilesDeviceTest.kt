@@ -1,14 +1,12 @@
 package io.github.nath_goa.usugami
 
 import android.app.Application
-import android.app.Instrumentation
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
 import android.os.ParcelFileDescriptor
-import android.os.SystemClock
 import android.provider.DocumentsContract
 import android.view.accessibility.AccessibilityNodeInfo
 import androidx.activity.result.contract.ActivityResultContracts
@@ -57,19 +55,8 @@ class RecentFilesDeviceTest {
     /** What the tests put into Downloads, deleted afterwards. */
     private val made = ArrayList<Uri>()
 
-    private fun <T> onMain(block: () -> T): T {
-        var result: Result<T>? = null
-        instrumentation.runOnMainSync { result = runCatching(block) }
-        return result!!.getOrThrow()
-    }
-
-    private fun waitUntil(what: String, condition: () -> Boolean) {
-        val deadline = SystemClock.uptimeMillis() + 20_000
-        while (!condition()) {
-            check(SystemClock.uptimeMillis() < deadline) { "Timed out waiting for $what" }
-            Thread.sleep(100)
-        }
-    }
+    private fun waitUntil(what: String, condition: () -> Boolean) =
+        pollUntil(what, 20_000, 100, false, condition = condition)
 
     private fun clearList() {
         recent.clear()
@@ -92,36 +79,8 @@ class RecentFilesDeviceTest {
         return (instrumentation.startActivitySync(intent) as MainActivity).also { activity = it }
     }
 
-    /** Every node in the window that has focus (a dialog's, while one is open; another app's while it shows). */
-    private fun nodes(): List<AccessibilityNodeInfo> {
-        val all = ArrayList<AccessibilityNodeInfo>()
-        fun walk(node: AccessibilityNodeInfo) {
-            all += node
-            for (i in 0 until node.childCount) node.getChild(i)?.let(::walk)
-        }
-        automation.rootInActiveWindow?.let(::walk)
-        return all
-    }
-
-    private fun find(what: String, match: (AccessibilityNodeInfo) -> Boolean): AccessibilityNodeInfo {
-        var found: AccessibilityNodeInfo? = null
-        waitUntil(what) {
-            found = nodes().firstOrNull(match)
-            found != null
-        }
-        return found!!
-    }
-
-    private fun AccessibilityNodeInfo.says(text: String) = this.text?.toString() == text || contentDescription?.toString() == text
-
-    /** [node], or the clickable item it is part of, such as the button around a label. */
-    private fun clickable(node: AccessibilityNodeInfo): AccessibilityNodeInfo {
-        var target: AccessibilityNodeInfo? = node
-        while (target != null && !target.isClickable) target = target.parent
-        return checkNotNull(target) { "Nothing to click at $node" }
-    }
-
-    private fun click(node: AccessibilityNodeInfo) = assertTrue(clickable(node).performAction(AccessibilityNodeInfo.ACTION_CLICK))
+    private fun find(what: String, match: (AccessibilityNodeInfo) -> Boolean) =
+        findNode(what, 20_000, match)
 
     /**
      * The row of [name] on the list, which a screen reader reads as one item named by the file, then
@@ -131,29 +90,6 @@ class RecentFilesDeviceTest {
 
     private fun AccessibilityNodeInfo.act(label: String) =
         assertTrue(performAction(checkNotNull(actionList.firstOrNull { it.label == label }) { "No \"$label\" action in ${actionList.map { it.label }}" }.id))
-
-    /** Catches the next screen of another app that Usugami starts with [action], instead of starting it. */
-    private class Intercept(private val action: String) : Instrumentation.ActivityMonitor() {
-        @Volatile var intent: Intent? = null
-
-        override fun onStartActivity(intent: Intent): Instrumentation.ActivityResult? {
-            if (intent.action != action) return null
-            this.intent = intent
-            return Instrumentation.ActivityResult(0, null)
-        }
-    }
-
-    private fun intercepted(action: String, start: () -> Unit): Intent {
-        val monitor = Intercept(action)
-        instrumentation.addMonitor(monitor)
-        try {
-            start()
-            waitUntil("$action to start") { monitor.intent != null }
-        } finally {
-            instrumentation.removeMonitor(monitor)
-        }
-        return monitor.intent!!
-    }
 
     private fun exists(uri: Uri) = app.contentResolver.query(uri, null, null, null, null)?.use { it.moveToFirst() } == true
 
@@ -192,7 +128,7 @@ class RecentFilesDeviceTest {
         find("Home, with the list") { it.says(app.getString(R.string.recent_title)) }
         // Another app's screen opens once per burst of taps: the next one is a moment later.
         Thread.sleep(1_100)
-        val chooser = intercepted(Intent.ACTION_CHOOSER) { row(file.name).act(app.getString(R.string.share)) }
+        val chooser = intercept(Intent.ACTION_CHOOSER, timeoutMs = 20_000) { row(file.name).act(app.getString(R.string.share)) }
         val send = IntentCompat.getParcelableExtra(chooser, Intent.EXTRA_INTENT, Intent::class.java)!!
         assertEquals(Intent.ACTION_SEND, send.action)
         assertEquals(uri, IntentCompat.getParcelableExtra(send, Intent.EXTRA_STREAM, Uri::class.java))

@@ -1,5 +1,7 @@
 package io.github.nath_goa.usugami.core
 
+import io.github.nath_goa.usugami.core.readU16 as u16
+import io.github.nath_goa.usugami.core.readU32 as u32
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
@@ -10,16 +12,7 @@ import java.io.ByteArrayOutputStream
 import kotlin.random.Random
 
 class TrueTypeSubsetTest {
-    private fun u16(b: ByteArray, at: Int) = ((b[at].toInt() and 0xFF) shl 8) or (b[at + 1].toInt() and 0xFF)
-    private fun u32(b: ByteArray, at: Int) = (u16(b, at).toLong() shl 16) or u16(b, at + 2).toLong()
-
     private fun bytes(size: Int, fill: Int) = ByteArray(size) { fill.toByte() }
-
-    /** A simple glyph: one contour, then [size] - 10 bytes of made-up outline marked with [mark]. */
-    private fun simple(size: Int, mark: Int) = ByteArray(size).also {
-        it[1] = 1
-        for (i in 10 until size) it[i] = mark.toByte()
-    }
 
     /** A composite glyph made of [parts], with 16-bit offsets. */
     private fun composite(vararg parts: Int): ByteArray {
@@ -123,15 +116,7 @@ class TrueTypeSubsetTest {
     }
 
     /** Each glyph's outline in [font], by its loca table. */
-    private fun outlines(font: ByteArray): List<ByteArray> {
-        val t = tables(font)
-        val long = u16(t.getValue("head"), 50) == 1
-        val loca = t.getValue("loca")
-        val glyf = t.getValue("glyf")
-        val count = u16(t.getValue("maxp"), 4)
-        val offsets = (0..count).map { if (long) u32(loca, it * 4).toInt() else u16(loca, it * 2) * 2 }
-        return (0 until count).map { glyf.copyOfRange(offsets[it], offsets[it + 1]) }
-    }
+    private fun outlines(font: ByteArray) = outlinesFrom(tables(font))
 
     // Glyph 3 is made of glyph 2. None of the characters is a letter the auto-hinter measures.
     private val parts = listOf(simple(16, 0x00), simple(24, 0x11), simple(20, 0x22), composite(2), simple(28, 0x44))

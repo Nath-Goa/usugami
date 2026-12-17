@@ -1,7 +1,6 @@
 package io.github.nath_goa.usugami.core
 
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -659,8 +658,7 @@ class PageOutlineTest {
         // search: timed first, the plain page looked slower than it is and the bound looser.
         repeat(3) { for (luma in listOf(page, sticks, nested)) PageDetection.find(luma, size, size) }
         val plain = millis(page)
-        // The sticks take three plain pages' time (two and a third before 1.6.5, when a plain page
-        // took a sixth longer and the sticks a twelfth less), the rectangles two.
+        // The sticks take three plain pages' time, the rectangles two.
         val busy = millis(sticks)
         assertTrue("$busy ms on sticks, a plain page $plain ms, five searches each", busy <= 4 * max(plain, 50))
         val rings = millis(nested)

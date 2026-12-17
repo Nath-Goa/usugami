@@ -3,7 +3,6 @@ package io.github.nath_goa.usugami
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
-import android.os.SystemClock
 import androidx.test.platform.app.InstrumentationRegistry
 import com.tom_roush.pdfbox.android.PDFBoxResourceLoader
 import io.github.nath_goa.usugami.core.RecentFile
@@ -38,19 +37,8 @@ class PrintDeviceTest {
     private val app = instrumentation.targetContext.applicationContext
     private val dir = File(app.cacheDir, "test-print").apply { mkdirs() }
 
-    private fun <T> onMain(block: () -> T): T {
-        var result: Result<T>? = null
-        instrumentation.runOnMainSync { result = runCatching(block) }
-        return result!!.getOrThrow()
-    }
-
-    private fun waitUntil(what: String, condition: () -> Boolean) {
-        val deadline = SystemClock.uptimeMillis() + 20_000
-        while (!condition()) {
-            check(SystemClock.uptimeMillis() < deadline) { "Timed out waiting for $what" }
-            Thread.sleep(100)
-        }
-    }
+    private fun waitUntil(what: String, condition: () -> Boolean) =
+        pollUntil(what, 20_000, 100, false, condition = condition)
 
     /** The app whose window is in front, as far as the screen reader's service can tell. */
     private fun front(): String? = instrumentation.uiAutomation.rootInActiveWindow?.packageName?.toString()

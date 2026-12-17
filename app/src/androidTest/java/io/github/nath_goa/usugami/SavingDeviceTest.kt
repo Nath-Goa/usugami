@@ -37,12 +37,6 @@ class SavingDeviceTest {
     private val app = instrumentation.targetContext.applicationContext as Application
     private val dir = File(app.cacheDir, "test-saving").apply { mkdirs() }
 
-    private fun <T> onMain(block: () -> T): T {
-        var result: Result<T>? = null
-        instrumentation.runOnMainSync { result = runCatching(block) }
-        return result!!.getOrThrow()
-    }
-
     private fun firstMessage(messages: Flow<String>) = runBlocking { withTimeout(10_000) { messages.first() } }
 
     /** The saved state of a view model showing [pdf] as its result, as when Android restarted Usugami. */

@@ -1,16 +1,11 @@
 package io.github.nath_goa.usugami
 
-import android.app.Application
 import android.content.ComponentName
 import android.content.Intent
 import android.net.Uri
-import android.os.SystemClock
-import androidx.core.content.FileProvider
 import androidx.core.content.IntentCompat
 import androidx.lifecycle.SavedStateHandle
-import androidx.test.platform.app.InstrumentationRegistry
 import io.github.nath_goa.usugami.core.SharedKind
-import io.github.nath_goa.usugami.data.AppLanguages
 import io.github.nath_goa.usugami.data.PdfFile
 import io.github.nath_goa.usugami.data.office.OfficeKind
 import io.github.nath_goa.usugami.ui.MainViewModel
@@ -19,11 +14,7 @@ import io.github.nath_goa.usugami.ui.PdfToolsViewModel
 import io.github.nath_goa.usugami.ui.SplitMode
 import io.github.nath_goa.usugami.ui.officeKind
 import io.github.nath_goa.usugami.ui.takesShared
-import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
-import kotlinx.coroutines.withTimeout
-import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -38,43 +29,7 @@ import java.io.File
  * they wait and when the process is restarted, and taken by the tool they open in, PDFs with a
  * password asked for and files that can't be used named.
  */
-class ShareDeviceTest {
-    private val instrumentation = InstrumentationRegistry.getInstrumentation()
-    private val app = instrumentation.targetContext.applicationContext as Application
-    private val models = ArrayList<PdfToolsViewModel>()
-    private val picked = File(app.cacheDir, "output/test-picked")
-    private val inbox = File(app.cacheDir, "shared")
-
-    private fun <T> onMain(block: () -> T): T {
-        var result: Result<T>? = null
-        instrumentation.runOnMainSync { result = runCatching(block) }
-        return result!!.getOrThrow()
-    }
-
-    private fun waitUntil(what: String, condition: () -> Boolean) {
-        val deadline = SystemClock.uptimeMillis() + 30_000
-        while (!onMain(condition)) {
-            check(SystemClock.uptimeMillis() < deadline) { "Timed out waiting for $what" }
-            Thread.sleep(50)
-        }
-    }
-
-    private fun main(handle: SavedStateHandle = SavedStateHandle()) = onMain { MainViewModel(app, handle) }.also { runBlocking { it.awaitShares() } }
-
-    private fun tools(handle: SavedStateHandle = SavedStateHandle()) = onMain { PdfToolsViewModel(app, handle) }.also { models += it }
-
-    /** A file the way another app shares it: a content:// URI with a display name and a type. */
-    private fun shared(name: String, fixture: String? = null, text: String = "not a PDF"): Uri {
-        val file = File(picked, name).apply { parentFile!!.mkdirs() }
-        if (fixture != null) instrumentation.context.assets.open(fixture).use { input -> file.outputStream().use(input::copyTo) } else file.writeText(text)
-        return FileProvider.getUriForFile(app, "${app.packageName}.files", file)
-    }
-
-    /** In Usugami's language, which may not be English. */
-    private val strings get() = AppLanguages.localized(app).resources
-
-    private fun next(messages: Flow<String>) = runBlocking { withTimeout(30_000) { messages.first() } }
-
+class ShareDeviceTest : SharedFilesTest() {
     private fun share(vm: MainViewModel, vararg uris: Uri, sharedAs: String? = null) {
         onMain { vm.share(uris.toList(), sharedAs) }
         runBlocking { vm.awaitShares() }
@@ -84,15 +39,6 @@ class ShareDeviceTest {
     private fun take(vm: MainViewModel, tools: PdfToolsViewModel) {
         onMain { tools.addShared(vm.takeSharedFiles()) }
         waitUntil("the shared files to be taken in") { !tools.importing.value }
-    }
-
-    @After fun tearDown() {
-        for (vm in models) {
-            onMain { vm.reset() }
-            runBlocking { vm.awaitFileWork() }
-        }
-        picked.deleteRecursively()
-        inbox.deleteRecursively()
     }
 
     /**

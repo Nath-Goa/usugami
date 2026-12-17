@@ -1,13 +1,8 @@
 package io.github.nath_goa.usugami
 
-import android.app.Activity
-import android.app.Instrumentation
 import android.content.Intent
 import android.net.Uri
-import android.os.Build
-import android.os.SystemClock
 import android.view.accessibility.AccessibilityNodeInfo
-import android.view.accessibility.AccessibilityNodeInfo.AccessibilityAction
 import androidx.core.content.FileProvider
 import androidx.lifecycle.ViewModelProvider
 import androidx.test.platform.app.InstrumentationRegistry
@@ -38,22 +33,10 @@ import java.io.File
 class RatePromptDeviceTest {
     private val instrumentation = InstrumentationRegistry.getInstrumentation()
     private val app = instrumentation.targetContext.applicationContext
-    private val automation = instrumentation.uiAutomation
     private var activity: MainActivity? = null
 
-    private fun <T> onMain(block: () -> T): T {
-        var result: Result<T>? = null
-        instrumentation.runOnMainSync { result = runCatching(block) }
-        return result!!.getOrThrow()
-    }
-
-    private fun waitUntil(what: String, condition: () -> Boolean) {
-        val deadline = SystemClock.uptimeMillis() + 15_000
-        while (!condition()) {
-            check(SystemClock.uptimeMillis() < deadline) { "Timed out waiting for $what" }
-            Thread.sleep(100)
-        }
-    }
+    private fun waitUntil(what: String, condition: () -> Boolean) =
+        pollUntil(what, 15_000, 100, false, condition = condition)
 
     @Before fun setUp() {
         if (AppLanguages.reset(app)) Thread.sleep(1_000)
@@ -70,81 +53,13 @@ class RatePromptDeviceTest {
         RatePrompts.reset(app)
     }
 
-    /**
-     * Every node in the window, as the screen has them now: the accessibility client keeps what it
-     * fetched until an event says the screen changed, and that event may not come, so a look at the
-     * screen starts with the kept nodes dropped, where Android has the call (as ScreensDeviceTest does).
-     */
-    private fun nodes(): List<AccessibilityNodeInfo> {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) automation.clearCache()
-        val all = ArrayList<AccessibilityNodeInfo>()
-        fun walk(node: AccessibilityNodeInfo) {
-            all += node
-            for (i in 0 until node.childCount) node.getChild(i)?.let(::walk)
-        }
-        automation.rootInActiveWindow?.let(::walk)
-        return all
-    }
+    private fun find(what: String, match: (AccessibilityNodeInfo) -> Boolean) =
+        findNode(what, 15_000, match)
 
-    private fun find(what: String, match: (AccessibilityNodeInfo) -> Boolean): AccessibilityNodeInfo {
-        var found: AccessibilityNodeInfo? = null
-        waitUntil(what) {
-            found = nodes().firstOrNull(match)
-            found != null
-        }
-        return found!!
-    }
-
-    /** Like [find], scrolling down as a screen reader does until it shows. */
-    private fun findBelow(what: String, match: (AccessibilityNodeInfo) -> Boolean): AccessibilityNodeInfo {
-        val down = AccessibilityAction.ACTION_SCROLL_DOWN
-        repeat(10) {
-            nodes().firstOrNull(match)?.let { return it }
-            val scroller = nodes().firstOrNull { down in it.actionList } ?: return find(what, match)
-            scroller.performAction(down.id)
-            Thread.sleep(500)
-        }
-        return find(what, match)
-    }
-
-    private fun AccessibilityNodeInfo.says(text: String) = this.text?.toString() == text || contentDescription?.toString() == text
+    private fun findBelow(what: String, match: (AccessibilityNodeInfo) -> Boolean) =
+        scrollDownTo(match) { find(what, match) }
 
     private fun says(res: Int): (AccessibilityNodeInfo) -> Boolean = { it.says(app.getString(res)) }
-
-    private fun ancestor(node: AccessibilityNodeInfo, match: (AccessibilityNodeInfo) -> Boolean): AccessibilityNodeInfo? {
-        var target: AccessibilityNodeInfo? = node
-        while (target != null && !match(target)) target = target.parent
-        return target
-    }
-
-    private fun click(node: AccessibilityNodeInfo) = assertTrue(ancestor(node) { it.isClickable }!!.performAction(AccessibilityNodeInfo.ACTION_CLICK))
-
-    /**
-     * Catches the next screen of another app that Usugami starts with [action], such as the share
-     * screen, instead of starting it.
-     */
-    private class Intercept(private val action: String) : Instrumentation.ActivityMonitor() {
-        @Volatile var intent: Intent? = null
-
-        override fun onStartActivity(intent: Intent): Instrumentation.ActivityResult? {
-            if (intent.action != action) return null
-            this.intent = intent
-            return Instrumentation.ActivityResult(Activity.RESULT_CANCELED, null)
-        }
-    }
-
-    /** Runs [block] (which makes Usugami start a screen with [action]) and returns the intent caught. */
-    private fun intercept(action: String, block: () -> Unit): Intent {
-        val monitor = Intercept(action)
-        instrumentation.addMonitor(monitor)
-        try {
-            block()
-            waitUntil("Usugami to start $action") { monitor.intent != null }
-            return monitor.intent!!
-        } finally {
-            instrumentation.removeMonitor(monitor)
-        }
-    }
 
     /** Opens Usugami and makes a PDF with Reorganize PDF; returns once its result screen shows. */
     private fun result(): PdfToolsViewModel {
@@ -158,9 +73,9 @@ class RatePromptDeviceTest {
         instrumentation.context.assets.open("alpha.pdf").use { input -> picked.outputStream().use(input::copyTo) }
         onMain { pdfVm.addPdfs(listOf(FileProvider.getUriForFile(app, "${app.packageName}.files", picked)), replace = true) }
         waitUntil("the PDF to be added") { onMain { pdfVm.inputs.value.size } == 1 }
-        click(find("page 2") { it.says(app.getString(R.string.pdf_page_number, 2)) && ancestor(it) { n -> n.isClickable } != null })
+        click(find("page 2") { it.says(app.getString(R.string.pdf_page_number, 2)) && clickableAncestor(it) != null })
         click(find("page 2's right button") { it.says(app.getString(R.string.rotate_page_right, 2)) })
-        click(find("the Save button") { it.refresh() && it.says(app.getString(R.string.pdf_edit_action)) && ancestor(it) { n -> n.isClickable }?.isEnabled == true })
+        click(find("the Save button") { it.refresh() && it.says(app.getString(R.string.pdf_edit_action)) && clickableAncestor(it)?.isEnabled == true })
         find("the result screen", says(R.string.result_heading_one))
         return pdfVm
     }
@@ -169,7 +84,7 @@ class RatePromptDeviceTest {
     private fun share() {
         // A second screen of another app opens only a second after the last (see ScreenOpener).
         Thread.sleep(1_100)
-        intercept(Intent.ACTION_CHOOSER) { click(findBelow("the Share button", says(R.string.share))) }
+        intercept(Intent.ACTION_CHOOSER, timeoutMs = 15_000) { click(findBelow("the Share button", says(R.string.share))) }
     }
 
     /** Whether the question shows, in either wording. */
@@ -204,7 +119,7 @@ class RatePromptDeviceTest {
         share()
         val star = find("Star on GitHub", says(R.string.rate_github_button))
         Thread.sleep(1_100)
-        val page = intercept(Intent.ACTION_VIEW) { click(star) }
+        val page = intercept(Intent.ACTION_VIEW, timeoutMs = 15_000) { click(star) }
         assertEquals(SOURCE_CODE_URL, page.dataString)
         waitUntil("the star to be remembered") { RatePrompts.isAnswered(app) }
         waitUntil("the question to go") { !asked() }
@@ -248,7 +163,7 @@ class RatePromptDeviceTest {
             val rate = find("Rate on Google Play", says(R.string.rate_play_button))
             Thread.sleep(1_100)
             // The Play Store app, on the page of the copy installed.
-            val page = intercept(Intent.ACTION_VIEW) { click(rate) }
+            val page = intercept(Intent.ACTION_VIEW, timeoutMs = 15_000) { click(rate) }
             assertEquals(PLAY_APP_PAGE + app.packageName, page.dataString)
             assertEquals(RateRules.GOOGLE_PLAY, page.`package`)
         } else {
@@ -256,7 +171,7 @@ class RatePromptDeviceTest {
             find("the question", says(R.string.rate_github_title))
             val star = find("Star on GitHub", says(R.string.rate_github_button))
             Thread.sleep(1_100)
-            val page = intercept(Intent.ACTION_VIEW) { click(star) }
+            val page = intercept(Intent.ACTION_VIEW, timeoutMs = 15_000) { click(star) }
             assertEquals(SOURCE_CODE_URL, page.dataString)
         }
         waitUntil("the answer to be remembered") { RatePrompts.isAnswered(app) }

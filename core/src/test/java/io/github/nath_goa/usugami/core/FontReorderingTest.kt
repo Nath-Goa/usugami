@@ -1,5 +1,7 @@
 package io.github.nath_goa.usugami.core
 
+import io.github.nath_goa.usugami.core.readU16 as u16
+import io.github.nath_goa.usugami.core.readU32 as u32
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -12,16 +14,7 @@ import java.security.MessageDigest
 import kotlin.random.Random
 
 class FontReorderingTest {
-    private fun u16(b: ByteArray, at: Int) = ((b[at].toInt() and 0xFF) shl 8) or (b[at + 1].toInt() and 0xFF)
     private fun s16(b: ByteArray, at: Int) = u16(b, at).toShort().toInt()
-    private fun u32(b: ByteArray, at: Int) = (u16(b, at).toLong() shl 16) or u16(b, at + 2).toLong()
-
-    private class Writer {
-        val out = ByteArrayOutputStream()
-        fun w16(vararg values: Int) = values.forEach { out.write(it shr 8); out.write(it) }
-        fun w32(vararg values: Long) = values.forEach { w16((it shr 16).toInt() and 0xFFFF, it.toInt() and 0xFFFF) }
-        fun bytes(): ByteArray = out.toByteArray()
-    }
 
     /** A glyph, its width and side bearing: what a letter is in a program, whatever its number. */
     private class Letter(val outline: ByteArray, val width: Int, val bearing: Int)
@@ -38,11 +31,6 @@ class FontReorderingTest {
         parts.forEachIndexed { i, part -> w16(0x0001 or (if (i < parts.lastIndex) 0x0020 else 0), part, 5, 7) }
     }.bytes()
 
-    private fun format0(chars: Map<Int, Int>) = Writer().apply {
-        w16(0, 262, 0)
-        for (c in 0 until 256) out.write(chars[c] ?: 0)
-    }.bytes()
-
     private fun format6(chars: Map<Int, Int>) = Writer().apply {
         val first = chars.keys.minOrNull() ?: 0
         val count = (chars.keys.maxOrNull() ?: -1) - first + 1
@@ -50,52 +38,11 @@ class FontReorderingTest {
         for (c in first until first + count) w16(chars[c] ?: 0)
     }.bytes()
 
-    private fun format4(chars: Map<Int, Int>) = Writer().apply {
-        val segments = chars.entries.map { it.key to it.value }.sortedBy { it.first } + (0xFFFF to 0)
-        w16(4, 16 + segments.size * 8, 0, segments.size * 2, 0, 0, 0)
-        segments.forEach { w16(it.first) }
-        w16(0)
-        segments.forEach { w16(it.first) }
-        segments.forEach { (c, g) -> w16(if (c == 0xFFFF) 1 else (g - c) and 0xFFFF) }
-        segments.forEach { _ -> w16(0) }
-    }.bytes()
-
     private fun cmap(platform: Int, encoding: Int, subtable: ByteArray) = Writer().apply {
         w16(0, 1, platform, encoding)
         w32(12)
         out.write(subtable)
     }.bytes()
-
-    /** A font file with [tables], with their checksums. */
-    private fun sfnt(tables: Map<String, ByteArray>, placed: List<String>? = null): ByteArray {
-        val tags = tables.keys.sorted()
-        val out = ByteArray(12 + 16 * tags.size + tags.sumOf { (tables.getValue(it).size + 3) / 4 * 4 })
-        fun put32(at: Int, v: Long) {
-            for (k in 0 until 4) out[at + k] = (v shr (24 - 8 * k)).toByte()
-        }
-        put32(0, 0x00010000L)
-        out[5] = tags.size.toByte()
-        // Listed by tag, placed in the order [placed] gives, or by tag too.
-        val offsets = HashMap<String, Int>()
-        var offset = 12 + 16 * tags.size
-        for (tag in placed ?: tags) {
-            offsets[tag] = offset
-            offset += (tables.getValue(tag).size + 3) / 4 * 4
-        }
-        var headAt = -1
-        tags.forEachIndexed { i, tag ->
-            val data = tables.getValue(tag)
-            val at = offsets.getValue(tag)
-            for (k in 0 until 4) out[12 + i * 16 + k] = tag[k].code.toByte()
-            put32(12 + i * 16 + 4, TrueTypeSubset.checksum(data, 0, data.size))
-            put32(12 + i * 16 + 8, at.toLong())
-            put32(12 + i * 16 + 12, data.size.toLong())
-            data.copyInto(out, at)
-            if (tag == "head") headAt = at
-        }
-        if (headAt >= 0) put32(headAt + 8, (0xB1B0AFBAL - TrueTypeSubset.checksum(out, 0, out.size)) and 0xFFFFFFFFL)
-        return out
-    }
 
     /**
      * A program of [letters] in that order (glyph 0 first), [cmap] beside them. The first [full]
@@ -135,15 +82,7 @@ class FontReorderingTest {
         }
     }
 
-    private fun outlines(font: ByteArray): List<ByteArray> {
-        val t = tables(font)
-        val long = u16(t.getValue("head"), 50) == 1
-        val loca = t.getValue("loca")
-        val glyf = t.getValue("glyf")
-        val count = u16(t.getValue("maxp"), 4)
-        val offsets = (0..count).map { if (long) u32(loca, it * 4).toInt() else u16(loca, it * 2) * 2 }
-        return (0 until count).map { glyf.copyOfRange(offsets[it], offsets[it + 1]) }
-    }
+    private fun outlines(font: ByteArray) = outlinesFrom(tables(font))
 
     private fun utf16(c: Char) = "%04X".format(c.code).toByteArray()
 

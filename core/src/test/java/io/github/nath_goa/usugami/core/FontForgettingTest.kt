@@ -1,5 +1,7 @@
 package io.github.nath_goa.usugami.core
 
+import io.github.nath_goa.usugami.core.readU16 as u16
+import io.github.nath_goa.usugami.core.readU32 as u32
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -139,48 +141,16 @@ class FontForgettingTest {
 
     // ---- Glyphs ----
 
-    private fun u16(b: ByteArray, at: Int) = ((b[at].toInt() and 0xFF) shl 8) or (b[at + 1].toInt() and 0xFF)
-    private fun u32(b: ByteArray, at: Int) = (u16(b, at).toLong() shl 16) or u16(b, at + 2).toLong()
-
-    private class Writer {
-        val out = ByteArrayOutputStream()
-        fun w16(vararg values: Int) = values.forEach { out.write(it shr 8); out.write(it) }
-        fun w32(vararg values: Long) = values.forEach { w16((it shr 16).toInt() and 0xFFFF, it.toInt() and 0xFFFF) }
-        fun bytes(): ByteArray = out.toByteArray()
-    }
-
-    /** A simple glyph: one contour, then [size] - 10 bytes of made-up outline marked with [mark]. */
-    private fun simple(size: Int, mark: Int) = ByteArray(size).also {
-        it[1] = 1
-        for (i in 10 until size) it[i] = mark.toByte()
-    }
-
     /** A composite glyph made of [parts]. */
     private fun composite(vararg parts: Int) = Writer().apply {
         w16(0xFFFF, 0, 0, 0, 0)
         parts.forEachIndexed { i, part -> w16(0x0001 or (if (i < parts.lastIndex) 0x0020 else 0), part, 5, 7) }
     }.bytes()
 
-    // Character map subtables, each mapping [chars] (character to glyph) one by one.
-    private fun format0(chars: Map<Int, Int>) = Writer().apply {
-        w16(0, 262, 0)
-        for (c in 0 until 256) out.write(chars[c] ?: 0)
-    }.bytes()
-
     private fun format6(first: Int, chars: Map<Int, Int>) = Writer().apply {
         val last = chars.keys.max()
         w16(6, 10 + 2 * (last - first + 1), 0, first, last - first + 1)
         for (c in first..last) w16(chars[c] ?: 0)
-    }.bytes()
-
-    private fun format4(chars: Map<Int, Int>) = Writer().apply {
-        val segments = chars.entries.map { it.key to it.value }.sortedBy { it.first } + (0xFFFF to 0)
-        w16(4, 16 + segments.size * 8, 0, segments.size * 2, 0, 0, 0)
-        segments.forEach { w16(it.first) }
-        w16(0)
-        segments.forEach { w16(it.first) }
-        segments.forEach { (c, g) -> w16(if (c == 0xFFFF) 1 else (g - c) and 0xFFFF) }
-        segments.forEach { _ -> w16(0) }
     }.bytes()
 
     private fun format12(chars: Map<Int, Int>) = Writer().apply {
@@ -201,31 +171,6 @@ class FontForgettingTest {
         }
         distinct.forEach { out.write(it) }
     }.bytes()
-
-    /** A font file with [tables], with their checksums. */
-    private fun sfnt(tables: Map<String, ByteArray>, version: Long = 0x00010000L): ByteArray {
-        val tags = tables.keys.sorted()
-        val out = ByteArray(12 + 16 * tags.size + tags.sumOf { (tables.getValue(it).size + 3) / 4 * 4 })
-        fun put32(at: Int, v: Long) {
-            for (k in 0 until 4) out[at + k] = (v shr (24 - 8 * k)).toByte()
-        }
-        put32(0, version)
-        out[5] = tags.size.toByte()
-        var offset = 12 + 16 * tags.size
-        var headAt = -1
-        tags.forEachIndexed { i, tag ->
-            val data = tables.getValue(tag)
-            for (k in 0 until 4) out[12 + i * 16 + k] = tag[k].code.toByte()
-            put32(12 + i * 16 + 4, TrueTypeSubset.checksum(data, 0, data.size))
-            put32(12 + i * 16 + 8, offset.toLong())
-            put32(12 + i * 16 + 12, data.size.toLong())
-            data.copyInto(out, offset)
-            if (tag == "head") headAt = offset
-            offset += (data.size + 3) / 4 * 4
-        }
-        if (headAt >= 0) put32(headAt + 8, (0xB1B0AFBAL - TrueTypeSubset.checksum(out, 0, out.size)) and 0xFFFFFFFFL)
-        return out
-    }
 
     /** A font of [glyphs] and the tables a font has besides, [cmap] among them; [more] tables are added, or take the place of those. */
     private fun font(glyphs: List<ByteArray>, cmap: ByteArray, longLoca: Boolean = false, more: Map<String, ByteArray> = emptyMap()): ByteArray {
@@ -263,15 +208,7 @@ class FontForgettingTest {
     }
 
     /** Each glyph's outline in [font], by its loca table. */
-    private fun outlines(font: ByteArray, made: Boolean = false): List<ByteArray> {
-        val t = tables(font, made)
-        val long = u16(t.getValue("head"), 50) == 1
-        val loca = t.getValue("loca")
-        val glyf = t.getValue("glyf")
-        val count = u16(t.getValue("maxp"), 4)
-        val offsets = (0..count).map { if (long) u32(loca, it * 4).toInt() else u16(loca, it * 2) * 2 }
-        return (0 until count).map { glyf.copyOfRange(offsets[it], offsets[it + 1]) }
-    }
+    private fun outlines(font: ByteArray, made: Boolean = false) = outlinesFrom(tables(font, made))
 
     /** Each subtable of a cmap table: its characters and their glyphs. */
     private fun pairs(cmap: ByteArray): List<Map<Int, Int>> = (0 until u16(cmap, 2)).map { i ->

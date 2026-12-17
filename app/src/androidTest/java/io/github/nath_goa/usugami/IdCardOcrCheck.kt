@@ -8,9 +8,6 @@ import android.graphics.Paint
 import android.graphics.Typeface
 import android.util.Log
 import androidx.exifinterface.media.ExifInterface
-import com.tom_roush.pdfbox.pdmodel.PDDocument
-import com.tom_roush.pdfbox.text.PDFTextStripper
-import com.tom_roush.pdfbox.text.TextPosition
 import io.github.nath_goa.usugami.core.Compression
 import io.github.nath_goa.usugami.core.IdCardLayout
 import io.github.nath_goa.usugami.core.LayoutSettings
@@ -91,16 +88,5 @@ internal object IdCardOcrCheck {
         }
         canvas.drawText(word, (WIDTH - ink.measureText(word)) / 2, HEIGHT / 2f + 80f, ink)
         return bitmap
-    }
-
-    /** The text layer's characters, with where and how each is drawn. */
-    private fun glyphs(file: File): List<TextPosition> = ArrayList<TextPosition>().also { glyphs ->
-        PDDocument.load(file).use { doc ->
-            object : PDFTextStripper() {
-                override fun processTextPosition(text: TextPosition) {
-                    glyphs += text
-                }
-            }.getText(doc)
-        }
     }
 }

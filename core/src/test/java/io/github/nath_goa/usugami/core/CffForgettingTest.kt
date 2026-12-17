@@ -1,5 +1,9 @@
 package io.github.nath_goa.usugami.core
 
+import io.github.nath_goa.usugami.core.cffIndex as index
+import io.github.nath_goa.usugami.core.cffNumber as number
+import io.github.nath_goa.usugami.core.readU16 as u16
+import io.github.nath_goa.usugami.core.readU32 as u32
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -13,32 +17,6 @@ import kotlin.random.Random
 
 class CffForgettingTest {
     // ---- Writing a font: every byte of it is made here, so each test knows where everything stands ----
-
-    private fun bytes(vararg values: Int) = ByteArray(values.size) { values[it].toByte() }
-
-    /** A whole number as dictionaries and outlines write it: in the fewest bytes, or ([wide], dictionaries only) in five. */
-    private fun number(value: Int, wide: Boolean = false): ByteArray = when {
-        wide -> bytes(29, value shr 24, value shr 16, value shr 8, value)
-        value in -107..107 -> bytes(value + 139)
-        value in 108..1131 -> bytes(((value - 108) shr 8) + 247, value - 108)
-        value in -1131..-108 -> bytes(((-value - 108) shr 8) + 251, -value - 108)
-        else -> bytes(28, value shr 8, value)
-    }
-
-    /** An INDEX of [items], its places written in two bytes each. */
-    private fun index(items: List<ByteArray>): ByteArray {
-        val out = ByteArrayOutputStream()
-        out.write(bytes(items.size shr 8, items.size))
-        if (items.isEmpty()) return out.toByteArray()
-        out.write(2)
-        var at = 1
-        for (i in 0..items.size) {
-            out.write(bytes(at shr 8, at))
-            if (i < items.size) at += items[i].size
-        }
-        items.forEach(out::write)
-        return out.toByteArray()
-    }
 
     /** Where each of the [items] of an INDEX at [at] stands. */
     private fun places(at: Int, items: List<ByteArray>): List<IntRange> {
@@ -424,9 +402,6 @@ class CffForgettingTest {
     }
 
     // ---- In an OpenType font file ----
-
-    private fun u16(b: ByteArray, at: Int) = ((b[at].toInt() and 0xFF) shl 8) or (b[at + 1].toInt() and 0xFF)
-    private fun u32(b: ByteArray, at: Int) = (u16(b, at).toLong() shl 16) or u16(b, at + 2).toLong()
 
     private fun put32(b: ByteArray, at: Int, value: Long) {
         for (i in 0 until 4) b[at + i] = (value shr (24 - 8 * i)).toByte()

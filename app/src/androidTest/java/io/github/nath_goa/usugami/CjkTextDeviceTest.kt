@@ -214,8 +214,7 @@ class CjkTextDeviceTest {
     /**
      * Fonts as TCPDF, FPDF, iText and older Acrobat and Distiller write them, without a ToUnicode
      * map, one line in each: the encodings of Japanese, Simplified and Traditional Chinese and
-     * Korean, a Unicode one, Identity-H with a CJK collection, and a TrueType font. In 1.6.5 the
-     * search failed or found nothing.
+     * Korean, a Unicode one, Identity-H with a CJK collection, and a TrueType font.
      */
     @Test fun findTextReadsCjkFontsThatHaveNoToUnicodeMap() {
         val lines = listOf(
@@ -425,7 +424,7 @@ class CjkTextDeviceTest {
     /**
      * A form whose fields are set in CJK fonts PDFBox can't write in, one it would write in wrong
      * codes (a TrueType font that isn't embedded) and one it stops on: Merge PDF, Reorganize PDF
-     * and Flatten PDF leave them as they are for viewers to draw, as 1.6.5 did, and the preview has
+     * and Flatten PDF leave them as they are for viewers to draw, and the preview has
      * Android draw them. So are such a form's widgets when it lists no fields, and a field set in a
      * font whose CMap builds on a CJK one. A form that only carries such a font is still drawn by
      * PDFBox. A text note set in one is drawn without its text, and keeps it.

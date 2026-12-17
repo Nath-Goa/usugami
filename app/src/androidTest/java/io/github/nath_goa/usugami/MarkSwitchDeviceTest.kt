@@ -34,22 +34,10 @@ import java.io.File
 class MarkSwitchDeviceTest {
     private val instrumentation = InstrumentationRegistry.getInstrumentation()
     private val app = instrumentation.targetContext.applicationContext
-    private val automation = instrumentation.uiAutomation
     private var activity: MainActivity? = null
 
-    private fun <T> onMain(block: () -> T): T {
-        var result: Result<T>? = null
-        instrumentation.runOnMainSync { result = runCatching(block) }
-        return result!!.getOrThrow()
-    }
-
-    private fun waitUntil(what: String, condition: () -> Boolean) {
-        val deadline = SystemClock.uptimeMillis() + 15_000
-        while (!condition()) {
-            check(SystemClock.uptimeMillis() < deadline) { "Timed out waiting for $what" }
-            Thread.sleep(100)
-        }
-    }
+    private fun waitUntil(what: String, condition: () -> Boolean) =
+        pollUntil(what, 15_000, 100, false, condition = condition)
 
     @Before fun setUp() {
         if (AppLanguages.reset(app)) Thread.sleep(1_000)
@@ -64,24 +52,8 @@ class MarkSwitchDeviceTest {
         SettingsStore(app).setMark(MarkSetting())
     }
 
-    private fun nodes(): List<AccessibilityNodeInfo> {
-        val all = ArrayList<AccessibilityNodeInfo>()
-        fun walk(node: AccessibilityNodeInfo) {
-            all += node
-            for (i in 0 until node.childCount) node.getChild(i)?.let(::walk)
-        }
-        automation.rootInActiveWindow?.let(::walk)
-        return all
-    }
-
-    private fun find(what: String, match: (AccessibilityNodeInfo) -> Boolean): AccessibilityNodeInfo {
-        var found: AccessibilityNodeInfo? = null
-        waitUntil(what) {
-            found = nodes().firstOrNull(match)
-            found != null
-        }
-        return found!!
-    }
+    private fun find(what: String, match: (AccessibilityNodeInfo) -> Boolean) =
+        findNode(what, 15_000, match)
 
     /** Home may still be opening, or a scroll may replace a row just as it is pressed. */
     private fun openReorganize() {
@@ -92,7 +64,7 @@ class MarkSwitchDeviceTest {
             val current = nodes()
             val row = current.firstOrNull { it.text?.contains(label) == true }
             if (row != null) {
-                val button = ancestor(row) { it.isClickable } ?: return@waitUntil false
+                val button = clickableAncestor(row) ?: return@waitUntil false
                 return@waitUntil button.refresh() && button.isEnabled && button.performAction(AccessibilityNodeInfo.ACTION_CLICK)
             }
             val now = SystemClock.uptimeMillis()
@@ -103,26 +75,8 @@ class MarkSwitchDeviceTest {
         }
     }
 
-    private fun AccessibilityNodeInfo.says(text: String) = this.text?.toString() == text || contentDescription?.toString() == text
-
-    private fun ancestor(node: AccessibilityNodeInfo, match: (AccessibilityNodeInfo) -> Boolean): AccessibilityNodeInfo? {
-        var target: AccessibilityNodeInfo? = node
-        while (target != null && !match(target)) target = target.parent
-        return target
-    }
-
-    private fun click(node: AccessibilityNodeInfo) = assertTrue(ancestor(node) { it.isClickable }!!.performAction(AccessibilityNodeInfo.ACTION_CLICK))
-
     /** The switch's row, as a screen reader finds it: one item, a switch, saying what it is. */
     private fun markSwitch(): AccessibilityNodeInfo = ancestor(find("the watermark switch") { it.says(app.getString(R.string.mark_title)) }) { it.isCheckable }!!
-
-    // isChecked gives way to getChecked() from Android 16, which older devices don't have.
-    @Suppress("DEPRECATION")
-    private val AccessibilityNodeInfo.on: Boolean
-        get() {
-            refresh()
-            return isChecked
-        }
 
     /** How many times each page of [file] has the mark: the streams that draw it, which say so. */
     private fun marksOn(file: File): List<Int> = PDDocument.load(file).use { doc ->
@@ -140,18 +94,18 @@ class MarkSwitchDeviceTest {
         instrumentation.context.assets.open("alpha.pdf").use { input -> picked.outputStream().use(input::copyTo) }
         onMain { pdfVm.addPdfs(listOf(FileProvider.getUriForFile(app, "${app.packageName}.files", picked)), replace = true) }
         waitUntil("the PDF to be added") { onMain { pdfVm.inputs.value.size } == 1 }
-        click(find("page 2") { it.says(app.getString(R.string.pdf_page_number, 2)) && ancestor(it) { n -> n.isClickable } != null })
+        click(find("page 2") { it.says(app.getString(R.string.pdf_page_number, 2)) && clickableAncestor(it) != null })
         click(find("page 2's right button") { it.says(app.getString(R.string.rotate_page_right, 2)) })
-        click(find("the Save button") { it.refresh() && it.says(app.getString(R.string.pdf_edit_action)) && ancestor(it) { n -> n.isClickable }?.isEnabled == true })
+        click(find("the Save button") { it.refresh() && it.says(app.getString(R.string.pdf_edit_action)) && clickableAncestor(it)?.isEnabled == true })
         find("the result screen") { it.says(app.getString(R.string.result_heading_one)) }
         val file = onMain { pdfVm.result.value!!.single().file }
 
         // Off at first: the PDF is as the tool made it.
-        assertFalse(markSwitch().on)
+        assertFalse(markSwitch().chosen)
         assertEquals(listOf(0, 0, 0), marksOn(file))
 
         click(markSwitch())
-        waitUntil("the mark to go on") { markSwitch().on && !onMain { pdfVm.marking.value } && marksOn(file) == listOf(1, 1, 1) }
+        waitUntil("the mark to go on") { markSwitch().chosen && !onMain { pdfVm.marking.value } && marksOn(file) == listOf(1, 1, 1) }
         // Remembered, for every PDF made from now on.
         assertTrue(SettingsStore(app).mark.value.on)
         assertTrue(app.getSharedPreferences("settings", Context.MODE_PRIVATE).getBoolean("mark_on", false))
@@ -168,7 +122,7 @@ class MarkSwitchDeviceTest {
         }
 
         click(markSwitch())
-        waitUntil("the mark to come off") { !markSwitch().on && !onMain { pdfVm.marking.value } && marksOn(file) == listOf(0, 0, 0) }
+        waitUntil("the mark to come off") { !markSwitch().chosen && !onMain { pdfVm.marking.value } && marksOn(file) == listOf(0, 0, 0) }
         assertFalse(SettingsStore(app).mark.value.on)
     }
 }

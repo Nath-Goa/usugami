@@ -2,18 +2,14 @@ package io.github.nath_goa.usugami
 
 import android.app.Application
 import android.content.Intent
-import android.net.Uri
-import android.os.SystemClock
 import android.view.View
 import android.view.ViewGroup
-import android.view.accessibility.AccessibilityNodeInfo
 import android.view.accessibility.AccessibilityNodeInfo.AccessibilityAction
 import androidx.compose.ui.platform.ViewRootForTest
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
-import androidx.core.content.FileProvider
 import androidx.lifecycle.ViewModelProvider
 import androidx.test.platform.app.InstrumentationRegistry
 import io.github.nath_goa.usugami.core.RedactBox
@@ -35,22 +31,10 @@ import java.io.File
 class RedactQuickTapsDeviceTest {
     private val instrumentation = InstrumentationRegistry.getInstrumentation()
     private val app = instrumentation.targetContext.applicationContext as Application
-    private val automation = instrumentation.uiAutomation
     private var activity: MainActivity? = null
 
-    private fun <T> onMain(block: () -> T): T {
-        var result: Result<T>? = null
-        instrumentation.runOnMainSync { result = runCatching(block) }
-        return result!!.getOrThrow()
-    }
-
-    private fun waitUntil(what: String, condition: () -> Boolean) {
-        val deadline = SystemClock.uptimeMillis() + 15_000
-        while (!condition()) {
-            check(SystemClock.uptimeMillis() < deadline) { "Timed out waiting for $what" }
-            Thread.sleep(100)
-        }
-    }
+    private fun waitUntil(what: String, condition: () -> Boolean) =
+        pollUntil(what, 15_000, 100, false, condition = condition)
 
     @Before fun setUp() {
         if (AppLanguages.reset(app)) Thread.sleep(1_000)
@@ -60,18 +44,6 @@ class RedactQuickTapsDeviceTest {
         activity?.let { onMain { it.finish() } }
         File(app.cacheDir, "output/test-picked").deleteRecursively()
     }
-
-    private fun nodes(): List<AccessibilityNodeInfo> {
-        val all = ArrayList<AccessibilityNodeInfo>()
-        fun walk(node: AccessibilityNodeInfo) {
-            all += node
-            for (i in 0 until node.childCount) node.getChild(i)?.let(::walk)
-        }
-        automation.rootInActiveWindow?.let(::walk)
-        return all
-    }
-
-    private fun AccessibilityNodeInfo.says(text: String) = this.text?.toString() == text || contentDescription?.toString() == text
 
     /** The screen's content, as Compose has it now (not as a screen reader last heard of it). On the main thread. */
     private fun screen(): ViewRootForTest {
@@ -108,11 +80,8 @@ class RedactQuickTapsDeviceTest {
         for (press in presses) press()
     }
 
-    private fun pdf(fixture: String): Uri {
-        val file = File(app.cacheDir, "output/test-picked/$fixture").apply { parentFile!!.mkdirs() }
-        instrumentation.context.assets.open(fixture).use { input -> file.outputStream().use(input::copyTo) }
-        return FileProvider.getUriForFile(app, "${app.packageName}.files", file)
-    }
+    private fun pdf(fixture: String) =
+        providerUri(copyAsset(fixture, File(app.cacheDir, "output/test-picked")))
 
     /** Redact PDF on alpha.pdf with box A (page 1), B (page 2) and C (page 1), A chosen. */
     private fun redactWithThreeBoxes(): Pair<PdfToolsViewModel, List<RedactBox>> {

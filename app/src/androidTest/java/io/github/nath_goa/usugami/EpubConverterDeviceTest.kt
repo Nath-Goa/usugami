@@ -72,49 +72,20 @@ class EpubConverterDeviceTest {
         return pdf.copyTo(File(results, "$name.pdf"), overwrite = true)
     }
 
-    private fun pageTexts(file: File): List<String> = PDDocument.load(file).use { doc ->
-        (1..doc.numberOfPages).map { n -> PDFTextStripper().apply { startPage = n; endPage = n }.getText(doc).replace(Regex("""\s+"""), " ").trim() }
-    }
+    private fun pageTexts(file: File) = pageTexts(file, trim = true)
 
     private fun pageWith(texts: List<String>, text: String): Int = texts.indexOfFirst { text in it }.also { assertTrue("\"$text\" is in the PDF", it >= 0) }
 
-    /** The first letter of [word] on page [number] (1-based). */
-    private fun word(file: File, number: Int, word: String): TextPosition = PDDocument.load(file).use { doc ->
-        val all = ArrayList<TextPosition>()
-        object : PDFTextStripper() {
-            override fun processTextPosition(text: TextPosition) {
-                all += text
-            }
-        }.apply { startPage = number; endPage = number }.getText(doc)
-        val starts = IntArray(all.size)
-        val text = StringBuilder()
-        all.forEachIndexed { i, glyph ->
-            starts[i] = text.length
-            text.append(glyph.unicode)
-        }
-        val at = text.indexOf(word)
-        assertTrue("\"$word\" is on page $number", at >= 0)
-        all[starts.indexOfFirst { it >= at }]
-    }
-
     /** The left and right ends of each line of text on page [number] (1-based), top to bottom. */
-    private fun lineEnds(file: File, number: Int): List<Pair<Float, Float>> = PDDocument.load(file).use { doc ->
-        val glyphs = ArrayList<TextPosition>()
-        object : PDFTextStripper() {
-            override fun processTextPosition(text: TextPosition) {
-                if (text.unicode.isNotBlank()) glyphs += text
-            }
-        }.apply { startPage = number; endPage = number }.getText(doc)
+    private fun lineEnds(file: File, number: Int): List<Pair<Float, Float>> {
+        val glyphs = glyphs(file, number).filter { it.unicode.isNotBlank() }
         val lines = ArrayList<MutableList<TextPosition>>()
         for (glyph in glyphs.sortedBy { it.yDirAdj }) {
             val line = lines.lastOrNull()?.takeIf { abs(it[0].yDirAdj - glyph.yDirAdj) < 3f } ?: ArrayList<TextPosition>().also { lines += it }
             line += glyph
         }
-        lines.map { line -> line.minOf { it.xDirAdj } to line.maxOf { it.xDirAdj + it.widthDirAdj } }
+        return lines.map { line -> line.minOf { it.xDirAdj } to line.maxOf { it.xDirAdj + it.widthDirAdj } }
     }
-
-    private fun near(expected: Float, actual: Float, tolerance: Float = 1.5f) =
-        assertTrue("expected $expected, got $actual", abs(expected - actual) <= tolerance)
 
     // ---- Writing small books ----
 

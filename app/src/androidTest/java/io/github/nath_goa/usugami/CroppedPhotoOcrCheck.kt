@@ -12,7 +12,6 @@ import android.util.Log
 import androidx.exifinterface.media.ExifInterface
 import com.tom_roush.pdfbox.pdmodel.PDDocument
 import com.tom_roush.pdfbox.text.PDFTextStripper
-import com.tom_roush.pdfbox.text.TextPosition
 import io.github.nath_goa.usugami.core.Compression
 import io.github.nath_goa.usugami.core.CropQuad
 import io.github.nath_goa.usugami.core.LayoutSettings
@@ -143,15 +142,4 @@ internal object CroppedPhotoOcrCheck {
     }
 
     private fun text(file: File): String = PDDocument.load(file).use { PDFTextStripper().getText(it) }
-
-    /** The text layer's characters, with where and how each is drawn. */
-    private fun glyphs(file: File): List<TextPosition> = ArrayList<TextPosition>().also { glyphs ->
-        PDDocument.load(file).use { doc ->
-            object : PDFTextStripper() {
-                override fun processTextPosition(text: TextPosition) {
-                    glyphs += text
-                }
-            }.getText(doc)
-        }
-    }
 }

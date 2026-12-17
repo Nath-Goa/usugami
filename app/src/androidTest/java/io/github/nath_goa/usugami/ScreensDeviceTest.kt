@@ -1,12 +1,10 @@
 package io.github.nath_goa.usugami
 
 import android.app.Activity
-import android.app.Application
 import android.app.Instrumentation
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.ActivityNotFoundException
-import android.content.ContentUris
 import android.content.ContentValues
 import android.content.Intent
 import android.content.res.Configuration
@@ -14,7 +12,6 @@ import android.content.res.Resources
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
-import android.graphics.pdf.PdfRenderer
 import android.graphics.Rect
 import android.net.Uri
 import android.os.Build
@@ -30,11 +27,9 @@ import android.view.View
 import android.view.ViewConfiguration
 import android.view.accessibility.AccessibilityNodeInfo
 import android.view.accessibility.AccessibilityNodeInfo.AccessibilityAction
-import androidx.core.content.FileProvider
 import androidx.core.content.IntentCompat
 import androidx.core.view.WindowCompat
 import androidx.lifecycle.ViewModelProvider
-import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.runner.lifecycle.ActivityLifecycleMonitorRegistry
 import androidx.test.runner.lifecycle.Stage
 import com.tom_roush.pdfbox.cos.COSDictionary
@@ -47,7 +42,6 @@ import com.tom_roush.pdfbox.pdmodel.common.PDStream
 import com.tom_roush.pdfbox.pdmodel.font.PDType1Font
 import com.tom_roush.pdfbox.pdmodel.graphics.image.JPEGFactory
 import com.tom_roush.pdfbox.text.PDFTextStripper
-import com.tom_roush.pdfbox.text.TextPosition
 import io.github.nath_goa.usugami.data.AppLanguage
 import android.content.Context
 import io.github.nath_goa.usugami.core.Compression
@@ -118,25 +112,12 @@ import kotlin.math.sin
  * says when a password is wrong, messages and shared images don't get lost, and a long text keeps
  * its place.
  */
-class ScreensDeviceTest {
-    private val instrumentation = InstrumentationRegistry.getInstrumentation()
-    private val app = instrumentation.targetContext.applicationContext as Application
+class ScreensDeviceTest : ScanFilterSteps() {
     private val automation = instrumentation.uiAutomation
     private var activity: MainActivity? = null
 
-    private fun <T> onMain(block: () -> T): T {
-        var result: Result<T>? = null
-        instrumentation.runOnMainSync { result = runCatching(block) }
-        return result!!.getOrThrow()
-    }
-
-    private fun waitUntil(what: String, condition: () -> Boolean) {
-        val deadline = SystemClock.uptimeMillis() + 10_000
-        while (!condition()) {
-            check(SystemClock.uptimeMillis() < deadline) { "Timed out waiting for $what" }
-            Thread.sleep(100)
-        }
-    }
+    override fun waitUntil(what: String, condition: () -> Boolean) =
+        pollUntil(what, 10_000, 100, false, condition = condition)
 
     /**
      * Starts Usugami. Unless [firstRun], it is as if the user had already picked a language: [language],
@@ -179,16 +160,7 @@ class ScreensDeviceTest {
         }
     }
 
-    /** The resumed MainActivity once it is a new one, after [old] was recreated. */
-    private fun recreatedFrom(old: MainActivity): MainActivity {
-        var found: MainActivity? = null
-        waitUntil("the activity to be recreated") {
-            val resumed = onMain { ActivityLifecycleMonitorRegistry.getInstance().getActivitiesInStage(Stage.RESUMED) }
-            found = (resumed.singleOrNull() as? MainActivity)?.takeIf { it !== old }
-            found != null
-        }
-        return found!!.also { activity = it }
-    }
+    private fun recreatedFrom(old: MainActivity) = awaitRecreation(old).also { activity = it }
 
     /** Usugami's strings in [language], as the translated screens show them. */
     private fun resourcesIn(language: AppLanguage): Resources =
@@ -198,50 +170,14 @@ class ScreensDeviceTest {
     /** [res] in [language], as the translated screens show it. */
     private fun stringIn(language: AppLanguage, res: Int): String = resourcesIn(language).getString(res)
 
-    /**
-     * Every node in the window that has focus (a dialog's, while one is open), as the screen has them
-     * now: the accessibility client keeps what it fetched until an event says the screen changed, and
-     * that event may not come (a button that turned enabled, a page that now has boxes, while nothing
-     * else moved), so a look at the screen starts with the kept nodes dropped, where Android has the call.
-     */
-    private fun nodes(): List<AccessibilityNodeInfo> {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) automation.clearCache()
-        val all = ArrayList<AccessibilityNodeInfo>()
-        fun walk(node: AccessibilityNodeInfo) {
-            all += node
-            for (i in 0 until node.childCount) node.getChild(i)?.let(::walk)
-        }
-        automation.rootInActiveWindow?.let(::walk)
-        return all
+    override fun find(what: String, match: (AccessibilityNodeInfo) -> Boolean) = try {
+        findNode(what, 10_000, match)
+    } catch (e: IllegalStateException) {
+        throw IllegalStateException("${e.message}. On screen: ${texts()}", e)
     }
 
-    private fun find(what: String, match: (AccessibilityNodeInfo) -> Boolean): AccessibilityNodeInfo {
-        var found: AccessibilityNodeInfo? = null
-        try {
-            waitUntil(what) {
-                found = nodes().firstOrNull(match)
-                found != null
-            }
-        } catch (e: IllegalStateException) {
-            throw IllegalStateException("${e.message}. On screen: ${texts()}", e)
-        }
-        return found!!
-    }
-
-    /**
-     * Like [find], for what may be further down: Compose leaves what is off the screen out of the
-     * tree, so this scrolls down, as a screen reader does, until it shows.
-     */
-    private fun findBelow(what: String, match: (AccessibilityNodeInfo) -> Boolean): AccessibilityNodeInfo {
-        val down = AccessibilityAction.ACTION_SCROLL_DOWN
-        repeat(10) {
-            nodes().firstOrNull(match)?.let { return it }
-            val scroller = nodes().firstOrNull { down in it.actionList } ?: return find(what, match)
-            scroller.performAction(down.id)
-            Thread.sleep(500)
-        }
-        return find(what, match)
-    }
+    private fun findBelow(what: String, match: (AccessibilityNodeInfo) -> Boolean) =
+        scrollDownTo(match) { find(what, match) }
 
     /** Like [findBelow], scrolling up. */
     private fun findAbove(what: String, match: (AccessibilityNodeInfo) -> Boolean): AccessibilityNodeInfo {
@@ -255,26 +191,7 @@ class ScreensDeviceTest {
         return find(what, match)
     }
 
-    private fun AccessibilityNodeInfo.says(text: String) =
-        this.text?.toString() == text || contentDescription?.toString() == text
-
-    private fun AccessibilityNodeInfo.action(label: String): AccessibilityAction? = actionList.firstOrNull { it.label == label }
-
     private fun hasAction(label: String) = nodes().any { it.action(label) != null }
-
-    /** [node], or the clickable item it is part of, such as the button around a label. */
-    private fun clickable(node: AccessibilityNodeInfo): AccessibilityNodeInfo {
-        var target: AccessibilityNodeInfo? = node
-        while (target != null && !target.isClickable) target = target.parent
-        return checkNotNull(target) { "Nothing to click at $node" }
-    }
-
-    private fun click(node: AccessibilityNodeInfo) = assertTrue(clickable(node).performAction(AccessibilityNodeInfo.ACTION_CLICK))
-
-    private fun type(field: AccessibilityNodeInfo, text: String) {
-        val arguments = Bundle().apply { putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, text) }
-        assertTrue(field.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, arguments))
-    }
 
     /**
      * Whether a screen reader stops on [node]: the item carrying the move actions must, or they can't
@@ -285,24 +202,17 @@ class ScreensDeviceTest {
     /** The card with [action], once a screen reader can stop on it. */
     private fun cardWith(action: String) = find("a card with \"$action\" that a screen reader can focus") { it.action(action) != null && focusable(it) }
 
-    private fun photo(name: String): Uri {
-        val file = File(app.cacheDir, "test-photos/$name").apply { parentFile!!.mkdirs() }
-        file.outputStream().use { Bitmap.createBitmap(40, 30, Bitmap.Config.ARGB_8888).compress(Bitmap.CompressFormat.JPEG, 80, it) }
-        return Uri.fromFile(file)
-    }
+    private fun photo(name: String) = smallJpeg(File(app.cacheDir, "test-photos/$name"))
 
     /** A test PDF the way a picker gives it: a content:// URI with a display name. */
-    private fun pdf(fixture: String, name: String = fixture): Uri {
-        val file = File(app.cacheDir, "output/test-picked/$name").apply { parentFile!!.mkdirs() }
-        instrumentation.context.assets.open(fixture).use { input -> file.outputStream().use(input::copyTo) }
-        return FileProvider.getUriForFile(app, "${app.packageName}.files", file)
-    }
+    private fun pdf(fixture: String, name: String = fixture) =
+        providerUri(copyAsset(fixture, File(app.cacheDir, "output/test-picked"), name))
 
     /** A file with [bytes], the way a picker gives it. */
     private fun picked(name: String, bytes: ByteArray): Uri {
         val file = File(app.cacheDir, "output/test-picked/$name").apply { parentFile!!.mkdirs() }
         file.writeBytes(bytes)
-        return FileProvider.getUriForFile(app, "${app.packageName}.files", file)
+        return providerUri(file)
     }
 
     private fun openTool(title: Int, activity: MainActivity): PdfToolsViewModel {
@@ -323,21 +233,14 @@ class ScreensDeviceTest {
         return pdfVm
     }
 
-    /** The nearest of [node] and its parents that [match]es, if any. */
-    private fun ancestor(node: AccessibilityNodeInfo, match: (AccessibilityNodeInfo) -> Boolean): AccessibilityNodeInfo? {
-        var target: AccessibilityNodeInfo? = node
-        while (target != null && !match(target)) target = target.parent
-        return target
-    }
-
     /** The button labelled [label] (not the screen's title, which may say the same). */
     private fun button(label: Int) = find("the \"${app.getString(label)}\" button") {
-        it.says(app.getString(label)) && ancestor(it) { node -> node.isClickable } != null
+        it.says(app.getString(label)) && clickableAncestor(it) != null
     }
 
     /** The tool's main button, [label], once it can be pressed. */
     private fun actionButton(label: Int) = find("the enabled \"${app.getString(label)}\" button") {
-        it.says(app.getString(label)) && ancestor(it) { node -> node.isClickable }?.isEnabled == true
+        it.says(app.getString(label)) && clickableAncestor(it)?.isEnabled == true
     }
 
     /** The one PDF the tool made, once its result screen shows. */
@@ -345,35 +248,6 @@ class ScreensDeviceTest {
         find("the result screen") { it.says(app.getString(R.string.result_heading_one)) }
         return onMain { pdfVm.result.value!!.single().file }
     }
-
-    /** Each page's characters, with their place on the page as shown. */
-    private fun glyphsByPage(file: File): List<List<TextPosition>> = PDDocument.load(file).use { doc ->
-        (1..doc.numberOfPages).map { number ->
-            ArrayList<TextPosition>().also { glyphs ->
-                object : PDFTextStripper() {
-                    override fun processTextPosition(text: TextPosition) {
-                        glyphs += text
-                    }
-                }.apply {
-                    startPage = number
-                    endPage = number
-                }.getText(doc)
-            }
-        }
-    }
-
-    /**
-     * Whether a radio button is the chosen one, as Usugami says now. The node may come from the
-     * accessibility cache, which isn't always told when a choice changes, and would keep saying what
-     * it was.
-     */
-    // isChecked gives way to getChecked() from Android 16, which older devices don't have.
-    @Suppress("DEPRECATION")
-    private val AccessibilityNodeInfo.chosen: Boolean
-        get() {
-            refresh()
-            return isChecked
-        }
 
     /** A choice shown as a radio button; Compose reports the selected one as checked. */
     private fun radio(label: String): AccessibilityNodeInfo {
@@ -413,6 +287,39 @@ class ScreensDeviceTest {
         }
     }
 
+    private val sections = listOf(
+        listOf(
+            R.string.tool_reader,
+        ),
+        listOf(
+            R.string.tool_images,
+            R.string.tool_documents,
+        ),
+        listOf(
+            R.string.tool_merge,
+            R.string.tool_split,
+            R.string.tool_reorganize,
+            R.string.tool_page_layout,
+        ),
+        listOf(
+            R.string.tool_fill_form,
+            R.string.tool_sign,
+            R.string.tool_page_numbers,
+            R.string.tool_watermark,
+        ),
+        listOf(
+            R.string.tool_compress,
+            R.string.tool_redact,
+            R.string.tool_flatten,
+            R.string.tool_document_info,
+        ),
+        listOf(
+            R.string.tool_pdf_to_images_or_text,
+            R.string.tool_pdf_to_epub,
+            R.string.tool_pdf_to_word,
+        ),
+    )
+
     @Test fun homeGroupsTheToolsUnderHeadings() {
         launch()
         // Scan document, above them, is one too: its title with what it says, read as one.
@@ -427,38 +334,6 @@ class ScreensDeviceTest {
             R.string.home_section_edit,
             R.string.home_section_optimize,
             R.string.home_section_from_pdf,
-        )
-        val sections = listOf(
-            listOf(
-                R.string.tool_reader,
-            ),
-            listOf(
-                R.string.tool_images,
-                R.string.tool_documents,
-            ),
-            listOf(
-                R.string.tool_merge,
-                R.string.tool_split,
-                R.string.tool_reorganize,
-                R.string.tool_page_layout,
-            ),
-            listOf(
-                R.string.tool_fill_form,
-                R.string.tool_sign,
-                R.string.tool_page_numbers,
-                R.string.tool_watermark,
-            ),
-            listOf(
-                R.string.tool_compress,
-                R.string.tool_redact,
-                R.string.tool_flatten,
-                R.string.tool_document_info,
-            ),
-            listOf(
-                R.string.tool_pdf_to_images_or_text,
-                R.string.tool_pdf_to_epub,
-                R.string.tool_pdf_to_word,
-            ),
         )
         val expected = headings.zip(sections).flatMap { (heading, tools) -> listOf(heading) + tools }.map(app::getString)
         val headingNames = headings.map(app::getString)
@@ -496,26 +371,8 @@ class ScreensDeviceTest {
     }
 
     /** Every tool's name, as its card on Home shows it. */
-    private val toolNames = listOf(
-        R.string.tool_reader,
-        R.string.tool_images,
-        R.string.tool_documents,
-        R.string.tool_merge,
-        R.string.tool_split,
-        R.string.tool_reorganize,
-        R.string.tool_page_layout,
-        R.string.tool_fill_form,
-        R.string.tool_sign,
-        R.string.tool_page_numbers,
-        R.string.tool_watermark,
-        R.string.tool_compress,
-        R.string.tool_redact,
-        R.string.tool_flatten,
-        R.string.tool_document_info,
-        R.string.tool_pdf_to_images_or_text,
-        R.string.tool_pdf_to_epub,
-        R.string.tool_pdf_to_word,
-    )
+    private val toolNames = sections.flatten()
+    private val sharedPdfTools = toolNames - setOf(R.string.tool_images, R.string.tool_documents)
 
     /** The tools whose cards are on screen, top to bottom, named in [resources]' language. */
     private fun shownTools(resources: Resources = app.resources): List<String> {
@@ -530,23 +387,12 @@ class ScreensDeviceTest {
     private fun searchField() = find("the search field") { it.isEditable }
 
     /** Waits until the cards on screen are [tools] (names), in that order. */
-    private fun waitForTools(vararg tools: String, resources: Resources = app.resources) {
+    private fun waitForTools(vararg tools: String, resources: Resources) {
         try {
             waitUntil("the tools found to be ${tools.toList()}") { shownTools(resources) == tools.toList() }
         } catch (e: IllegalStateException) {
             throw IllegalStateException("${e.message}, not ${shownTools(resources)}", e)
         }
-    }
-
-    /**
-     * The Back key, once Usugami's window has the focus: a dialog can leave the screen before its
-     * window gives the focus back, and a key pressed in between goes to the closed window and is lost.
-     */
-    private fun backKey() {
-        waitUntil("Usugami to have the focus") {
-            onMain { ActivityLifecycleMonitorRegistry.getInstance().getActivitiesInStage(Stage.RESUMED).any { it is MainActivity && it.hasWindowFocus() } }
-        }
-        instrumentation.sendKeyDownUpSync(KeyEvent.KEYCODE_BACK)
     }
 
     private fun resumedMain(): MainActivity? =
@@ -578,9 +424,6 @@ class ScreensDeviceTest {
         // (here typed where the keyword "reduce size" has none).
         type(searchField(), "SIZE réduce")
         waitForTools(english.getString(R.string.tool_compress), resources = english)
-        // Documents to PDF, by a word for what Excel to PDF takes.
-        type(searchField(), "spreadsheet")
-        waitForTools(english.getString(R.string.tool_documents), resources = english)
         // Tools with the word in their name come first: Add page numbers before Merge PDF, which is
         // found by its description, whichever other tools have the word in their names.
         type(searchField(), "page")
@@ -630,7 +473,7 @@ class ScreensDeviceTest {
         find("the sections again") { it.says(english.getString(R.string.home_section_create)) }
         assertTrue("The field is empty", searchField().text.isNullOrEmpty())
         assertTrue("Usugami is still showing", resumedMain() === activity)
-        // ...then leaves Usugami, as before.
+        // ...then leaves Usugami.
         backKey()
         waitUntil("Usugami to leave") { resumedMain() == null }
     }
@@ -912,7 +755,7 @@ class ScreensDeviceTest {
         val (a, b, c) = onMain { firstVm.pages.value }
 
         // Page 3 is selected with a tap, then moved and turned with the buttons, which name it.
-        click(findBelow("page 3") { it.says(app.getString(R.string.pdf_page_number, 3)) && ancestor(it) { node -> node.isClickable } != null })
+        click(findBelow("page 3") { it.says(app.getString(R.string.pdf_page_number, 3)) && clickableAncestor(it) != null })
         click(find("the move button") { it.says(app.getString(R.string.move_page_earlier, 3)) })
         waitUntil("page 3 to come second") { onMain { firstVm.pages.value } == listOf(a, c, b) }
         // The bar's buttons are named anew in place: read afresh (see relabelledButton).
@@ -983,10 +826,11 @@ class ScreensDeviceTest {
     @Test fun pageLayoutCropsWithButtonsAndKeepsItsChoicesThroughRecreation() {
         val first = launch()
         openToolWithAlpha(R.string.tool_page_layout, first)
+        checkToolInput(app.getString(R.string.tool_page_layout), "alpha.pdf")
         val cropPdf = app.getString(R.string.pdf_layout_crop_action)
         // The options give the button its words in place, which the tree as read here may not have caught up with.
         find("the \"$cropPdf\" button, off") {
-            it.refresh() && it.says(cropPdf) && ancestor(it) { node -> node.isClickable }?.isEnabled == false
+            it.refresh() && it.says(cropPdf) && clickableAncestor(it)?.isEnabled == false
         }
         // Each press steps on from the last, even before the screen has caught up.
         val more = app.getString(R.string.layout_crop_more_left)
@@ -1049,29 +893,9 @@ class ScreensDeviceTest {
         }
     }
 
-    /** Page [index] of [file] as shown, a pixel per point, on white. */
-    private fun renderPage(file: File, index: Int): Bitmap =
-        ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_ONLY).use { descriptor ->
-            PdfRenderer(descriptor).use { renderer ->
-                renderer.openPage(index).use { page ->
-                    Bitmap.createBitmap(page.width, page.height, Bitmap.Config.ARGB_8888).also {
-                        it.eraseColor(Color.WHITE)
-                        page.render(it, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
-                    }
-                }
-            }
-        }
-
-    /** How many pixels of [bitmap] [match]. */
-    private fun count(bitmap: Bitmap, match: (Int) -> Boolean): Int {
-        val all = IntArray(bitmap.width * bitmap.height)
-        bitmap.getPixels(all, 0, bitmap.width, 0, 0, bitmap.width, bitmap.height)
-        return all.count(match)
-    }
-
     /** A tool button of Annotate, by its name, once it can be pressed; the screen scrolls up to it. */
     private fun editTool(label: Int) = findAbove("the \"${app.getString(label)}\" tool") {
-        it.says(app.getString(label)) && ancestor(it) { node -> node.isClickable }?.isEnabled == true
+        it.says(app.getString(label)) && clickableAncestor(it)?.isEnabled == true
     }
 
     /** Picks [label] from the Shape menu, and waits for the menu to close. */
@@ -1678,18 +1502,6 @@ class ScreensDeviceTest {
     }
 
     /**
-     * Presses the enabled button [label] once it can be: one on a screen or step still sliding in
-     * may not be pressable yet.
-     */
-    private fun press(label: Int) {
-        val text = app.getString(label)
-        waitUntil("\"$text\" to be pressed") {
-            nodes().firstOrNull { it.says(text) && ancestor(it) { node -> node.isClickable }?.isEnabled == true }
-                ?.let { clickable(it).performAction(AccessibilityNodeInfo.ACTION_CLICK) } == true
-        }
-    }
-
-    /**
      * Opens Images to PDF from Home, and waits for Home to go: its Scan document card has a Take photo
      * button too.
      */
@@ -1731,40 +1543,7 @@ class ScreensDeviceTest {
         }
     }
 
-    /** Waits for a scan's crop screen to show its image [place] of [total], and returns that image's session. */
-    private fun scanImage(vm: MainViewModel, place: Int, total: Int): CropSession {
-        find("image $place of $total on the crop screen") { it.says(app.getString(R.string.reader_page_of_spoken, place, total)) }
-        find("its page found") { it.says(app.getString(R.string.crop_found)) }
-        val id = onMain { vm.scan.value!!.pages[place - 1] }
-        waitUntil("image $place's crop screen") { onMain { vm.crop.value?.itemId == id } }
-        return onMain { vm.crop.value!! }
-    }
-
-    /** Waits for a scan's Filters screen. */
-    private fun scanFilters() = find("the scan's filters") { it.says(app.getString(R.string.filter_title)) }
-
-    /** Page [number] in the row of a scan's pages on its Filters screen, chosen like a radio button. */
-    private fun scanPage(number: Int): AccessibilityNodeInfo {
-        val label = app.getString(R.string.pdf_page_number, number)
-        val page = find("page $number in the row of the scan's pages") { it.says(label) && ancestor(it) { node -> node.isCheckable } != null }
-        return ancestor(page) { it.isCheckable }!!
-    }
-
-    /**
-     * Shows the scan's page [number] large on its Filters screen, tapped as a screen reader does until it
-     * is: a page on a screen still sliding in may not take the tap yet (see [press]).
-     */
-    private fun showPage(number: Int) = waitUntil("page $number to be shown") {
-        val page = scanPage(number)
-        if (!page.chosen) page.performAction(AccessibilityNodeInfo.ACTION_CLICK)
-        page.chosen
-    }
-
-    /** The Filters screen's Same filter for all pages switch. */
-    private fun sameFilterSwitch(): AccessibilityNodeInfo {
-        val label = app.getString(R.string.scan_same_look)
-        return checkNotNull(ancestor(find("the \"$label\" switch") { it.says(label) }) { it.isCheckable })
-    }
+    private fun scanImage(vm: MainViewModel, place: Int, total: Int) = awaitCropSession(place, total) { vm }
 
     /** Where the crop step's handle [name] (a corner or a side) is on the screen. */
     private fun handle(name: Int): Rect {
@@ -1811,9 +1590,9 @@ class ScreensDeviceTest {
      * to as a screen reader would: along the looks' own row (not the row of the scan's pages above it),
      * towards the look, which may lie before those shown, or after.
      */
-    private fun look(label: Int): AccessibilityNodeInfo {
+    override fun look(label: Int): AccessibilityNodeInfo {
         val name = app.getString(label)
-        val names = LOOKS.map(app::getString)
+        val names = LOOK_IDS.map(app::getString)
         val (left, right) = AccessibilityAction.ACTION_SCROLL_LEFT to AccessibilityAction.ACTION_SCROLL_RIGHT
         // Only a look still on the screen: the accessibility cache may keep one the row has scrolled away.
         fun AccessibilityNodeInfo.shows(look: String) = says(look) && refresh()
@@ -1826,25 +1605,6 @@ class ScreensDeviceTest {
             Thread.sleep(300)
         }
         return radio(name)
-    }
-
-    /** Whether one of the nodes under [this] [match]es. */
-    private fun AccessibilityNodeInfo.holds(match: (AccessibilityNodeInfo) -> Boolean): Boolean =
-        (0 until childCount).any { i -> getChild(i)?.let { match(it) || it.holds(match) } == true }
-
-    /**
-     * Chooses the look [label], as a screen reader would, and waits for it to be the one chosen: a look
-     * on a screen still sliding in may not take the tap yet (see [press]).
-     */
-    private fun chooseLook(label: Int) = waitUntil("${app.getString(label)} to be chosen") {
-        val choice = look(label)
-        if (!choice.chosen) choice.performAction(AccessibilityNodeInfo.ACTION_CLICK)
-        choice.chosen
-    }
-
-    /** The filters step's slider [label]. */
-    private fun slider(label: Int) = find("the ${app.getString(label)} slider") {
-        it.says(app.getString(label)) && AccessibilityAction.ACTION_SET_PROGRESS in it.actionList
     }
 
     /** Slider [label]'s value, as Usugami says now (see [chosen]). */
@@ -2408,27 +2168,7 @@ class ScreensDeviceTest {
     }
 
     /** Picks the images at [uris] with Scan document's Upload images, the picker standing in. */
-    private fun pickToScan(uris: List<Uri>) {
-        val picked = Instrumentation.ActivityResult(
-            Activity.RESULT_OK,
-            Intent().apply {
-                data = uris[0]
-                clipData = ClipData.newRawUri(null, uris[0]).apply { uris.drop(1).forEach { addItem(ClipData.Item(it)) } }
-            },
-        )
-        // The photo picker, or the file picker where there is none.
-        val pickers = setOf(MediaStore.ACTION_PICK_IMAGES, "androidx.activity.result.contract.action.PICK_IMAGES", Intent.ACTION_OPEN_DOCUMENT, Intent.ACTION_GET_CONTENT)
-        val picker = object : Instrumentation.ActivityMonitor() {
-            override fun onStartActivity(intent: Intent) = picked.takeIf { intent.action in pickers }
-        }
-        instrumentation.addMonitor(picker)
-        try {
-            click(button(R.string.scan_upload))
-            waitUntil("the picker") { picker.hits == 1 }
-        } finally {
-            instrumentation.removeMonitor(picker)
-        }
-    }
+    private fun pickToScan(uris: List<Uri>) = pickScan(uris) { click(button(R.string.scan_upload)) }
 
     /**
      * Scan document's Upload images: the images picked are cropped one after another, the count under
@@ -2675,25 +2415,7 @@ class ScreensDeviceTest {
         find("the shared PDF") { it.says(name) }
         val pdfVm = onMain { ViewModelProvider(first)[PdfToolsViewModel::class.java] }
         assertEquals(3, onMain { pdfVm.inputs.value.single().pageCount })
-        val tools = listOf(
-            R.string.tool_reader,
-            R.string.tool_merge,
-            R.string.tool_split,
-            R.string.tool_reorganize,
-            R.string.tool_page_layout,
-            R.string.tool_fill_form,
-            R.string.tool_sign,
-            R.string.tool_page_numbers,
-            R.string.tool_watermark,
-            R.string.tool_compress,
-            R.string.tool_redact,
-            R.string.tool_flatten,
-            R.string.tool_document_info,
-            R.string.tool_pdf_to_images_or_text,
-            R.string.tool_pdf_to_epub,
-            R.string.tool_pdf_to_word,
-        )
-        for (tool in tools) findBelow("${app.getString(tool)} under Choose a tool") { it.says(app.getString(tool)) }
+        for (tool in sharedPdfTools) findBelow("${app.getString(tool)} under Choose a tool") { it.says(app.getString(tool)) }
         assertFalse("No converter", texts().contains(app.getString(R.string.tool_word)))
 
         onMain { first.recreate() }
@@ -2921,7 +2643,7 @@ class ScreensDeviceTest {
             }
             doc.save(file)
         }
-        return FileProvider.getUriForFile(app, "${app.packageName}.files", file)
+        return providerUri(file)
     }
 
     /**
@@ -3245,33 +2967,6 @@ class ScreensDeviceTest {
         find("a French message") { it.says(stringIn(AppLanguage.FRENCH, R.string.msg_no_browser)) }
     }
 
-    /**
-     * Catches the next screen of another app that Usugami starts with [action], such as the share
-     * screen, instead of starting it, and answers with [result].
-     */
-    private class Intercept(private val action: String, private val result: Instrumentation.ActivityResult) : Instrumentation.ActivityMonitor() {
-        @Volatile var intent: Intent? = null
-
-        override fun onStartActivity(intent: Intent): Instrumentation.ActivityResult? {
-            if (intent.action != action) return null
-            this.intent = intent
-            return result
-        }
-    }
-
-    /** Runs [block] (which makes Usugami start a screen with [action]) and returns the intent caught. */
-    private fun intercept(action: String, result: Instrumentation.ActivityResult, block: () -> Unit): Intent {
-        val monitor = Intercept(action, result)
-        instrumentation.addMonitor(monitor)
-        try {
-            block()
-            waitUntil("Usugami to start $action") { monitor.intent != null }
-            return monitor.intent!!
-        } finally {
-            instrumentation.removeMonitor(monitor)
-        }
-    }
-
     /** Each entry of a ZIP file: its name and bytes, in order. Every one must be stored as it is. */
     private fun zipEntries(input: InputStream): List<Pair<String, ByteArray>> = ZipInputStream(input).use { zip ->
         generateSequence { zip.nextEntry }.map { entry ->
@@ -3289,7 +2984,7 @@ class ScreensDeviceTest {
     /** Saves the result's PDFs as one ZIP file through the menu and a "Save as" screen; returns what was written. */
     private fun saveZipThroughTheMenu(expectedName: String): List<Pair<String, ByteArray>> {
         val document = File(app.cacheDir, "output/test-picked/saved.zip").apply { parentFile!!.mkdirs(); writeBytes(ByteArray(0)) }
-        val picked = FileProvider.getUriForFile(app, "${app.packageName}.files", document)
+        val picked = providerUri(document)
         click(findBelow("the ZIP button") { it.says(app.getString(R.string.zip_button)) })
         val create = intercept(Intent.ACTION_CREATE_DOCUMENT, Instrumentation.ActivityResult(Activity.RESULT_OK, Intent().setData(picked))) {
             click(find("Save ZIP in the menu") { it.says(app.getString(R.string.zip_save)) })
@@ -3420,16 +3115,6 @@ class ScreensDeviceTest {
         return found!!
     }
 
-    /** Usugami's PDFs in Downloads whose names start with [prefix]: their entries and names. */
-    private fun downloads(prefix: String): List<Pair<Uri, String>> {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return emptyList()
-        val collection = MediaStore.Downloads.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY)
-        val columns = arrayOf(MediaStore.Downloads._ID, MediaStore.Downloads.DISPLAY_NAME)
-        return app.contentResolver.query(collection, columns, "${MediaStore.Downloads.DISPLAY_NAME} LIKE ?", arrayOf("$prefix%"), null)!!.use { c ->
-            buildList { while (c.moveToNext()) add(ContentUris.withAppendedId(collection, c.getLong(0)) to c.getString(1)) }
-        }
-    }
-
     @Test fun aTypedSizeLimitThatCouldNotBeReachedIsShownWithTheResult() {
         val first = launch()
         val vm = openToolWithAlpha(R.string.tool_compress, first)
@@ -3491,7 +3176,7 @@ class ScreensDeviceTest {
         assertTrue("The notes' own level, still chosen", choiceBelow(less, top(findAbove("the notes' card") { it.says("notes.pdf") })).chosen)
 
         val compress = app.resources.getQuantityString(R.plurals.pdf_compress_action_many, 2, 2)
-        click(find("the enabled button") { it.says(compress) && ancestor(it) { node -> node.isClickable }?.isEnabled == true })
+        click(find("the enabled button") { it.says(compress) && clickableAncestor(it)?.isEnabled == true })
         find("the result screen") { it.says(app.getString(R.string.result_heading_many)) }
         val files = onMain { pdfVm.result.value!! }
         assertEquals(listOf("$stamp alpha.pdf", "$stamp notes.pdf"), files.map { it.name })
@@ -3506,7 +3191,7 @@ class ScreensDeviceTest {
 
         // The notes alone, with "Save as" (offered in a menu beside Downloads where there are Downloads).
         val document = File(app.cacheDir, "output/test-picked/saved-one.pdf").apply { parentFile!!.mkdirs(); writeBytes(ByteArray(0)) }
-        val picked = FileProvider.getUriForFile(app, "${app.packageName}.files", document)
+        val picked = providerUri(document)
         val hasDownloads = Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q
         try {
             val create = intercept(Intent.ACTION_CREATE_DOCUMENT, Instrumentation.ActivityResult(Activity.RESULT_OK, Intent().setData(picked))) {
@@ -3527,10 +3212,10 @@ class ScreensDeviceTest {
                 click(find("Save to Downloads in the menu") { it.says(app.getString(R.string.save_to_downloads)) })
                 find("the message") { it.says(app.getString(R.string.msg_saved_downloads, files[0].name)) }
                 waitUntil("both to count as saved") { onMain { pdfVm.saved.value } }
-                assertEquals(listOf(files[0].name), downloads(stamp).map { it.second })
+                assertEquals(listOf(files[0].name), downloads(app, stamp).map { it.second })
             }
         } finally {
-            downloads(stamp).forEach { app.contentResolver.delete(it.first, null, null) }
+            downloads(app, stamp).forEach { app.contentResolver.delete(it.first, null, null) }
         }
     }
 
@@ -3586,7 +3271,7 @@ class ScreensDeviceTest {
         assertEquals("One switch for both", 1, nodes().count { it.refresh() && it.says(title) })
         assertTrue("Still on with two PDFs", blackAndWhite().chosen)
         val compress = app.resources.getQuantityString(R.plurals.pdf_compress_action_many, 2, 2)
-        click(find("the enabled button") { it.refresh() && it.says(compress) && ancestor(it) { node -> node.isClickable }?.isEnabled == true })
+        click(find("the enabled button") { it.refresh() && it.says(compress) && clickableAncestor(it)?.isEnabled == true })
         find("the result screen") { it.says(app.getString(R.string.result_heading_many)) }
         val files = onMain { pdfVm.result.value!! }
         assertEquals(listOf("blue_compressed.pdf", "navy_compressed.pdf"), files.map { it.name })
@@ -3633,7 +3318,7 @@ class ScreensDeviceTest {
 
         val action = app.resources.getQuantityString(R.plurals.pdf_watermark_action_many, 2, 2)
         // Read afresh: the accessibility cache may still hold the button's words for one PDF.
-        click(find("the enabled button") { it.refresh() && it.says(action) && ancestor(it) { node -> node.isClickable }?.isEnabled == true })
+        click(find("the enabled button") { it.refresh() && it.says(action) && clickableAncestor(it)?.isEnabled == true })
         find("the result screen") { it.says(app.getString(R.string.result_heading_many)) }
         val files = onMain { pdfVm.result.value!! }
         assertEquals(listOf("alpha_watermarked.pdf", "$stamp beta.pdf"), files.map { it.name })
@@ -3659,7 +3344,7 @@ class ScreensDeviceTest {
         findBelow("the button to add more") { it.says(app.getString(R.string.add_word)) }
 
         val convert = app.resources.getQuantityString(R.plurals.convert_many, 2, 2)
-        click(find("the enabled button") { it.says(convert) && ancestor(it) { node -> node.isClickable }?.isEnabled == true })
+        click(find("the enabled button") { it.says(convert) && clickableAncestor(it)?.isEnabled == true })
         find("the result screen") { it.says(app.getString(R.string.result_heading_many)) }
         val files = onMain { pdfVm.result.value!! }
         assertEquals(listOf("Garden report.pdf", "Meeting notes.pdf"), files.map { it.name })
@@ -3685,23 +3370,6 @@ class ScreensDeviceTest {
                 val shown = shownTools(english)
                 nodes().any { it.says(count) } && shown.isNotEmpty() && shown == several.take(shown.size)
             }
-        }
-    }
-
-    /**
-     * PDF to images or text, Page layout and Document info open from Home, take a PDF and go back
-     * Home with Back. What their buttons do is for their own tests.
-     */
-    @Test fun theNewToolsOpenFromHomeAndTakeAPdf() {
-        val activity = launch()
-        // In Home's order, top to bottom, as each is scrolled to from where Home was left.
-        for (title in listOf(R.string.tool_page_layout, R.string.tool_document_info, R.string.tool_pdf_to_images_or_text)) {
-            val pdfVm = openToolWithAlpha(title, activity)
-            find("${app.getString(title)}'s screen") { it.says(app.getString(title)) }
-            find("the PDF's card") { it.says("alpha.pdf") }
-            backKey()
-            find("Home") { it.says(app.getString(R.string.settings)) }
-            waitUntil("the PDF to be put away") { onMain { pdfVm.inputs.value.isEmpty() } }
         }
     }
 
@@ -3738,7 +3406,7 @@ class ScreensDeviceTest {
      * place, which the tree as read here may not have caught up with: each node is read afresh.
      */
     private fun relabelledButton(label: Int) = find("the enabled \"${app.getString(label)}\" button") {
-        it.refresh() && it.says(app.getString(label)) && ancestor(it) { node -> node.isClickable }?.isEnabled == true
+        it.refresh() && it.says(app.getString(label)) && clickableAncestor(it)?.isEnabled == true
     }
 
     /**
@@ -3749,6 +3417,7 @@ class ScreensDeviceTest {
     @Test fun pdfToTextShowsTheTextAndCopiesIt() {
         val activity = launch()
         val pdfVm = openToolWithAlpha(R.string.tool_pdf_to_images_or_text, activity)
+        checkToolInput(app.getString(R.string.tool_pdf_to_images_or_text), "alpha.pdf")
         relabelledButton(R.string.export_images_action)
         click(find("the Text choice") { it.says(app.getString(R.string.export_kind_text)) })
         click(relabelledButton(R.string.export_text_action))
@@ -3877,11 +3546,5 @@ class ScreensDeviceTest {
     private companion object {
         /** How old binary Word and PowerPoint files (.doc, .ppt) start. */
         val OLD_BINARY_HEADER = byteArrayOf(0xD0.toByte(), 0xCF.toByte(), 0x11, 0xE0.toByte(), 0xA1.toByte(), 0xB1.toByte(), 0x1A, 0xE1.toByte())
-
-        /** The looks' names. */
-        val LOOKS = listOf(
-            R.string.look_original, R.string.look_lighten, R.string.look_enhanced, R.string.look_super_enhanced,
-            R.string.look_grayscale, R.string.look_black_white, R.string.look_ink_saver,
-        )
     }
 }

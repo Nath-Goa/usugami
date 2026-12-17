@@ -3,9 +3,7 @@ package io.github.nath_goa.usugami
 import android.app.Application
 import android.graphics.Bitmap
 import android.graphics.Color
-import android.graphics.pdf.PdfRenderer
 import android.net.Uri
-import android.os.ParcelFileDescriptor
 import androidx.test.platform.app.InstrumentationRegistry
 import com.tom_roush.pdfbox.cos.COSName
 import com.tom_roush.pdfbox.pdmodel.PDDocument
@@ -276,22 +274,7 @@ class PageLayoutDeviceTest {
     }
 
     /** Page [index] of [file] as shown, one pixel per point, on white. */
-    private fun render(file: File, index: Int): Bitmap =
-        ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_ONLY).use { descriptor ->
-            PdfRenderer(descriptor).use { renderer ->
-                renderer.openPage(index).use { page ->
-                    Bitmap.createBitmap(page.width, page.height, Bitmap.Config.ARGB_8888).also {
-                        it.eraseColor(Color.WHITE)
-                        page.render(it, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
-                    }
-                }
-            }
-        }
-
-    private fun pixels(bitmap: Bitmap): IntArray =
-        IntArray(bitmap.width * bitmap.height).also { bitmap.getPixels(it, 0, bitmap.width, 0, 0, bitmap.width, bitmap.height) }
-
-    private fun count(bitmap: Bitmap, match: (Int) -> Boolean): Int = pixels(bitmap).count(match)
+    private fun render(file: File, index: Int) = renderPage(file, index, 1f)
 
     /** Left, top, right and bottom (exclusive) of the pixels of [bitmap] that [match], y down; null if none. */
     private fun bounds(bitmap: Bitmap, match: (Int) -> Boolean): IntArray? {

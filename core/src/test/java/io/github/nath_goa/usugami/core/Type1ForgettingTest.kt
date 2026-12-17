@@ -1,5 +1,6 @@
 package io.github.nath_goa.usugami.core
 
+import io.github.nath_goa.usugami.core.type1Number as number
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -14,20 +15,6 @@ import kotlin.random.Random
 class Type1ForgettingTest {
     // ---- Writing a font: every byte of it is made here ----
 
-    private fun bytes(vararg values: Int) = ByteArray(values.size) { values[it].toByte() }
-    private fun text(b: ByteArray) = String(b, Charsets.ISO_8859_1)
-    private fun latin(s: String) = s.toByteArray(Charsets.ISO_8859_1)
-
-    /** The format's way of hiding bytes, here written out on its own: each byte mixed with a key that the bytes before it turn. */
-    private fun encrypt(plain: ByteArray, key: Int): ByteArray {
-        var r = key
-        return ByteArray(plain.size) { i ->
-            val c = (plain[i].toInt() and 0xFF) xor (r shr 8)
-            r = ((c + r) * 52845 + 22719) and 0xFFFF
-            c.toByte()
-        }
-    }
-
     private fun decrypt(cipher: ByteArray, key: Int): ByteArray {
         var r = key
         return ByteArray(cipher.size) { i ->
@@ -37,9 +24,6 @@ class Type1ForgettingTest {
             plain.toByte()
         }
     }
-
-    /** A number of an outline: one byte for a small one. */
-    private fun number(value: Int) = bytes(value + 139)
 
     // Operators of outlines: the width first (hsbw), then lines.
     private val start = number(0) + number(100) + bytes(13)

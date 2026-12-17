@@ -20,10 +20,6 @@ class TextBlocksTest {
     private fun line(text: String, left: Float, top: Float, size: Float = 10f, width: Float = text.length * size / 2, bold: Boolean = false) =
         SourceLine(text, left, top, left + width, top + 1.2f * size, size, bold)
 
-    /** A right-to-left line of [text] ending at [right]. */
-    private fun rtlLine(text: String, right: Float, top: Float, size: Float = 10f, width: Float = text.length * size / 2) =
-        SourceLine(text, right - width, top, right, top + 1.2f * size, size, rtl = true)
-
     /**
      * [text] wrapped word by word into a column [width] points wide starting at [start] (its right
      * edge for [rtl] text), its first line indented by [indent], lines [step] apart from [top]. A

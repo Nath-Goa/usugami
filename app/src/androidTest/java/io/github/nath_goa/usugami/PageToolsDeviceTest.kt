@@ -3,12 +3,8 @@ package io.github.nath_goa.usugami
 import android.app.Application
 import android.graphics.Bitmap
 import android.graphics.Color
-import android.graphics.pdf.PdfRenderer
 import android.net.Uri
 import android.os.Parcel
-import android.os.ParcelFileDescriptor
-import android.os.SystemClock
-import androidx.core.content.FileProvider
 import androidx.lifecycle.SavedStateHandle
 import androidx.test.platform.app.InstrumentationRegistry
 import com.tom_roush.pdfbox.cos.COSArray
@@ -83,14 +79,7 @@ class PageToolsDeviceTest {
     private var nextId = 3001L
     private var vm: PdfToolsViewModel? = null
 
-    @After fun tearDown() {
-        vm?.let { vm ->
-            onMain { vm.reset() }
-            // Its cleanup would delete the copies the next test makes.
-            runBlocking { vm.awaitFileWork() }
-        }
-        File(app.cacheDir, "output/test-picked").deleteRecursively()
-    }
+    @After fun tearDown() = cleanUp(listOfNotNull(vm), File(app.cacheDir, "output/test-picked"))
 
     private fun import(file: File): PdfInput = engine.import(Uri.fromFile(file), nextId++)
 
@@ -114,25 +103,14 @@ class PageToolsDeviceTest {
         }
     }
 
-    private fun <T> onMain(block: () -> T): T {
-        var result: Result<T>? = null
-        instrumentation.runOnMainSync { result = runCatching(block) }
-        return result!!.getOrThrow()
-    }
-
-    private fun waitUntil(what: String, timeout: Long = 15_000, condition: () -> Boolean) {
-        val deadline = SystemClock.uptimeMillis() + timeout
-        while (!onMain(condition)) {
-            check(SystemClock.uptimeMillis() < deadline) { "Timed out waiting for $what" }
-            Thread.sleep(50)
-        }
-    }
+    private fun waitUntil(what: String, timeout: Long = 15_000, condition: () -> Boolean) =
+        pollUntil(what, timeout, 50, true, condition = condition)
 
     /** A test PDF the way a picker gives it: a content:// URI with a display name. */
-    private fun picked(file: File, name: String = file.name): Uri {
-        val copy = File(app.cacheDir, "output/test-picked/$name").apply { parentFile!!.mkdirs() }
+    private fun picked(file: File): Uri {
+        val copy = File(app.cacheDir, "output/test-picked/${file.name}").apply { parentFile!!.mkdirs() }
         file.copyTo(copy, overwrite = true)
-        return FileProvider.getUriForFile(app, "${app.packageName}.files", copy)
+        return providerUri(copy)
     }
 
     @Test fun deletedPagesAreGoneFromTheFile() {
@@ -387,7 +365,6 @@ class PageToolsDeviceTest {
 
     /** Page [index] of [result] (of [source], at [was]) looks pixel for pixel and copies out as before. */
     private fun assertSamePage(source: File, was: Int, result: File, index: Int) {
-        fun pixels(bitmap: Bitmap) = IntArray(bitmap.width * bitmap.height).also { bitmap.getPixels(it, 0, bitmap.width, 0, 0, bitmap.width, bitmap.height) }
         val before = pixels(render(source, was))
         assertTrue("Page ${was + 1} shows something to begin with", before.any { it != Color.WHITE })
         assertTrue("Page ${index + 1} of ${result.name} looks as before", before.contentEquals(pixels(render(result, index))))
@@ -562,9 +539,8 @@ class PageToolsDeviceTest {
     }
 
     /**
-     * Pages only turned, or turned and removed, are saved in place, as pages only turned or removed
-     * were saved before 2.0.0: the page tree stays as it was, nested, and the pages keep what they
-     * inherit from it.
+     * Pages only turned, or turned and removed, are saved in place. The page tree stays nested,
+     * and the pages keep what they inherit from it.
      */
     @Test fun pagesOnlyTurnedOrRemovedLeaveTheRestOfTheFileAsItWas() {
         val main = import(nestedPages(made("nested_in_place.pdf")))
@@ -837,7 +813,7 @@ class PageToolsDeviceTest {
             outputStream().use { Bitmap.createBitmap(40, 30, Bitmap.Config.ARGB_8888).compress(Bitmap.CompressFormat.PNG, 100, it) }
         }
         onMain {
-            vm.addPicture(FileProvider.getUriForFile(app, "${app.packageName}.files", picture))
+            vm.addPicture(providerUri(picture))
             vm.startOver()
         }
         Thread.sleep(1500)
@@ -895,17 +871,7 @@ class PageToolsDeviceTest {
     }
 
     /** Page [index] of [file] as shown, one pixel per point, on white. */
-    private fun render(file: File, index: Int): Bitmap =
-        ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_ONLY).use { descriptor ->
-            PdfRenderer(descriptor).use { renderer ->
-                renderer.openPage(index).use { page ->
-                    Bitmap.createBitmap(page.width, page.height, Bitmap.Config.ARGB_8888).also {
-                        it.eraseColor(Color.WHITE)
-                        page.render(it, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
-                    }
-                }
-            }
-        }
+    private fun render(file: File, index: Int) = renderPage(file, index, 1f)
 
     /** How many pixels of [bitmap] in the page's own rectangle ([left], [bottom], [right], [top], y up) [match]. */
     private fun count(bitmap: Bitmap, left: Int, bottom: Int, right: Int, top: Int, match: (Int) -> Boolean): Int {

@@ -6,11 +6,9 @@ import android.graphics.Color
 import android.graphics.Gainmap
 import android.graphics.Path
 import android.graphics.PointF
-import android.graphics.pdf.PdfRenderer
 import android.net.Uri
 import android.os.Bundle
 import android.os.Parcel
-import android.os.ParcelFileDescriptor
 import androidx.core.os.BundleCompat
 import androidx.exifinterface.media.ExifInterface
 import androidx.lifecycle.SavedStateHandle
@@ -21,13 +19,10 @@ import com.tom_roush.pdfbox.cos.COSName
 import com.tom_roush.pdfbox.cos.COSStream
 import com.tom_roush.pdfbox.pdmodel.PDDocument
 import com.tom_roush.pdfbox.pdmodel.PDPage
-import com.tom_roush.pdfbox.pdmodel.PDPageContentStream
-import com.tom_roush.pdfbox.pdmodel.common.PDRectangle
 import com.tom_roush.pdfbox.pdmodel.font.PDType1Font
 import com.tom_roush.pdfbox.pdmodel.graphics.blend.BlendMode
 import com.tom_roush.pdfbox.pdmodel.graphics.image.PDImage
 import com.tom_roush.pdfbox.text.PDFTextStripper
-import com.tom_roush.pdfbox.text.TextPosition
 import io.github.nath_goa.usugami.core.EditLayout
 import io.github.nath_goa.usugami.core.InkItem
 import io.github.nath_goa.usugami.core.PageFrame
@@ -57,7 +52,7 @@ import org.junit.Test
 import java.io.File
 
 /**
- * Annotate (the reader's, Edit PDF until 2.0.0): text, strokes, shapes and pictures land where the
+ * Annotate in the reader: text, strokes, shapes and pictures land where the
  * preview put them on pages as shown (turned and cropped too), look as they should, leave other
  * pages untouched, and survive Undo, Redo and Android saving the screen's state.
  */
@@ -72,57 +67,12 @@ class PageEditsDeviceTest {
 
     private fun save(file: File, name: String): File = file.copyTo(File(results, name), overwrite = true)
 
-    /**
-     * Four pages, each with a black caption across the middle of its top half:
-     * 1. A4, upright
-     * 2. A4, turned clockwise (/Rotate 90)
-     * 3. A4 with a crop box that leaves a 100-point border off on every side
-     * 4. landscape A4, turned anticlockwise (/Rotate 270)
-     */
-    private fun mixedPages(name: String): File = File(context.cacheDir, name).also { file ->
-        PDDocument().use { doc ->
-            val landscape = PDRectangle(PDRectangle.A4.height, PDRectangle.A4.width)
-            for ((index, box) in listOf(PDRectangle.A4, PDRectangle.A4, PDRectangle.A4, landscape).withIndex()) {
-                val page = PDPage(box)
-                when (index) {
-                    1 -> page.rotation = 90
-                    2 -> page.cropBox = PDRectangle(100f, 100f, box.width - 200f, box.height - 200f)
-                    3 -> page.rotation = 270
-                }
-                doc.addPage(page)
-                PDPageContentStream(doc, page).use { content ->
-                    content.beginText()
-                    content.setFont(PDType1Font.HELVETICA_BOLD, 18f)
-                    content.newLineAtOffset(box.width / 2 - 60, box.height / 2)
-                    content.showText("CAPTION ${listOf("A", "B", "C", "D")[index]}")
-                    content.endText()
-                }
-            }
-            doc.save(file)
-        }
-    }
+    private fun mixedPages(name: String) = mixedPages(File(context.cacheDir, name), PDType1Font.HELVETICA_BOLD, 18f, 60)
 
     private fun frameOf(page: PDPage) = page.cropBox.let { PageFrame(it.lowerLeftX, it.lowerLeftY, it.width, it.height, page.rotation) }
 
     /** Page [index] of [file] as shown, [scale] pixels per point, on white. */
-    private fun render(file: File, index: Int, scale: Float = 2f): Bitmap =
-        ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_ONLY).use { descriptor ->
-            PdfRenderer(descriptor).use { renderer ->
-                renderer.openPage(index).use { page ->
-                    Bitmap.createBitmap((page.width * scale).toInt(), (page.height * scale).toInt(), Bitmap.Config.ARGB_8888).also {
-                        it.eraseColor(Color.WHITE)
-                        page.render(it, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
-                    }
-                }
-            }
-        }
-
-    /** Pixels of [bitmap] that [match], as (x, y) with y down. */
-    private fun pixels(bitmap: Bitmap, match: (Int) -> Boolean): List<Pair<Int, Int>> {
-        val all = IntArray(bitmap.width * bitmap.height)
-        bitmap.getPixels(all, 0, bitmap.width, 0, 0, bitmap.width, bitmap.height)
-        return all.indices.filter { match(all[it]) }.map { it % bitmap.width to it / bitmap.width }
-    }
+    private fun render(file: File, index: Int, scale: Float = 2f) = renderPage(file, index, scale)
 
     /** Where [found] pixels are, in points on the page as shown: left, top, right, bottom. */
     private fun extent(found: List<Pair<Int, Int>>, scale: Float) = floatArrayOf(
@@ -177,22 +127,6 @@ class PageEditsDeviceTest {
     private fun assertPoint(message: String, expected: Pair<Float, Float>, actual: PointF, tolerance: Float = 0.05f) {
         assertEquals("$message x", expected.first, actual.x, tolerance)
         assertEquals("$message y", expected.second, actual.y, tolerance)
-    }
-
-    /** Every character on each page, with its place on the page as shown (y down). */
-    private fun glyphsByPage(file: File): List<List<TextPosition>> = PDDocument.load(file).use { doc ->
-        (1..doc.numberOfPages).map { number ->
-            ArrayList<TextPosition>().also { glyphs ->
-                object : PDFTextStripper() {
-                    override fun processTextPosition(text: TextPosition) {
-                        glyphs += text
-                    }
-                }.apply {
-                    startPage = number
-                    endPage = number
-                }.getText(doc)
-            }
-        }
     }
 
     /** A made-up picture: a magenta square on a transparent ground, as a PNG. */
@@ -320,7 +254,7 @@ class PageEditsDeviceTest {
         val bitmap = render(edited, 0, scale)
         val band = stroke.bounds
         fun inBand(x: Int, y: Int) = x / scale in band.x + 14..band.x + band.width - 14 && y / scale in band.y + 2..band.y + band.height - 2
-        val all = IntArray(bitmap.width * bitmap.height).also { bitmap.getPixels(it, 0, bitmap.width, 0, 0, bitmap.width, bitmap.height) }
+        val all = bitmap.pixelArray()
         val inside = all.indices.filter { inBand(it % bitmap.width, it / bitmap.width) }.map { all[it] }
         // Paper under it turns pale yellow, not solid: the page shows through.
         val paper = inside.filter { Color.red(it) > 200 }

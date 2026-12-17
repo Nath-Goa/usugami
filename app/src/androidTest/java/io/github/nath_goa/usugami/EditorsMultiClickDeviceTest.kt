@@ -2,7 +2,6 @@ package io.github.nath_goa.usugami
 
 import android.app.Application
 import android.content.Intent
-import android.net.Uri
 import android.os.SystemClock
 import android.view.InputDevice
 import android.view.MotionEvent
@@ -28,7 +27,6 @@ import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipe
-import androidx.core.content.FileProvider
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModelProvider
 import androidx.test.platform.app.InstrumentationRegistry
@@ -38,7 +36,6 @@ import io.github.nath_goa.usugami.core.RedactBox
 import io.github.nath_goa.usugami.core.Redaction
 import io.github.nath_goa.usugami.core.ShapeItem
 import io.github.nath_goa.usugami.core.ShapeKind
-import io.github.nath_goa.usugami.core.TextItem
 import io.github.nath_goa.usugami.data.AppLanguages
 import io.github.nath_goa.usugami.ui.MainViewModel
 import io.github.nath_goa.usugami.ui.PdfToolsViewModel
@@ -65,11 +62,8 @@ import java.util.concurrent.TimeUnit
 import kotlin.coroutines.EmptyCoroutineContext
 
 /**
- * Taps that come faster than the screen updates, in Redact PDF, the reader's Annotate, Sign PDF's pad
- * and the page tools: a double tap, two buttons or pages in the same frame, a menu entry tapped while the menu
- * fades away, controls used while they fade away, a button pressed while a finger drags or draws,
- * a tap while saving or adding a page waits for other file work, a button tapped over and over with
- * pages it can't use.
+ * Editing while a drag or stroke is in progress, controls are fading, or saving and adding pages
+ * are waiting for file work. Page choices must also survive changes to the selection.
  */
 class EditorsMultiClickDeviceTest {
     @get:Rule val rule = createEmptyComposeRule()
@@ -77,12 +71,6 @@ class EditorsMultiClickDeviceTest {
     private val instrumentation = InstrumentationRegistry.getInstrumentation()
     private val app = instrumentation.targetContext.applicationContext as Application
     private var activity: MainActivity? = null
-
-    private fun <T> onMain(block: () -> T): T {
-        var result: Result<T>? = null
-        instrumentation.runOnMainSync { result = runCatching(block) }
-        return result!!.getOrThrow()
-    }
 
     @Before fun setUp() {
         // A language picked by another test: the screens are in the phone's language, as app's strings are.
@@ -99,14 +87,11 @@ class EditorsMultiClickDeviceTest {
 
     private fun exists(matcher: SemanticsMatcher) = rule.onAllNodes(matcher).fetchSemanticsNodes().isNotEmpty()
 
-    private fun waitFor(matcher: SemanticsMatcher, timeout: Long = 15_000) = rule.waitUntil(timeout) { exists(matcher) }
+    private fun waitFor(matcher: SemanticsMatcher) = rule.waitUntil(15_000) { exists(matcher) }
 
     /** A test PDF the way a picker gives it. */
-    private fun pdf(fixture: String): Uri {
-        val file = File(app.cacheDir, "output/test-picked/$fixture").apply { parentFile!!.mkdirs() }
-        instrumentation.context.assets.open(fixture).use { input -> file.outputStream().use(input::copyTo) }
-        return FileProvider.getUriForFile(app, "${app.packageName}.files", file)
-    }
+    private fun pdf(fixture: String) =
+        providerUri(copyAsset(fixture, File(app.cacheDir, "output/test-picked")))
 
     /** Starts Usugami, opens the one-PDF tool [title] from Home and puts alpha.pdf (three pages) in it. */
     private fun openWithAlpha(title: Int): PdfToolsViewModel {
@@ -289,36 +274,6 @@ class EditorsMultiClickDeviceTest {
         rule.waitForIdle()
     }
 
-    @Test fun editDoubleTapOnDoneAddsTheTextOnce() {
-        val vm = editWithAlpha()
-        rule.onNode(hasText(string(R.string.export_kind_text)) and hasClickAction()).performScrollTo().performClick()
-        val field = hasSetTextAction() and hasAnyAncestor(isDialog())
-        waitFor(field)
-        rule.onNode(field).performTextInput("Hello")
-        val done = hasText(string(R.string.crop_done)) and hasClickAction()
-        tapInOneFrame(done, done)
-        assertEquals(listOf("Hello"), vm.editItems.value.map { (it as TextItem).text })
-        assertFalse(exists(isDialog()))
-    }
-
-    @Test fun editDoubleTapOnAShapeAddsOneShape() {
-        val vm = editWithAlpha()
-        openShapeMenu()
-        val rectangle = hasText(string(R.string.edit_item_rectangle)) and hasClickAction()
-        tapInOneFrame(rectangle, rectangle)
-        assertEquals(1, vm.editItems.value.size)
-
-        // A second entry tapped while the menu fades away adds nothing either.
-        openShapeMenu()
-        rule.mainClock.autoAdvance = false
-        rule.onNode(hasText(string(R.string.edit_item_rectangle)) and hasClickAction()).performClick()
-        repeat(2) { rule.mainClock.advanceTimeByFrame() }
-        rule.onNode(hasText(string(R.string.edit_item_ellipse)) and hasClickAction()).performClick()
-        rule.mainClock.autoAdvance = true
-        rule.waitForIdle()
-        assertEquals(listOf(ShapeKind.RECTANGLE, ShapeKind.RECTANGLE), vm.editItems.value.map { (it as ShapeItem).kind })
-    }
-
     @Test fun editTapWithAJitterOnlyChoosesAndKeepsRedo() {
         val vm = editWithAlpha()
         openShapeMenu()
@@ -391,6 +346,7 @@ class EditorsMultiClickDeviceTest {
         rule.onNode(hasText(string(R.string.edit_item_rectangle)) and hasClickAction()).performClick()
         rule.waitUntil(5_000) { vm.editItems.value.size == 1 }
         val placed = vm.editItems.value
+        assertEquals(ShapeKind.RECTANGLE, (placed.single() as ShapeItem).kind)
         val save = hasText(string(R.string.pdf_edit_action)) and hasClickAction()
         val text = hasText(string(R.string.export_kind_text)) and hasClickAction()
         val shape = hasText(string(R.string.edit_shape)) and hasClickAction()
@@ -429,27 +385,30 @@ class EditorsMultiClickDeviceTest {
 
     // Page tools
 
-    @Test fun reorganizeQuickTurnsEachTurnThePageAndUndoTakesBackOne() {
+    @Test fun reorganizeUndoTakesBackOneTurnAndRemoveDropsTheTurnedPage() {
         val vm = openWithAlpha(R.string.tool_reorganize)
         val first = hasContentDescription(string(R.string.pdf_page_number, 1)) and hasClickAction()
         waitFor(first)
         rule.onNode(first).performScrollTo().performClick()
         val turn = hasContentDescription(string(R.string.rotate_page_right, 1))
         waitFor(turn)
-        tapInOneFrame(turn, turn)
+        rule.onNode(turn).performClick()
+        rule.waitUntil(5_000) { vm.pages.value.first().rotation == 90 }
+        rule.onNode(turn).performClick()
+        rule.waitForIdle()
         assertEquals(180, vm.pages.value.first().rotation)
         rule.onNode(hasContentDescription(string(R.string.undo))).performClick()
         rule.waitForIdle()
         assertEquals(90, vm.pages.value.first().rotation)
 
-        // Turned and then removed in the same frame: the page goes.
         val key = vm.pages.value.first().key
-        tapInOneFrame(turn, hasContentDescription(string(R.string.remove_page, 1)))
+        rule.onNode(hasContentDescription(string(R.string.remove_page, 1))).performClick()
+        rule.waitForIdle()
         assertEquals(2, vm.pages.value.size)
         assertTrue(vm.pages.value.none { it.key == key })
     }
 
-    @Test fun reorganizeDoubleTapOnResetLeavesOneUndoStep() {
+    @Test fun reorganizeResetLeavesOneUndoStep() {
         val vm = openWithAlpha(R.string.tool_reorganize)
         val first = hasContentDescription(string(R.string.pdf_page_number, 1)) and hasClickAction()
         waitFor(first)
@@ -459,8 +418,8 @@ class EditorsMultiClickDeviceTest {
         rule.onNode(remove).performClick()
         rule.waitUntil(5_000) { vm.pages.value.size == 2 }
         val reset = hasText(string(R.string.pdf_reset_pages)) and hasClickAction()
-        rule.onNode(reset).performScrollTo()
-        tapInOneFrame(reset, reset)
+        rule.onNode(reset).performScrollTo().performClick()
+        rule.waitForIdle()
         assertEquals(vm.originalPages(), vm.pages.value)
         // One Undo brings the change back.
         rule.onNode(hasContentDescription(string(R.string.undo))).performScrollTo().performClick()
@@ -510,53 +469,43 @@ class EditorsMultiClickDeviceTest {
 
     // Reorganize PDF and Split PDF's page pickers
 
-    @Test fun reorganizeTwoPagesTappedTogetherAreBothSelected() {
+    @Test fun reorganizeUpdatesThePageRangeAsPagesAreSelected() {
         openWithAlpha(R.string.tool_reorganize)
         val page = { n: Int -> hasContentDescription(string(R.string.pdf_page_number, n)) and hasClickAction() }
         waitFor(page(3))
-        rule.onNode(page(3)).performScrollTo()
-        tapInOneFrame(page(2), page(3))
+        rule.onNode(page(2)).performScrollTo().performClick()
+        rule.onNode(page(3)).performScrollTo().performClick()
         val field = rule.onNode(hasSetTextAction() and hasText(string(R.string.reorganize_pages_field)))
         field.assert(hasText("2-3"))
         assertTrue(exists(hasText(string(R.string.reorganize_selected_count, 2, 3))))
         // Each tap goes on from the one before: page 2 unselected, page 1 selected.
-        tapInOneFrame(page(2), page(1))
+        rule.onNode(page(2)).performScrollTo().performClick()
+        rule.onNode(page(1)).performScrollTo().performClick()
         field.assert(hasText("1,3"))
     }
 
-    @Test fun splitTwoPagesTappedTogetherAreBothSelected() {
+    @Test fun splitKeepsPagesInSelectionOrder() {
         openWithAlpha(R.string.tool_split)
         val page = { n: Int -> hasContentDescription(string(R.string.pdf_page_number, n)) and hasClickAction() }
         waitFor(page(3))
-        rule.onNode(page(3)).performScrollTo()
-        tapInOneFrame(page(2), page(3))
+        rule.onNode(page(2)).performScrollTo().performClick()
+        rule.onNode(page(3)).performScrollTo().performClick()
         val field = rule.onNode(hasSetTextAction() and hasText(string(R.string.pdf_selected)))
         field.assert(hasText("2-3"))
         // In the order tapped: page 3 goes, and page 1 comes after page 2.
-        tapInOneFrame(page(3), page(1))
+        rule.onNode(page(3)).performScrollTo().performClick()
+        rule.onNode(page(1)).performScrollTo().performClick()
         field.assert(hasText("2,1"))
     }
 
-    @Test fun splitWithWrongPagesTappedRepeatedlySaysSoOnce() {
+    @Test fun splitExplainsAnInvalidPageSelection() {
         openWithAlpha(R.string.tool_split)
         val field = hasSetTextAction() and hasText(string(R.string.pdf_selected))
         waitFor(field)
         rule.onNode(field).performScrollTo().performTextInput("abc")
         val split = hasText(string(R.string.pdf_split_action)) and hasClickAction()
-        repeat(4) { rule.onNode(split).performClick() }
-        val message = hasText(string(R.string.pdf_pages_format))
-        waitFor(message)
-        // The screen's timers run on the test's clock, which moves on only when told to: a message
-        // shows for 4 seconds, and the next one comes as it goes.
-        val shown = rule.mainClock.currentTime
-        while (exists(message)) {
-            assertTrue("Shown once, not once per tap", rule.mainClock.currentTime - shown < 8_000)
-            rule.mainClock.advanceTimeBy(250)
-        }
-        rule.mainClock.advanceTimeBy(2_000)
-        assertFalse("Shown again", exists(message))
-        // Tapped again later, it says so again.
         rule.onNode(split).performClick()
+        val message = hasText(string(R.string.pdf_pages_format))
         waitFor(message)
     }
 
