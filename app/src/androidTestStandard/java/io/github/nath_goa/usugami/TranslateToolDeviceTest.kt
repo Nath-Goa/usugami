@@ -436,7 +436,7 @@ class TranslateToolDeviceTest {
         val locale = main.resources.configuration.locales[0]
 
         // The row says what it says of the packs too, as one button.
-        click(findBelow("the packs row") { it.text?.contains(app.getString(R.string.translate_packs)) == true && ancestorClickable(it) })
+        click(findBelow("the packs row") { it.text?.contains(app.getString(R.string.translate_packs)) == true && clickableAncestor(it) != null })
         find("the list") { it.says(app.getString(R.string.translate_packs_intro)) }
         val deleteFrench = app.getString(R.string.translate_pack_delete, languageWord("fr", locale))
         find("French's delete button") { it.says(deleteFrench) }
