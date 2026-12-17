@@ -31,13 +31,7 @@ internet permission; Usugami OCR keeps any language packs, but can't show or del
 them under Language packs first if you don't want them. Usugami Lite is an app of its own (package
 name `io.github.nath_goa.usugami.lite`) that installs next to them.
 
-Had Usugami Lite 1.5.0? It was still the same app as Usugami, so Usugami-lite.apk now installs as a
-new app, "Usugami Lite", next to it. Save any PDFs you need from the old one, then uninstall it (it
-is called "Usugami"). In Obtainium, remove the old Usugami Lite and
-[add it again](https://github.com/${GITHUB_REPOSITORY}#automatic-updates-with-obtainium).
-
-Had Usugami Offline? It is now Usugami OCR: install Usugami-ocr.apk over it, and your files and
-settings are kept. In Obtainium, change its APK filter to `^Usugami-ocr\.apk$`.
+Coming from Usugami Lite 1.5.0 or Usugami Offline? See [Install](https://github.com/${GITHUB_REPOSITORY}#install).
 
 Needs Android 8.0 or newer. New to installing APKs? Follow the
 [step-by-step guide](https://github.com/${GITHUB_REPOSITORY}#install).
