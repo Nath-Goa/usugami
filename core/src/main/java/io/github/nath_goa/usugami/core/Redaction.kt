@@ -224,9 +224,9 @@ object Redaction {
     }
 
     /** How many pixels wide and tall a page [shownWidth] × [shownHeight] points big is drawn. */
-    fun pixelSize(shownWidth: Float, shownHeight: Float): Pair<Int, Int> {
+    fun pixelSize(shownWidth: Float, shownHeight: Float, dpi: Int = DPI): Pair<Int, Int> {
         require(shownWidth > 0 && shownHeight > 0)
-        val perPoint = min(DPI / 72f, sqrt(MAX_PIXELS / (shownWidth.toDouble() * shownHeight)).toFloat())
+        val perPoint = min(dpi / 72f, sqrt(MAX_PIXELS / (shownWidth.toDouble() * shownHeight)).toFloat())
         return max(1, (shownWidth * perPoint).roundToInt()) to max(1, (shownHeight * perPoint).roundToInt())
     }
 

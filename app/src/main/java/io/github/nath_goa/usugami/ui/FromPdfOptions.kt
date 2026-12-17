@@ -421,16 +421,21 @@ private fun PdfToolsViewModel.tell(res: Resources, progress: ExportProgress) {
         ExportProgress.Stage.TEXT -> reportProgress(done, total, res.getString(R.string.export_progress_text, done + 1, total))
         ExportProgress.Stage.READ_SCANS -> reportProgress(done, total, res.getString(R.string.export_progress_scans, done + 1, total))
         ExportProgress.Stage.READ_PAGES, ExportProgress.Stage.WRITE_FILE -> Unit
-        ExportProgress.Stage.DOWNLOAD_OCR -> reportProgress(
-            if (total > 0) done else 0,
-            100,
-            listOfNotNull(
-                res.getString(R.string.ocr_downloading),
-                if (total > 0) res.getString(R.string.ocr_download_percent, done) else null,
-                res.getString(R.string.ocr_download_note),
-            ).joinToString("\n"),
-        )
+        ExportProgress.Stage.DOWNLOAD_OCR -> reportOcrDownload(res, done, total, barTotal = 100)
     }
+}
+
+/** [barTotal] is 100 for an empty bar or 0 for a moving bar while the download size is unknown. */
+internal fun PdfToolsViewModel.reportOcrDownload(res: Resources, done: Int, total: Int, barTotal: Int) {
+    reportProgress(
+        if (total > 0) done else 0,
+        barTotal,
+        listOfNotNull(
+            res.getString(R.string.ocr_downloading),
+            if (total > 0) res.getString(R.string.ocr_download_percent, done) else null,
+            res.getString(R.string.ocr_download_note),
+        ).joinToString("\n"),
+    )
 }
 
 /** What the notes say of a text run's [outcome], when they have anything to say. [recognition]: text recognition was there to read pages. */

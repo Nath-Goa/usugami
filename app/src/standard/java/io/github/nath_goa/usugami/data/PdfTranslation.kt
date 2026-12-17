@@ -30,6 +30,7 @@ import io.github.nath_goa.usugami.core.FileNames
 import io.github.nath_goa.usugami.core.Fit
 import io.github.nath_goa.usugami.core.PageFrame
 import io.github.nath_goa.usugami.core.Placeholder
+import io.github.nath_goa.usugami.core.Redaction
 import io.github.nath_goa.usugami.core.SourceBlock
 import io.github.nath_goa.usugami.core.SourceLine
 import io.github.nath_goa.usugami.core.TextBlocks
@@ -157,7 +158,7 @@ internal suspend fun PdfToolsEngine.detectSourceLanguage(input: PdfInput, transl
                 for (line in words) {
                     if (letters >= DETECT_LETTERS) break
                     // A contents page's leader dots say nothing of its language, and so many of them keep it from being told.
-                    text.append(LEADER_DOTS.replace(line.text, " ")).append('\n')
+                    text.append(TextBlocks.LEADER.replace(line.text, " ")).append('\n')
                     letters += line.text.count(Char::isLetter)
                 }
             }
@@ -195,9 +196,6 @@ private const val DETECT_LETTERS = 3000
 /** …looking at no more than this many pages, so many pages at a time. */
 private const val DETECT_LOOK = 50
 private const val DETECT_BATCH = 10
-
-/** Leader dots or a blank to fill in, as TextBlocks tells them: left out of the text a language is detected from. */
-private val LEADER_DOTS = Regex("(?:[.．·・•∙⋅]\\s?){4,}|[…‥]{3,}|[_＿]{4,}")
 
 /** A download's progress as the screen is told it: per cent of 100, or 0 of 0 while its size isn't known. */
 private fun downloading(stage: TranslateProgress.Stage, fraction: Float?): TranslateProgress =
@@ -532,7 +530,7 @@ private class PdfTranslator(
     }
 
     private fun picture(page: PdfRenderer.Page, index: Int, width: Float, height: Float, edit: (Bitmap) -> Unit): PDImageXObject {
-        var (pixelsWide, pixelsHigh) = TranslatedPages.pixelSize(width, height)
+        var (pixelsWide, pixelsHigh) = Redaction.pixelSize(width, height, TranslatedPages.DPI)
         while (true) {
             var bitmap: Bitmap? = null
             try {

@@ -93,7 +93,6 @@
     <string name="translate_none">These pages have no text to translate.</string>
     <!-- No page chosen has text to translate, and those that look scanned couldn't be read. -->
     <string name="translate_none_unreadable">These pages look scanned, and their text couldn\'t be read, so there is nothing to translate.</string>
-    <string name="translate_unavailable">Translating isn\'t available on this phone.</string>
 
     <!-- The result of Translate PDF: notes on pages left as they were in the new PDF. %1$d counts the pages (never 0), %2$s lists them, such as 3,5-7. -->
     <plurals name="translate_note_no_text">

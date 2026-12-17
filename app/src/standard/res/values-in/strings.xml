@@ -57,7 +57,6 @@
     <string name="translate_ocr_retry">Untuk menerjemahkan halaman yang berisi teks sekarang, isi \"Halaman\" dengan halaman itu saja, lalu coba lagi.</string>
     <string name="translate_none">Halaman ini tidak berisi teks untuk diterjemahkan.</string>
     <string name="translate_none_unreadable">Halaman ini tampaknya hasil pindaian dan teksnya tidak dapat dibaca, jadi tidak ada yang bisa diterjemahkan.</string>
-    <string name="translate_unavailable">Penerjemahan tidak tersedia di ponsel ini.</string>
 
     <plurals name="translate_note_no_text">
         <item quantity="other">%1$d halaman tidak berisi teks untuk diterjemahkan dan dibiarkan seperti semula: %2$s.</item>

@@ -39,8 +39,8 @@ import com.tom_roush.pdfbox.pdmodel.interactive.documentnavigation.outline.PDOut
 import com.tom_roush.pdfbox.text.PDFTextStripper
 import com.tom_roush.pdfbox.text.TextPosition
 import com.tom_roush.pdfbox.util.Matrix
+import io.github.nath_goa.usugami.core.Redaction
 import io.github.nath_goa.usugami.core.TextBlocks
-import io.github.nath_goa.usugami.core.TranslatedPages
 import io.github.nath_goa.usugami.data.NothingToTranslate
 import io.github.nath_goa.usugami.data.OcrEngine
 import io.github.nath_goa.usugami.data.OcrLanguage
@@ -504,7 +504,7 @@ class PdfTranslationDeviceTest {
             assertEquals(5000f, page.mediaBox.width, 0.01f)
             val image = page.resources.xObjectNames.map { page.resources.getXObject(it) }.filterIsInstance<PDImageXObject>().single()
             val pixels = image.width.toLong() * image.height
-            assertTrue("$pixels pixels", pixels <= TranslatedPages.MAX_PIXELS && pixels > TranslatedPages.MAX_PIXELS * 0.99)
+            assertTrue("$pixels pixels", pixels <= Redaction.MAX_PIXELS && pixels > Redaction.MAX_PIXELS * 0.99)
         }
         assertTrue(textOf(outcome.file.file).contains(marked("Une affiche immense")))
     }
@@ -1034,7 +1034,7 @@ class PdfTranslationDeviceTest {
 
     /** ML Kit's own translator, French to English (the first run downloads French's pack). The new PDF is kept in test-results. */
     @Test fun frenchToEnglishWithTheRealTranslator() {
-        val translation = translationEngine(context)!!
+        val translation = translationEngine(context)
         try {
             runBlocking { translation.ensureReady("fr", "en") }
         } catch (e: TranslationUnavailableException) {
@@ -1102,7 +1102,7 @@ class PdfTranslationDeviceTest {
      * it changes when it is given them, come back as they were. The new PDFs are kept in test-results.
      */
     @Test fun codesAndAddressesComeBackFromTheRealTranslatorAsTheyWere() {
-        val translation = translationEngine(context)!!
+        val translation = translationEngine(context)
         val file = File(dir, "lettre.pdf")
         PDDocument().use { doc ->
             val page = PDPage(PDRectangle.A4)

@@ -406,3 +406,5 @@ private val DOWNLOAD_LIMIT = 30.minutes
 
 /** How long deleting the packs of a download that failed or was cancelled may take at most. */
 private val CLEANUP_LIMIT = 10.seconds
+
+fun translationEngine(context: Context): TranslationEngine = MlKitTranslationEngine(context.applicationContext)

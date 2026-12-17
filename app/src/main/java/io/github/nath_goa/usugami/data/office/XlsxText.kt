@@ -280,7 +280,7 @@ internal class CellTexts(
             // A number that doesn't fit shows as #, as many as fit, as in Excel.
             val hash = paint.measureText("#") / U
             text = "#".repeat(max(1, floor(room / hash).toInt()))
-            width = paint.measureText(text.toString()) / U
+            width = paint.measureText(text) / U
         } else if (format.horizontal == SheetAlign.FILL && width > 0f && !shown.rich) {
             // Fill repeats the text across the cell, as many whole times as fit.
             val times = max(1, floor(room / width).toInt())

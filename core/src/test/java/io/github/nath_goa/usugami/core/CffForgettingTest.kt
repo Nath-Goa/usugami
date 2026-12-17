@@ -168,8 +168,8 @@ class CffForgettingTest {
         assertEquals(listOf(0, 34, 35, 391, 392, 36), info.ids.toList())
         // No encoding of its own: StandardEncoding, by the glyphs' names.
         assertEquals(1, info.codes!!['A'.code])
-        assertEquals(5, info.codes!!['C'.code])
-        assertEquals(0, info.codes!!['D'.code])
+        assertEquals(5, info.codes['C'.code])
+        assertEquals(0, info.codes['D'.code])
         assertEquals(listOf(3), info.glyphsNamed("alpha.alt"))
         assertEquals(emptyList<Int>(), info.glyphsNamed("D"))
         // Without CIDs, the glyph numbers stand for them.
@@ -192,8 +192,8 @@ class CffForgettingTest {
         assertFalse(has(out, "alpha.alt"))
         assertTrue(has(out, "beta.alt"))
         assertEquals(1, info.codes!!['A'.code])
-        assertEquals(0, info.codes!!['B'.code])
-        assertEquals(0, info.codes!!['C'.code])
+        assertEquals(0, info.codes['B'.code])
+        assertEquals(0, info.codes['C'.code])
         // Nothing else changed: the outlines, the charset and the one name.
         val allowed = listOf(font.glyphs[2], font.glyphs[3], font.glyphs[5], font.charset, font.strings[0])
         assertTrue(changed(font.bytes, out).all { at -> allowed.any { at in it } })

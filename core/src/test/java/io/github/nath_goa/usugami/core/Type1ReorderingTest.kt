@@ -192,7 +192,7 @@ class Type1ReorderingTest {
         val old = read(made)!!
         val codeOf = { letter: Char -> (1..255).first { old.ownName(it) == letter.toString() } }
         assertEquals(4, plan.codes!![codeOf('d')])
-        assertEquals(listOf(1, 2, 3, 4, 5, 6, 7), "abcdefg".map { plan.codes!![codeOf(it)] })
+        assertEquals(listOf(1, 2, 3, 4, 5, 6, 7), "abcdefg".map { plan.codes[codeOf(it)] })
         // Where the letters left can't fill the numbers below the pinned one, there is no plan.
         assertNull(planCoded(lo("abcde".toList()), "ae".toList(), pinned = 5))
     }

@@ -58,7 +58,7 @@ class NoConnectionsDeviceTest {
      * before it sends. Without a registration ML Kit never fetches its settings, and keeps none.
      */
     @Test fun mlKitsRequestToFirebaseIsRefused() {
-        translationEngine(context)!!.open("fr", "en").use {
+        translationEngine(context).open("fr", "en").use {
             waitFor("ML Kit's request to be refused") {
                 shell("logcat -d --pid=${Process.myPid()} -s MLKitFbInstsRestClient").let { log ->
                     "firebaseinstallations.googleapis.com" in log && "IOException: $REFUSED" in log

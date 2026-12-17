@@ -169,7 +169,7 @@ object PageColors {
     private const val MAX_DISTANCE = 441
 
     /** The square of the distance between two colours in RGB. */
-    private fun distance(a: Int, b: Int): Int {
+    fun distance(a: Int, b: Int): Int {
         val dr = red(a) - red(b)
         val dg = green(a) - green(b)
         val db = blue(a) - blue(b)

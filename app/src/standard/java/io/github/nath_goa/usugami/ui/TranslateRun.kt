@@ -41,8 +41,7 @@ internal fun PdfToolsViewModel.runTranslate(input: PdfInput, pagesText: String, 
     if (inputs.value.singleOrNull()?.id != input.id) return
     // A second tap while the packs are looked at, or while the run goes, does nothing.
     if (processing.value || translate.checking?.isActive == true) return
-    // The standard edition, the only one with the tool, always has an engine.
-    val translation = currentTranslationEngine(getApplication<Application>()) ?: return message(strings.getString(R.string.translate_unavailable))
+    val translation = currentTranslationEngine(getApplication<Application>())
     // The button is off until both languages are known and differ.
     if (source == null || source == target) return
     val pages = exportPages(pagesText, input) ?: return
@@ -62,11 +61,6 @@ internal fun PdfToolsViewModel.confirmTranslateDownload() {
     startTranslate(request)
 }
 
-/** The user doesn't want the language packs downloaded: the waiting run doesn't happen. */
-internal fun PdfToolsViewModel.dismissTranslateDownload() {
-    translate.download.value = null
-}
-
 /** Of the language packs translating [source] to [target] needs, those not on the phone; all of them when that can't be told. */
 private suspend fun missingPacks(translation: TranslationEngine, source: String, target: String): List<String> {
     val needed = packsNeeded(source, target)
@@ -79,7 +73,7 @@ private suspend fun missingPacks(translation: TranslationEngine, source: String,
 private fun PdfToolsViewModel.startTranslate(request: TranslateRequest) {
     val input = inputs.value.singleOrNull()?.takeIf { it.id == request.inputId } ?: return
     val app = getApplication<Application>()
-    val translation = currentTranslationEngine(app) ?: return message(strings.getString(R.string.translate_unavailable))
+    val translation = currentTranslationEngine(app)
     // Cheap to make: text recognition is only asked for once a scanned page needs reading.
     val ocr = ocrEngine(app)
     val res = strings
@@ -135,18 +129,14 @@ private fun PdfToolsViewModel.startTranslate(request: TranslateRequest) {
 private fun PdfToolsViewModel.tell(res: Resources, progress: TranslateProgress, missing: List<String>) {
     val (stage, done, total) = progress
     val known = total > 0
-    val percent = if (known) res.getString(R.string.ocr_download_percent, done) else null
     when (stage) {
         TranslateProgress.Stage.DOWNLOAD -> {
+            val percent = if (known) res.getString(R.string.ocr_download_percent, done) else null
             val what = missing.singleOrNull()?.let { res.getString(R.string.translate_downloading_one, languageWord(it, res.configuration.locales[0])) }
                 ?: res.getString(R.string.translate_downloading)
             reportProgress(if (known) done else 0, if (known) total else 0, listOfNotNull(what, percent, res.getString(R.string.translate_download_note)).joinToString("\n"))
         }
-        TranslateProgress.Stage.DOWNLOAD_OCR -> reportProgress(
-            if (known) done else 0,
-            if (known) total else 0,
-            listOfNotNull(res.getString(R.string.ocr_downloading), percent, res.getString(R.string.ocr_download_note)).joinToString("\n"),
-        )
+        TranslateProgress.Stage.DOWNLOAD_OCR -> reportOcrDownload(res, done, total, barTotal = if (known) total else 0)
         TranslateProgress.Stage.PAGE -> reportProgress(done, total, res.getString(R.string.translate_progress_page, minOf(done + 1, total), total))
     }
 }
@@ -183,7 +173,7 @@ internal suspend fun PdfToolsViewModel.detectLanguage(input: PdfInput, translati
     } catch (_: LinkageError) {
         null
     }
-    return found?.let(::engineTag)?.takeIf { it in translation.languages }
+    return found?.takeIf { it in translation.languages }
 }
 
 /** The tags of the language packs on the phone, or null when the engine can't say. */

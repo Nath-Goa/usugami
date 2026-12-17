@@ -77,7 +77,6 @@
     <string name="translate_ocr_retry">لترجمة الصفحات التي تحتوي على نص الآن، اختر هذه الصفحات فقط في «الصفحات» وحاول مرة أخرى.</string>
     <string name="translate_none">لا يوجد في هذه الصفحات نص لترجمته.</string>
     <string name="translate_none_unreadable">تبدو هذه الصفحات ممسوحة ضوئيًا وتعذرت قراءة نصها، لذا لا يوجد ما يمكن ترجمته.</string>
-    <string name="translate_unavailable">الترجمة غير متاحة على هذا الهاتف.</string>
 
     <plurals name="translate_note_no_text" tools:ignore="ImpliedQuantity">
         <item quantity="zero">لم يكن في %1$d صفحة نص للترجمة، وبقيت كما كانت: \u200E%2$s.</item>

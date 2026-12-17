@@ -67,7 +67,7 @@ The tests live in `core/src/test`. To rebuild the PaddleOCR reference data in
 - `RateRulesTest` chooses when to ask for a rating and where to send it.
 - `ReaderGeometryTest` finds visible pages and limits rendered sizes without changing proportions.
 - `RecentFileListTest` orders and trims saved files and releases access only when no entry needs it.
-- `RedactionTest` maps, clips and restores boxes and expands them along the writing.
+- `RedactionTest` maps, clips and restores boxes and expands them along the writing. It also checks the pixel cap and rejects empty dimensions for translated pages.
 - `SharedFilesTest` recognises shared files by type and name and sorts mixed shares.
 - `SheetLayoutTest` fits several pages on one sheet and chooses its orientation.
 - `ShortcutRulesTest` routes known shortcuts according to the current screen.
@@ -85,7 +85,6 @@ The tests live in `core/src/test`. To rebuild the PaddleOCR reference data in
 - `ToolSearchTest` matches translated words, punctuation and spelling variants, including Arabic and Hindi.
 - `TranslatableTextTest` checks how to mask and restore addresses and codes, held back only
   on a retry after the translator sees the whole sentence.
-- `TranslatedPagesTest` caps rendered translation pages and rejects empty dimensions.
 - `TranslationsTest` checks string keys, placeholders, plurals and store text limits in every locale.
 - `TrueTypeSubsetTest` keeps composite glyphs and valid checksums when embedding a smaller font.
 - `Type1ForgettingTest` removes unused Type 1 glyphs, names and codes.
@@ -208,8 +207,7 @@ grayscale fixtures with `tools/make_gray_fixtures.py` (Pillow 12.3.0, without `-
 - `NoConnectionsDeviceTest` blocks URL and Firebase connections even with a proxy set.
 - `OcrDeviceTest` checks Play services recognition on original and cropped photos, cards, failures and cancellation.
 - `PdfTranslationDeviceTest` checks translated paragraphs, page choices, bookmarks, scans and real translations.
-- `TranslatePacksDeviceTest` lists downloaded languages and removes a chosen pack.
-- `TranslateToolDeviceTest` reports unreadable pages and allows manual language selection when detection fails.
+- `TranslateToolDeviceTest` lists downloaded languages, removes a chosen pack, reports unreadable pages and allows manual language selection when detection fails.
 
 Usugami gets its text-recognition model from Google Play services, so its OCR tests need a device
 or emulator with Google Play services and, the first time each model is tested (one for the

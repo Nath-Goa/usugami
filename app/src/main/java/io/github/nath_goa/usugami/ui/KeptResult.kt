@@ -2,7 +2,6 @@ package io.github.nath_goa.usugami.ui
 
 import android.os.Bundle
 import androidx.annotation.VisibleForTesting
-import androidx.core.os.bundleOf
 import androidx.lifecycle.SavedStateHandle
 import io.github.nath_goa.usugami.core.MarkStyle
 import io.github.nath_goa.usugami.core.PdfPageSelection
@@ -62,18 +61,17 @@ internal class KeptResult(private val handle: SavedStateHandle) {
         @VisibleForTesting
         internal fun pack(files: List<PdfFile>): Bundle {
             val folder = files.first().file.parent.orEmpty()
-            return bundleOf(
-                "folder" to folder,
-                "files" to files.joinToString(SEPARATOR.toString()) {
+            return Bundle().apply {
+                putString("folder", folder)
+                putByteArray("files", files.joinToString(SEPARATOR.toString()) {
                     // Any PDF elsewhere keeps its whole path.
                     if (it.file.parent == folder) it.file.name else it.file.path
-                }.encodeToByteArray(),
-                "pages" to IntArray(files.size) { files[it].pageCount },
-                "originals" to LongArray(files.size) { files[it].originalBytes },
-                "kept_originals" to BooleanArray(files.size) { files[it].keptOriginal },
-                "marks" to IntArray(files.size) { i -> files[i].mark?.let { it.size shl 8 or it.opacity } ?: NO_MARK },
-                "gray" to files.joinToString(SEPARATOR.toString()) { file -> file.gray?.let(::packGray).orEmpty() }.encodeToByteArray(),
-            ).apply {
+                }.encodeToByteArray())
+                putIntArray("pages", IntArray(files.size) { files[it].pageCount })
+                putLongArray("originals", LongArray(files.size) { files[it].originalBytes })
+                putBooleanArray("kept_originals", BooleanArray(files.size) { files[it].keptOriginal })
+                putIntArray("marks", IntArray(files.size) { i -> files[i].mark?.let { it.size shl 8 or it.opacity } ?: NO_MARK })
+                putByteArray("gray", files.joinToString(SEPARATOR.toString()) { file -> file.gray?.let(::packGray).orEmpty() }.encodeToByteArray())
                 if (files.any { it.sizeTarget != null }) putIntArray("size_targets", IntArray(files.size) { files[it].sizeTarget?.choice ?: 0 })
             }
         }

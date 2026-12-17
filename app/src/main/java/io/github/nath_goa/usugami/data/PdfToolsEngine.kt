@@ -1219,7 +1219,7 @@ class PdfToolsEngine(private val context: Context) {
                     done[stream] = null
                     if (obj.isStencil || obj.softMask != null || obj.mask != null || obj.colorKeyMask != null) continue
                     if (!canDecodeFaithfully(obj)) continue
-                    val originalLength = (obj.cosObject as? COSStream)?.length ?: continue
+                    val originalLength = obj.cosObject?.length ?: continue
                     if (originalLength < 2048L || obj.width <= 0 || obj.height <= 0) continue
                     try {
                         val longest = maxOf(obj.width, obj.height)

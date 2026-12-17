@@ -24,9 +24,8 @@ class TranslationUnavailableException(val problem: TranslationProblem, cause: Th
     Exception("Translation unavailable: $problem", cause)
 
 /**
- * A translation engine. Each edition provides `translationEngine(context)` in its own source set:
- * the standard edition Google ML Kit (languages are downloaded once, then translating needs no
- * internet); Usugami OCR and Usugami Lite none (null), so they have no translating at all.
+ * Only the standard edition provides `translationEngine(context)` in its source set. It uses Google
+ * ML Kit, which downloads languages once and then translates offline.
  *
  * A language is its BCP-47 tag as ML Kit names it ("en", "fr", "hi", "zh"...); [languages] lists them.
  */

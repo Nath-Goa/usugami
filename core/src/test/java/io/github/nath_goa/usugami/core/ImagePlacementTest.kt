@@ -88,7 +88,7 @@ class ImagePlacementTest {
                         "exif=$exif rotation=$rotation ($s, $t)",
                         m[0] * s + m[2] * (1 - t) + m[4],
                         m[1] * s + m[3] * (1 - t) + m[5],
-                        placement.toPage(shownS.toDouble(), shownT.toDouble()),
+                        placement.toPage(shownS, shownT),
                     )
                 }
             }

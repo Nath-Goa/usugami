@@ -927,8 +927,8 @@ internal class PageLineReader(
         /** Closing punctuation a note's number may follow. */
         private const val AFTER_WORD = ".,;:!?)]»”’\"'"
 
-        /** Whether most of [text]'s letters are written right to left: Hebrew, Arabic, Syriac, Thaana. */
-        fun rightToLeft(text: String): Boolean {
+        /** Whether most of [text]'s letters are written right to left, or at least one when [anyRtl] is set. */
+        fun rightToLeft(text: String, anyRtl: Boolean = false): Boolean {
             var rtl = 0
             var letters = 0
             var i = 0
@@ -938,7 +938,10 @@ internal class PageLineReader(
                 if (!Character.isLetter(cp)) continue
                 letters++
                 val direction = Character.getDirectionality(cp)
-                if (direction == Character.DIRECTIONALITY_RIGHT_TO_LEFT || direction == Character.DIRECTIONALITY_RIGHT_TO_LEFT_ARABIC) rtl++
+                if (direction == Character.DIRECTIONALITY_RIGHT_TO_LEFT || direction == Character.DIRECTIONALITY_RIGHT_TO_LEFT_ARABIC) {
+                    rtl++
+                    if (anyRtl) return true
+                }
             }
             return rtl * 2 > letters
         }

@@ -753,7 +753,7 @@ internal object FontRenumbering {
         val size = if (kind == Kind.COMPOSITE) 2 else 1
         val map = font.getDictionaryObject(COSName.TO_UNICODE)
         if (map != null && (map !is COSStream || map.containsKey(USE_CMAP))) return null
-        val text = (map as? COSStream)?.let { String(FontCleanup.bytesOf(it), Charsets.ISO_8859_1) }
+        val text = map?.let { String(FontCleanup.bytesOf(it), Charsets.ISO_8859_1) }
         val letters = text?.let { FontForgetting.letters(it, 2 * size) ?: return null }
         val live = liveCodes(item, map = kind != Kind.NAMED)
         val entries = ArrayList<Triple<COSDictionary, COSName, COSBase?>>()
@@ -792,7 +792,7 @@ internal object FontRenumbering {
                 val listed = cidWidths(descendant!!.getDictionaryObject(COSName.W)) ?: return null
                 val missing = descendant.getDictionaryObject(COSName.DW)
                 if (missing != null && missing !is COSNumber) return null
-                val widthOf = { cid: Int -> listed[cid] ?: missing as? COSNumber ?: COSInteger.get(1000) }
+                val widthOf = { cid: Int -> listed[cid] ?: missing ?: COSInteger.get(1000) }
                 if (live.length() > glyphs.count) return null
                 for (code in live.codes()) if (code != 0 && letters[code] == null) return null
                 reordering = FontReordering.plan(glyphs, live.codes().toList(), 0x10000, identity = true, glyphOf = { it }, pinned = pinned) { code ->
@@ -876,7 +876,7 @@ internal object FontRenumbering {
         entries += Triple(font, COSName.WIDTHS, newWidths)
         val map = font.getDictionaryObject(COSName.TO_UNICODE)
         if (map != null && (map !is COSStream || map.containsKey(USE_CMAP))) return null
-        val text = (map as? COSStream)?.let { String(FontCleanup.bytesOf(it), Charsets.ISO_8859_1) }
+        val text = map?.let { String(FontCleanup.bytesOf(it), Charsets.ISO_8859_1) }
         val letters = text?.let { FontForgetting.letters(it, 2) ?: return null }
         val newLetters = TreeMap<Int, String>()
         if (letters != null) {
@@ -964,7 +964,7 @@ internal object FontRenumbering {
         val listed = cidWidths(descendant.getDictionaryObject(COSName.W)) ?: return null
         val missing = descendant.getDictionaryObject(COSName.DW)
         if (missing != null && missing !is COSNumber) return null
-        val widthOf = { cid: Int -> listed[cid] ?: missing as? COSNumber ?: COSInteger.get(1000) }
+        val widthOf = { cid: Int -> listed[cid] ?: missing ?: COSInteger.get(1000) }
         val live = liveCodes(item, map = true)
         if (live.length() > source.count) return null
         for (code in live.codes()) if (code != 0 && letters[code] == null) return null

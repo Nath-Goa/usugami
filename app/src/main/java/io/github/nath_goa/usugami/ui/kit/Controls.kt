@@ -394,7 +394,7 @@ private fun SliderThumb(diameter: State<Dp>, fill: Color, ring: Color) {
                         ringFor = across
                     }
                     drawCircle(fill, across / 2)
-                    translate((size.width - across) / 2, (size.height - across) / 2) { drawOutline(edge!!, ring, style = stroke) }
+                    translate((size.width - across) / 2, (size.height - across) / 2) { drawOutline(edge, ring, style = stroke) }
                 }
             },
     )

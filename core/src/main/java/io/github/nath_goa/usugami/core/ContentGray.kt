@@ -172,7 +172,7 @@ class ContentGray(
         val plain = DEVICE_SPACES[which]
         val found = space(DEVICE_NAMES[which])
         val fits = found != null && found.components == plain.components && found !is GraySpace.Pattern && found.readable()
-        val chosen = if (fits) found!! else plain
+        val chosen = if (fits) found else plain
         devices[which] = chosen
         chosen
     }

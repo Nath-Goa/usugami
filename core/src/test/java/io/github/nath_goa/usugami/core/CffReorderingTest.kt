@@ -176,11 +176,11 @@ class CffReorderingTest {
         val info = CffForgetting.read(writtenOne)!!
         assertEquals(listOf(".notdef", "A", "C", "alpha.alt", "beta.alt"), info.names)
         assertEquals(1, info.codes!![65])
-        assertEquals(2, info.codes!![67])
-        assertEquals(3, info.codes!![200])
-        assertEquals(4, info.codes!![201])
+        assertEquals(2, info.codes[67])
+        assertEquals(3, info.codes[200])
+        assertEquals(4, info.codes[201])
         // No other code, and none of the glyphs that went.
-        assertEquals(4, info.codes!!.count { it != 0 })
+        assertEquals(4, info.codes.count { it != 0 })
         assertEquals(writtenOne.size, writtenOther.size)
     }
 
@@ -402,7 +402,7 @@ class CffReorderingTest {
         val plan = cidPlan(program, listOf(1, 2, 3, 4), record = { code -> if (code <= 2) "same" else "u$code" })!!
         // The first two are one code: three glyphs.
         assertEquals(1, plan.codes!![1])
-        assertEquals(1, plan.codes!![2])
+        assertEquals(1, plan.codes[2])
         assertEquals(4, plan.order.size)
         // A pinned code keeps its number, the others go around it.
         val big = cidFont((1..40).toList())

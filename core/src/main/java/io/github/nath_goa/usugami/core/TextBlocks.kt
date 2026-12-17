@@ -230,7 +230,7 @@ object TextBlocks {
      * Leader dots (". . . .", "....", "····", "・・・・", "………") or a blank to fill in ("____"). Up to
      * three dots, or two "…", are an ellipsis, as Chinese and Japanese write theirs ("……").
      */
-    private val LEADER = Regex("(?:[.．·・•∙⋅]\\s?){4,}|[…‥]{3,}|[_＿]{4,}")
+    val LEADER = Regex("(?:[.．·・•∙⋅]\\s?){4,}|[…‥]{3,}|[_＿]{4,}")
 
     /**
      * A line's first word after which a hyphen ending the line above stands for a word's end ("Vor-"

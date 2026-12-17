@@ -279,7 +279,7 @@ internal class SheetPainter(
                 }
                 for (j in columnList.indices) {
                     val color = if (mergeOf[i][j] >= 0) null else styles.format(formats[i][j]).fill
-                    if (color != runColor || color == null) flush(j)
+                    if (color != runColor) flush(j)
                     if (color != null && runStart < 0) {
                         runStart = j
                         runColor = color

@@ -61,7 +61,6 @@
     <string name="translate_ocr_retry">Um die Seiten mit Text jetzt zu übersetzen, gib unter „Seiten“ nur diese an und versuche es noch einmal.</string>
     <string name="translate_none">Diese Seiten haben keinen Text zum Übersetzen.</string>
     <string name="translate_none_unreadable">Diese Seiten sehen gescannt aus, und ihr Text konnte nicht gelesen werden. Es gibt also nichts zu übersetzen.</string>
-    <string name="translate_unavailable">Übersetzen ist auf diesem Smartphone nicht verfügbar.</string>
 
     <plurals name="translate_note_no_text">
         <item quantity="one">Seite %2$s hatte keinen Text zum Übersetzen und bleibt, wie sie war.</item>

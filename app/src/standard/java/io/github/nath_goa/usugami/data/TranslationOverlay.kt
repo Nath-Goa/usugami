@@ -81,18 +81,8 @@ internal object TranslationOverlay {
      * so, when it has a letter of a script written so, however many Latin letters (a name, a brand)
      * it starts with or has; in another, when most of its letters are.
      */
-    fun rightToLeft(text: String, language: Language): Boolean {
-        if (!language.rightToLeft) return PageLineReader.rightToLeft(text)
-        var i = 0
-        while (i < text.length) {
-            val cp = text.codePointAt(i)
-            i += Character.charCount(cp)
-            if (!Character.isLetter(cp)) continue
-            val direction = Character.getDirectionality(cp)
-            if (direction == Character.DIRECTIONALITY_RIGHT_TO_LEFT || direction == Character.DIRECTIONALITY_RIGHT_TO_LEFT_ARABIC) return true
-        }
-        return false
-    }
+    fun rightToLeft(text: String, language: Language): Boolean =
+        PageLineReader.rightToLeft(text, anyRtl = language.rightToLeft)
 
     /**
      * [text], a translation into [language], laid out with [paint] [width] points wide, in its
@@ -438,8 +428,7 @@ internal object TranslationOverlay {
         private fun expected(a: Int?, b: Int?, t: Float): Int? {
             if (colors.uniform) return colors.background
             if (a == null || b == null) return a ?: b
-            fun channel(shift: Int) = ((a shr shift and 0xFF) * (1 - t) + (b shr shift and 0xFF) * t).toInt().coerceIn(0, 255)
-            return (0xFF shl 24) or (channel(16) shl 16) or (channel(8) shl 8) or channel(0)
+            return mix(a, b, t)
         }
     }
 
@@ -450,12 +439,14 @@ internal object TranslationOverlay {
     private const val MAX_CLEAR_TRIES = 4
 
     /** The distance between two colours in RGB, each channel 0 to 255. */
-    private fun distance(a: Int, b: Int): Int {
-        val dr = (a shr 16 and 0xFF) - (b shr 16 and 0xFF)
-        val dg = (a shr 8 and 0xFF) - (b shr 8 and 0xFF)
-        val db = (a and 0xFF) - (b and 0xFF)
-        return kotlin.math.sqrt((dr * dr + dg * dg + db * db).toDouble()).toInt()
+    private fun distance(a: Int, b: Int): Int = kotlin.math.sqrt(PageColors.distance(a, b).toDouble()).toInt()
+
+    private fun mix(a: Int, b: Int, t: Float): Int {
+        fun channel(shift: Int) = ((a shr shift and 0xFF) * (1 - t) + (b shr shift and 0xFF) * t).toInt().coerceIn(0, 255)
+        return rgb(channel(16), channel(8), channel(0))
     }
+
+    private fun rgb(r: Int, g: Int, b: Int) = (0xFF shl 24) or (r shl 16) or (g shl 8) or b
 
     /**
      * Paints the lines of translated paragraphs over on a page's picture, so no trace of their
@@ -621,13 +612,6 @@ internal object TranslationOverlay {
             }
             return IntArray(colors.size) { x -> rgb(median(x, 16), median(x, 8), median(x, 0)) }
         }
-
-        private fun mix(a: Int, b: Int, t: Float): Int {
-            fun channel(shift: Int) = ((a shr shift and 0xFF) * (1 - t) + (b shr shift and 0xFF) * t).toInt().coerceIn(0, 255)
-            return rgb(channel(16), channel(8), channel(0))
-        }
-
-        private fun rgb(r: Int, g: Int, b: Int) = (0xFF shl 24) or (r shl 16) or (g shl 8) or b
     }
 
     /** A pixel this far from the background is ink a painted box grows over… */

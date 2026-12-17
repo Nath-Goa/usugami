@@ -72,7 +72,7 @@ internal fun TranslateOptions(input: PdfInput, shown: PdfInput, vm: PdfToolsView
     val engine = remember { currentTranslationEngine(context.applicationContext) }
     // Languages are named in the app's language, and listed in its order.
     val locale = LocalConfiguration.current.locales[0]
-    val languages = remember(engine, locale) { byName(engine?.languages.orEmpty(), locale) }
+    val languages = remember(engine, locale) { byName(engine.languages, locale) }
     val appTag = AppLanguage.shownIn(context).translationTag()
     // Saved under the PDF, as OutputNameField's name is: a PDF put in the place of another, as after
     // Start over, never takes what was found, chosen or typed for that one. To stays.
@@ -95,7 +95,7 @@ internal fun TranslateOptions(input: PdfInput, shown: PdfInput, vm: PdfToolsView
     val same = source == target
     val packsChanged by vm.translate.packs.collectAsStateWithLifecycle()
     // The packs on the phone, read again whenever they may have changed; null until known.
-    val onPhone by produceState<Set<String>?>(null, engine, packsChanged) { value = engine?.downloadedOrNull() }
+    val onPhone by produceState<Set<String>?>(null, engine, packsChanged) { value = engine.downloadedOrNull() }
 
     // The sections that come and go carry the gap above them, as in PDF to images or text.
     Column {
@@ -152,7 +152,7 @@ internal fun TranslateOptions(input: PdfInput, shown: PdfInput, vm: PdfToolsView
             }
             SheetDivider()
             // One button, which a screen reader reads with what it says of the packs.
-            SheetRow(onClick = { showPacks = true }, enabled = engine != null, role = Role.Button) {
+            SheetRow(onClick = { showPacks = true }, role = Role.Button) {
                 Text(stringResource(R.string.translate_packs), style = MaterialTheme.typography.bodyLarge)
                 packsLine(onPhone, source, target, locale)?.let {
                     Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -179,16 +179,15 @@ internal fun TranslateOptions(input: PdfInput, shown: PdfInput, vm: PdfToolsView
             modifier = Modifier.padding(top = 16.dp).padding(horizontal = 8.dp),
         )
     }
-    // Once, here: the button is on once both languages are known and differ. Without an engine (never
-    // in this edition) it is on, and says so when pressed.
-    action.Bind(ready = engine == null || (source != null && !same)) { fileName ->
+    // Once, here: the button is on once both languages are known and differ.
+    action.Bind(ready = source != null && !same) { fileName ->
         vm.runTranslate(input, pages, source, target, fileName)
     }
 
-    if (showPacks && engine != null) LanguagePacksSheet(engine, vm, locale, packsChanged, onDismiss = { showPacks = false })
+    if (showPacks) LanguagePacksSheet(engine, vm, locale, packsChanged, onDismiss = { showPacks = false })
     val download by vm.translate.download.collectAsStateWithLifecycle()
     download?.let { request ->
-        DownloadDialog(request.missing, locale, onConfirm = { vm.confirmTranslateDownload() }, onDismiss = { vm.dismissTranslateDownload() })
+        DownloadDialog(request.missing, locale, onConfirm = { vm.confirmTranslateDownload() }, onDismiss = { vm.translate.download.value = null })
     }
     val problem by vm.translate.problem.collectAsStateWithLifecycle()
     problem?.let { TranslationProblemDialog(it, onDismiss = { vm.translate.problem.value = null }) }

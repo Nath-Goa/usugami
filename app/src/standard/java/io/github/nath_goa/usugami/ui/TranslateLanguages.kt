@@ -48,11 +48,3 @@ internal fun defaultTarget(app: String, source: String?): String = when {
 
 /** The app's language among the engine's: its language alone, "pt" for Brazil's Portuguese. */
 internal fun AppLanguage.translationTag(): String = tag.substringBefore('-')
-
-/** [tag] as the engine writes it: Java's old codes for Hebrew, Indonesian and Yiddish become today's. */
-internal fun engineTag(tag: String): String = when (tag) {
-    "iw" -> "he"
-    "in" -> "id"
-    "ji" -> "yi"
-    else -> tag
-}

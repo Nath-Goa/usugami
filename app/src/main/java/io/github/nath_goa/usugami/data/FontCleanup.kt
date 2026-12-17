@@ -1317,7 +1317,7 @@ internal object FontCleanup {
                                     // A shading pattern may set a graphics state, and its soft mask is content that may show text too.
                                     val state = pattern.getDictionaryObject(COSName.EXT_G_STATE)
                                     if (state != null && (state !is COSDictionary || state is COSStream)) throw NotUnderstood()
-                                    val mask = (state as? COSDictionary)?.getDictionaryObject(COSName.SMASK)
+                                    val mask = state?.getDictionaryObject(COSName.SMASK)
                                     if (mask is COSDictionary) {
                                         val group = mask.getDictionaryObject(COSName.G) as? COSStream ?: throw NotUnderstood()
                                         if (!shallow) inner(group, resources, UNKNOWN, depth, FontRenumbering.OTHER)

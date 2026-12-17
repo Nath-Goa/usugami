@@ -4,6 +4,7 @@ import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertSame
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -182,6 +183,28 @@ class RedactionTest {
         assertTrue(width.toLong() * height <= Redaction.MAX_PIXELS + 10_000)
         assertEquals(2384f / 3370f, width.toFloat() / height, 0.001f)
         assertEquals(1 to 1, Redaction.pixelSize(0.1f, 0.1f))
+    }
+
+    @Test fun pagesAreDrawnAt150Dpi() {
+        // A4 is 8.27 × 11.69 inches.
+        assertEquals(1240 to 1754, Redaction.pixelSize(595f, 842f, TranslatedPages.DPI))
+        // A2, 8.7 million pixels, is still under the cap.
+        assertEquals(2481 to 3508, Redaction.pixelSize(1191f, 1684f, TranslatedPages.DPI))
+        assertEquals(1 to 1, Redaction.pixelSize(0.1f, 0.1f, TranslatedPages.DPI))
+    }
+
+    @Test fun aHugePageKeepsItsShapeWithin12MegaPixels() {
+        // A0 would be 4967 × 7021 pixels at 150 dpi, 35 million.
+        val (width, height) = Redaction.pixelSize(2384f, 3370f, TranslatedPages.DPI)
+        // Rounding each side may add a row's worth.
+        assertTrue(width.toLong() * height <= Redaction.MAX_PIXELS + 10_000)
+        assertTrue(width.toLong() * height >= Redaction.MAX_PIXELS - 10_000)
+        assertEquals(2384f / 3370f, width.toFloat() / height, 0.001f)
+    }
+
+    @Test fun aPageWithoutAreaIsRefused() {
+        assertThrows(IllegalArgumentException::class.java) { Redaction.pixelSize(0f, 842f, TranslatedPages.DPI) }
+        assertThrows(IllegalArgumentException::class.java) { Redaction.pixelSize(595f, Float.NaN, TranslatedPages.DPI) }
     }
 
     @Test fun pixelBoundsRoundOutwards() {

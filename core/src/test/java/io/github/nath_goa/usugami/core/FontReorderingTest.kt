@@ -276,7 +276,7 @@ class FontReorderingTest {
         val plan = FontReordering.plan(glyphs, setOf(1, 2, 3), 256, identity = false, glyphOf = { cmap[it] }) { arrayOf(utf16(letter.getValue(it)), width(600)) }!!
         assertEquals("Three codes", listOf(1, 2, 3), listOf(plan.codes[1], plan.codes[2], plan.codes[3]))
         assertEquals("Two glyphs besides glyph 0", 3, plan.order.size)
-        assertEquals(plan.byCode!![plan.codes[1]], plan.byCode!![plan.codes[3]])
+        assertEquals(plan.byCode!![plan.codes[1]], plan.byCode[plan.codes[3]])
         // A composite font keeps a glyph for each code, as each code is its glyph's number.
         val identity = FontReordering.plan(glyphs, setOf(1, 2, 3), 65536, identity = true, glyphOf = { it }) { arrayOf(utf16(letter.getValue(it)), width(600)) }!!
         assertEquals(4, identity.order.size)

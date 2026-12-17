@@ -31,7 +31,7 @@ import java.io.IOException
  */
 class MlKitTranslationDeviceTest {
     private val context = InstrumentationRegistry.getInstrumentation().targetContext
-    private val engine = translationEngine(context)!!
+    private val engine = translationEngine(context)
     private val downloads = context.getSystemService(DownloadManager::class.java)
 
     /** [TranslationEngine.ensureReady], skipping the test when the pack can't be downloaded here. */

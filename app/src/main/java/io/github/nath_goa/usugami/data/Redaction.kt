@@ -961,8 +961,8 @@ internal object Redactor {
             // (the text position is its width's left end, down from there by the position vector)
             // to the bottom of it (the displacement, which points down). A width or a step of
             // nothing would leave the letter uncovered: one em stands in.
-            val width = (try { font!!.getWidth(code!!) / 1000f } catch (_: IOException) { 1f }).takeIf { it > 0f } ?: 1f
-            val top = -font!!.getPositionVector(code!!).y
+            val width = (try { font.getWidth(code) / 1000f } catch (_: IOException) { 1f }).takeIf { it > 0f } ?: 1f
+            val top = -font.getPositionVector(code).y
             val step = (try { font.getDisplacement(code).y } catch (_: IOException) { -1f }).takeIf { it != 0f } ?: -1f
             endX = startX + trm.scaleX * width
             endY = startY + trm.shearY * width

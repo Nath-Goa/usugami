@@ -25,6 +25,7 @@ import org.junit.Test
 class TranslateAbsentDeviceTest {
     private val instrumentation = InstrumentationRegistry.getInstrumentation()
     private val app = instrumentation.targetContext.applicationContext as Application
+    private val standard = Edition.current == Edition.STANDARD
     private var activity: MainActivity? = null
     private var languageChosen = false
 
@@ -35,16 +36,15 @@ class TranslateAbsentDeviceTest {
     }
 
     @Test fun onlyTheStandardEditionTranslates() {
-        assertEquals(Edition.current == Edition.STANDARD, BuildConfig.HAS_TRANSLATION)
-        assertEquals(BuildConfig.HAS_TRANSLATION, translationAvailable)
+        assertEquals(standard, translationAvailable)
         // The other editions carry none of its texts.
         @Suppress("DiscouragedApi") // looked up by name: the other editions' R has no such field
         val title = app.resources.getIdentifier("translate_title", "string", app.packageName)
-        assertEquals(BuildConfig.HAS_TRANSLATION, title != 0)
+        assertEquals(standard, title != 0)
     }
 
     @Test fun homeNeitherListsNorFindsTranslatePdfWithoutTranslating() {
-        assumeFalse("The standard edition's Home is TranslateToolDeviceTest's", BuildConfig.HAS_TRANSLATION)
+        assumeFalse("The standard edition's Home is TranslateToolDeviceTest's", standard)
         // In English, the language of the words looked for.
         languageChosen = true
         AppLanguages.skipChoice(app, AppLanguage.ENGLISH)

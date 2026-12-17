@@ -65,7 +65,6 @@
     <string name="translate_ocr_retry">Para traduzir agora as páginas que têm texto, indique só essas em \"Páginas\" e tente novamente.</string>
     <string name="translate_none">Estas páginas não têm texto para traduzir.</string>
     <string name="translate_none_unreadable">Estas páginas parecem digitalizadas e não foi possível ler o texto delas, então não há nada para traduzir.</string>
-    <string name="translate_unavailable">A tradução não está disponível neste celular.</string>
 
     <plurals name="translate_note_no_text" tools:ignore="ImpliedQuantity">
         <item quantity="one">A página %2$s não tinha texto para traduzir e ficou como estava.</item>

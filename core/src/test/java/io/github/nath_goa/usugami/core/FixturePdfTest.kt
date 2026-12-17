@@ -35,7 +35,7 @@ class FixturePdfTest {
                     close()
                     val settings = LayoutSettings(PageSize.valueOf(parts[2]), PageOrientation.valueOf(parts[3]), Margin.valueOf(parts[4]))
                     stream = File(dir, parts[1]).outputStream().buffered()
-                    builder = ImagePdfBuilder(stream!!, settings, parts[1].removeSuffix(".pdf"), "Usugami")
+                    builder = ImagePdfBuilder(stream, settings, parts[1].removeSuffix(".pdf"), "Usugami")
                 }
                 "img" -> {
                     val file = File(dir, parts[1])

@@ -9,7 +9,6 @@ import android.os.Bundle
 import androidx.annotation.PluralsRes
 import androidx.annotation.StringRes
 import androidx.annotation.VisibleForTesting
-import androidx.core.os.bundleOf
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.viewModelScope
@@ -1310,7 +1309,12 @@ class PdfToolsViewModel(private val app: Application, private val handle: SavedS
         if (choices == _batch.value) return
         _batch.value = choices
         val packed = choices.pack()
-        handle[KEY_BATCH] = bundleOf("ids" to packed.ids, "names" to packed.names, "choices" to packed.choices, "all" to packed.all)
+        handle[KEY_BATCH] = Bundle().apply {
+            putLongArray("ids", packed.ids)
+            putStringArray("names", packed.names)
+            putIntArray("choices", packed.choices)
+            putInt("all", packed.all)
+        }
     }
 
     /** The names and choices follow the PDFs and the files to convert, whichever the tool has. */

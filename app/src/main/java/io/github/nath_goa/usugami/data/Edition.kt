@@ -25,7 +25,7 @@ enum class Edition(@param:StringRes val title: Int, @param:StringRes val descrip
 
     companion object {
         /** The edition of this build. */
-        val current: Edition = when (BuildConfig.EDITION) {
+        val current: Edition = when (BuildConfig.FLAVOR) {
             "lite" -> LITE
             "ocr" -> OCR
             else -> STANDARD

@@ -156,15 +156,7 @@ private fun PdfToolsViewModel.tell(res: Resources, kind: DocumentKind, progress:
             0,
             res.getString(if (kind == DocumentKind.EPUB) R.string.pdf_to_epub_progress_writing else R.string.pdf_to_word_progress_writing),
         )
-        ExportProgress.Stage.DOWNLOAD_OCR -> reportProgress(
-            if (total > 0) done else 0,
-            if (total > 0) 100 else 0,
-            listOfNotNull(
-                res.getString(R.string.ocr_downloading),
-                if (total > 0) res.getString(R.string.ocr_download_percent, done) else null,
-                res.getString(R.string.ocr_download_note),
-            ).joinToString("\n"),
-        )
+        ExportProgress.Stage.DOWNLOAD_OCR -> reportOcrDownload(res, done, total, barTotal = if (total > 0) 100 else 0)
     }
 }
 

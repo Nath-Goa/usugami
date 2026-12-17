@@ -65,7 +65,6 @@
     <string name="translate_ocr_retry">Pour traduire dès maintenant les pages qui contiennent du texte, indiquez uniquement celles-ci dans « Pages » et réessayez.</string>
     <string name="translate_none">Ces pages ne contiennent aucun texte à traduire.</string>
     <string name="translate_none_unreadable">Ces pages semblent numérisées et leur texte n\'a pas pu être lu : il n\'y a rien à traduire.</string>
-    <string name="translate_unavailable">La traduction n\'est pas disponible sur ce téléphone.</string>
 
     <plurals name="translate_note_no_text" tools:ignore="ImpliedQuantity">
         <item quantity="one">La page %2$s ne contenait aucun texte à traduire et reste telle quelle.</item>

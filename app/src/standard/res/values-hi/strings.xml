@@ -61,7 +61,6 @@
     <string name="translate_ocr_retry">टेक्स्ट वाले पेजों का अभी अनुवाद करने के लिए, \"पेज\" में सिर्फ़ वही पेज लिखें और फिर से कोशिश करें।</string>
     <string name="translate_none">इन पेजों पर अनुवाद के लिए कोई टेक्स्ट नहीं है।</string>
     <string name="translate_none_unreadable">ये पेज स्कैन किए हुए लगते हैं और इनका टेक्स्ट पढ़ा नहीं जा सका, इसलिए अनुवाद के लिए कुछ नहीं है।</string>
-    <string name="translate_unavailable">इस फ़ोन पर अनुवाद उपलब्ध नहीं है।</string>
 
     <plurals name="translate_note_no_text" tools:ignore="ImpliedQuantity">
         <item quantity="one">पेज %2$s पर अनुवाद के लिए कोई टेक्स्ट नहीं था, इसलिए वह जैसा था वैसा ही है।</item>

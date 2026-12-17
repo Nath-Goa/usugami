@@ -426,7 +426,7 @@ internal fun ReaderPages(
         val handleHang = with(LocalDensity.current) { HandleHang.toPx() }
         val handleTouch = with(LocalDensity.current) { HandleTouch.toPx() }
         LaunchedEffect(selection, selected) {
-            if (!selected || selection == null) return@LaunchedEffect
+            if (!selected) return@LaunchedEffect
             // Once the page area is laid out above the bar.
             withFrameNanos {}
             val centre = handleCentre(selection, false, document, list, currentZoom(), currentPan(), width, margin, handleHang) ?: return@LaunchedEffect

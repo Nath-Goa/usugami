@@ -324,7 +324,7 @@ internal fun ReaderScreen(vm: PdfToolsViewModel, preview: Boolean, active: Boole
                             verticalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
                             // While text is selected: Copy, over Save PDF when that shows too.
-                            if (selecting) ReaderCopyBar(onCopy = { selection?.copy(copyLabel) })
+                            if (selecting) ReaderCopyBar(onCopy = { selection.copy(copyLabel) })
                             if (canSave) {
                                 PrimaryButton(
                                     onClick = { vm.runEdit(fileName) },
@@ -358,7 +358,7 @@ internal fun ReaderScreen(vm: PdfToolsViewModel, preview: Boolean, active: Boole
             ) {
                 when {
                     annotate -> ReaderAnnotate(
-                        shown = shown!!.shown,
+                        shown = shown.shown,
                         vm = vm,
                         importing = importing,
                         page = annotatePage,

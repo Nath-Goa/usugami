@@ -13,7 +13,6 @@ import androidx.annotation.PluralsRes
 import androidx.annotation.StringRes
 import androidx.annotation.VisibleForTesting
 import androidx.core.content.FileProvider
-import androidx.core.os.bundleOf
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.viewModelScope
@@ -2246,23 +2245,23 @@ class MainViewModel(private val app: Application, private val handle: SavedState
             val cropped = list.indices.filter { list[it].original != null }
             val sides = list.indices.filter { list[it].card != 0L }
             fun original(c: Int) = list[cropped[c]].original!!
-            return bundleOf(
-                "ids" to LongArray(list.size) { list[it].id },
-                "names" to list.joinToString("/") { it.name }.encodeToByteArray(),
-                "sizes" to IntArray(2 * list.size) { if (it % 2 == 0) list[it / 2].width else list[it / 2].height },
-                "details" to IntArray(list.size) { list[it].run {
+            return Bundle().apply {
+                putLongArray("ids", LongArray(list.size) { list[it].id })
+                putByteArray("names", list.joinToString("/") { it.name }.encodeToByteArray())
+                putIntArray("sizes", IntArray(2 * list.size) { if (it % 2 == 0) list[it / 2].width else list[it / 2].height })
+                putIntArray("details", IntArray(list.size) { list[it].run {
                     fullSize.ordinal shl 24 or (format.ordinal shl 16) or (exifOrientation shl 8) or rotation / 90
-                } },
-                "crops" to cropped.toIntArray(),
-                "cropFiles" to LongArray(cropped.size) { File(list[cropped[it]].path).nameWithoutExtension.toLong() },
-                "cropSizes" to IntArray(2 * cropped.size) { if (it % 2 == 0) original(it / 2).width else original(it / 2).height },
-                "cropDetails" to IntArray(cropped.size) { original(it).run { format.ordinal shl 8 or exifOrientation } },
-                "cropCorners" to FloatArray(8 * cropped.size) { i -> original(i / 8).corners[i % 8 / 2].let { if (i % 2 == 0) it.x else it.y } },
-                "looks" to ByteArray(list.size) { list[it].look.ordinal.toByte() },
-                "adjustments" to IntArray(list.size) { packAdjustments(list[it].adjustments) },
-                "cardSides" to sides.toIntArray(),
-                "cards" to LongArray(sides.size) { list[sides[it]].card },
-            )
+                } })
+                putIntArray("crops", cropped.toIntArray())
+                putLongArray("cropFiles", LongArray(cropped.size) { File(list[cropped[it]].path).nameWithoutExtension.toLong() })
+                putIntArray("cropSizes", IntArray(2 * cropped.size) { if (it % 2 == 0) original(it / 2).width else original(it / 2).height })
+                putIntArray("cropDetails", IntArray(cropped.size) { original(it).run { format.ordinal shl 8 or exifOrientation } })
+                putFloatArray("cropCorners", FloatArray(8 * cropped.size) { i -> original(i / 8).corners[i % 8 / 2].let { if (i % 2 == 0) it.x else it.y } })
+                putByteArray("looks", ByteArray(list.size) { list[it].look.ordinal.toByte() })
+                putIntArray("adjustments", IntArray(list.size) { packAdjustments(list[it].adjustments) })
+                putIntArray("cardSides", sides.toIntArray())
+                putLongArray("cards", LongArray(sides.size) { list[sides[it]].card })
+            }
         }
 
         /** A page's brightness and contrast in one number: each moved up by 128 into a byte of its own. */

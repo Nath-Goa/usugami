@@ -72,7 +72,7 @@ class EditionDeviceTest {
     }
 
     @Test fun buildMatchesTheEdition() {
-        assertEquals(BuildConfig.EDITION, Edition.current.name.lowercase(Locale.ROOT))
+        assertEquals(BuildConfig.FLAVOR, Edition.current.name.lowercase(Locale.ROOT))
         assertEquals(Edition.current != Edition.LITE, BuildConfig.HAS_OCR)
         assertEquals("An engine exactly when there is text recognition", BuildConfig.HAS_OCR, ocrEngine(app) != null)
         // The invisible font of the OCR text layer is left out of Usugami Lite.

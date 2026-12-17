@@ -3,7 +3,6 @@ package io.github.nath_goa.usugami.ui
 import android.net.Uri
 import android.os.Bundle
 import androidx.core.net.toUri
-import androidx.core.os.bundleOf
 import androidx.lifecycle.SavedStateHandle
 
 /**
@@ -66,7 +65,11 @@ internal object KeptCopies {
             // One that differs sooner is kept whole: it has a "/", which an end never has.
             if (end != whole && end.isNotEmpty() && '/' !in end) end else whole
         }.encodeToByteArray()
-        return if (parts.size > MAX_BYTES) null else bundleOf("base" to base, "parts" to parts)
+        if (parts.size > MAX_BYTES) return null
+        return Bundle().apply {
+            putString("base", base)
+            putByteArray("parts", parts)
+        }
     }
 
     /** The URIs [packUris] packed, or null when they aren't for [count] PDFs. */

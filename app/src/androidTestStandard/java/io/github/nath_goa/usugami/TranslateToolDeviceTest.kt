@@ -36,6 +36,7 @@ import io.github.nath_goa.usugami.ui.PdfToolsViewModel
 import io.github.nath_goa.usugami.ui.defaultTarget
 import io.github.nath_goa.usugami.ui.detectLanguage
 import io.github.nath_goa.usugami.ui.languageName
+import io.github.nath_goa.usugami.ui.languageWord
 import io.github.nath_goa.usugami.ui.namesListed
 import io.github.nath_goa.usugami.ui.runTranslate
 import io.github.nath_goa.usugami.ui.translationTag
@@ -428,6 +429,29 @@ class TranslateToolDeviceTest {
         waitUntil("the dialog to go") { nodes().none { it.says(app.getString(R.string.translate_problem_title)) } }
         assertFalse("No result", onMain { vm.result.value != null })
         assertTrue("Still on the tool", nodes().any { it.text?.contains(app.getString(R.string.translate_packs)) == true })
+    }
+
+    @Test fun theListLeavesEnglishOutAndDeletesAPack() {
+        TranslationTestHook.reset()
+        val engine = FakeEngine(onPhone = setOf("fr"))
+        TranslationTestHook.engine = { engine }
+        TranslationTestHook.detector = { _, _, _, _ -> "fr" }
+        val main = launch()
+        openWithAlpha(main)
+        val locale = main.resources.configuration.locales[0]
+
+        // The row says what it says of the packs too, as one button.
+        click(findBelow("the packs row") { it.text?.contains(app.getString(R.string.translate_packs)) == true && ancestorClickable(it) })
+        find("the list") { it.says(app.getString(R.string.translate_packs_intro)) }
+        val deleteFrench = app.getString(R.string.translate_pack_delete, languageWord("fr", locale))
+        find("French's delete button") { it.says(deleteFrench) }
+        val english = listOf(languageName("en", locale), app.getString(R.string.translate_pack_delete, languageWord("en", locale)))
+        assertTrue("English isn't listed", nodes().none { node -> english.any { node.says(it) } })
+
+        click(find("French's delete button") { it.says(deleteFrench) })
+        click(find("the dialog's Delete") { it.says(app.getString(R.string.edit_delete)) })
+        find("the list without packs") { it.says(app.getString(R.string.translate_packs_none)) }
+        assertEquals(emptySet<String>(), engine.packs.toSet())
     }
 
     private fun launch(): MainActivity {
