@@ -289,7 +289,7 @@ private fun SheetChoices(input: PdfInput, shown: PdfInput, sizes: List<Pair<Floa
  */
 @Composable
 private fun CropEditor(shown: PdfInput, pageIndex: Int, sizes: List<Pair<Float, Float>>?, crop: CropShare, onCrop: (CropShare) -> Unit) {
-    val page by rememberShownPage(shown, pageIndex, sizes, 1000)
+    val page by rememberShownPage(shown, pageIndex, 1000) { sizes }
     val latest by rememberUpdatedState(crop)
     val move by rememberUpdatedState(onCrop)
     val frame = Usugami.colors.paperInk

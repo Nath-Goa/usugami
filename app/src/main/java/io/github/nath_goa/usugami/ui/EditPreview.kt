@@ -80,12 +80,15 @@ import kotlin.math.hypot
 import kotlin.math.min
 import kotlin.math.roundToInt
 
-/** Keep the last page visible while drawing the next, and redraw at the exact size once known. */
+/**
+ * Keep the last page visible while drawing the next, and redraw at the exact size once known ([sizes]
+ * is read as the drawing starts, not when the screen was laid out).
+ */
 @Composable
-internal fun rememberShownPage(input: PdfInput, index: Int, sizes: List<Pair<Float, Float>>?, maxPixels: Int): State<RenderedPage?> {
+internal fun rememberShownPage(input: PdfInput, index: Int, maxPixels: Int, sizes: () -> List<Pair<Float, Float>>?): State<RenderedPage?> {
     val page = remember(input.path) { mutableStateOf<RenderedPage?>(null) }
-    LaunchedEffect(input.path, index, sizes) {
-        page.value = withContext(Dispatchers.IO) { renderShownPage(input, index, maxPixels, sizes?.getOrNull(index)) }
+    LaunchedEffect(input.path, index, sizes()) {
+        page.value = withContext(Dispatchers.IO) { renderShownPage(input, index, maxPixels, sizes()?.getOrNull(index)) }
     }
     return page
 }

@@ -255,7 +255,7 @@ private fun SignaturePlacer(
     // Every page's size as shown, exactly, as the signed PDF has it: the page is drawn again exactly
     // that big once it is known, as Redact PDF's preview is, so the signature lands where it shows.
     val sizes by produceState<List<Pair<Float, Float>>?>(null, input.path) { value = pageSizes(input) }
-    val page by rememberShownPage(input, pageIndex, sizes, 1000)
+    val page by rememberShownPage(input, pageIndex, 1000) { sizes }
     // Until the page has been drawn, an A4 page stands in for it.
     val pageWidth = page?.width ?: 595f
     val pageHeight = page?.height ?: 842f

@@ -168,7 +168,7 @@ internal fun EditPdfOptions(
 
     // Every page's size as shown, exactly, from the PDF itself: items are placed in points on it.
     val sizes by produceState<List<Pair<Float, Float>>?>(null, input.path) { value = vm.shownPageSizes(input) }
-    val rendered by rememberShownPage(input, page, sizes, 1400)
+    val rendered by rememberShownPage(input, page, 1400) { sizes }
     val size = sizes?.getOrNull(page) ?: rendered?.takeIf { it.index == page }?.let { it.width to it.height }
     // Until the page's size is known, an A4 page stands in, and nothing can be added.
     val (pageWidth, pageHeight) = size ?: (595f to 842f)
