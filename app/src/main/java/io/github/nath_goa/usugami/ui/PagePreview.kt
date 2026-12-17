@@ -9,6 +9,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -23,6 +24,7 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
+import io.github.nath_goa.usugami.core.IdCardLayout
 import io.github.nath_goa.usugami.core.LayoutSettings
 import io.github.nath_goa.usugami.core.PageLayout
 import io.github.nath_goa.usugami.data.ImageItem
@@ -31,31 +33,42 @@ import io.github.nath_goa.usugami.ui.kit.paper
 import kotlin.math.roundToInt
 
 /**
- * The page as it will come out in the PDF: page shape, margins and image placement come from
- * the same [PageLayout] the PDF writer uses.
+ * The page as it will come out in the PDF. A card uses [IdCardLayout] even with just its front.
+ * Other pages use [PageLayout].
  */
 @Composable
-fun PagePreview(item: ImageItem, layout: LayoutSettings, thumbnails: Thumbnails, modifier: Modifier = Modifier) {
-    val geometry = remember(item.shownWidth, item.shownHeight, layout) {
-        PageLayout.compute(item.shownWidth, item.shownHeight, layout)
+internal fun PagePreview(sides: List<ImageItem>, layout: LayoutSettings, thumbnails: Thumbnails, modifier: Modifier) {
+    val card = sides[0].card != 0L
+    val shown = sides.map { it.shownWidth to it.shownHeight }
+    val places = remember(shown, layout, card) {
+        if (card) IdCardLayout.compute(shown, layout)
+        else listOf(PageLayout.compute(shown[0].first, shown[0].second, layout))
     }
-    val thumbnail = rememberThumbnail(item, thumbnails)
+    // Each side keeps its own thumbnail while the other changes or goes.
+    val images = sides.map { side -> key(side.id) { rememberThumbnail(side, thumbnails) } }
     val placeholder = MaterialTheme.colorScheme.surfaceVariant
-    val rotation = item.rotation
+    val page = places[0]
 
     Box(modifier, contentAlignment = Alignment.Center) {
         Canvas(
             Modifier
-                .aspectRatio((geometry.pageWidth / geometry.pageHeight).toFloat())
+                .aspectRatio((page.pageWidth / page.pageHeight).toFloat())
                 .paper(),
         ) {
             drawRect(Color.White)
-            val scale = size.width / geometry.pageWidth.toFloat()
-            val left = geometry.imageX.toFloat() * scale
-            val top = geometry.imageTop.toFloat() * scale
-            val width = geometry.imageWidth.toFloat() * scale
-            val height = geometry.imageHeight.toFloat() * scale
-            drawPageImage(thumbnail.image, thumbnail.alpha, rotation, placeholder, left, top, width, height)
+            val scale = size.width / page.pageWidth.toFloat()
+            places.forEachIndexed { i, place ->
+                drawPageImage(
+                    images[i].image,
+                    images[i].alpha,
+                    sides[i].rotation,
+                    placeholder,
+                    left = place.imageX.toFloat() * scale,
+                    top = place.imageTop.toFloat() * scale,
+                    width = place.imageWidth.toFloat() * scale,
+                    height = place.imageHeight.toFloat() * scale,
+                )
+            }
         }
     }
 }

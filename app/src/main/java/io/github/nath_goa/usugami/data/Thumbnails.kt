@@ -59,7 +59,7 @@ class Thumbnails {
         }
         BitmapFactory.decodeFile(item.path, options)?.let { decoded ->
             val scale = min(1f, TARGET_SIZE.toFloat() / max(decoded.width, decoded.height))
-            val matrix = item.uprightTransform.toMatrix(decoded.width, decoded.height, scale)
+            val matrix = ImageTransform.fromExif(item.exifOrientation).toMatrix(decoded.width, decoded.height, scale)
             val upright = Bitmap.createBitmap(decoded, 0, 0, decoded.width, decoded.height, matrix, true)
             if (upright !== decoded) decoded.recycle()
             upright

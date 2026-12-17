@@ -65,7 +65,6 @@ data class LookAdjustments(val brightness: Int = 0, val contrast: Int = 0) {
         require(brightness in -MAX..MAX && contrast in -MAX..MAX) { "Brightness $brightness and contrast $contrast must be within ±$MAX" }
     }
 
-    /** Whether the look is left as it is. */
     val isNone: Boolean get() = brightness == 0 && contrast == 0
 
     companion object {
@@ -239,17 +238,9 @@ object DocumentLooks {
     const val FADE = 0.35
 
     /**
-     * [source] with the [PageLook.ENHANCED] look, handed to [target] a row at a time (opaque ARGB;
-     * the row is reused). [source] is read twice, and row y the second time before [target] gets row
-     * y, so [target] may write the rows back into [source].
-     */
-    fun enhance(source: PixelSource, target: (y: Int, row: IntArray) -> Unit, checkCancelled: () -> Unit = {}) =
-        colour(source, PageLook.ENHANCED, LookAdjustments.NONE, target, checkCancelled)
-
-    /**
      * [source] with a colour [look] ([PageLook.isColour]) and [adjustments], handed to [target] a row
-     * at a time as [enhance] hands them, with the same promise: row y is read for the last time
-     * before [target] gets it.
+     * at a time as opaque ARGB. The row buffer is reused. Row y is read for the last time before
+     * [target] gets it, so [target] may write it back into [source].
      */
     fun colour(
         source: PixelSource,
@@ -823,14 +814,6 @@ object DocumentLooks {
 
     /** An opaque colour from its channels, each 0 to 255. */
     internal fun argb(r: Int, g: Int, b: Int): Int = (0xFF shl 24) or (r shl 16) or (g shl 8) or b
-
-    /** One 8-bit channel (the low byte of [channel]) composited over white using the alpha of [argb]. */
-    private fun flatten(channel: Int, argb: Int): Int {
-        val value = channel and 0xFF
-        val alpha = argb ushr 24
-        if (alpha == 0xFF) return value
-        return (value * alpha + 255 * (255 - alpha) + 127) / 255
-    }
 
     /** Paper made white, ink deepened: [WHITE] and up to 255, the rest along a gamma curve. */
     private val CURVE = IntArray(256) { v -> (255 * min(1.0, v / WHITE.toDouble()).pow(GAMMA) + 0.5).toInt() }

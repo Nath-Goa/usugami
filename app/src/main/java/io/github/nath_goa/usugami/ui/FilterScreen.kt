@@ -144,9 +144,7 @@ internal fun FilterStep(
             LookedPage(remember(image) { image?.asImageBitmap() }, rotation, busy && (base == null || base.bitmap != null), modifier)
         },
         controls = {
-            // The controls show whole above the buttons on a phone at the usual text size, as in 2.0.1:
-            // the gaps between them are no larger than that leaves room for. The heading stands 8 + its own 8
-            // from the edge, in line with the labels under it.
+            // Tight spacing keeps the controls visible above the buttons at the usual text size.
             SectionHeading(stringResource(R.string.look_title), Modifier.padding(horizontal = 8.dp), top = 2.dp, bottom = 4.dp)
             LooksRow(images, rotation, look, onLook)
             AdjustmentSlider(R.string.filter_brightness, R.string.filter_reset_brightness, adjustments.brightness, onBrightness)
@@ -482,10 +480,8 @@ internal class LookPreview(val base: Bitmap, val look: PageLook, val adjustments
 /** A small copy of the page inside [corners] in each look made so far. */
 private class LookSamples(val corners: CropQuad, val images: Map<PageLook, ImageBitmap>)
 
-/** The large page is made at most this many pixels on its long side. */
 internal const val PAGE_MAX = 1200
 
-/** The looks' small pages are this many pixels on their long side. */
 private const val SAMPLE_MAX = 200
 
 /**
@@ -495,7 +491,6 @@ private const val SAMPLE_MAX = 200
  */
 private const val SAMPLE_LOOK_MAX = 512
 
-/** How wide each look is in the row, its name under it. */
 private val SAMPLE_WIDTH = 80.dp
 
 /** How far in from the looks row's ends the look chosen is brought: clear of the faded edges (see fadingEdges). */

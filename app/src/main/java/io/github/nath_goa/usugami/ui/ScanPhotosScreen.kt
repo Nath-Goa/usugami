@@ -1,7 +1,6 @@
 package io.github.nath_goa.usugami.ui
 
 import androidx.activity.compose.BackHandler
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
@@ -13,14 +12,12 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
-import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.rememberScrollState
@@ -47,7 +44,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.paneTitle
@@ -60,6 +56,7 @@ import io.github.nath_goa.usugami.core.LookAdjustments
 import io.github.nath_goa.usugami.core.PageLook
 import io.github.nath_goa.usugami.data.ImageItem
 import io.github.nath_goa.usugami.data.Thumbnails
+import io.github.nath_goa.usugami.data.onOriginal
 import io.github.nath_goa.usugami.ui.kit.BarLine
 import io.github.nath_goa.usugami.ui.kit.CircularProgress
 import io.github.nath_goa.usugami.ui.kit.GlyphButton
@@ -277,7 +274,7 @@ private fun PhotoTile(number: Int, photo: ImageItem?, thumbnails: Thumbnails, mo
                 Box(Modifier.aspectRatio(TILE_ASPECT).paper())
             } else {
                 val taken = remember(photo) { asTaken(photo) }
-                TakenPhoto(taken, thumbnails, Modifier.aspectRatio(taken.shownWidth.toFloat() / taken.shownHeight.coerceAtLeast(1)))
+                PageThumbnailImage(taken, thumbnails, Modifier.aspectRatio(taken.shownWidth.toFloat() / taken.shownHeight.coerceAtLeast(1)))
             }
         }
         PageNumberBadge(number, Modifier.align(Alignment.TopStart))
@@ -285,35 +282,12 @@ private fun PhotoTile(number: Int, photo: ImageItem?, thumbnails: Thumbnails, mo
     }
 }
 
-/** [photo] (as taken: see [asTaken]) on white paper, filling [modifier]'s box. */
-@Composable
-private fun TakenPhoto(photo: ImageItem, thumbnails: Thumbnails, modifier: Modifier) {
-    val thumbnail = rememberThumbnail(photo, thumbnails)
-    val placeholder = MaterialTheme.colorScheme.surfaceVariant
-    Canvas(modifier.paper()) {
-        drawRect(Color.White)
-        drawPageImage(thumbnail.image, thumbnail.alpha, 0, placeholder, 0f, 0f, size.width, size.height)
-    }
-}
-
 /**
  * [item] as it was taken: the photo itself (a page already cropped from it shows whole again), upright,
  * neither turned nor in a look. The Photos screen shows a scan's photos so, before they are cropped.
  */
-private fun asTaken(item: ImageItem): ImageItem {
-    val source = item.source
-    return item.copy(
-        path = source.path,
-        format = source.format,
-        width = source.width,
-        height = source.height,
-        exifOrientation = source.exifOrientation,
-        rotation = 0,
-        original = null,
-        look = PageLook.ORIGINAL,
-        adjustments = LookAdjustments.NONE,
-    )
-}
+private fun asTaken(item: ImageItem): ImageItem =
+    item.onOriginal(item.source).copy(rotation = 0, look = PageLook.ORIGINAL, adjustments = LookAdjustments.NONE)
 
 /** The narrowest a photo's tile gets: three in a row on a phone, also a narrow one. */
 private val PHOTO_MIN_WIDTH = 96.dp

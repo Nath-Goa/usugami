@@ -46,8 +46,6 @@ import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.Sort
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.AddPhotoAlternate
-import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material.icons.rounded.Crop
 import androidx.compose.material.icons.rounded.DeleteSweep
 import androidx.compose.material.icons.rounded.FolderOpen
 import androidx.compose.material.icons.rounded.PhotoCamera
@@ -100,12 +98,10 @@ import io.github.nath_goa.usugami.ui.kit.ActionBar
 import io.github.nath_goa.usugami.ui.kit.BlankSheet
 import io.github.nath_goa.usugami.ui.kit.ButtonGlyph
 import io.github.nath_goa.usugami.ui.kit.ButtonWithGlyphPadding
-import io.github.nath_goa.usugami.ui.kit.CircularProgress
 import io.github.nath_goa.usugami.ui.kit.GlyphButton
 import io.github.nath_goa.usugami.ui.kit.LinearProgress
 import io.github.nath_goa.usugami.ui.kit.MenuItem
 import io.github.nath_goa.usugami.ui.kit.PaperButton
-import io.github.nath_goa.usugami.ui.kit.PaperGlyphButton
 import io.github.nath_goa.usugami.ui.kit.PrimaryButton
 import io.github.nath_goa.usugami.ui.kit.QuietButton
 import io.github.nath_goa.usugami.ui.kit.TileShape
@@ -369,7 +365,7 @@ private fun PageGrid(pages: List<List<ImageItem>>, layout: LayoutSettings, thumb
                             onDragStarted = { haptics.lift() },
                             onDragStopped = { haptics.drop() },
                         )
-                        // Its buttons are read with it, as they were on the card it was.
+                        // Keep the tile's buttons together in screen reader order.
                         .semantics { isTraversalGroup = true }
                         // Screen reader and switch users can't drag: the card offers the same moves as
                         // actions. Merged, so it is one focusable item that carries them.
@@ -382,60 +378,12 @@ private fun PageGrid(pages: List<List<ImageItem>>, layout: LayoutSettings, thumb
                         },
                 ) {
                     if (card) IdCardTile(index + 1, page, layout, thumbnails, actions, cropping)
-                    else PageCardContent(index + 1, item, layout, thumbnails, actions, cropping = item.id in cropping)
+                    else PageCardContent(index + 1, item, layout, thumbnails, actions, cropping)
                 }
             }
         }
         item(key = "add") {
             AddMoreCard(actions.addFromPhotos, actions.addFromFiles, actions.takePhoto, Modifier.animateItem())
-        }
-    }
-}
-
-@Composable
-private fun PageCardContent(pageNumber: Int, item: ImageItem, layout: LayoutSettings, thumbnails: Thumbnails, actions: EditorActions, cropping: Boolean) {
-    Column {
-        Box(
-            Modifier
-                .fillMaxWidth()
-                .aspectRatio(0.85f)
-                .padding(12.dp),
-        ) {
-            PagePreview(item, layout, thumbnails, Modifier.fillMaxSize())
-            PageNumberBadge(pageNumber, Modifier.align(Alignment.TopStart))
-            // On the picture, as the bar below has room for three buttons on a narrow card. Off
-            // while the page is being cropped, which a crop would start from.
-            PaperGlyphButton(
-                onClick = { actions.crop(item.id) },
-                enabled = !cropping,
-                modifier = Modifier.align(Alignment.TopEnd),
-            ) {
-                Icon(Icons.Rounded.Crop, contentDescription = stringResource(R.string.crop_page, pageNumber))
-            }
-            if (cropping) {
-                val label = stringResource(R.string.cropping_page, pageNumber)
-                // On the page: ink purple, which shows on white in both themes.
-                CircularProgress(Modifier.align(Alignment.Center).semantics { contentDescription = label }, color = Usugami.colors.paperInk)
-            }
-        }
-        Text(
-            item.name,
-            style = MaterialTheme.typography.labelMedium,
-            maxLines = 1,
-            overflow = TextOverflow.MiddleEllipsis,
-            modifier = Modifier.padding(start = 12.dp, end = 12.dp, top = 8.dp),
-        )
-        Row(Modifier.fillMaxWidth().padding(horizontal = 2.dp), horizontalArrangement = Arrangement.SpaceBetween) {
-            // Each card has these buttons, so their labels name the page they act on.
-            GlyphButton(onClick = { actions.rotate(item.id, -90) }) {
-                TurnIcon(clockwise = false, description = stringResource(R.string.rotate_page_left, pageNumber))
-            }
-            GlyphButton(onClick = { actions.rotate(item.id, 90) }) {
-                TurnIcon(clockwise = true, description = stringResource(R.string.rotate_page_right, pageNumber))
-            }
-            GlyphButton(onClick = { actions.remove(item.id) }) {
-                Icon(Icons.Rounded.Close, contentDescription = stringResource(R.string.remove_page, pageNumber))
-            }
         }
     }
 }
@@ -586,7 +534,6 @@ private fun BottomActions(
     }
 }
 
-/** Between the bottom bar's two buttons. */
 private val ButtonGap = 12.dp
 
 /** A bottom bar button's width besides its label: its padding (16 and 16 dp), glyph and the gap after it. */
@@ -603,7 +550,7 @@ private fun EmptyState(importing: Boolean, onAddPhotos: () -> Unit, onAddFiles: 
         verticalArrangement = Arrangement.Center,
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        // A page goes here. It stays the one node the tile it replaces was.
+        // Keep the page placeholder as one accessibility node.
         Box(
             Modifier
                 .size(88.dp, 112.dp)

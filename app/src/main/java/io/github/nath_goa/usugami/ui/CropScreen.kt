@@ -244,8 +244,7 @@ fun CropScreen(
                     session = shown,
                     item = item?.takeIf { it.id == shown.itemId },
                     photo = read?.bitmap,
-                    // The images of the scan still being added are pages too: Apply to all pages reaches them.
-                    pageCount = items.size + (shownScan?.coming ?: 0),
+                    pageCount = items.size,
                     scan = shownScan,
                     live = live,
                     settled = settled,
@@ -399,7 +398,6 @@ private fun CropSteps(
     }
 }
 
-/** The steps of the crop screen, in order. */
 private enum class CropStep { CROP, FILTERS }
 
 /**
@@ -412,7 +410,7 @@ private fun rememberUpright(source: OriginalImage?): State<Upright?> {
     val side = min(PREVIEW_MAX, max(window.width, window.height))
     return produceState<Upright?>(null, source?.path) {
         val shown = source ?: return@produceState
-        value = withContext(Dispatchers.IO) { Upright(shown.path, runCatching { PageCropper.upright(shown, 0, side) }.getOrNull()) }
+        value = withContext(Dispatchers.IO) { Upright(shown.path, runCatching { PageCropper.upright(shown, side) }.getOrNull()) }
     }
 }
 
@@ -562,7 +560,6 @@ private class CropState(
     }
 
     companion object {
-        /** Keeps the state as numbers. */
         val Saver = listSaver<CropState, Any>(
             save = { state ->
                 listOf(
@@ -682,9 +679,9 @@ private fun CornersStep(session: CropSession, source: OriginalImage?, photo: Bit
 }
 
 /**
- * A step's layout: the [area] (the image) as large as there is room for, with [hint] over it, and
- * [controls] under it or, on a wide screen, beside it. The controls never take more than half the
- * screen, however large the text, and scroll; [buttons] stay in sight below them.
+ * The image [area] with an optional [hint] above and page [strip] below. On wide screens the
+ * controls sit beside the image. In portrait the strip, [controls] and [buttons] share at most
+ * [controlsShare] of the height so the controls scroll while the buttons stay in sight.
  */
 @Composable
 internal fun StepLayout(
@@ -692,13 +689,22 @@ internal fun StepLayout(
     area: @Composable (Modifier) -> Unit,
     controls: @Composable () -> Unit,
     buttons: @Composable () -> Unit,
+    strip: (@Composable () -> Unit)? = null,
+    controlsShare: Float = 0.5f,
 ) {
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val wide = maxWidth > maxHeight
-        val controlsHeight = maxHeight / 2
+        val controlsHeight = maxHeight * controlsShare
         if (wide) {
             Row(Modifier.fillMaxSize()) {
-                area(Modifier.weight(1f).fillMaxHeight())
+                if (strip == null) {
+                    area(Modifier.weight(1f).fillMaxHeight())
+                } else {
+                    Column(Modifier.weight(1f).fillMaxHeight().padding(bottom = 8.dp)) {
+                        area(Modifier.weight(1f).fillMaxWidth())
+                        strip()
+                    }
+                }
                 Column(Modifier.width(320.dp).fillMaxHeight().padding(bottom = 8.dp)) {
                     Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
                         hint?.invoke(true)
@@ -712,6 +718,7 @@ internal fun StepLayout(
                 hint?.invoke(false)
                 area(Modifier.weight(1f).fillMaxWidth())
                 Column(Modifier.heightIn(max = controlsHeight).padding(bottom = 8.dp)) {
+                    strip?.invoke()
                     Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())) {
                         controls()
                     }
@@ -802,7 +809,6 @@ private fun Inert(inert: Boolean, modifier: Modifier = Modifier, slide: Modifier
     }
 }
 
-/** A look's name. */
 @StringRes
 fun lookName(look: PageLook): Int = when (look) {
     PageLook.ORIGINAL -> R.string.look_original

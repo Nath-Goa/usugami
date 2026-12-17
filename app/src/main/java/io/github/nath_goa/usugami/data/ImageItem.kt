@@ -47,9 +47,6 @@ data class ImageItem(
     /** Whether the page shows otherwise than its image: with a look, or with brightness or contrast changed. */
     val styled: Boolean get() = look != PageLook.ORIGINAL || !adjustments.isNone
 
-    /** EXIF orientation only: how the image looks upright in a gallery. */
-    val uprightTransform: ImageTransform get() = ImageTransform.fromExif(exifOrientation)
-
     /** Width and height as the image will appear on its page. */
     val shownWidth: Int get() = if (ImageTransform.of(exifOrientation, rotation).swapsAxes) height else width
     val shownHeight: Int get() = if (ImageTransform.of(exifOrientation, rotation).swapsAxes) width else height
@@ -62,6 +59,15 @@ data class ImageItem(
     /** The file as picked, when making the editor's copy required a conversion or a reduction. */
     internal val picked: File get() = File(File(path).parentFile, "picked-$id")
 }
+
+internal fun ImageItem.onOriginal(source: OriginalImage) = copy(
+    path = source.path,
+    format = source.format,
+    width = source.width,
+    height = source.height,
+    exifOrientation = source.exifOrientation,
+    original = null,
+)
 
 /**
  * An image as picked or taken, which a page was cropped from: kept so the page can be cropped again

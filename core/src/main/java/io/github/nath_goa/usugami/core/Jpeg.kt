@@ -43,7 +43,6 @@ object Jpeg {
 
     /** Reads the frame header. Throws [InvalidJpegException] if there is none before the first scan. */
     fun parse(bytes: ByteArray): JpegInfo {
-        if (bytes.size < 4 || bytes.u8(0) != 0xFF || bytes.u8(1) != 0xD8) throw InvalidJpegException("Not a JPEG file")
         var frame: JpegInfo? = null
         var adobe = false
         var jfif = false
@@ -67,11 +66,10 @@ object Jpeg {
                         )
                     }
                 }
-                marker == APP14 && dataLength >= 5 && bytes.startsWithAscii(data, "Adobe") -> adobe = true
+                marker == APP14 && dataLength >= 5 && bytes.ascii(data, "Adobe") -> adobe = true
                 // As libjpeg reads it: the identifier and the rest of the header.
-                marker == APP0 && dataLength >= JFIF_LENGTH - 2 && bytes.startsWithAscii(data, "JFIF\u0000") -> jfif = true
+                marker == APP0 && dataLength >= JFIF_LENGTH - 2 && bytes.ascii(data, "JFIF\u0000") -> jfif = true
             }
-            true
         }
         val info = frame ?: throw InvalidJpegException("No frame header")
         return info.copy(hasAdobeMarker = adobe, hasJfifMarker = jfif)
@@ -97,21 +95,12 @@ object Jpeg {
     fun strippedSize(bytes: ByteArray): Int = Output(null).also { strip(bytes, it) }.size
 
     private fun strip(bytes: ByteArray, out: Output) {
-        if (bytes.size < 4 || bytes.u8(0) != 0xFF || bytes.u8(1) != 0xD8) throw InvalidJpegException("Not a JPEG file")
         out.write(0xFF)
         out.write(0xD8)
-        var scanStart = -1
-        forEachHeaderSegment(bytes) { marker, start, length ->
-            if (marker == SOS) {
-                scanStart = start
-                false
-            } else {
-                writeIfNeeded(bytes, marker, start, length, out)
-                true
-            }
+        val scan = forEachHeaderSegment(bytes) { marker, start, length ->
+            writeIfNeeded(bytes, marker, start, length, out)
         }
-        if (scanStart < 0) throw InvalidJpegException("No image data")
-        copyScans(bytes, scanStart, out)
+        copyScans(bytes, scan, out)
     }
 
     /**
@@ -144,7 +133,7 @@ object Jpeg {
      * (APP11), Photoshop/IPTC (APP13), other vendor data and comments.
      */
     private fun writeIfNeeded(bytes: ByteArray, marker: Int, start: Int, length: Int, out: Output) {
-        fun hasId(id: String) = length - 2 >= id.length && bytes.startsWithAscii(start + 4, id)
+        fun hasId(id: String) = length - 2 >= id.length && bytes.ascii(start + 4, id)
         when {
             marker != COM && marker !in APP0..APP15 -> out.write(bytes, start, 2 + length)
             marker == APP0 && length >= JFIF_LENGTH && hasId("JFIF\u0000") -> {
@@ -162,10 +151,10 @@ object Jpeg {
 
     /**
      * Calls [visit] with (marker, offset of its 0xFF, segment length) for each length-prefixed
-     * segment from just after SOI up to and including the first SOS. Stops early when [visit]
-     * returns false.
+     * segment between SOI and the first SOS. Returns the offset of that SOS.
      */
-    private inline fun forEachHeaderSegment(bytes: ByteArray, visit: (marker: Int, start: Int, length: Int) -> Boolean) {
+    private inline fun forEachHeaderSegment(bytes: ByteArray, visit: (marker: Int, start: Int, length: Int) -> Unit): Int {
+        if (bytes.size < 4 || bytes.u8(0) != 0xFF || bytes.u8(1) != 0xD8) throw InvalidJpegException("Not a JPEG file")
         var pos = 2
         while (true) {
             // Tolerate stray bytes between segments (libjpeg does too), then skip fill bytes.
@@ -180,8 +169,8 @@ object Jpeg {
             if (pos + 2 > bytes.size) throw InvalidJpegException("Truncated segment")
             val length = bytes.u16(pos)
             if (length < 2 || pos + length > bytes.size) throw InvalidJpegException("Truncated segment")
-            if (!visit(marker, start, length)) return
-            if (marker == SOS) return
+            if (marker == SOS) return start
+            visit(marker, start, length)
             pos += length
         }
     }
@@ -246,7 +235,3 @@ object Jpeg {
 
 private fun ByteArray.u8(index: Int) = this[index].toInt() and 0xFF
 private fun ByteArray.u16(index: Int) = (u8(index) shl 8) or u8(index + 1)
-private fun ByteArray.startsWithAscii(index: Int, text: String): Boolean {
-    if (index + text.length > size) return false
-    return text.indices.all { u8(index + it) == text[it].code }
-}

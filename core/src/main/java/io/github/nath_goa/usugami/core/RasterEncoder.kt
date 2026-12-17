@@ -75,7 +75,7 @@ object RasterEncoder {
 
         val deflater = Deflater(Deflater.DEFAULT_COMPRESSION)
         try {
-            val stream = DeflaterOutputStream(NonClosingOutputStream(out), deflater, 64 * 1024)
+            val stream = DeflaterOutputStream(out, deflater, 64 * 1024)
             rows { pixels ->
                 if (gray) {
                     for (x in 0 until width) current[x] = flatten(pixels[x], pixels[x]).toByte()
@@ -183,19 +183,12 @@ object RasterEncoder {
         val pc = abs(p - c)
         return if (pa <= pb && pa <= pc) a else if (pb <= pc) b else c
     }
-
-    /** One 8-bit channel (the low byte of [channel]) composited over white using the alpha of [argb]. */
-    private fun flatten(channel: Int, argb: Int): Int {
-        val value = channel and 0xFF
-        val alpha = argb ushr 24
-        if (alpha == 0xFF) return value
-        return (value * alpha + 255 * (255 - alpha) + 127) / 255
-    }
 }
 
-private class NonClosingOutputStream(private val target: OutputStream) : OutputStream() {
-    override fun write(b: Int) = target.write(b)
-    override fun write(b: ByteArray, off: Int, len: Int) = target.write(b, off, len)
-    override fun flush() = target.flush()
-    override fun close() = flush()
+/** One 8-bit channel (the low byte of [channel]) composited over white using the alpha of [argb]. */
+internal fun flatten(channel: Int, argb: Int): Int {
+    val value = channel and 0xFF
+    val alpha = argb ushr 24
+    if (alpha == 0xFF) return value
+    return (value * alpha + 255 * (255 - alpha) + 127) / 255
 }

@@ -41,7 +41,6 @@ import io.github.nath_goa.usugami.core.GlyphBox
 import io.github.nath_goa.usugami.core.PageFrame
 import io.github.nath_goa.usugami.core.PageLines
 import io.github.nath_goa.usugami.core.PageText
-import io.github.nath_goa.usugami.core.PixelSource
 import io.github.nath_goa.usugami.core.RasterEncoder
 import io.github.nath_goa.usugami.core.RedactBox
 import io.github.nath_goa.usugami.core.Redaction
@@ -1398,11 +1397,7 @@ internal object Redactor {
         val height = bitmap.height
         val jpeg = ByteArrayOutputStream().also { bitmap.compress(Bitmap.CompressFormat.JPEG, JPEG_QUALITY, it) }.toByteArray()
         check()
-        val pixels = object : PixelSource {
-            override val width get() = width
-            override val height get() = height
-            override fun readRow(y: Int, out: IntArray) = bitmap.getPixels(out, 0, width, 0, y, width, 1)
-        }
+        val pixels = PageLooks.pixels(bitmap)
         val gray = RasterEncoder.isGray(pixels, check)
         val lossless = CappedBuffer((jpeg.size * LOSSLESS_ALLOWANCE).toInt())
         val fits = try {

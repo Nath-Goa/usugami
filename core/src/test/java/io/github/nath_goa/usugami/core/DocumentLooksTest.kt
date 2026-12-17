@@ -263,8 +263,7 @@ class DocumentLooksTest {
         val photo = photo(page)
         val gray = DocumentLooks.grayscale(source(photo))
         save("gray", gray.toBuffered())
-        val enhanced = BufferedImage(photo.width, photo.height, BufferedImage.TYPE_INT_RGB)
-        DocumentLooks.enhance(source(photo), { y, row -> enhanced.setRGB(0, y, row.size, 1, row, 0, row.size) })
+        val enhanced = colour(photo, PageLook.ENHANCED)
         save("enhanced", enhanced)
 
         var paper = 0

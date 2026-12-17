@@ -24,7 +24,6 @@ import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
 
-/** A page cropped out of an image: its file and pixel size. */
 data class CroppedPage(val file: File, val width: Int, val height: Int)
 
 /**
@@ -42,7 +41,7 @@ object PageCropper {
      * The search sees the photo's colours, so a page that differs from the desk only in colour stands out.
      */
     fun findPage(image: OriginalImage): PageOutline? {
-        val bitmap = upright(image, 0, SEARCH_SIDE) ?: return null
+        val bitmap = upright(image, SEARCH_SIDE) ?: return null
         try {
             val width = bitmap.width
             val height = bitmap.height
@@ -55,21 +54,16 @@ object PageCropper {
     }
 
     /**
-     * [image] as it shows upright and then turned [rotation] degrees clockwise, [side] pixels on its
-     * long side (or as it is, if smaller), or null if it can't be read.
+     * [image] upright with its EXIF orientation applied, at most [side] pixels on its long side,
+     * or null if it can't be read.
      */
-    fun upright(image: OriginalImage, rotation: Int, side: Int): Bitmap? {
+    fun upright(image: OriginalImage, side: Int): Bitmap? {
         var sample = 1
         while (max(image.width, image.height) / (sample * 2) >= side) sample *= 2
         while (sample <= 64) {
             try {
-                val options = BitmapFactory.Options().apply {
-                    inSampleSize = sample
-                    inPreferredConfig = Bitmap.Config.ARGB_8888
-                    inPreferredColorSpace = ColorSpace.get(ColorSpace.Named.SRGB)
-                }
-                val decoded = BitmapFactory.decodeFile(image.path, options) ?: return null
-                val transform = ImageTransform.of(image.exifOrientation, rotation)
+                val decoded = BitmapFactory.decodeFile(image.path, srgbOptions(sample)) ?: return null
+                val transform = ImageTransform.fromExif(image.exifOrientation)
                 val scale = min(1f, side / max(decoded.width, decoded.height).toFloat())
                 if (transform == ImageTransform.IDENTITY && scale == 1f) return decoded
                 val matrix = transform.toMatrix(decoded.width, decoded.height, scale)
@@ -156,17 +150,8 @@ object PageCropper {
 
     /** The [region] of [image] as stored, reduced [sample] times, in sRGB. */
     private fun decodeRegion(image: OriginalImage, region: Rect, sample: Int): Bitmap {
-        val options = BitmapFactory.Options().apply {
-            inSampleSize = sample
-            inPreferredConfig = Bitmap.Config.ARGB_8888
-            inPreferredColorSpace = ColorSpace.get(ColorSpace.Named.SRGB)
-        }
-        val decoder = try {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) BitmapRegionDecoder.newInstance(image.path)
-            else @Suppress("DEPRECATION") BitmapRegionDecoder.newInstance(image.path, false)
-        } catch (e: IOException) {
-            null
-        }
+        val options = srgbOptions(sample)
+        val decoder = openRegionDecoder(image.path)
         if (decoder != null) {
             try {
                 decoder.decodeRegion(region, options)?.let { return it }
@@ -184,4 +169,18 @@ object PageCropper {
         if (part !== whole) whole.recycle()
         return part
     }
+}
+
+internal fun srgbOptions(sample: Int = 1) = BitmapFactory.Options().apply {
+    inSampleSize = sample
+    inPreferredConfig = Bitmap.Config.ARGB_8888
+    // A PDF's colours are sRGB: a wide-colour or HDR photo is brought to it here, once.
+    inPreferredColorSpace = ColorSpace.get(ColorSpace.Named.SRGB)
+}
+
+internal fun openRegionDecoder(path: String): BitmapRegionDecoder? = try {
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) BitmapRegionDecoder.newInstance(path)
+    else @Suppress("DEPRECATION") BitmapRegionDecoder.newInstance(path, false)
+} catch (_: IOException) {
+    null // Some formats can only be read whole.
 }

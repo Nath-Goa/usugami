@@ -9,27 +9,21 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Check
@@ -211,7 +205,9 @@ private fun PageFilters(
     // Shown at once while the large page is read: the page's thumbnail, in its look.
     val thumbnail = key(page.id) { rememberThumbnail(page, thumbnails) }
 
-    FiltersLayout(
+    StepLayout(
+        hint = null,
+        controlsShare = 0.6f,
         area = { modifier ->
             if (beingCropped) {
                 CroppingPage(number, modifier)
@@ -271,44 +267,6 @@ private fun Sliders(adjustments: LookAdjustments, onBrightness: (Int) -> Unit, o
         Column {
             AdjustmentSlider(R.string.filter_brightness, R.string.filter_reset_brightness, adjustments.brightness, onBrightness, onRest, labelWidth)
             AdjustmentSlider(R.string.filter_contrast, R.string.filter_reset_contrast, adjustments.contrast, onContrast, onRest, labelWidth)
-        }
-    }
-}
-
-/**
- * The Filters screen's layout: the page large ([area]) with the pages row ([strip]) under it, then
- * the [controls] and the [buttons]; on a wide screen the controls and buttons beside them. The page
- * keeps at least two fifths of the height: past that the controls scroll, the buttons stay in sight.
- */
-@Composable
-private fun FiltersLayout(
-    area: @Composable (Modifier) -> Unit,
-    strip: @Composable () -> Unit,
-    controls: @Composable ColumnScope.() -> Unit,
-    buttons: @Composable () -> Unit,
-) {
-    BoxWithConstraints(Modifier.fillMaxSize()) {
-        val controlsHeight = maxHeight * CONTROLS_SHARE
-        if (maxWidth > maxHeight) {
-            Row(Modifier.fillMaxSize()) {
-                Column(Modifier.weight(1f).fillMaxHeight().padding(bottom = 8.dp)) {
-                    area(Modifier.weight(1f).fillMaxWidth())
-                    strip()
-                }
-                Column(Modifier.width(SIDE_WIDTH).fillMaxHeight().padding(bottom = 8.dp)) {
-                    Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), content = controls)
-                    buttons()
-                }
-            }
-        } else {
-            Column(Modifier.fillMaxSize()) {
-                area(Modifier.weight(1f).fillMaxWidth())
-                Column(Modifier.heightIn(max = controlsHeight).padding(bottom = 8.dp)) {
-                    strip()
-                    Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()), content = controls)
-                    buttons()
-                }
-            }
         }
     }
 }
@@ -379,7 +337,7 @@ private fun PageChoice(number: Int, page: ImageItem, selected: Boolean, beingCro
                 CircularProgress(Modifier.size(20.dp).clearAndSetSemantics {}, strokeWidth = 2.dp, color = Usugami.colors.paperInk)
             }
         } else {
-            PageThumbnail(page, thumbnails, Modifier.padding(PAGE_INSET).aspectRatio(aspect))
+            PageThumbnailImage(page, thumbnails, Modifier.padding(PAGE_INSET).aspectRatio(aspect))
         }
         // In the tile's corner and rounded with it: 3 dp in from its 12 dp corner, a pill 18 dp tall
         // (radius 9 = 12 - 3).
@@ -400,7 +358,7 @@ private fun PageChoice(number: Int, page: ImageItem, selected: Boolean, beingCro
 
 /** [page]'s thumbnail, in its look and turned as it is, on white paper filling [modifier]'s box. */
 @Composable
-private fun PageThumbnail(page: ImageItem, thumbnails: Thumbnails, modifier: Modifier) {
+internal fun PageThumbnailImage(page: ImageItem, thumbnails: Thumbnails, modifier: Modifier) {
     val thumbnail = rememberThumbnail(page, thumbnails)
     val placeholder = MaterialTheme.colorScheme.surfaceVariant
     val rotation = page.rotation
@@ -429,7 +387,7 @@ private fun CroppingPage(number: Int, modifier: Modifier) {
 
 /** [page]'s file upright, at most [side] pixels on its long side; null when it can't be read. */
 private fun pageAt(page: ImageItem, side: Int): Bitmap? = try {
-    PageCropper.upright(OriginalImage(page.path, page.format, page.width, page.height, page.exifOrientation, CropQuad.WHOLE), 0, side)
+    PageCropper.upright(OriginalImage(page.path, page.format, page.width, page.height, page.exifOrientation, CropQuad.WHOLE), side)
 } catch (e: Exception) {
     null
 }
@@ -459,15 +417,8 @@ private const val WIDEST = 1.5f
 /** The looks of this many pages are kept, the last shown: some 0.8 MB each. */
 private const val SAMPLES_KEPT = 12
 
-/** The controls, the pages row and the buttons together take at most this much of the height. */
-private const val CONTROLS_SHARE = 0.6f
-
 /** Between a slider's name and the slider, when they share a line. */
 private val LABEL_GAP = 12.dp
 
 /** The shortest a slider gets beside its name: on a narrower screen the name goes over it. */
 private val SLIDER_SHORTEST = 160.dp
-
-
-/** How wide the column of controls is beside the page on a wide screen, as on the crop screen. */
-private val SIDE_WIDTH = 320.dp

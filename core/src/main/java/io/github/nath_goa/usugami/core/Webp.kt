@@ -36,11 +36,4 @@ object Webp {
 
     private const val ALPHA = 0x10
     private const val ANIMATION = 0x02
-
-    private fun ByteArray.ascii(at: Int, text: String): Boolean =
-        at >= 0 && at + text.length <= size && text.indices.all { this[at + it].toInt() == text[it].code }
-
-    private fun ByteArray.u32le(at: Int): Long =
-        (this[at].toLong() and 0xFF) or ((this[at + 1].toLong() and 0xFF) shl 8) or
-            ((this[at + 2].toLong() and 0xFF) shl 16) or ((this[at + 3].toLong() and 0xFF) shl 24)
 }

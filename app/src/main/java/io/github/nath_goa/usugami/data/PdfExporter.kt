@@ -5,7 +5,6 @@ import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Canvas
 import android.graphics.Color
-import android.graphics.ColorSpace
 import android.graphics.Paint
 import io.github.nath_goa.usugami.core.SizeTarget
 import io.github.nath_goa.usugami.core.Compression
@@ -25,7 +24,6 @@ import io.github.nath_goa.usugami.core.PageDrawing
 import io.github.nath_goa.usugami.core.PageGroups
 import io.github.nath_goa.usugami.core.PageImage
 import io.github.nath_goa.usugami.core.PageLook
-import io.github.nath_goa.usugami.core.PixelSource
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.job
@@ -114,24 +112,18 @@ class PdfExporter(private val context: Context) {
         clearOutput()
         outputDir.mkdirs()
         try {
-            return if (merge) {
-                val name = FileNames.sanitize(mergedName, DEFAULT_NAME)
+            val names = if (merge) listOf(FileNames.sanitize(mergedName, DEFAULT_NAME))
+            else FileNames.uniqueNames(pages.map { FileNames.baseName(it[0].name) }, DEFAULT_NAME)
+            val groups = if (merge) listOf(pages) else pages.map(::listOf)
+            // The images done in the PDFs written before, so that the count goes on across them.
+            var done = 0
+            return names.mapIndexed { i, name ->
+                val group = groups[i]
                 val file = File(outputDir, "$name.pdf")
-                val images = writePdf(file, name, pages, options) { onProgress(it) }
-                listOf(PdfFile(file, pages.size, items.sumOf { File(it.path).length() }, images))
-            } else {
-                val taken = HashSet<String>()
-                // The images done in the PDFs written before, so that the count goes on across them.
-                var done = 0
-                pages.map { page ->
-                    val name = FileNames.unique(FileNames.sanitize(FileNames.baseName(page[0].name), DEFAULT_NAME), taken)
-                    taken += name
-                    val file = File(outputDir, "$name.pdf")
-                    val before = done
-                    val images = writePdf(file, name, listOf(page), options) { onProgress(before + it) }
-                    done += page.size
-                    PdfFile(file, 1, page.sumOf { File(it.path).length() }, images)
-                }
+                val before = done
+                val images = writePdf(file, name, group, options) { onProgress(before + it) }
+                done += images.size
+                PdfFile(file, group.size, group.sumOf { page -> page.sumOf { File(it.path).length() } }, images)
             }
         } catch (t: Throwable) {
             clearOutput()
@@ -218,7 +210,7 @@ class PdfExporter(private val context: Context) {
                 // Small PNGs (screenshots of plain colours, diagrams) can beat JPEG; keep those lossless.
                 if (file.length() <= compressed.data.size && scale >= 1.0) {
                     val bitmap = decode(item, 1.0)
-                    LoadedPage(PageImage.Raster(BitmapPixels(bitmap))) { bitmap.recycle() }
+                    LoadedPage(PageImage.Raster(PageLooks.pixels(bitmap))) { bitmap.recycle() }
                 } else {
                     LoadedPage(compressed)
                 }
@@ -336,12 +328,7 @@ class PdfExporter(private val context: Context) {
         var sample = 1
         while (item.width / (sample * 2) >= targetW && item.height / (sample * 2) >= targetH) sample *= 2
         while (true) {
-            val options = BitmapFactory.Options().apply {
-                inSampleSize = sample
-                inPreferredConfig = Bitmap.Config.ARGB_8888
-                inPreferredColorSpace = ColorSpace.get(ColorSpace.Named.SRGB)
-                inMutable = mutable
-            }
+            val options = srgbOptions(sample).apply { inMutable = mutable }
             try {
                 val decoded = BitmapFactory.decodeFile(item.path, options) ?: throw ImageUnreadableException(item.name)
                 if (decoded.width <= targetW || decoded.height <= targetH) return decoded
@@ -375,12 +362,6 @@ class PdfExporter(private val context: Context) {
         )
         if (current !== source) current.recycle()
         return result
-    }
-
-    private class BitmapPixels(private val bitmap: Bitmap) : PixelSource {
-        override val width get() = bitmap.width
-        override val height get() = bitmap.height
-        override fun readRow(y: Int, out: IntArray) = bitmap.getPixels(out, 0, width, 0, y, width, 1)
     }
 
     companion object {

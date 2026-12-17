@@ -67,6 +67,7 @@ import io.github.nath_goa.usugami.data.ShareInbox
 import io.github.nath_goa.usugami.data.SharedFile
 import io.github.nath_goa.usugami.data.Thumbnails
 import io.github.nath_goa.usugami.data.ocrEngine
+import io.github.nath_goa.usugami.data.onOriginal
 import io.github.nath_goa.usugami.data.probeKind
 import io.github.nath_goa.usugami.data.office.DocumentSorter
 import io.github.nath_goa.usugami.data.office.PickedDocuments
@@ -993,18 +994,20 @@ class MainViewModel(private val app: Application, private val handle: SavedState
 
     fun remove(id: Long) {
         val item = items.value.firstOrNull { it.id == id } ?: return
-        setItems(items.value - item)
-        thumbnails.remove(item)
-        viewModelScope.launch(fileOps) { store.delete(item) }
+        removeItems(listOf(item))
     }
 
     /** Removes the page that holds the image [id]: that image, or both sides of an ID card. */
     fun removePage(id: Long) {
         val page = pages().firstOrNull { page -> page.any { it.id == id } } ?: return
-        val ids = page.mapTo(HashSet()) { it.id }
+        removeItems(page)
+    }
+
+    private fun removeItems(gone: List<ImageItem>) {
+        val ids = gone.mapTo(HashSet()) { it.id }
         setItems(items.value.filterNot { it.id in ids })
-        page.forEach(thumbnails::remove)
-        viewModelScope.launch(fileOps) { page.forEach(store::delete) }
+        gone.forEach(thumbnails::remove)
+        viewModelScope.launch(fileOps) { gone.forEach(store::delete) }
     }
 
     /** The pages the images make: one image each, but for an ID card's sides, which share one. */
@@ -1177,7 +1180,7 @@ class MainViewModel(private val app: Application, private val handle: SavedState
                 // from that state, which adds it from its file.
                 val r = withContext(fileOps) {
                     // Some camera apps return without saving the photo.
-                    if (generation != importGeneration || file.length() == 0L) null else store.addPhoto(file, id, photo.name, keepFile = true)
+                    if (generation != importGeneration || file.length() == 0L) null else store.addPhoto(file, id, photo.name)
                 }
                 // Its scan was discarded while it was being added (see discardScan).
                 val dropped = photo !in pendingPhotos
@@ -1457,10 +1460,7 @@ class MainViewModel(private val app: Application, private val handle: SavedState
         pendingPhotos = pendingPhotos.filter { it.card != 0L }
         setScan(null)
         val ids = scan.pages.toHashSet()
-        val gone = items.value.filter { it.id in ids }
-        setItems(items.value.filterNot { it.id in ids })
-        gone.forEach(thumbnails::remove)
-        viewModelScope.launch(fileOps) { gone.forEach(store::delete) }
+        removeItems(items.value.filter { it.id in ids })
     }
 
     /** Shows the scan's page [id] large on its looks. */
@@ -1542,12 +1542,12 @@ class MainViewModel(private val app: Application, private val handle: SavedState
             _crop.value = null
             return false
         }
-        if (session.staged) return finishScanImage(session, picked, shown, rotation)
         val source = picked.source
         val turn = Math.floorMod(rotation ?: session.rotation, 360)
         val quad = session.upright(shown, turn)
         val whole = quad.isWhole()
         if (!whole && !quad.isUsable(source.uprightWidth, source.uprightHeight)) return false
+        if (session.staged) return finishScanImage(picked, source, quad, turn, whole)
         // The look first, so the page cropped in the background keeps it.
         val chosen = look ?: picked.look
         val adjusted = adjustments ?: picked.adjustments
@@ -1573,16 +1573,10 @@ class MainViewModel(private val app: Application, private val handle: SavedState
     }
 
     /**
-     * Next on a scan's image: its page is cropped to [shown] (as the screen shows the image, turned
-     * [rotation] degrees clockwise, which the page takes) in the background, and the scan goes on with
-     * its next image, or to its pages' looks after the last. As [finishCrop], false keeps the screen.
+     * Next on a scan's image crops [source] to the upright [quad] in the background. The scan
+     * goes on to the next image, or to its pages' looks after the last.
      */
-    private fun finishScanImage(session: CropSession, picked: ImageItem, shown: CropQuad, rotation: Int?): Boolean {
-        val source = picked.source
-        val turn = Math.floorMod(rotation ?: session.rotation, 360)
-        val quad = session.upright(shown, turn)
-        val whole = quad.isWhole()
-        if (!whole && !quad.isUsable(source.uprightWidth, source.uprightHeight)) return false
+    private fun finishScanImage(picked: ImageItem, source: OriginalImage, quad: CropQuad, turn: Int, whole: Boolean): Boolean {
         _crop.value = null
         val item = picked.copy(rotation = turn)
         if (item != picked) replaceItem(item)
@@ -1603,7 +1597,7 @@ class MainViewModel(private val app: Application, private val handle: SavedState
             // Nothing changed.
             if (whole) item.original == null else item.original?.corners?.isCloseTo(quad) == true -> Unit
             whole -> {
-                replaceItem(item.copy(path = source.path, format = source.format, width = source.width, height = source.height, exifOrientation = source.exifOrientation, original = null))
+                replaceItem(item.onOriginal(source))
                 thumbnails.remove(item)
                 viewModelScope.launch(fileOps) { File(item.path).delete() }
             }

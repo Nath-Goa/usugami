@@ -104,27 +104,8 @@ class ImagePdfBuilder(
         val transform = ImageTransform.of(exifOrientation, rotationDegrees)
         val shownWidth = if (transform.swapsAxes) image.height else image.width
         val shownHeight = if (transform.swapsAxes) image.width else image.height
-        val placement = ImagePlacement(PageLayout.compute(shownWidth, shownHeight, settings), transform)
-        val page = placement.geometry
-
-        val imageObject = writer.reserve()
-        writeImage(imageObject, image, checkCancelled)
-
-        val m = placement.matrix()
-        val content = "q\n${m.joinToString(" ") { PdfSyntax.number(it) }} cm\n/Im0 Do\nQ\n"
-        val contentObject = writer.reserve()
-        writer.writeStream(contentObject, "", content.toByteArray(Charsets.ISO_8859_1))
-
-        val pageObject = writer.reserve()
-        writer.writeObject(
-            pageObject,
-            "<< /Type /Page /Parent $pages 0 R" +
-                " /MediaBox [0 0 ${PdfSyntax.number(page.pageWidth)} ${PdfSyntax.number(page.pageHeight)}]" +
-                " /Resources << /XObject << /Im0 $imageObject 0 R >> /ProcSet [/PDF /ImageB /ImageC] >>" +
-                " /Contents $contentObject 0 R >>",
-        )
-        pageObjects.add(pageObject)
-        return placement
+        val geometry = PageLayout.compute(shownWidth, shownHeight, settings)
+        return addPage(listOf(PageDrawing(image, exifOrientation, rotationDegrees, geometry)), checkCancelled).single()
     }
 
     /**

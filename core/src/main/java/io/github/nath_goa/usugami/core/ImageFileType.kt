@@ -61,14 +61,7 @@ enum class ImageFileType {
             }
         }
 
-        private fun ByteArray.ascii(at: Int, text: String): Boolean =
-            at + text.length <= size && text.indices.all { this[at + it].toInt() == text[it].code }
-
         private fun ByteArray.text(at: Int, length: Int): String = String(this, at, length, Charsets.ISO_8859_1)
-
-        private fun ByteArray.u32le(at: Int): Long =
-            (this[at].toLong() and 0xFF) or ((this[at + 1].toLong() and 0xFF) shl 8) or
-                ((this[at + 2].toLong() and 0xFF) shl 16) or ((this[at + 3].toLong() and 0xFF) shl 24)
 
         private fun ByteArray.u32be(at: Int): Long =
             if (size < at + 4) 0L
@@ -76,3 +69,10 @@ enum class ImageFileType {
                 ((this[at + 2].toLong() and 0xFF) shl 8) or (this[at + 3].toLong() and 0xFF)
     }
 }
+
+internal fun ByteArray.ascii(at: Int, text: String): Boolean =
+    at >= 0 && at + text.length <= size && text.indices.all { this[at + it].toInt() == text[it].code }
+
+internal fun ByteArray.u32le(at: Int): Long =
+    (this[at].toLong() and 0xFF) or ((this[at + 1].toLong() and 0xFF) shl 8) or
+        ((this[at + 2].toLong() and 0xFF) shl 16) or ((this[at + 3].toLong() and 0xFF) shl 24)

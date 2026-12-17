@@ -3,7 +3,6 @@ package io.github.nath_goa.usugami.data
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
-import android.graphics.ColorSpace
 import android.net.Uri
 import android.os.Build
 import android.provider.MediaStore
@@ -85,21 +84,20 @@ class ImageStore(context: Context) {
     }
 
     /**
-     * Adds the photo the camera app saved in [file] as image [id], named [name]. It is moved in, which
-     * needs no free storage, unless [keepFile]: it is then copied, and moved only when there is no
-     * room for a copy. Blocking: call from a background thread.
+     * Copies the camera photo in [file] as image [id], named [name]. Moves it only when there
+     * is no room for a copy. Call from a background thread.
      */
-    fun addPhoto(file: File, id: Long, name: String, keepFile: Boolean): ImportResult {
-        val copied = if (keepFile) import(Uri.fromFile(file), id, name) else null
-        if (copied != null && copied != ImportResult.NoSpace) return copied
-        return moveIn(file, id, name) ?: copied ?: import(Uri.fromFile(file), id, name)
+    fun addPhoto(file: File, id: Long, name: String): ImportResult {
+        val copied = import(Uri.fromFile(file), id, name)
+        if (copied != ImportResult.NoSpace) return copied
+        return moveIn(file, id, name) ?: copied
     }
 
     /**
      * [file] moved in as image [id]; null when it can't be moved (it is then still there), or when
      * it is stored converted, which [import] does from a copy.
      */
-    private fun moveIn(file: File, id: Long, name: String): ImportResult? {
+    internal fun moveIn(file: File, id: Long, name: String): ImportResult? {
         dir.mkdirs()
         var stored: File? = null
         try {
@@ -185,12 +183,7 @@ class ImageStore(context: Context) {
     private fun decode(source: File, sample: Int): Bitmap? {
         var shrink = sample
         while (true) {
-            val options = BitmapFactory.Options().apply {
-                inSampleSize = shrink
-                inPreferredConfig = Bitmap.Config.ARGB_8888
-                // A PDF's colours are sRGB: a wide-colour or HDR photo is brought to it here, once.
-                inPreferredColorSpace = ColorSpace.get(ColorSpace.Named.SRGB)
-            }
+            val options = srgbOptions(shrink)
             try {
                 return HeifTiles.decode(source.path, shrink) ?: BitmapFactory.decodeFile(source.path, options)
             } catch (e: OutOfMemoryError) {
@@ -233,7 +226,6 @@ class ImageStore(context: Context) {
         )
     }
 
-    /** Where the copy of image [id] is kept. */
     fun fileFor(id: Long, format: ImageFormat): File = File(dir, "$id.${format.extension}")
 
     /** Deletes the image's copy, and the image it was cropped from. */
@@ -243,7 +235,6 @@ class ImageStore(context: Context) {
         if (item.fullSize == FullSize.PICKED) item.picked.delete()
     }
 
-    /** Whether the image's copy (the page, for a cropped one) is still there. */
     fun exists(item: ImageItem): Boolean = File(item.path).isFile
 
     /**
@@ -273,14 +264,7 @@ class ImageStore(context: Context) {
     fun putBackWhole(item: ImageItem): ImageItem? {
         val original = item.original ?: return null
         if (File(item.path).isFile || !File(original.path).isFile) return null
-        return item.copy(
-            path = original.path,
-            format = original.format,
-            width = original.width,
-            height = original.height,
-            exifOrientation = original.exifOrientation,
-            original = null,
-        )
+        return item.onOriginal(original)
     }
 
     /** Deletes every stored image except those in [keep] (and the images they were cropped from). */

@@ -99,7 +99,7 @@ fun IdCardScreen(
             verticalArrangement = Arrangement.Center,
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            // A card goes here. It stays the one node the tile it replaces was.
+            // Keep the card placeholder as one accessibility node.
             Box(
                 Modifier
                     .size(112.dp, 88.dp)

@@ -4,12 +4,10 @@ import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.BitmapRegionDecoder
 import android.graphics.Canvas
-import android.graphics.ColorSpace
 import android.graphics.Matrix
 import android.graphics.Paint
 import android.graphics.Rect
 import android.graphics.RectF
-import android.os.Build
 import androidx.core.graphics.createBitmap
 import io.github.nath_goa.usugami.core.ImageTransform
 import io.github.nath_goa.usugami.core.PageCrop
@@ -39,11 +37,7 @@ internal class OriginalPixels(
     private val inverse = Matrix()
     private val cropped = crop != null
     private val paint = Paint(Paint.FILTER_BITMAP_FLAG or Paint.DITHER_FLAG)
-    private val options = BitmapFactory.Options().apply {
-        inPreferredConfig = Bitmap.Config.ARGB_8888
-        inPremultiplied = !straightAlpha || cropped
-        inPreferredColorSpace = ColorSpace.get(ColorSpace.Named.SRGB)
-    }
+    private val options = srgbOptions().apply { inPremultiplied = !straightAlpha || cropped }
     private var decoder: BitmapRegionDecoder? = null
     private var tiles: HeifRegions? = null
     private var whole: Bitmap? = null
@@ -76,12 +70,7 @@ internal class OriginalPixels(
             tiles = HeifRegions.open(file, checkCancelled)
         }
         if (tiles == null && count > WHOLE_PIXELS) {
-            decoder = try {
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) BitmapRegionDecoder.newInstance(file.path)
-                else @Suppress("DEPRECATION") BitmapRegionDecoder.newInstance(file.path, false)
-            } catch (_: IOException) {
-                null // Some formats can only be read whole.
-            }
+            decoder = openRegionDecoder(file.path)
         }
     }
 
