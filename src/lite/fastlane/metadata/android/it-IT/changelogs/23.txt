@@ -1,4 +1,0 @@
-• Scansiona documento: scatta prima tutte le foto, ritaglia ciascuna a turno, poi scegli l'aspetto delle pagine in un'unica schermata Filtri, con Stesso filtro per tutte le pagine
-• Impostazioni → Dona mostra in quattro passaggi come donare tramite Buy Me a Coffee
-• Un pulsante sotto i passaggi apre quelli per GitHub Sponsors
-• Traduci PDF è nuovo in Usugami.apk su GitHub, l'edizione con le librerie di Google; Usugami Lite non ce l'ha e resta senza permesso di accedere a internet

@@ -1,5 +1,0 @@
-• New: PDF to EPUB and PDF to Word; scanned pages go in as pictures
-• Redact PDF is stricter: fonts, pictures, layer names, tags, hidden fields and the file's ID no longer give anything away
-• New switches in Redact PDF: save every page as a picture, and black out whole lines
-• Reorganize, Merge and Split PDF: fonts and pictures of pages left out are really gone
-• A request to star Usugami on GitHub, at most once per start; you can turn it off

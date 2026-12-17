@@ -1,1 +1,0 @@
-• The About screen writes the app's name with its trademark sign: Usugami™

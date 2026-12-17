@@ -1,5 +1,0 @@
-• Novo: PDF para EPUB e PDF para Word; digitalizações são lidas com reconhecimento de texto
-• Censurar PDF está mais rigoroso: fontes, imagens, nomes de camadas, tags, campos ocultos e o ID do arquivo não revelam mais nada
-• Novo em Censurar PDF: salvar cada página como imagem e censurar linhas inteiras
-• Reorganizar, Juntar e Dividir PDF: fontes e imagens das páginas descartadas somem de verdade
-• Um pedido para avaliar o Usugami, no máximo uma vez por abertura, que você pode desativar

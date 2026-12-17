@@ -1,5 +1,0 @@
-• Nuevo: PDF a EPUB y PDF a Word; los escaneos se incluyen como imágenes
-• Censurar PDF es más estricto: fuentes, imágenes, nombres de capas, etiquetas, campos ocultos y el ID del archivo ya no delatan nada
-• Nuevo en Censurar PDF: guardar cada página como imagen y censurar líneas enteras
-• Reorganizar, Unir y Dividir PDF: las fuentes e imágenes de páginas descartadas desaparecen de verdad
-• Una petición de estrella en GitHub, como mucho una vez por inicio; se puede desactivar
