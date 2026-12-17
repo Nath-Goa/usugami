@@ -83,7 +83,8 @@ The tests live in `core/src/test`. To rebuild the PaddleOCR reference data in
 - `TextRecognitionTest` checks PaddleOCR decoding, repeated characters and accented letters.
 - `TextSelectionTest` finds words and extends a selection across lines and pages.
 - `ToolSearchTest` matches translated words, punctuation and spelling variants, including Arabic and Hindi.
-- `TranslatableTextTest` keeps addresses and codes out of the text sent for translation.
+- `TranslatableTextTest` checks how to mask and restore addresses and codes, held back only
+  on a retry after the translator sees the whole sentence.
 - `TranslatedPagesTest` caps rendered translation pages and rejects empty dimensions.
 - `TranslationsTest` checks string keys, placeholders, plurals and store text limits in every locale.
 - `TrueTypeSubsetTest` keeps composite glyphs and valid checksums when embedding a smaller font.
@@ -181,7 +182,10 @@ grayscale fixtures with `tools/make_gray_fixtures.py` (Pillow 12.3.0, without `-
 - `PdfPasswordDeviceTest` prompts for one password at a time and renders protected pages from a copy.
 - `PdfToolsDeviceTest` checks split, merge and compression, including unreachable targets and intact originals.
 - `PrintDeviceTest` copies a PDF for printing and stops on cancellation.
-- `RatePromptDeviceTest` asks once per run after saving or sharing and remembers a refusal.
+  Run `printingStartsFromTheActivity` at least once below Android 13, where choosing an app
+  language changes the activity's context.
+  Devices without printing skip this check.
+- `RatePromptDeviceTest` asks once per run after saving or opening the share screen and remembers a refusal.
 - `ReaderDeviceTest` opens a private copy, detects its type and waits for the reader.
 - `ReaderTextDeviceTest` selects and copies text at its displayed position, including on rotated pages.
 - `RecentFilesDeviceTest` opens and shares saved files and clears the list without deleting files.
@@ -271,7 +275,7 @@ On a phone or emulator, with the release APKs:
 - Very large photos, on a phone with 4 GB of memory or less, and on Android 9 to 11, 12, and 13
   or newer: a 200-megapixel HEIC, a 48-megapixel iPhone photo in Display P3 and, from Android 12, a
   large AVIF are added to Images to PDF, Upload images and Annotate without running out of memory
-  or slowing to a crawl. Compare the colours in the PDF with the same photo saved smaller.
+  and no slower than in 1.6.1. Compare the colours in the PDF with the same photo saved smaller.
 - From Files, share one PDF, two PDFs, a Word document and a PDF with images to Usugami: Choose a
   tool, the converter, and the message naming what was left out; then share a PDF while a tool has
   an unsaved result. Share ten PDFs and seven images together: the message names three of the
@@ -335,8 +339,8 @@ On a phone or emulator, with the release APKs:
 - Turn a few pages in Reorganize PDF, add page numbers with a skipped cover, add a watermark in
   Hindi, and sign a page turned sideways; check the results in another PDF viewer.
 - Add page numbers, large, to an A4 PDF, a 2 by 1 inch label and an A0 poster, each also turned
-  sideways and cropped: on A4 they sit inside the margins, on the label they are small and leave most of
-  it clear, and on the poster they can be seen with the whole page on the screen.
+  sideways and cropped. On A4 the size and position should match 1.6.1. On the label the numbers
+  are small and leave most of it clear, and on the poster they can be seen with the whole page on screen.
 - Reorganize a PDF: drag a page, add the pages of a password-protected PDF and a blank page after a
   page turned sideways, undo, and save. Remove a few pages of a PDF with bookmarks in Reorganize
   PDF. Flatten a

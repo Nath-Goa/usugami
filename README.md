@@ -100,9 +100,9 @@ Having trouble? See [Questions and troubleshooting](#questions-and-troubleshooti
 
 ### Scan document and Images to PDF
 
-**Scan document** opens your camera app with **Take photo**, or takes pictures from your gallery
-with **Upload images**. Take all your photos first. Tap **Done** to crop each in turn. Usugami
-looks for the page edges. Drag corners or sides to straighten the page, rotate it or choose
+In **Scan document**, use **Take photo** to open your camera, then tap **Done** on the **Photos**
+screen after the last shot. **Upload images** takes you straight from your gallery to cropping.
+Usugami looks for the page edges. Drag corners or sides to straighten the page, rotate it or choose
 **Whole image**. **Reset** returns to the outline Usugami found.
 
 In **Filters**, choose Original, Lighten, Enhanced (the starting look), Super enhanced, Grayscale,
@@ -129,8 +129,9 @@ Choose files in **Documents to PDF** to open their converter. With mixed types, 
 the most common kind and names those left out. You can also use **Save as PDF** in the reader.
 
 Documents remember their own **Compress pictures** switch and level, separately from images
-and scans. With compression off, suitable JPEGs go in unchanged and other supported pictures
-are stored losslessly. **A crop in a document can leave the whole picture in the PDF.**
+and scans. With compression off, Usugami strips metadata from suitable JPEGs without encoding
+them again and stores other supported pictures losslessly.
+**A crop in a document can leave the whole picture in the PDF.**
 Remove private areas from the picture before putting it in the document.
 
 - **Word to PDF** turns .docx files into searchable PDFs with styles, lists, tables, pictures,
@@ -151,9 +152,13 @@ Open a PDF, Word, PowerPoint, Excel or EPUB file from Home or Android's **Open w
 Documents look as they would when converted. Scroll, pinch or double-tap to zoom and tap the page
 count to jump. Links, bookmarks and fields aren't interactive in the reader.
 
-**Find text** ignores case and accents and searches across lines. Long-press a word, drag the
-handles across pages and tap **Copy** (up to 200,000 characters). For scans, use PDF to images
-or text. **More** lets you print, choose a tool, share the original or open it in another app.
+**Find text** ignores case and accents and searches across lines. It stops at 2,000 matches
+and, after a full search, tells you how many pages had text it couldn't read. Long-press a
+word, drag the handles across pages and tap **Copy** (up to 200,000 characters). For scans,
+use PDF to images or text.
+
+Use **More** to choose a tool. For a PDF, **Share** (the original), **Print** and
+**Open with another app** disappear from this menu while you have unsaved changes.
 
 **Annotate** adds text, drawings, highlights, shapes and pictures on top. Move or resize them
 with handles or buttons, then use **Undo** or **Redo** as needed. **Save PDF** makes a copy
@@ -163,15 +168,17 @@ you can share. The original text stays searchable under a filled shape. Use
 ### Organize pages
 
 - **Split PDF** by tapping previews or typing `1,3,5-8`. Combine the selection, enter separate
-  ranges like `1-3;5;7-9`, split at fixed intervals or save each page separately. Names include
-  page numbers, as in `Report_p3-5.pdf`.
+  ranges like `1-3;5;7-9`, split at fixed intervals or save each page separately. Filenames include
+  page numbers, as in `Report_p3-5.pdf`, unless you give a single combined PDF a new name.
 - **Merge PDF** joins files in your order or by name. Switch to page mode to move, rotate or
   remove individual pages first.
 - **Reorganize PDF** lets you drag pages or move them with buttons. Select pages to turn or
   delete, keeping at least one. Add a blank page or another PDF after the selection or at the
-  end. **Undo** takes back one change at a time.
-- **Page layout** crops all or selected pages by the same proportions. The hidden edges stay in
-  the file. **Pages per sheet** fits 2, 4, 6 or 9 pages on A4 or US Letter with an optional border.
+  end. **Undo** takes back one change at a time. Pages you delete here or leave out of Merge PDF
+  are gone from the saved file, along with any text, pictures, fields and bookmarks unique to them.
+- **Page layout** crops all or selected pages by the same proportions. Cropping only hides the
+  edges. Use **Redact PDF** to remove content for good.
+  **Pages per sheet** fits 2, 4, 6 or 9 pages on A4 or US Letter with an optional border.
   Text stays selectable. Forms and comments print as shown, but fields, links and bookmarks stop working.
 
 ### Compress, fill in and sign
@@ -180,7 +187,8 @@ you can share. The original text stays searchable under a filled shape. Use
 Recommended or Extreme, or set **Target size** for all files or each separately. Pick 1, 2, 5 or
 10 MB or type a limit down to 0.001 MB. A 1 MB limit means fewer than 1,000,000 bytes.
 
-Usugami tries picture settings from the original until a copy fits. If none fits, it reports
+If the PDF already fits, Usugami keeps it as it is unless another change is needed.
+Otherwise it tries picture settings from the original until a copy fits. If none fits, it reports
 that and gives you the smallest copy it found. A watermark can put it over the limit again.
 **Black and white** turns colours to gray and reports pages still partly in colour. If compression
 saves no space, Usugami keeps the original unless another change, such as removing a password
@@ -196,14 +204,15 @@ Links still work. Fields it can't draw stay editable to preserve their text. It 
 nothing to flatten. Read about [XFA and signed files](docs/FAQ.md#forms-and-signatures) first.
 
 **Add page numbers** at the top or bottom, left, centre or right, in three sizes. Skip pages
-like `1-2,5`. Skipping a cover leaves the next page numbered 2.
+like `1-2,5`. Skipping a cover leaves the next page numbered 2. In a batch, Usugami skips those
+page numbers in each PDF and leaves out any file with no pages left to number.
 
 **Add watermark** writes your text diagonally across every page. Preview the first page and
 choose from five colours and three opacity levels. The phone needs a font for the text.
 
 **Sign PDF** lets you draw in black or blue, choose a page, move and resize the signature.
 You can reuse it while Usugami is open. It adds a picture of your handwriting. It doesn't
-certify the PDF. Changes to a digitally signed PDF can invalidate the signature in the copy.
+certify the PDF. An existing certificate signature won't be valid in an edited or flattened copy.
 
 ### Redact PDF and Document info
 
@@ -212,14 +221,18 @@ the boxes painted black. Draw boxes or use **Find text** to box matches througho
 Tap a box to move, resize or delete it. Check every page, including those named as unreadable.
 Search can miss words and can't read photos or scans. A tall stroke may extend past a box.
 
+Usugami asks the keyboard not to learn your search words. If the original filename contains
+what you searched for, the new file defaults to `Redacted_PDF.pdf` unless you type another name.
+
 **Black out the whole line** extends each box along the writing, covering neighbouring words
 too. It doesn't increase the box's thickness. On scans it extends horizontally, so a vertical
 box can still give away the length of a name.
 
 Pages without boxes can retain hidden content and shared fonts can give away letters or their
 order. **Save every page as a picture** avoids those font traces. The file gets bigger and
-loses selectable text, working links and editable fields throughout. Check the
-[redaction limits](docs/FAQ.md#redact-pdf) before sharing. **Share the new PDF. The original stays intact.**
+loses selectable text, working links and editable fields throughout. Both switches are off
+again for the next PDF. Check the [redaction limits](docs/FAQ.md#redact-pdf) before sharing.
+**Share the new PDF. The original stays intact.**
 
 **Document info** shows file size, pages, version, dates and apps used. Edit the title, author,
 subject or keywords. **Remove all info** also clears dates, app names and hidden metadata.
@@ -230,8 +243,9 @@ Comments, attachments, form fields and signatures can still identify people.
 Tap previews, type page numbers and ranges, or leave the field empty for all pages.
 
 **PDF to images or text** saves each page as JPG or PNG at 100, 200 or 300 dpi (less for very
-large pages), including visible forms and comments. Or get one .txt file in reading order
-to copy or save. Flatten first to include visible answers and comments in text exports.
+large pages), including visible forms and comments. Or get one .txt file in reading order.
+You can save or share it, but **Copy** won't work above 200,000 characters.
+Flatten first to include visible answers and comments in text exports.
 
 <a id="pdf-to-epub"></a>
 
@@ -241,16 +255,17 @@ The title and author carry over. A missing title defaults to the filename.
 <a id="pdf-to-word"></a>
 
 **PDF to Word** makes an editable .docx with heading styles, lists, tables and pictures.
-Page size follows the PDF's first page within Word's limits.
+The PDF's title and author carry over here too. Page size follows the PDF's first page within
+Word's limits.
 
 Both rebuild paragraphs and keep web, email and phone links on the words they cover.
 They can miss repeated headings or turn tables into lines of text. Exact layout, colours,
 fonts and line drawings such as charts are lost. See [what gets left out](docs/FAQ.md#pdf-to-epub-and-word).
 
 **Read pages without text** starts on for text, EPUB and Word exports where
-[OCR is available](#how-usugami-ocr-reads-text). With it off, in Lite or if recognition finds
-nothing, scans go into EPUB and Word as pictures and contribute no text to .txt. Check the
-notes for pages or pictures that couldn't be read.
+[OCR is available](#how-usugami-ocr-reads-text). If recognition fails on a page or finds no text,
+the page goes into EPUB and Word as a picture and adds no text to .txt. The same goes for
+scans in Lite or with the switch off. Check the notes for pages or pictures that couldn't be read.
 
 <a id="translate-pdf"></a>
 
@@ -261,6 +276,8 @@ other language pack from Google once (about 40 MB each). Translate offline after
 
 The translation is selectable text over a picture of each page. Unchanged text stays in the
 picture. Scans need recognition first, limited here to Latin script, Hindi and Marathi.
+If other pages have text to translate, Usugami leaves unreadable scans as they are and
+lists them in the notes.
 Check names, numbers and skipped passages against the original. Read the
 [translation limits](docs/FAQ.md#translate-pdf) and [system log warning](#privacy).
 
@@ -285,7 +302,8 @@ Check names, numbers and skipped passages against the original. Read the
   offers app languages. **Appearance** follows the phone or stays Light or Dark.
 - Choose **Tell us what's missing** in Settings or About, or **Ask for this tool** after an empty
   search. Edit the draft in your [email app](mailto:support@usugami.com) or on
-  [GitHub Discussions](https://github.com/Nath-Goa/usugami/discussions/categories/ideas).
+  [GitHub Discussions](https://github.com/Nath-Goa/usugami/discussions/categories/ideas),
+  which are public. The draft never includes files, form answers, search words or device details.
   Nothing is sent automatically. Leave out private details and files.
 
 ## Privacy

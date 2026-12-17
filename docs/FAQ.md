@@ -3,6 +3,7 @@
 For installation, changing editions, stuck downloads, default apps and where to save a file,
 start with [Questions and troubleshooting](../README.md#questions-and-troubleshooting).
 
+- [Installation](#installation)
 - [Scans](#scans)
 - [Documents to PDF](#documents-to-pdf)
 - [Forms and signatures](#forms-and-signatures)
@@ -11,14 +12,30 @@ start with [Questions and troubleshooting](../README.md#questions-and-troublesho
 - [Translate PDF](#translate-pdf)
 - [Storage and Recent files](#storage-and-recent-files)
 
+## Installation
+
+### Will Android's new developer verification stop me installing Usugami?
+
+Not as of December 2026. On certified phones running Android 8 or newer,
+[Android checks](https://developer.android.com/developer-verification) that a verified developer
+registered the app's package name and signing key. This applies only to installs from some stores
+in Brazil, Indonesia, Singapore and Thailand. GitHub APKs, F-Droid and Obtainium are outside
+those checks. You can still install Usugami from Google Play.
+
+[Google plans to extend the checks](https://developer.android.com/blog/posts/android-developer-verification-2027)
+to all countries and installation methods over several months starting in January 2027.
+If the check ever blocks a Usugami APK, you can allow apps from unverified developers in
+**Developer options** (a one-time setup with a 24-hour wait) or install it from a computer with adb.
+
 ## Scans
 
 ### How do I get clearer text?
 
 Take a sharp, evenly lit photo straight on. Keep the whole page in the frame. Check the four
 corners before going to Filters. You can crop a page again from the original. **Same filter for
-all pages** changes this scan. When you reopen a page, **Apply to all pages** changes the other
-pages in Images to PDF as well. Each keeps its own turn.
+all pages** gives the whole scan the selected page's look. Turning it off doesn't bring back
+the old looks. When you reopen a page, **Apply to all pages** changes the other pages in
+Images to PDF as well. Each keeps its own turn.
 
 For a searchable copy, choose the [language of the print](../README.md#how-usugami-ocr-reads-text).
 Hindi also handles mixed Hindi and English. A darker filter can make paper easier to read on
@@ -39,9 +56,11 @@ photo it returns to Photos. **Discard photo** skips one shot. For uploaded image
 the first crop or **Stop cropping** leaves the remaining images whole and goes to Filters.
 Back from Filters returns to the last crop.
 
-**Start over** after a scan keeps you in scanning mode until you leave Images to PDF for
-Home. If Android closed Usugami while it was adding images, add any missing ones again.
-If it cleared the original, add it again for full resolution or turn compression back on.
+**Start over** after a scan keeps you in scanning mode until you leave Images to PDF for Home.
+
+If Android stops Usugami during a scan, you pick up where you left off with your photos,
+crop corners, selected page and filters. If images were still being added, add any missing ones again.
+If Android cleared the original, add it again for full resolution or turn compression back on.
 
 ## Documents to PDF
 
@@ -112,9 +131,9 @@ For an XFA-only form it makes no file. Check the visible answers against the ori
 
 ### What happens to a digital signature?
 
-Keep the signed original. Editing fields, flattening, changing document info or redacting
-can invalidate a certificate signature. Redaction also removes signer details. A signature
-drawn with Sign PDF doesn't provide certificate verification.
+Keep the signed original. If you edit fields, flatten the PDF, change document info or redact
+it, the certificate signature won't be valid in the copy. Redaction also removes signer details.
+A signature drawn with Sign PDF doesn't provide certificate verification.
 
 The optional **Usugami watermark** on a signed PDF goes after the signed part. A verifier
 can show the mark as a later change. Certification that allows only comments or form filling
@@ -169,10 +188,11 @@ two crops of the same scan, a hidden copy of a field and scans sharing a JBIG2 s
 A link to a redacted page jumps to the page as a whole.
 
 Usugami removes document details and XMP metadata, bookmarks, accessibility tags, article
-threads, attachments, automatic scripts, private application data, fields with no page and
-resources used only on redacted pages. It replaces layer and destination names, strips words
-from page labels and gives the file a new ID. Check pages you keep for other copies of
-private details, including field values, comments and links.
+threads, attachments, automatic scripts, private application data and resources used only on
+redacted pages. It empties a form field that no page shows, but its name and type can stay.
+It replaces layer and destination names, strips words from page labels and gives the file a
+new ID. Check pages you keep for other copies of private details, including field values,
+comments and links.
 
 ### Why is there a warning about fonts?
 
@@ -186,8 +206,9 @@ joined scripts and some emoji can cause this. A letter can also copy out as seve
 that were first used together on a redacted page. Renumbering alone can't fix that.
 
 LibreOffice can split a font into sets of 255 letters. Which letters went into each set can
-depend on a page you've redacted. Usugami warns about cases it recognises. It can't warn about
-every clue. Other programs' subset boundaries, a font's name or the presence of an empty font
+depend on a page you've redacted. Usugami warns about cases it recognises. If you redact the
+saved copy again, the warning may not reappear even if the split still gives clues.
+Other programs' subset boundaries, a font's name or the presence of an empty font
 can still give something away. Saving every page as a picture removes the text and font data
 used to draw those pages at the cost of a larger, image-only PDF.
 
@@ -246,9 +267,9 @@ Text that comes back unchanged can't be selected there. Links, fields and commen
 interactive behaviour. Visible answers can be translated with the rest of the page.
 
 Text turned more than about ten degrees, vertical writing and upside-down text can stay as
-they were. A stamp overlapping a translated line can be partly painted out. Read the notes for
-unreadable scans, missing fonts and passages Usugami couldn't translate. If recognition can't
-start, select just the pages with text and try again.
+they were. A stamp overlapping a translated line can be partly painted out. If the PDF has
+text to translate alongside scans, Usugami leaves scans it can't read as they are and lists
+them in the notes. Check the notes for missing fonts and untranslated passages too.
 
 ### Why are the spacing and colours different?
 
@@ -290,9 +311,12 @@ The list stays on your phone. Usugami keeps read access to listed files and to a
 picked while one of its files is listed. Removing the last such entry releases that access.
 Usugami can still read files it saved to Downloads.
 
-### Why did Usugami ask for a rating after I saved or shared?
+<a id="why-did-usugami-ask-for-a-rating-after-i-saved-or-shared"></a>
 
-It can ask once per run, after a result is saved or shared. The Play copy opens Google Play.
-The others open the GitHub repository. Usugami checks locally which app installed it.
+### When does Usugami ask for a rating?
+
+It can ask once per run after you save a result or open its share screen, even if you don't
+choose an app. The Play copy opens Google Play. The others open the GitHub repository.
+Usugami checks locally which app installed it.
 **Not now** leaves the question for another run. **Don't ask again** or opening the page
 ends the requests.
