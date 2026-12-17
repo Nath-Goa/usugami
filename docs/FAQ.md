@@ -1,0 +1,298 @@
+# Usugami FAQ
+
+For installation, changing editions, stuck downloads, default apps and where to save a file,
+start with [Questions and troubleshooting](../README.md#questions-and-troubleshooting).
+
+- [Scans](#scans)
+- [Documents to PDF](#documents-to-pdf)
+- [Forms and signatures](#forms-and-signatures)
+- [Redact PDF](#redact-pdf)
+- [PDF to EPUB and Word](#pdf-to-epub-and-word)
+- [Translate PDF](#translate-pdf)
+- [Storage and Recent files](#storage-and-recent-files)
+
+## Scans
+
+### How do I get clearer text?
+
+Take a sharp, evenly lit photo straight on. Keep the whole page in the frame. Check the four
+corners before going to Filters. You can crop a page again from the original. **Same filter for
+all pages** changes this scan. When you reopen a page, **Apply to all pages** changes the other
+pages in Images to PDF as well. Each keeps its own turn.
+
+For a searchable copy, choose the [language of the print](../README.md#how-usugami-ocr-reads-text).
+Hindi also handles mixed Hindi and English. A darker filter can make paper easier to read on
+screen, but recognition uses the colour image. Check the words it found, especially small type,
+handwriting, blurred print, tables and maths.
+
+### How does the built-in reader handle a sideways page?
+
+In Usugami OCR, one PP-OCRv5 model finds lines. A Latin or Devanagari model reads them.
+It can read columns one after another and turn sideways or upside-down writing upright.
+A page can take a few seconds, longer on older phones. You can cancel. Results can differ
+from those of Google Play services in the main edition.
+
+### Can I go back in the middle of a scan?
+
+During a crop, Back returns to the previous page with its corners. From the first camera
+photo it returns to Photos. **Discard photo** skips one shot. For uploaded images, Back from
+the first crop or **Stop cropping** leaves the remaining images whole and goes to Filters.
+Back from Filters returns to the last crop.
+
+**Start over** after a scan keeps you in scanning mode until you leave Images to PDF for
+Home. If Android closed Usugami while it was adding images, add any missing ones again.
+If it cleared the original, add it again for full resolution or turn compression back on.
+
+## Documents to PDF
+
+### Why do line breaks and pictures look different?
+
+Usugami lays out the document using the phone's fonts. It embeds the letters it uses.
+Lines can wrap differently. In scripts with joined letters, including Hindi, text can look
+right on the page but come out jumbled when copied.
+
+With compression off, pictures can take much more space. A strip-based TIFF can supply
+its first picture if it's 8-bit gray or RGB with raw, LZW, Deflate or PackBits data, or a
+single-strip fax image. Other TIFF layouts can be missing. HEIC and AVIF depend on the phone.
+
+### What changes in Word and PowerPoint?
+
+Word tables can continue across pages with the heading row repeated. Footnotes can carry
+over to the next page. Endnotes follow the document or its sections. Several text columns
+become one and text doesn't wrap around floating pictures.
+
+PowerPoint skips hidden slides and can shrink text to fit its box. Charts and Word SmartArt
+can appear as gray boxes with the title. Shadows, 3-D effects, videos, comments and speaker
+notes are left out. Check the result before sending it.
+
+### Why are numbers, charts or sheets missing in Excel?
+
+- Check the print area and hidden sheets, rows and columns. Empty pages are skipped.
+  Each visible sheet with printable content starts a new page. Numbering continues across sheets.
+- Recalculate formulas in your spreadsheet app and save before converting. If there's no
+  saved value, the formula itself can appear, for example `=A2*2`. Widen a narrow column if
+  a number shows as `####`.
+- **Fit columns to page width** starts on and can shrink a sheet to half size. A sheet's own
+  fit settings take precedence. Check title rows and columns, page breaks, margins and scale.
+  The default paper for a sheet without one is US Letter. **Gridlines** starts off, but a
+  sheet set to print gridlines still gets them.
+- Patterned and gradient fills become solid. Accounting symbols sit beside the number.
+  Right-to-left sheets keep their positions. Charts, shapes, text boxes, comments, table
+  styles, sparklines, header pictures and conditional formatting are left out. Values hidden
+  by data bars stay hidden.
+- If the workbook would need more than 5,000 pages, set a smaller print area.
+
+### What happens to an illustrated EPUB?
+
+Chapters start on fresh pages. Usugami keeps headings, lists, quotes, simple tables, pictures,
+basic text styles, indentation, alignment, spacing and page breaks. The title and author go into
+the PDF. Footnotes stay where the book puts them.
+
+Fixed-layout books get one PDF page per book page where possible. A single picture fills the
+page. Other content is laid out in order and shrunk to fit, so a caption placed over a picture
+can end up below it. The phone supplies the fonts. Colours, backgrounds, borders, floating layouts
+and columns are lost. Links become plain text. An SVG may leave only its description.
+
+Usugami can't remove DRM. Kindle .mobi and .azw files aren't EPUB books.
+
+## Forms and signatures
+
+### Why can't I type in a form?
+
+Look for a dot on a page in **Fill PDF form**. If no fields are editable, the PDF may be a
+scan or a flat page. Use **Read and annotate** to put text on top. If the field accepts a
+letter its own font lacks, Usugami draws the answer with a font from your phone and keeps
+the value in the field.
+
+### What does Flatten PDF do with XFA?
+
+Some forms carry both ordinary fields and a dynamic Adobe XFA form. Usugami can't read the
+XFA part. Flatten PDF removes it, flattens the ordinary fields and comments and tells you.
+For an XFA-only form it makes no file. Check the visible answers against the original.
+
+### What happens to a digital signature?
+
+Keep the signed original. Editing fields, flattening, changing document info or redacting
+can invalidate a certificate signature. Redaction also removes signer details. A signature
+drawn with Sign PDF doesn't provide certificate verification.
+
+The optional **Usugami watermark** on a signed PDF goes after the signed part. A verifier
+can show the mark as a later change. Certification that allows only comments or form filling
+may show as broken. If the certificate allows no changes at all, Usugami skips the mark and
+tells you. Turning the switch off restores the signed bytes of that result. Save again if
+you want a copy without the mark.
+
+The logo and name are drawn as shapes. They don't appear in searches, copied text or screen
+reader output. **Add watermark** is separate and writes the words you choose as text.
+
+## Redact PDF
+
+### What should I check before sharing?
+
+1. Look through the original for the same information elsewhere, including margins, comments,
+   form values and pictures. A crop or a shape in Annotate leaves the content underneath.
+2. Use **Find text** and check its boxes on every page. Add boxes by hand on scans, around
+   missed words and wherever strokes stick out. In scripts such as Nastaliq, Khmer and Tibetan,
+   letters can reach above or below the height the font reports.
+3. Check the size of each box. A tight box can give away the length of a name. **Black out
+   the whole line** covers other words on that line too. A box across both directions of
+   writing can extend both ways. Where direction is unknown, the box extends left to right.
+   Draw a taller box yourself for a column in a scan.
+4. If the remaining pages or fonts could give something away, start from the original and
+   turn on **Save every page as a picture**. Even then, anything visible outside the boxes
+   can still be read.
+5. Open the saved copy and inspect every page and the filename. Share only that copy.
+   The original and any other copies are still wherever you kept them.
+
+### Why didn't Find text box every word?
+
+It searches the PDF's own text. It can follow a phrase over a line break, match Arabic and
+Hebrew without vowel marks and find Chinese, Japanese and Korean down the page. It can miss
+widely spaced letters, words crossing page boundaries or text that doesn't copy correctly,
+including some joined scripts. A notice lists pages with text it couldn't read. A photo
+with no text layer needs boxes drawn by hand.
+
+Find text also checks comments and their authors, link addresses, button scripts and field
+values, including hidden fields and barcodes. A small box at a corner of a highlight or on a
+page with a hidden match can be enough to make that page a picture. Check the visible content
+as well. A small box on a comment doesn't cover every word on the page.
+
+### What stays in the saved PDF?
+
+On pages with boxes, the black areas are part of the picture. The page is normally rendered
+at 200 dpi. Visible comments and fields become pixels. The rest of the page can still be read
+by eye, but text selection, search, reading aloud and links on that page stop working.
+
+A page without boxes usually keeps its text, links, fields and button scripts. Usugami can
+turn it into a picture too when it shares hidden content with a boxed page. Examples include
+two crops of the same scan, a hidden copy of a field and scans sharing a JBIG2 symbol table.
+A link to a redacted page jumps to the page as a whole.
+
+Usugami removes document details and XMP metadata, bookmarks, accessibility tags, article
+threads, attachments, automatic scripts, private application data, fields with no page and
+resources used only on redacted pages. It replaces layer and destination names, strips words
+from page labels and gives the file a new ID. Check pages you keep for other copies of
+private details, including field values, comments and links.
+
+### Why is there a warning about fonts?
+
+A PDF can share one font across many pages. Its list of glyphs (letter shapes), their numbers,
+their sizes and the text copied for each one can reveal letters from a removed passage.
+Some programs, including LibreOffice and cairo, number letters in order of first use.
+
+Usugami removes unused letters and renumbers fonts it can safely rewrite. It leaves a font
+alone when rewriting it might change the remaining pages. Older fonts, fonts used in forms,
+joined scripts and some emoji can cause this. A letter can also copy out as several characters
+that were first used together on a redacted page. Renumbering alone can't fix that.
+
+LibreOffice can split a font into sets of 255 letters. Which letters went into each set can
+depend on a page you've redacted. Usugami warns about cases it recognises. It can't warn about
+every clue. Other programs' subset boundaries, a font's name or the presence of an empty font
+can still give something away. Saving every page as a picture removes the text and font data
+used to draw those pages at the cost of a larger, image-only PDF.
+
+## PDF to EPUB and Word
+
+### Why does the document look different?
+
+Usugami infers the reading order and structure from positions on the page. It reads columns
+in turn and sets vertical Chinese or Japanese horizontally. It detects up to three heading
+levels by size and joins a paragraph across a page break only when it's clear the lines belong
+together. Lists keep their markers. Bold, italic and raised text can carry over.
+
+[PDF to EPUB](../README.md#pdf-to-epub) starts chapters at top headings or bookmarks. It
+includes an EPUB 2 contents list for older readers. [PDF to Word](../README.md#pdf-to-word)
+uses Heading 1 to 3 and Times New Roman, Arial or Courier New. Margins start at 2.54 cm and
+shrink for small pages. Word's page limit is 22 inches in either direction. Pictures fit the
+text width. Only a whole page saved as a picture gets a page to itself.
+
+### What should I compare with the PDF?
+
+- Check tables, especially those with uneven rows. Where cells don't line up, each row can
+  become a paragraph. Word also does this above 63 columns. Its tables have equal columns
+  and thin borders.
+- From four pages on, repeated headers, footers and page numbers can be dropped. Check that
+  a sequence like “Question 1”, “Question 2” hasn't been mistaken for a running header.
+- Flatten first if you need the visible contents of form fields and comments. They're
+  otherwise omitted from extracted text. A page included as a picture shows what was visible.
+- Check drawings and charts. Labels can remain after the drawing disappears. Tilted text,
+  blank pages, stencil masks, tiny pictures under 8 points a side, near-full-page backgrounds
+  behind text and a logo in the same spot on at least half the pages can disappear without a note.
+- Web, email and phone links follow the words under the link box. A misplaced box can split a
+  word. Internal jumps, scripts, files, hidden links, links on pictures or recognised scans
+  and boxes covering more than half a page don't become working links.
+- Check the notes for missing pictures and skipped pages. A scan can give rough paragraphs
+  and tables. If recognition fails to start, turn off **Read pages without text** and try
+  again to keep scan pages as pictures.
+
+## Translate PDF
+
+### What should I check in a translation?
+
+[Translate PDF](../README.md#translate-pdf) uses machine translation. Compare important passages
+with the original even if there are no warnings. A sentence can stay untranslated. In one test,
+“six heures trente” (half past six) became “six minutes”.
+
+Check names, dates, amounts, phone numbers, references, addresses and short labels. A lone year
+can gain spaces. If the translator changes a code or address, Usugami can retry with it held
+back and put it back afterwards. This can change nearby words or fail to preserve the item.
+Check codes joined to words and web addresses in other scripts especially carefully.
+
+### Why was some text left alone?
+
+The result uses a picture of each page, normally at 150 dpi. The title and bookmarks are
+translated too. Names, codes, dates and addresses on their own can stay in the picture.
+Text that comes back unchanged can't be selected there. Links, fields and comments lose their
+interactive behaviour. Visible answers can be translated with the rest of the page.
+
+Text turned more than about ten degrees, vertical writing and upside-down text can stay as
+they were. A stamp overlapping a translated line can be partly painted out. Read the notes for
+unreadable scans, missing fonts and passages Usugami couldn't translate. If recognition can't
+start, select just the pages with text and try again.
+
+### Why are the spacing and colours different?
+
+Usugami uses the phone's sans-serif font. It can keep bold text but loses italics, justification
+and first-line indents. Longer passages may shrink to fit and shorter ones leave gaps.
+Light gray text with too little contrast can turn black. A patch over a photo or gradient can
+leave streaks. Check long labels in forms and short lines in narrow columns.
+
+Arabic, Hebrew, Persian and Urdu paragraphs read right to left. The columns don't swap places.
+A contents page can lose the alignment of its page numbers. Raised footnote numbers can land
+over a word, and a clause number can stay where it was while the words beside it shrink.
+
+Scans add a recognition step. Check for missed letters, misread numbers, uneven type sizes
+and lost bold text. A tilted photo can leave smears or lose part of a line beside the writing.
+See [Privacy](../README.md#privacy) before sharing a phone bug report after a translation.
+
+## Storage and Recent files
+
+### How much space should I leave free?
+
+The [release page](https://github.com/Nath-Goa/usugami/releases/latest) gives the current APK
+sizes. The installed app can take more space when Android unpacks it. The reader needs room
+for a private copy of a file and another copy when you share it or open it elsewhere.
+For a large scan going into EPUB or Word, allow about the scan's size plus 256 MB beyond
+the working copy. If space runs short, try fewer pages or smaller exported images.
+
+Android can clear temporary copies to free space. Save results you want before clearing
+**Settings → Apps → Usugami → Storage → Clear cache**. Restart an interrupted conversion.
+Remove translation packs from **Language packs** in the main edition. Google Play services
+manages its own recognition models.
+
+### Why is a file missing from Recent files?
+
+Only saved results appear there. Deleting a file elsewhere removes it from the list.
+A file renamed in Downloads shows its new name. If Android stopped an import or share before
+it finished, pick the missing files again or share them again.
+
+The list stays on your phone. Usugami keeps read access to listed files and to a folder you
+picked while one of its files is listed. Removing the last such entry releases that access.
+Usugami can still read files it saved to Downloads.
+
+### Why did Usugami ask for a rating after I saved or shared?
+
+It can ask once per run, after a result is saved or shared. The Play copy opens Google Play.
+The others open the GitHub repository. Usugami checks locally which app installed it.
+**Not now** leaves the question for another run. **Don't ask again** or opening the page
+ends the requests.
