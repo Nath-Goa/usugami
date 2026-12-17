@@ -1,0 +1,2 @@
+• Grand ménage dans le code de l'application. Tous les outils sont toujours là et fonctionnent comme avant.
+• Quand l'espace de stockage est plein, l'enregistrement du texte d'un PDF ne propose plus une taille plus petite, un choix que cet outil n'a pas.

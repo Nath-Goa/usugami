@@ -52,11 +52,11 @@ These are the same signed APKs as on GitHub and [Obtainium](#automatic-updates-w
 The builds are [reproducible](https://f-droid.org/docs/Reproducible_Builds/). A listing in the
 main F-Droid repository is planned.
 
-## What's new in 4.4.0
+## What's new in 4.4.1
 
-You can fill in a PDF form and keep it editable, set a size limit for each PDF and keep pictures
-at full resolution when making PDFs. Home now finds tools by the job in all nine languages.
-You can also suggest a missing tool. See the [changelog](CHANGELOG.md).
+A clean-up release: the code is tidier, and every tool from 4.4.0 is still here. Version 4.4.0 added
+PDF forms you can fill in and keep editable, a size limit for each PDF and pictures at full
+resolution. See the [changelog](CHANGELOG.md).
 
 ## Screenshots
 

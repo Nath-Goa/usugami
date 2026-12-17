@@ -8,6 +8,19 @@ For releases before 4.2.0, see the [full notes in the 4.4.0 changelog](https://g
 
 ## [Unreleased]
 
+## [4.4.1] - 2026-12-17
+
+### Changed
+
+- A large clean-up of the code: repeated parts are shared, unused ones are gone, and the files are
+  sorted into folders by topic. No tool or option was removed.
+- The README is shorter. Longer answers moved to [docs/FAQ.md](docs/FAQ.md).
+
+### Fixed
+
+- When storage is full, **PDF to images or text** no longer suggests a smaller size while saving
+  text. Only pictures have that option.
+
 ## [4.4.0] - 2026-12-13
 
 ### Added
@@ -398,7 +411,8 @@ Added Home, splitting, merging, compression, password support and searchable PDF
 Made PDFs from JPG and PNG images with page previews, reordering, rotation, compression, metadata
 removal, saving and sharing.
 
-[Unreleased]: https://github.com/Nath-Goa/usugami/compare/v4.4.0...HEAD
+[Unreleased]: https://github.com/Nath-Goa/usugami/compare/v4.4.1...HEAD
+[4.4.1]: https://github.com/Nath-Goa/usugami/compare/v4.4.0...v4.4.1
 [4.4.0]: https://github.com/Nath-Goa/usugami/compare/v4.3.0...v4.4.0
 [4.3.0]: https://github.com/Nath-Goa/usugami/compare/v4.2.0...v4.3.0
 [4.2.0]: https://github.com/Nath-Goa/usugami/compare/v4.1.0...v4.2.0

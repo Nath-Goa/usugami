@@ -1,0 +1,2 @@
+• Grande riordino interno dell'app. Tutti gli strumenti ci sono ancora e funzionano come prima.
+• Se lo spazio è pieno, salvando il testo di un PDF non viene più suggerita una dimensione minore, opzione che quello strumento non ha.

@@ -1,0 +1,2 @@
+• Gran limpieza interna de la aplicación. Todas las herramientas siguen aquí y funcionan como antes.
+• Si el almacenamiento está lleno, al guardar el texto de un PDF ya no se sugiere un tamaño menor, opción que esa herramienta no tiene.

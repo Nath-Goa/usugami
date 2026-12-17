@@ -1,0 +1,2 @@
+• Der Code der App wurde gründlich aufgeräumt. Alle Werkzeuge sind weiterhin da und funktionieren wie bisher.
+• Ist der Speicher voll, wird beim Sichern des Textes einer PDF keine kleinere Größe mehr vorgeschlagen, denn diese Auswahl gibt es dort nicht.

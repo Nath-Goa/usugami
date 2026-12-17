@@ -1,0 +1,2 @@
+• Bagian dalam aplikasi dirapikan besar-besaran. Semua alat tetap ada dan berfungsi seperti sebelumnya.
+• Saat penyimpanan penuh, menyimpan teks PDF tidak lagi menyarankan ukuran lebih kecil, karena alat itu tidak punya pilihan tersebut.

@@ -1,0 +1,2 @@
+• Uma grande arrumação interna no app. Todas as ferramentas continuam aqui e funcionam como antes.
+• Com o armazenamento cheio, salvar o texto de um PDF não sugere mais um tamanho menor, opção que essa ferramenta não tem.

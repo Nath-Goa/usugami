@@ -1,0 +1,2 @@
+• A big tidy-up inside the app. Every tool is still here and works as before.
+• When storage is full, saving a PDF's text no longer suggests a smaller size, which that tool doesn't have.
