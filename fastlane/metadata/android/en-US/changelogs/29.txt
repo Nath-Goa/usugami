@@ -1,0 +1,2 @@
+• The app is now in Italian and Arabic. In Arabic, screens read from right to left.
+• Text recognition now reads Italian. It can’t read Arabic.

@@ -1,0 +1,2 @@
+• Aplikasi kini tersedia dalam bahasa Italia dan Arab. Dalam bahasa Arab, tampilan dibaca dari kanan ke kiri.
+• Pengenalan teks kini mendukung bahasa Italia. Bahasa Arab belum didukung.

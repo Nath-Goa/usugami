@@ -1,0 +1,2 @@
+• L’app è ora disponibile in italiano e in arabo. In arabo le schermate si leggono da destra a sinistra.
+• Il riconoscimento del testo ora legge anche l’italiano. Non supporta l’arabo.

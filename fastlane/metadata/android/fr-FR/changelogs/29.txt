@@ -1,0 +1,2 @@
+• L’application est maintenant disponible en italien et en arabe. En arabe, les écrans se lisent de droite à gauche.
+• La reconnaissance de texte prend désormais en charge l’italien, mais pas l’arabe.

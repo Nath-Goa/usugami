@@ -1,0 +1,2 @@
+• Die App gibt es jetzt auf Italienisch und Arabisch. Auf Arabisch liest du von rechts nach links.
+• Die Texterkennung liest jetzt auch Italienisch. Arabisch wird nicht unterstützt.
