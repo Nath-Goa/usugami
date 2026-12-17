@@ -4,7 +4,8 @@ Thanks for helping! Bug reports, ideas and pull requests are all welcome.
 
 ## Reporting bugs and ideas
 
-Open an [issue](https://github.com/Nath-Goa/usugami/issues). For bugs, include your phone model,
+Take ideas and questions to [Discussions](https://github.com/Nath-Goa/usugami/discussions).
+For bugs, open an [issue](https://github.com/Nath-Goa/usugami/issues) with your phone model,
 Android version, the Usugami version and edition (Usugami, Usugami Lite or Usugami OCR; About, in
 the app, shows both), where you got it (Google Play, GitHub, F-Droid or Obtainium) and the steps
 that trigger it. Please don't attach private documents; a made-up file that shows the
