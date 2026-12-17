@@ -130,7 +130,9 @@ A full run of Usugami's tests (over 500 of them, about 25 minutes on an emulator
   as `EditionDeviceTest` and `MarkSwitchDeviceTest`) to time out, and it can fill the storage so
   that the next install fails. Block only the Play Store's network, leaving Google Play services
   theirs: `adb shell cmd connectivity set-chain3-enabled true`, then
-  `adb shell cmd connectivity set-package-networking-enabled false com.android.vending`.
+  `adb shell cmd connectivity set-package-networking-enabled false com.android.vending`. The Play
+  Store also delivers the text-recognition model, so on a new or reset emulator run `OcrDeviceTest`
+  once before blocking it.
 - **A network.** Some tests need the internet (see the end of this section); an emulator's saved
   state can start it in airplane mode, which must be turned off.
 - **Nothing that stops Gradle's daemon** while the tests run (`gradlew --stop` anywhere on the
