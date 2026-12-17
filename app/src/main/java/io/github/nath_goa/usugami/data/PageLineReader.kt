@@ -3,12 +3,10 @@ package io.github.nath_goa.usugami.data
 import com.tom_roush.pdfbox.cos.COSArray
 import com.tom_roush.pdfbox.cos.COSDictionary
 import com.tom_roush.pdfbox.cos.COSName
-import com.tom_roush.pdfbox.pdmodel.PDDocument
 import com.tom_roush.pdfbox.pdmodel.PDPage
 import com.tom_roush.pdfbox.pdmodel.font.PDFont
 import com.tom_roush.pdfbox.pdmodel.interactive.action.PDActionURI
 import com.tom_roush.pdfbox.pdmodel.interactive.annotation.PDAnnotationLink
-import com.tom_roush.pdfbox.text.PDFTextStripper
 import com.tom_roush.pdfbox.text.TextPosition
 import io.github.nath_goa.usugami.core.ExportText
 import io.github.nath_goa.usugami.core.FlowFamily
@@ -20,14 +18,11 @@ import io.github.nath_goa.usugami.core.PageFrame
 import io.github.nath_goa.usugami.core.SourceLine
 import io.github.nath_goa.usugami.core.TurnedLines
 import io.github.nath_goa.usugami.core.WebLinks
-import io.github.nath_goa.usugami.core.isOutOfSpace
-import java.io.Writer
 import java.util.IdentityHashMap
 import kotlin.math.abs
 import kotlin.math.hypot
 import kotlin.math.max
 import kotlin.math.min
-import kotlinx.coroutines.CancellationException
 
 /**
  * What [PageLineReader] read on a page: its [lines] to translate, and whether it shows letters
@@ -79,14 +74,11 @@ internal class PageLines(val lines: List<SourceLine>, val hasText: Boolean, val 
  *   tilted otherwise (a watermark, a stamp) is still left out.
  */
 internal class PageLineReader(
-    private val wanted: Set<Int>,
-    private val onStart: (index: Int) -> Unit,
+    wanted: Set<Int>,
+    onStart: (index: Int) -> Unit,
     private val flow: Boolean = false,
-    private val onPage: (index: Int, lines: PageLines?) -> Unit,
-) : PDFTextStripper() {
-    /** The line being read, its glyphs as text extraction gives them; null between two words. */
-    private val line = ArrayList<TextPosition?>()
-
+    onPage: (index: Int, lines: PageLines?) -> Unit,
+) : SelectedPagesReader<PageLines>(wanted, onStart, onPage) {
     /** The page's lines so far. */
     private val lines = ArrayList<SourceLine>()
 
@@ -95,7 +87,8 @@ internal class PageLineReader(
     private var turnedLetters = 0
 
     /** What was read of the page, once it is read to its end. */
-    private var read: PageLines? = null
+    override var result: PageLines? = null
+        private set
 
     /** The page being read, as shown, and its crop box's size in the page's own directions. */
     private var frame: PageFrame? = null
@@ -129,32 +122,6 @@ internal class PageLineReader(
     /** How many glyphs of the page have been read: each glyph's place in the order they are drawn. */
     private var drawn = 0
 
-    /** Reads the wanted pages, in one pass over the page tree. */
-    fun read(doc: PDDocument) {
-        require(wanted.isNotEmpty())
-        startPage = wanted.min() + 1
-        endPage = wanted.max() + 1
-        writeText(doc, NoWriter)
-    }
-
-    override fun processPage(page: PDPage) {
-        val index = currentPageNo - 1
-        if (index !in wanted) return
-        // Both outside the try: what they throw (to stop, or a file that can't be written) is no unreadable page.
-        onStart(index)
-        val result = try {
-            super.processPage(page)
-            read
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            // The pages after it would fail the same way: the storage full is said as such.
-            if (e.isOutOfSpace()) throw e
-            null
-        }
-        onPage(index, result)
-    }
-
     override fun startPage(page: PDPage) {
         line.clear()
         lines.clear()
@@ -165,7 +132,7 @@ internal class PageLineReader(
         turned.clear()
         lineLetters = 0
         turnedLetters = 0
-        read = null
+        result = null
         val shown = page.shownFrame()
         frame = shown
         val box = page.cropBox
@@ -261,36 +228,11 @@ internal class PageLineReader(
         false
     }
 
-    /** As [PageTextReader] places a glyph: in its own direction, so that text extraction finds lines along it. */
-    private fun alongItsLine(glyph: TextPosition): TextPosition {
-        val direction = glyph.dir.toInt()
-        if (direction == glyph.rotation) return glyph
-        return TextPosition(
-            direction, glyph.pageWidth, glyph.pageHeight, glyph.textMatrix, glyph.endX, glyph.endY, glyph.height,
-            glyph.individualWidths.firstOrNull() ?: 0f, glyph.widthOfSpace, glyph.unicode, glyph.characterCodes, glyph.font,
-            glyph.fontSize, glyph.fontSizeInPt.toInt(),
-        )
-    }
-
-    override fun writeString(text: String, textPositions: List<TextPosition>) {
-        line += textPositions
-    }
-
-    override fun writeWordSeparator() {
-        line += null
-    }
-
-    override fun writeLineSeparator() = endLine()
-    override fun writeParagraphStart() = endLine()
-    override fun writeParagraphEnd() = endLine()
-    override fun startArticle(isLTR: Boolean) = endLine()
-    override fun endArticle() = endLine()
-
     /**
      * The line read so far, cut into pieces where it doesn't run level across the page or where two
      * glyphs next to each other are far apart (see [GAP_EM]), each piece a line of the page.
      */
-    private fun endLine() {
+    override fun endLine() {
         val frame = frame
         if (line.isEmpty() || frame == null) {
             line.clear()
@@ -837,7 +779,7 @@ internal class PageLineReader(
         // Before the turned lines are made: vertical writing drawn upright goes among them.
         val level = if (flow && frame != null) withoutStacked(lines, frame) else lines
         val turnedText = if (flow && frame != null) turnedLines(frame) else emptyList()
-        read = PageLines(if (flow) joinedPieces(level) else ArrayList(lines), hasText = lineLetters > 0 || turnedLetters >= TURNED_LETTERS, turnedText)
+        result = PageLines(if (flow) joinedPieces(level) else ArrayList(lines), hasText = lineLetters > 0 || turnedLetters >= TURNED_LETTERS, turnedText)
     }
 
     /**
@@ -889,12 +831,6 @@ internal class PageLineReader(
         val gap = below.box.top - above.box.bottom
         return overlap >= 0.5f * min(above.box.right - above.box.left, below.box.right - below.box.left) &&
             gap >= -ROW_SHARE * size && gap <= STACKED_GAP_EM * size
-    }
-
-    private object NoWriter : Writer() {
-        override fun write(cbuf: CharArray, off: Int, len: Int) = Unit
-        override fun flush() = Unit
-        override fun close() = Unit
     }
 
     companion object {

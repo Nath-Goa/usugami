@@ -39,10 +39,12 @@ import io.github.nath_goa.usugami.core.isOutOfSpace
 import io.github.nath_goa.usugami.data.AppLanguage
 import io.github.nath_goa.usugami.data.ExportProgress
 import io.github.nath_goa.usugami.data.NoTextFound
+import io.github.nath_goa.usugami.data.OcrEngine
 import io.github.nath_goa.usugami.data.OcrLanguage
 import io.github.nath_goa.usugami.data.OcrProblem
 import io.github.nath_goa.usugami.data.OcrUnavailableException
 import io.github.nath_goa.usugami.data.PageNotDrawn
+import io.github.nath_goa.usugami.data.PdfFile
 import io.github.nath_goa.usugami.data.PdfInput
 import io.github.nath_goa.usugami.data.TextOutcome
 import io.github.nath_goa.usugami.data.ocrEngine
@@ -52,7 +54,6 @@ import io.github.nath_goa.usugami.ui.kit.Note
 import io.github.nath_goa.usugami.ui.kit.SectionHeading
 import io.github.nath_goa.usugami.ui.kit.Segments
 import io.github.nath_goa.usugami.ui.kit.Sheet
-import io.github.nath_goa.usugami.ui.kit.SwitchRow
 import io.github.nath_goa.usugami.ui.kit.WellField
 import io.github.nath_goa.usugami.ui.kit.noted
 import kotlinx.coroutines.CancellationException
@@ -95,40 +96,34 @@ data class ExportNotes(
     }
 }
 
-/** PDF to images or text's own state in the view model (see [ToolState]). */
-internal class FromPdfState(private val handle: SavedStateHandle) : ToolState {
+internal class ExportState<N : Parcelable>(
+    private val handle: SavedStateHandle,
+    private val notesKey: String,
+    private val ranKey: String,
+) : ToolState {
     /** What the result's notes say, for the result showing; kept while Android stops Usugami in the background. */
-    val notes: StateFlow<ExportNotes?> = handle.getStateFlow<ExportNotes?>(KEY_NOTES, null)
+    val notes: StateFlow<N?> = handle.getStateFlow<N?>(notesKey, null)
 
     /** Written on the main thread only, as the saved state must be. */
-    fun setNotes(notes: ExportNotes?) {
-        handle[KEY_NOTES] = notes
+    fun setNotes(notes: N?) {
+        handle[notesKey] = notes
     }
 
     /** Why text recognition couldn't start, while the dialog saying so shows. */
     val ocrProblem = MutableStateFlow<OcrProblem?>(null)
 
-    /**
-     * Whether the last run started in this tool was this tool's, as it was when the view model was
-     * made: after Android closed Usugami mid-run, what is said then is said of images or text.
-     */
-    val ranHere: Boolean = handle.get<Boolean>(KEY_RAN) == true
+    /** Snapshot at startup so a run interrupted by process death is reported for the right tool. */
+    val ranHere: Boolean = handle.get<Boolean>(ranKey) == true
 
     /** A run of this tool starts. On the main thread, before it. */
     fun ran() {
-        handle[KEY_RAN] = true
+        handle[ranKey] = true
     }
 
     override fun clear() {
         setNotes(null)
         ocrProblem.value = null
-        handle.remove<Boolean>(KEY_RAN)
-    }
-
-    private companion object {
-        // The saved state's keys of tools in files of their own begin with the tool's name.
-        const val KEY_NOTES = "from_pdf_notes"
-        const val KEY_RAN = "from_pdf_ran"
+        handle.remove<Boolean>(ranKey)
     }
 }
 
@@ -159,7 +154,6 @@ internal fun FromPdfOptions(input: PdfInput, shown: PdfInput, vm: PdfToolsViewMo
     // The sections that come and go carry the gap above them, so each gap opens and closes with its section.
     Column {
         SectionHeading(stringResource(R.string.export_kind_title), top = 8.dp, bottom = 0.dp)
-        // Drawn round the choice, which lies bare in 2.0.1's tree: no node of its own.
         Sheet(Modifier.padding(top = 16.dp).fillMaxWidth(), group = false) {
             Segments(ExportKind.entries, kind, onSelect = { kind = it }, modifier = Modifier.padding(16.dp)) {
                 stringResource(if (it == ExportKind.TEXT) R.string.export_kind_text else R.string.export_kind_images)
@@ -202,28 +196,12 @@ internal fun FromPdfOptions(input: PdfInput, shown: PdfInput, vm: PdfToolsViewMo
         AnimatedVisibility(visible = kind == ExportKind.TEXT, enter = Motion.sectionEnter(), exit = Motion.sectionExit(), label = "text options") {
             Column(Modifier.padding(top = 16.dp)) {
                 Text(stringResource(R.string.export_text_note), style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(horizontal = 8.dp))
-                // Usugami Lite has no text recognition.
-                if (BuildConfig.HAS_OCR) {
-                    // The switch with the language it reads in, drawn round what lies bare in 2.0.1's tree: no node of its own.
-                    Sheet(Modifier.padding(top = 16.dp).fillMaxWidth(), group = false) {
-                        SwitchRow(
-                            stringResource(R.string.export_text_read_scans),
-                            readScans,
-                            onCheckedChange = { readScans = it },
-                            detail = stringResource(R.string.export_text_read_scans_detail),
-                        )
-                        AnimatedVisibility(visible = readScans, enter = Motion.sectionEnter(), exit = Motion.sectionExit(), label = "text language") {
-                            Column(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 8.dp)) {
-                                OcrLanguageChip(selected = language, onSelect = { language = it })
-                            }
-                        }
-                    }
-                } else {
-                    Note(R.string.export_text_lite_note, Modifier.padding(top = 6.dp))
-                }
+                ReadScansSection(
+                    readScans, { readScans = it }, language, { language = it },
+                    R.string.export_text_read_scans_detail, R.string.export_text_lite_note, "text language",
+                )
             }
         }
-        // One name for both: each image adds its page number to it.
         WellField(
             value = name,
             onValueChange = { name = it },
@@ -332,36 +310,57 @@ internal fun PdfToolsViewModel.runExportImages(input: PdfInput, pagesText: Strin
  * text file named after [fileName] ("Report.txt"), in place of the result before; with [readScans]
  * (and text recognition in this edition) pages without text are read with it, in [language]. What
  * the result's notes say is kept with it. When text recognition can't start, nothing is made and
- * [FromPdfState.ocrProblem] says why.
+ * [ExportState.ocrProblem] says why.
  */
 internal fun PdfToolsViewModel.runExportText(input: PdfInput, pagesText: String, readScans: Boolean, language: OcrLanguage, fileName: String) {
+    runOneFile(
+        input, pagesText, readScans, fromPdf, name = { ExportText.baseName(fileName) },
+        fileOf = TextOutcome::file,
+        notes = ::notesOf,
+        noText = { e, recognition ->
+            when {
+                e.recognitionFailed -> R.string.export_none_failed
+                recognition -> R.string.export_none_found
+                BuildConfig.HAS_OCR -> R.string.export_none_off
+                else -> R.string.export_none_lite
+            }
+        },
+    ) { pages, ocr, check, res ->
+        engine.pagesToText(input, pages, ocr, language, fileName, check) { tell(res, it) }
+    }
+}
+
+internal fun <O : Any, N : Parcelable> PdfToolsViewModel.runOneFile(
+    input: PdfInput,
+    pagesText: String,
+    readScans: Boolean,
+    state: ExportState<N>,
+    name: () -> String,
+    fileOf: (O) -> PdfFile,
+    notes: (O, recognition: Boolean) -> N?,
+    noText: (NoTextFound, recognition: Boolean) -> Int,
+    make: suspend (pages: List<Int>, ocr: OcrEngine?, check: () -> Unit, res: Resources) -> O,
+) {
     if (inputs.value.singleOrNull()?.id != input.id) return
     val pages = exportPages(pagesText, input) ?: return
     // Null in Usugami Lite. Cheap to make: its model is loaded only once a page needs reading.
     val ocr = if (readScans) ocrEngine(getApplication<Application>()) else null
     val res = strings
-    var outcome: TextOutcome? = null
+    var outcome: O? = null
     var problem: OcrProblem? = null
-    fromPdf.ran()
-    process(ExportText.baseName(fileName), listOf(input), afterResult = { files ->
+    state.ran()
+    process(name(), listOf(input), afterResult = { files ->
         // On the main thread, where the saved state is written. No file: text recognition couldn't start.
         val made = outcome
-        if (files.isEmpty()) problem?.let { fromPdf.ocrProblem.value = it }
-        else if (made != null) fromPdf.setNotes(notesOf(made, recognition = ocr != null))
+        if (files.isEmpty()) problem?.let { state.ocrProblem.value = it }
+        else if (made != null) state.setNotes(notes(made, ocr != null))
     }) { check ->
         try {
-            val made = said(noText = { e ->
-                when {
-                    e.recognitionFailed -> R.string.export_none_failed
-                    ocr != null -> R.string.export_none_found
-                    BuildConfig.HAS_OCR -> R.string.export_none_off
-                    else -> R.string.export_none_lite
-                }
-            }) {
-                engine.pagesToText(input, pages, ocr, language, fileName, check) { tell(res, it) }
+            val made = said(noSpace = R.string.pdf_to_document_no_space, noText = { noText(it, ocr != null) }) {
+                make(pages, ocr, check, res)
             }
             outcome = made
-            listOf(made.file)
+            listOf(fileOf(made))
         } catch (e: OcrUnavailableException) {
             // No file, so no result shows; afterResult shows the dialog.
             if (e.problem == OcrProblem.FAILED_TO_START) Log.e("Usugami", "Text recognition couldn't start", e)
@@ -385,12 +384,16 @@ internal fun PdfToolsViewModel.exportPages(text: String, input: PdfInput): List<
     }
 
 /**
- * What only this tool can go wrong with, as a message of its own (the view model says a
+ * What can go wrong during export, as a message of the tool's own (the view model says a
  * ToolMessage's text): the storage full, whatever ran into it, a page that can't be drawn, and no
  * text on any page, said as [noText] gives. A cancel, and text recognition that can't start (its
  * dialog says why, also when the storage is full), go up as they are.
  */
-private inline fun <T> PdfToolsViewModel.said(noText: (NoTextFound) -> Int = { R.string.export_none_found }, block: () -> T): T =
+private inline fun <T> PdfToolsViewModel.said(
+    @StringRes noSpace: Int = R.string.export_no_space,
+    noText: (NoTextFound) -> Int = { R.string.export_none_found },
+    block: () -> T,
+): T =
     try {
         block()
     } catch (e: CancellationException) {
@@ -399,7 +402,7 @@ private inline fun <T> PdfToolsViewModel.said(noText: (NoTextFound) -> Int = { R
         throw e
     } catch (e: Exception) {
         throw when {
-            e.isOutOfSpace() -> ToolMessage(strings.getString(R.string.export_no_space))
+            e.isOutOfSpace() -> ToolMessage(strings.getString(noSpace))
             e is PageNotDrawn -> ToolMessage(strings.getString(R.string.export_page_failed, e.page + 1))
             e is NoTextFound -> ToolMessage(strings.getString(noText(e)))
             else -> e
@@ -417,9 +420,7 @@ private fun PdfToolsViewModel.tell(res: Resources, progress: ExportProgress) {
         ExportProgress.Stage.IMAGES -> reportProgress(done, total, res.getString(R.string.export_progress_image, done + 1, total))
         ExportProgress.Stage.TEXT -> reportProgress(done, total, res.getString(R.string.export_progress_text, done + 1, total))
         ExportProgress.Stage.READ_SCANS -> reportProgress(done, total, res.getString(R.string.export_progress_scans, done + 1, total))
-        // PDF to images or text tells neither: PDF to EPUB and PDF to Word do.
-        ExportProgress.Stage.READ_PAGES -> reportProgress(done, total, res.getString(R.string.export_progress_text, done + 1, total))
-        ExportProgress.Stage.WRITE_FILE -> reportProgress(done, total, "")
+        ExportProgress.Stage.READ_PAGES, ExportProgress.Stage.WRITE_FILE -> Unit
         ExportProgress.Stage.DOWNLOAD_OCR -> reportProgress(
             if (total > 0) done else 0,
             100,

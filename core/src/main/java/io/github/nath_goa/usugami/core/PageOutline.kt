@@ -1500,7 +1500,6 @@ object PageDetection {
         val turn = if ((xs[1] - xs[0]) * (ys[2] - ys[1]) - (ys[1] - ys[0]) * (xs[2] - xs[1]) > 0) 1.0 else -1.0
         val deep = ((PRINT_TO - BEYOND_FROM) * fine.scale).toInt()
         val stroke = (MAX_STROKE * fine.scale).toInt()
-        if (deep < 4) return 0.0
         // The band beyond side i (or the one within it), row by row away from the side: null for a
         // side that is the photo's border, or too short.
         fun band(i: Int, way: Double): Pair<IntArray, Int>? {
@@ -1716,9 +1715,8 @@ object PageDetection {
         val turn = if ((xs[1] - xs[0]) * (ys[2] - ys[1]) - (ys[1] - ys[0]) * (xs[2] - xs[1]) > 0) 1f else -1f
         fun level(x: Float, y: Float) = fine.at(x.toDouble().coerceIn(0.0, w - 0.01), y.toDouble().coerceIn(0.0, h - 0.01))
         // Most of the outlines tried aren't on edges: those are told before anything dearer is measured.
-        if (onEdges(xs, ys, sides, edges) == 0.0) return Found(quad, 0f, borders)
-        var weakest = 1.0
-        var hitsAll = 0
+        val support = onEdges(xs, ys, sides, edges)
+        if (support == 0.0) return Found(quad, 0f, borders)
         var samples = 0
         var onBorder = 0
         var drawn = 0
@@ -1739,21 +1737,11 @@ object PageDetection {
             val inX = -dy * turn
             val inY = dx * turn
             fun at(t: Double) = OcrPoint((xs[i] + dx * t).toFloat(), (ys[i] + dy * t).toFloat())
-            var hits = 0
             var count = 0
-            var gap = 0
-            var longestGap = 0
             val drawnBefore = drawn
             var t = END_SHARE * length
             while (t <= (1 - END_SHARE) * length) {
                 val p = at(t)
-                if (edges.along(p.x, p.y, -dy, dx)) {
-                    hits++
-                    gap = 0
-                } else {
-                    gap++
-                    longestGap = max(longestGap, gap)
-                }
                 if (p.x < BORDER || p.y < BORDER || p.x > w - BORDER || p.y > h - BORDER) onBorder++
                 // A line drawn or printed on paper is darker than both sides of it, which are alike;
                 // a page's edge steps from one shade to another, or on a white desk is a faint shadow.
@@ -1772,11 +1760,7 @@ object PageDetection {
                 t += 1.0
             }
             samples += count
-            hitsAll += hits
             if (count > 0) ruled[i] = (drawn - drawnBefore).toDouble() / count
-            // A hand or a cup over the page hides one stretch of a side; edges missing all along
-            // it (a line of print, a curve's chord) are another matter.
-            if (count > 0) weakest = min(weakest, (hits + longestGap).toDouble() / count)
             // Whether this side's edge goes on past either end.
             val reach = (length * 0.1).coerceIn(5.0, 15.0)
             fun beyond(from: Double, step: Double): Double {
@@ -1831,10 +1815,6 @@ object PageDetection {
         // is a line across something larger (a fold, a line of print, the half of a block of tiles).
         val crossed = DoubleArray(4) { min(pastEnd[(it + 3) % 4], pastStart[it]) }.sorted()[2]
         val open = (0 until 4).maxOf { max(min(pastStart[it], pastEnd[it]), min(pastEnd[(it + 3) % 4], pastStart[(it + 1) % 4])) }
-        // Most of the outline on edges, and each side on them for much of its length: a hand may
-        // cover part of a side.
-        val share = hitsAll.toDouble() / max(samples, 1)
-        val support = onEdges(share, weakest)
         val inFrame = 1 - ramp(onBorder.toDouble() / max(samples, 1), 0.03, 0.2)
         val corners = (1 - ramp(crossed, 0.4, 0.7)) * (1 - ramp(open, 0.3, 0.6))
         // A sheet's shadow on a white desk falls along two sides that meet, dark as a rule on the

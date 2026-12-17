@@ -127,7 +127,7 @@ class WebLinksTest {
         // The box off the page, in the last band, takes no letter of it.
         assertNull(areas.addressAt(590f, 790f, 10f))
         assertNull(areas.addressAt(Float.NaN, 106f, 10f))
-        assertTrue(LinkAreas(emptyList(), 600f, 800f).isEmpty)
+        assertNull(LinkAreas(emptyList(), 600f, 800f).addressAt(300f, 400f, 10f))
         val unsized = LinkAreas(listOf(LinkArea("https://a.example", 0f, 0f, 10f, 10f)), Float.NaN, Float.NaN)
         assertEquals("https://a.example", unsized.addressAt(5f, 5f, Float.NaN))
         assertNull(unsized.addressAt(10.5f, 5f, Float.NaN))
@@ -149,7 +149,7 @@ class WebLinksTest {
         assertEquals("https://word.example", page.addressAt(140f, 106f, 10f))
         assertEquals("https://half.example", page.addressAt(300f, 600f, 10f))
         // Turned a quarter, the same box over a page as tall as this one was wide.
-        assertTrue(LinkAreas(listOf(LinkArea("https://page.example", 0f, 0f, 800f, 600f)), 800f, 600f).isEmpty)
+        assertNull(LinkAreas(listOf(LinkArea("https://page.example", 0f, 0f, 800f, 600f)), 800f, 600f).addressAt(400f, 300f, 10f))
     }
 
     /** A long page with 40,000 links, each letter of each found among the few in its band: well under the time all of them would take. */

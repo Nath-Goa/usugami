@@ -138,7 +138,7 @@ object WebLinks {
             }
             val closer = CLOSER[first]
             if (closer != null) {
-                val match = closing(text, from, to, first, closer)
+                val match = match(text, from until to, first, closer)
                 // Its other half outside the link, or ending all of it: both are the sentence's.
                 if (match < 0 || match == to - 1) {
                     from++
@@ -147,7 +147,7 @@ object WebLinks {
                 }
             }
             val opener = OPENER[last]
-            if (opener != null && opening(text, from, to - 1, opener, last) < 0) {
+            if (opener != null && match(text, to - 1 downTo from, last, opener) < 0) {
                 to--
                 continue
             }
@@ -157,32 +157,16 @@ object WebLinks {
         return from to to
     }
 
-    /** Where in [text], up to [to], the [opener] at [from] is closed by its [closer]; -1 when it isn't. */
-    private fun closing(text: String, from: Int, to: Int, opener: Char, closer: Char): Int {
+    /** The matching half of the first bracket or quote in [range], scanning in either direction, or -1. */
+    private fun match(text: String, range: IntProgression, open: Char, close: Char): Int {
         var depth = 0
-        for (k in from until to) {
+        for (k in range) {
             val c = text[k]
-            if (opener == closer) {
-                if (c == closer && k > from) return k
-            } else if (c == opener) {
+            if (open == close) {
+                if (c == close && k != range.first) return k
+            } else if (c == open) {
                 depth++
-            } else if (c == closer && --depth == 0) {
-                return k
-            }
-        }
-        return -1
-    }
-
-    /** Where in [text], from [from] on, the [closer] at [last] is opened by its [opener]; -1 when it isn't. */
-    private fun opening(text: String, from: Int, last: Int, opener: Char, closer: Char): Int {
-        var depth = 0
-        for (k in last downTo from) {
-            val c = text[k]
-            if (opener == closer) {
-                if (c == opener && k < last) return k
-            } else if (c == closer) {
-                depth++
-            } else if (c == opener && --depth == 0) {
+            } else if (c == close && --depth == 0) {
                 return k
             }
         }
@@ -238,9 +222,6 @@ class LinkAreas(areas: List<LinkArea>, width: Float, height: Float) {
         for ((index, area) in this.areas.withIndex()) for (band in band(area.top)..band(area.bottom)) lists[band] += index
         bands = Array(bandCount) { lists[it].toIntArray() }
     }
-
-    /** Whether the page has no link at all. */
-    val isEmpty: Boolean get() = areas.isEmpty()
 
     private fun band(y: Float): Int = if (bandCount == 1) 0 else (y / bandHeight).toInt().coerceIn(0, bandCount - 1)
 

@@ -3,7 +3,6 @@ package io.github.nath_goa.usugami.data
 import android.graphics.Bitmap
 import android.graphics.Color
 import android.graphics.pdf.PdfRenderer
-import android.os.ParcelFileDescriptor
 import androidx.core.graphics.createBitmap
 import com.tom_roush.pdfbox.pdmodel.PDDocument
 import com.tom_roush.pdfbox.pdmodel.interactive.annotation.PDAnnotation
@@ -90,21 +89,18 @@ internal fun PdfToolsEngine.pagesToImages(
         val names = ExportImages.names(typedName, pages)
         val files = ArrayList<PdfFile>(pages.size)
         val reduced = ArrayList<Int>()
-        ParcelFileDescriptor.open(view.file, ParcelFileDescriptor.MODE_READ_ONLY).use { descriptor ->
-            // It refuses a PDF it can't open (a password): never one of Usugami's views.
-            val renderer = try { PdfRenderer(descriptor) } catch (e: SecurityException) { throw IOException("The PDF renderer refused the PDF", e) }
-            renderer.use {
-                if (renderer.pageCount != sizes.size || pages.last() >= sizes.size) {
-                    throw IOException("The PDF renderer reads ${renderer.pageCount} pages, PDFBox ${sizes.size}")
-                }
-                for ((done, index) in pages.withIndex()) {
-                    check()
-                    onProgress(ExportProgress(ExportProgress.Stage.IMAGES, done, pages.size))
-                    val target = outputFile(names[done], format.type)
-                    val (width, height) = sizes[index]
-                    if (drawPage(renderer, index, width, height, format, size, target)) reduced += index
-                    files += PdfFile(target, pageCount = 1, originalBytes = 0)
-                }
+        PageDrawer(view).use { drawer ->
+            val renderer = drawer.renderer
+            if (renderer.pageCount != sizes.size || pages.last() >= sizes.size) {
+                throw IOException("The PDF renderer reads ${renderer.pageCount} pages, PDFBox ${sizes.size}")
+            }
+            for ((done, index) in pages.withIndex()) {
+                check()
+                onProgress(ExportProgress(ExportProgress.Stage.IMAGES, done, pages.size))
+                val target = outputFile(names[done], format.type)
+                val (width, height) = sizes[index]
+                if (drawPage(renderer, index, width, height, format, size, target)) reduced += index
+                files += PdfFile(target, pageCount = 1, originalBytes = 0)
             }
         }
         ImagesOutcome(files, reduced)
@@ -181,38 +177,35 @@ internal suspend fun PdfToolsEngine.pagesToText(
             val view = viewOf(input, check)
             // The PDF itself (no view could be made) is drawn without its annotations.
             annotationsDrawn = view.path != input.path
-            ParcelFileDescriptor.open(view.file, ParcelFileDescriptor.MODE_READ_ONLY).use { descriptor ->
-                // It refuses a PDF it can't open (a password): never one of Usugami's views.
-                val renderer = try { PdfRenderer(descriptor) } catch (e: SecurityException) { throw IOException("The PDF renderer refused the PDF", e) }
-                renderer.use {
-                    if (renderer.pageCount != input.pageCount) throw IOException("The PDF renderer reads ${renderer.pageCount} pages, PDFBox ${input.pageCount}")
-                    ocr.open(language).use { recognizer ->
-                        for ((done, index) in blank.withIndex()) {
-                            currentCoroutineContext().ensureActive()
-                            check()
-                            onProgress(ExportProgress(ExportProgress.Stage.READ_SCANS, done, blank.size))
-                            val text = try {
-                                // The recognizer recycles the picture once it is done with it.
-                                val lines = recognizer.recognize(drawForReading(renderer, index))
-                                ExportText.ofLines(lines.map { it.text to OcrQuad(it.corners.map { p -> OcrPoint(p.x.toFloat(), p.y.toFloat()) }) })
-                            } catch (e: CancellationException) {
-                                throw e
-                            } catch (_: OcrUnavailableException) {
-                                // The model went since it was ready: no page after this one can be read either.
-                                failed += blank.subList(done, blank.size)
-                                break
-                            } catch (_: Exception) {
-                                failed += index
-                                continue
-                            } catch (_: OutOfMemoryError) {
-                                failed += index
-                                continue
-                            }
-                            // Outside the try: a spool that can't be written is no page recognition failed on.
-                            if (ExportText.hasText(text)) {
-                                spool.put(index, text)
-                                read += index
-                            }
+            PageDrawer(view).use { drawer ->
+                val renderer = drawer.renderer
+                if (renderer.pageCount != input.pageCount) throw IOException("The PDF renderer reads ${renderer.pageCount} pages, PDFBox ${input.pageCount}")
+                ocr.open(language).use { recognizer ->
+                    for ((done, index) in blank.withIndex()) {
+                        currentCoroutineContext().ensureActive()
+                        check()
+                        onProgress(ExportProgress(ExportProgress.Stage.READ_SCANS, done, blank.size))
+                        val text = try {
+                            // The recognizer recycles the picture once it is done with it.
+                            val lines = recognizer.recognize(drawForReading(renderer, index))
+                            ExportText.ofLines(lines.map { it.text to OcrQuad(it.corners.map { p -> OcrPoint(p.x.toFloat(), p.y.toFloat()) }) })
+                        } catch (e: CancellationException) {
+                            throw e
+                        } catch (_: OcrUnavailableException) {
+                            // The model went since it was ready: no page after this one can be read either.
+                            failed += blank.subList(done, blank.size)
+                            break
+                        } catch (_: Exception) {
+                            failed += index
+                            continue
+                        } catch (_: OutOfMemoryError) {
+                            failed += index
+                            continue
+                        }
+                        // Outside the try: a spool that can't be written is no page recognition failed on.
+                        if (ExportText.hasText(text)) {
+                            spool.put(index, text)
+                            read += index
                         }
                     }
                 }
@@ -306,7 +299,6 @@ private class PageSpool(private val file: File) : Closeable {
 
     operator fun contains(index: Int): Boolean = index in placed
 
-    /** Keeps [text] as page [index]'s. */
     fun put(index: Int, text: String) {
         val bytes = text.toByteArray(Charsets.UTF_8)
         val at = data.length()
@@ -315,7 +307,6 @@ private class PageSpool(private val file: File) : Closeable {
         placed[index] = at to bytes.size
     }
 
-    /** Writes page [index]'s text into [out]. */
     fun copyTo(index: Int, out: OutputStream) {
         val (at, length) = placed[index] ?: return
         data.seek(at)

@@ -592,8 +592,8 @@ object TextBlocks {
                     // Beside it in a row, not above or below it.
                     if (step >= MIN_STEP_EM * em) {
                         edge = max(edge ?: next.end(rtl), next.end(rtl))
-                        if (direction > 0 && endsASentence(next.text)) sentenceBelow = true
-                        if (endsASentence(next.text) || SENTENCE_INSIDE.containsMatchIn(next.text)) prose = true
+                        if (direction > 0 && endsSentence(next.text)) sentenceBelow = true
+                        if (endsSentence(next.text) || SENTENCE_INSIDE.containsMatchIn(next.text)) prose = true
                         last = next
                     }
                     i += direction
@@ -614,7 +614,7 @@ object TextBlocks {
      * widest of the others, and the widest of them passes the others alone.
      */
     private fun full(prev: Line, line: Line, rtl: Boolean, columns: Columns): Boolean {
-        if (endsASentence(prev.text)) return false
+        if (endsSentence(prev.text)) return false
         val column = columns.of(prev, rtl) ?: return false
         if (!column.sentenceBelow) return false
         val em = prev.size
@@ -632,7 +632,7 @@ object TextBlocks {
      * have fitted on it had the paragraph ended. A list's or a table's short entries end further short.
      */
     private fun fullInNarrowColumn(prev: Line, line: Line, rtl: Boolean, columns: Columns): Boolean {
-        if (endsASentence(prev.text) || startsAnEntry(line.text)) return false
+        if (endsSentence(prev.text) || startsAnEntry(line.text)) return false
         val column = columns.of(prev, rtl) ?: return false
         if (!column.prose) return false
         val em = prev.size
@@ -641,8 +641,8 @@ object TextBlocks {
         return column.edge - prev.end(rtl) <= max(FULL_LINE_EM * em, FIRST_WORD_SLACK * firstWordWidth(line))
     }
 
-    /** Whether [text] ends with a full stop, a question or exclamation mark, a colon or an ellipsis, before any closing quote or bracket. */
-    private fun endsASentence(text: String): Boolean = text.trimEnd { it in CLOSING || it.isWhitespace() }.lastOrNull()?.let { it in SENTENCE_ENDS } == true
+    /** Whether [text] ends a sentence: a full stop, a question or exclamation mark, a colon or an ellipsis, before any closing quote or bracket. */
+    internal fun endsSentence(text: String): Boolean = text.trimEnd { it in CLOSING || it.isWhitespace() }.lastOrNull()?.let { it in SENTENCE_ENDS } == true
 
     /** Whether [line] goes on [block] as its next line (see [TextBlocks]). */
     private fun continues(block: Block, line: Line, spacing: Spacing, columns: Columns, pageWidth: Float): Boolean {
@@ -883,9 +883,6 @@ object TextBlocks {
             else -> Joint(0, WordSpacing.between(last, first))
         }
     }
-
-    /** Whether [text] ends a sentence: a full stop, a question or exclamation mark, a colon or an ellipsis, before any closing quote or bracket. */
-    internal fun endsSentence(text: String): Boolean = endsASentence(text)
 
     /**
      * The bullet or number [text] starts with as a list's item does ("•", "1.", "(iv)", "a)"; see

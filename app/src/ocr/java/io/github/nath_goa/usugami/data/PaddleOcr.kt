@@ -203,10 +203,10 @@ internal class PaddleOcrRecognizer(private val assets: AssetManager, private val
             for (strip in DetectionStrips.of(mapWidth, mapHeight, DETECTION_STRIP_PIXELS, DETECTION_STRIP_OVERLAP)) {
                 currentCoroutineContext().ensureActive()
                 // The part of the strip on the page; the rest is padding.
-                val pieceWidth = min(strip.width, width - strip.x)
+                val pieceWidth = min(strip.width, width)
                 val pieceHeight = min(strip.height, height - strip.y)
                 val whole = pieceWidth == width && pieceHeight == height
-                val piece = if (whole) scaled else Bitmap.createBitmap(scaled, strip.x, strip.y, pieceWidth, pieceHeight)
+                val piece = if (whole) scaled else Bitmap.createBitmap(scaled, 0, strip.y, pieceWidth, pieceHeight)
                 val output = try {
                     detector.runToBytes(
                         NcnnNet.Input(piece, pieceWidth, pieceHeight, DETECTION_MEAN, DETECTION_NORM, padRight = strip.width - pieceWidth, padBottom = strip.height - pieceHeight, padValue = 255f),
@@ -217,7 +217,7 @@ internal class PaddleOcrRecognizer(private val assets: AssetManager, private val
                 check(output.channels == 1 && output.width == strip.width && output.height == strip.height) {
                     "Unexpected detection output ${output.channels} x ${output.height} x ${output.width}"
                 }
-                DetectionStrips.copy(output.values, strip, map, mapWidth)
+                DetectionStrips.copy(output.values, strip, map)
             }
         } finally {
             if (scaled !== page) scaled.recycle()

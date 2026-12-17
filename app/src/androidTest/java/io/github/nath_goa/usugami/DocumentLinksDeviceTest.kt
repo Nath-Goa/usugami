@@ -222,7 +222,7 @@ class DocumentLinksDeviceTest {
 
     private fun convert(input: PdfInput, pages: List<Int>, kind: DocumentKind): Map<String, ByteArray> {
         val outcome = runBlocking { engine.pagesToDocument(input, pages, kind, null, OcrLanguage.ENGLISH, "Links", {}) {} }
-        assertTrue(outcome.asPictures.isEmpty() && outcome.pagesLeftOut.isEmpty() && outcome.formsOrComments.isEmpty())
+        assertTrue(outcome.report.asPictures.isEmpty() && outcome.report.pagesLeftOut.isEmpty() && outcome.report.formsOrComments.isEmpty())
         return entries(outcome.file.file)
     }
 
@@ -264,7 +264,7 @@ class DocumentLinksDeviceTest {
         val paragraphs = third.document!!.blocks.map { it as FlowParagraph }
         assertEquals(listOf(read), paragraphs.map { it.text })
         assertTrue(paragraphs.flatMap { it.runs }.all { it.link == null })
-        assertTrue(third.asPictures.isEmpty())
+        assertTrue(third.report.asPictures.isEmpty())
 
         // Another PDF after it, with the same words at the same place and no link: none of the first's links.
         val (again, againText) = epubLinks(convert(import(plainPdf(File(dir, "plain.pdf"))), listOf(0), DocumentKind.EPUB))

@@ -56,8 +56,6 @@ internal object CjkFormFonts {
 
     /**
      * Whether [cmap], a CMap a PDF carries, builds on a named one other than Identity-H and -V.
-     * Those are the ones PDFBox couldn't open while Usugami carried only the two Identity CMaps; a
-     * CMap of the PDF's own that builds on none opened then too, and is left to PDFBox as it was.
      */
     private fun buildsOnOne(cmap: COSStream): Boolean {
         val start = try {

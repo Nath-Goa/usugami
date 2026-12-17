@@ -38,10 +38,11 @@ enum class DocumentKind(val type: OutputType) {
     WORD(OutputType.DOCX),
 }
 
+class DocumentOutcome(val file: PdfFile, val report: DocumentReport)
+
 /**
- * The file made, and what the notes say of the pages chosen (zero-based, in order). Each page is in
- * at most one of the four lists of pages below; one in none had its text read from the PDF (or had
- * nothing on it at all).
+ * What the notes say of the pages chosen (zero-based, in order). Each page is in at most one of
+ * the first four lists. A page in none had its text read from the PDF or had nothing on it at all.
  * - [asPictures]: the pages that had no text to read, nor text recognition to read them (none in
  *   this edition, or left off), or on which it found none: each is in the file as a picture of itself.
  * - [read]: the pages text recognition read, their text in the file as text.
@@ -53,8 +54,7 @@ enum class DocumentKind(val type: OutputType) {
  * - [picturesLeftOut]: how many pictures were left out because they couldn't be decoded, or memory ran out
  *   (not those of a page put in as a picture of itself, which shows them).
  */
-class DocumentOutcome(
-    val file: PdfFile,
+class DocumentReport(
     val asPictures: List<Int>,
     val read: List<Int>,
     val failed: List<Int>,
@@ -106,7 +106,7 @@ internal suspend fun PdfToolsEngine.pagesToDocument(
     try {
         if (!media.mkdirs()) throw IOException("Couldn't make the folder of pictures")
         val reading = readFlowDocument(input, pages, ocr, language, name, media, check, onProgress)
-        val document = reading.document ?: throw NoTextFound(recognitionFailed = reading.failed.isNotEmpty())
+        val document = reading.document ?: throw NoTextFound(recognitionFailed = reading.report.failed.isNotEmpty())
         check()
         onProgress(ExportProgress(ExportProgress.Stage.WRITE_FILE, 0, 0))
         // The last check for a cancel: nothing suspends from here on.
@@ -114,10 +114,7 @@ internal suspend fun PdfToolsEngine.pagesToDocument(
         writing = true
         FileOutputStream(target).buffered().use { out -> writeDocument(kind, document, media, out, check) }
         val pageCount = document.blocks.mapTo(HashSet()) { it.page }.size
-        return DocumentOutcome(
-            PdfFile(target, pageCount = pageCount, originalBytes = 0),
-            reading.asPictures, reading.read, reading.failed, reading.pagesLeftOut, reading.formsOrComments, reading.withoutRunning, reading.picturesLeftOut,
-        )
+        return DocumentOutcome(PdfFile(target, pageCount = pageCount, originalBytes = 0), reading.report)
     } catch (t: Throwable) {
         if (writing) target.delete()
         throw t
@@ -141,20 +138,8 @@ private fun documentName(typed: String, kind: DocumentKind): String {
     return ExportText.baseName(if (trimmed.endsWith(ending, ignoreCase = true)) trimmed.dropLast(ending.length) else trimmed)
 }
 
-/**
- * What [readFlowDocument] read: the [document] (null when there was nothing to put in one), and the
- * pages and pictures as [DocumentOutcome] says of them.
- */
-internal class FlowReading(
-    val document: FlowDocument?,
-    val asPictures: List<Int>,
-    val read: List<Int>,
-    val failed: List<Int>,
-    val pagesLeftOut: List<Int>,
-    val formsOrComments: List<Int>,
-    val withoutRunning: Boolean,
-    val picturesLeftOut: Int,
-)
+/** What [readFlowDocument] read, with a null [document] when there was nothing to put in one. */
+internal class FlowReading(val document: FlowDocument?, val report: DocumentReport)
 
 /** A page drawn as a picture of itself is drawn this many pixels to the inch… */
 private const val PAGE_DPI = 150f
@@ -370,10 +355,11 @@ internal suspend fun PdfToolsEngine.readFlowDocument(
         // Drawn from a view, a page shows its form fields and comments: on its picture, or to text recognition.
         val annotationsDrawn = drawing.annotationsDrawn
         val formsOrComments = annotated.filter { !(annotationsDrawn && (it in drawnWhole || it in read)) }.sorted()
-        return FlowReading(
-            built.document, asPictures.sorted(), read, failed.sorted(), pagesLeftOut.sorted(), formsOrComments, built.withoutRunning,
+        val report = DocumentReport(
+            asPictures.sorted(), read, failed.sorted(), pagesLeftOut.sorted(), formsOrComments, built.withoutRunning,
             pictures.leftOutOn(inputs.filterValues { it.wholePage == null }.keys),
         )
+        return FlowReading(built.document, report)
     } finally {
         drawing.close()
     }
@@ -400,20 +386,13 @@ private class LazyDrawer(private val original: PdfInput, private val view: () ->
         private set
 
     fun drawer(): PageDrawer? {
-        val open = made
+        val current = made
         val input = viewed
-        if (open != null && input != null && ++asked > RENDERER_PAGES) {
+        if (current != null && input != null && ++asked > RENDERER_PAGES) {
             asked = 1
             made = null
-            open.close()
-            made = try {
-                PageDrawer(input)
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                if (e.isOutOfSpace()) throw e
-                null
-            }
+            current.close()
+            made = open(input)
             return made
         }
         if (tried) return made
@@ -421,7 +400,7 @@ private class LazyDrawer(private val original: PdfInput, private val view: () ->
         made = try {
             val input = view()
             viewed = input
-            val drawer = PageDrawer(input)
+            val drawer = open(input) ?: return null
             if (drawer.renderer.pageCount != original.pageCount) {
                 drawer.close()
                 null
@@ -436,6 +415,15 @@ private class LazyDrawer(private val original: PdfInput, private val view: () ->
             null
         }
         return made
+    }
+
+    private fun open(input: PdfInput): PageDrawer? = try {
+        PageDrawer(input)
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        if (e.isOutOfSpace()) throw e
+        null
     }
 
     fun close() {

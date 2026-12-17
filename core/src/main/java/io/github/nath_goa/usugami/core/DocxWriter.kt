@@ -33,14 +33,7 @@ object DocxWriter {
      * IOException when [out] can't be written or a picture's file can't be read.
      */
     fun write(doc: FlowDocument, media: File, out: OutputStream, check: () -> Unit, modified: Long = System.currentTimeMillis()) {
-        val zip = FlowZip(out, modified, check)
-        try {
-            DocxBuilder(doc, FlowPictures(media), zip, check, modified).write()
-            zip.finish()
-        } catch (e: Throwable) {
-            zip.abandon()
-            throw e
-        }
+        writeZip(out, modified, check) { zip -> DocxBuilder(doc, FlowPictures(media), zip, check, modified).write() }
     }
 }
 
@@ -366,7 +359,7 @@ private class DocxBuilder(
     private fun picture(out: StringBuilder, p: FlowPicture) {
         val found = pictures.find(p.file) ?: return
         val (width, height) = page.pictureSize(
-            p, { found.pixels },
+            p,
             // Room for the paragraph's line under a page drawn as a picture.
             roomHeight = if (p.wholePage) page.textHeight * 0.96f else page.textHeight,
         )

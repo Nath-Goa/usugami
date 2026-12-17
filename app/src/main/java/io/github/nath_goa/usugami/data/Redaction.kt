@@ -48,7 +48,6 @@ import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.IOException
-import java.io.Writer
 import java.security.MessageDigest
 import java.text.Bidi
 import java.util.IdentityHashMap
@@ -199,7 +198,7 @@ internal object Redactor {
                 startPage = pages.first + 1
                 endPage = pages.last + 1
             }
-            finder.writeText(doc, NoWriter)
+            finder.writeText(doc, DiscardWriter)
             for (match in finder.matches) {
                 // Rounded to a thousandth of a point or so: the same glyphs give the same boxes.
                 val key = match.flatMap { box ->
@@ -229,7 +228,7 @@ internal object Redactor {
             // Text extraction counts pages from 1.
             startPage = wanted.min() + 1
             endPage = wanted.max() + 1
-            writeText(doc, NoWriter)
+            writeText(doc, DiscardWriter)
         }.lines
         return pages.associateWith { read[it] ?: PageLines.PLAIN }
     }
@@ -831,32 +830,15 @@ internal object Redactor {
                 val shape = drawn[glyph] ?: glyph
                 if (pendingBreak) {
                     pendingBreak = false
-                    if (!carriesOn(glyphs.lastOrNull(), shape)) text.lineBreak()
+                    // Keep word gaps as breaks. A match can cross one beside Chinese or Japanese
+                    // or between two Korean letters, and a space typed in the query matches it.
+                    if (carriesOn(glyphs.lastOrNull(), shape, frame) != Carry.LETTER) text.lineBreak()
                 }
                 val unicode = glyph.unicode ?: ""
                 text.glyph(glyphs.size, if (mirrored) mirror(unicode) else unicode)
                 glyphs += shape
             }
             line.clear()
-        }
-
-        /**
-         * Whether [next] is the letter after [last] down a line of vertical writing, with no more
-         * than a quarter of a letter between their cells. Text extraction takes each letter of such
-         * a line for a line of its own. Further apart (a space between words the PDF makes by moving
-         * the text, with no space glyph), the line break stays: a match may cross it beside Chinese
-         * or Japanese and between two Korean letters, and a space typed in the query matches it.
-         */
-        private fun carriesOn(last: TextPosition?, next: TextPosition): Boolean {
-            if (last?.font?.isVertical != true || next.font?.isVertical != true) return false
-            val frame = frame ?: return false
-            val a = glyphBox(last, frame) ?: return false
-            val b = glyphBox(next, frame) ?: return false
-            if (!Redaction.follows(a, b)) return false
-            // Along the line, as Redaction.follows measures it.
-            val gap = if (a.across) max(b.left - a.right, a.left - b.right) else max(b.top - a.bottom, a.top - b.bottom)
-            val length = if (a.across) max(a.right - a.left, b.right - b.left) else max(a.bottom - a.top, b.bottom - b.top)
-            return gap <= 0.25f * length
         }
 
         override fun endPage(page: PDPage) {
@@ -1057,12 +1039,6 @@ internal object Redactor {
         val ascent = listOfNotNull(descriptor?.ascent?.times(described), box?.second).filter { it in 0.5f..1.3f }.maxOrNull() ?: 1f
         val descent = listOfNotNull(descriptor?.descent?.times(described), box?.first).filter { it in -0.5f..-0.05f }.minOrNull() ?: -0.3f
         return ascent to descent
-    }
-
-    private object NoWriter : Writer() {
-        override fun write(cbuf: CharArray, off: Int, len: Int) = Unit
-        override fun flush() = Unit
-        override fun close() = Unit
     }
 
     // ---- Redacting ----

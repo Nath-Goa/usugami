@@ -36,10 +36,17 @@ object TextSelection {
      */
     fun wordAt(page: PageGlyphs, x: Float, y: Float, reach: Float): IntRange? {
         val glyphs = page.glyphs
+        val (best, bestDistance) = nearest(glyphs, glyphs.indices, x, y)
+        if (best < 0 || bestDistance > reach) return null
+        return wordOf(glyphs, best)
+    }
+
+    private fun nearest(glyphs: List<TextGlyph>, range: IntRange, x: Float, y: Float): Pair<Int, Float> {
         var best = -1
         var bestDistance = Float.MAX_VALUE
         var bestCentre = Float.MAX_VALUE
-        for ((i, glyph) in glyphs.withIndex()) {
+        for (i in range) {
+            val glyph = glyphs[i]
             val distance = distance(glyph.box, x, y)
             val centre = centreDistance(glyph.box, x, y)
             if (distance < bestDistance || distance == bestDistance && centre < bestCentre) {
@@ -48,8 +55,7 @@ object TextSelection {
                 bestCentre = centre
             }
         }
-        if (best < 0 || bestDistance > reach) return null
-        return wordOf(glyphs, best)
+        return best to bestDistance
     }
 
     /** The word glyph [index] of [glyphs] is in. */
@@ -113,19 +119,7 @@ object TextSelection {
             }
             start = end + 1
         }
-        var best = lineFirst
-        var bestGlyph = Float.MAX_VALUE
-        var bestCentre = Float.MAX_VALUE
-        for (i in lineFirst..lineLast) {
-            val distance = distance(glyphs[i].box, x, y)
-            val centre = centreDistance(glyphs[i].box, x, y)
-            if (distance < bestGlyph || distance == bestGlyph && centre < bestCentre) {
-                best = i
-                bestGlyph = distance
-                bestCentre = centre
-            }
-        }
-        return best
+        return nearest(glyphs, lineFirst..lineLast, x, y).first.coerceAtLeast(lineFirst)
     }
 
     /**

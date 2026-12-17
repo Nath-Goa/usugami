@@ -126,7 +126,7 @@ class PdfOcr(private val context: Context) {
     /**
      * [item] as its page shows it (turned by [transform]: EXIF orientation, then the user's turn), on
      * white, [READ_SIDE] pixels on its long side: larger photos are shrunk, smaller images enlarged at
-     * most [MAX_ENLARGE] times, as far as pages used to be rendered for reading. A long screenshot
+     * most [MAX_ENLARGE] times. A long screenshot
      * keeps the pixels of a 4:3 photo instead, so its text stays readable ([OcrScale]). If memory
      * runs short, it is read smaller.
      */
@@ -317,7 +317,6 @@ class PdfOcr(private val context: Context) {
         /** The long side, in pixels, pages are rendered at when they aren't read from their images. */
         const val RENDER_SIDE = 2600
 
-        /** Pages used to be rendered at up to 2.5 times their size in points for reading. */
         const val MAX_ENLARGE = 2.5
 
         /** Below this, a shortage of memory is reported rather than read even smaller. */

@@ -27,14 +27,7 @@ object EpubWriter {
      * IOException when [out] can't be written or a picture's file can't be read.
      */
     fun write(doc: FlowDocument, media: File, out: OutputStream, check: () -> Unit, modified: Long = System.currentTimeMillis()) {
-        val zip = FlowZip(out, modified, check)
-        try {
-            EpubBuilder(doc, FlowPictures(media), zip, check, modified).write()
-            zip.finish()
-        } catch (e: Throwable) {
-            zip.abandon()
-            throw e
-        }
+        writeZip(out, modified, check) { zip -> EpubBuilder(doc, FlowPictures(media), zip, check, modified).write() }
     }
 }
 
@@ -311,7 +304,7 @@ private class EpubBuilder(
         if (id != null) out.append(" id=\"").append(id).append('"')
         out.append("><img src=\"../images/").append(found.name).append("\" alt=\"\"")
         if (!p.wholePage) {
-            val (width, _) = page.pictureSize(p, { found.pixels })
+            val (width, _) = page.pictureSize(p)
             val percent = (width / page.textWidth * 100f).coerceIn(1f, 100f)
             out.append(" style=\"width: ").append(FlowXml.decimal(percent, 1)).append("%\"")
         }

@@ -167,9 +167,9 @@ class PdfToolsViewModel(private val app: Application, private val handle: SavedS
     private val saver = PdfSaver(app)
 
     /** What the tools kept in files of their own keep here, beside the PDFs (see ToolState). */
-    internal val fromPdf = FromPdfState(handle)
+    internal val fromPdf = ExportState<ExportNotes>(handle, "from_pdf_notes", "from_pdf_ran")
     /** PDF to EPUB's and PDF to Word's, one for both. */
-    internal val document = DocumentState(handle)
+    internal val document = ExportState<DocumentNotes>(handle, "pdf_to_document_notes", "pdf_to_document_ran")
     internal val pageLayout = PageLayoutState(handle)
     internal val documentInfo = DocumentInfoState(handle)
     internal val form = FormState(handle)

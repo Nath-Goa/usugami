@@ -85,9 +85,9 @@ data class FlowParagraph(
 /**
  * A picture: [file], the name of a file in the folder of pictures given with the document (no
  * folder in it: ASCII letters, digits, "-" and "_", then ".jpg" for a JPEG or ".png" for a PNG,
- * such as "p0012-1.jpg"), shown [width] × [height] points as it was on the page. Several pictures
- * may show the same file (an image the PDF shows again). [wholePage]: the page itself, drawn as a
- * picture because it had no text that could be read; it goes on a page of its own.
+ * such as "p0012-1.jpg"), shown [width] × [height] points as it was on the page. Both dimensions
+ * are finite and positive. Several pictures may show the same file (an image the PDF shows again).
+ * [wholePage] marks a picture of a page with no readable text. It goes on a page of its own.
  */
 data class FlowPicture(
     val file: String,

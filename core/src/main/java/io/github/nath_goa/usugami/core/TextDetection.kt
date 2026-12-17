@@ -40,13 +40,12 @@ data class OcrQuad(val corners: List<OcrPoint>) {
 /**
  * PaddleOCR's DB post-processing (DBPostProcess with its PP-OCRv5 settings): turns the text
  * detection model's probability map into one box per line of text. Same steps as PaddleOCR, without
- * OpenCV: pixels above [THRESHOLD] are grouped into 8-connected regions; each region's minimum-area
+ * OpenCV: pixels at level 77 (0.3) or above are grouped into 8-connected regions; each region's minimum-area
  * rectangle is kept if the map's mean inside it reaches [BOX_THRESHOLD], then grown on every side by
  * area × [UNCLIP_RATIO] / perimeter (the DB model detects a shrunken text core, and this is exactly
  * what PaddleOCR's polygon offset gives for a rectangle).
  */
 object TextDetection {
-    const val THRESHOLD = 0.3f
     const val BOX_THRESHOLD = 0.6f
     const val UNCLIP_RATIO = 1.5f
 
@@ -58,7 +57,7 @@ object TextDetection {
     const val MAX_BOXES = 5000
     private const val MIN_SIZE = 3f
 
-    /** [THRESHOLD] on the map's 0..255 scale: a pixel is text when its level is at least this. */
+    /** The first level above 0.3 on the map's 0..255 scale. */
     private const val THRESHOLD_LEVEL = 77
 
     /**
@@ -311,13 +310,8 @@ class MinAreaRect(val center: OcrPoint, val width: Float, val height: Float, val
  * the next strips, where the model saw at least half the overlap around every pixel.
  */
 object DetectionStrips {
-    /** A strip at ([x], [y]) of [width] × [height] (multiples of 32); its map is used for [keep]. */
-    data class Strip(val x: Int, val y: Int, val width: Int, val height: Int, val keep: IntArray) {
-        override fun equals(other: Any?) = other is Strip && x == other.x && y == other.y && width == other.width &&
-            height == other.height && keep.contentEquals(other.keep)
-
-        override fun hashCode() = listOf(x, y, width, height).hashCode() * 31 + keep.contentHashCode()
-    }
+    /** A full-width strip at [y]. The map keeps rows from [top] up to but excluding [bottom]. */
+    data class Strip(val y: Int, val width: Int, val height: Int, val top: Int, val bottom: Int)
 
     /**
      * Strips covering a [width] × [height] map (multiples of 32), each of at most [maxPixels]
@@ -327,9 +321,9 @@ object DetectionStrips {
     fun of(width: Int, height: Int, maxPixels: Int, overlap: Int): List<Strip> {
         require(width % 32 == 0 && height % 32 == 0 && width > 0 && height > 0) { "Sides must be multiples of 32" }
         require(overlap % 32 == 0 && overlap >= 0) { "Bad overlap" }
-        if (width.toLong() * height <= maxPixels) return listOf(Strip(0, 0, width, height, intArrayOf(0, 0, width, height)))
+        if (width.toLong() * height <= maxPixels) return listOf(Strip(0, width, height, 0, height))
         val maxHeight = max(overlap + 32, maxPixels / width / 32 * 32)
-        return spans(height, maxHeight, overlap).map { (y, h, top, bottom) -> Strip(0, y, width, h, intArrayOf(0, top, width, bottom)) }
+        return spans(height, maxHeight, overlap).map { (y, h, top, bottom) -> Strip(y, width, h, top, bottom) }
     }
 
     /** Start, length, and the part kept (from, to) of each strip along its height. */
@@ -347,13 +341,11 @@ object DetectionStrips {
 
     private fun ceilDiv(a: Int, b: Int) = (a + b - 1) / b
 
-    /** Copies the kept part of [strip]'s map [values] into [map], which is [mapWidth] wide. */
-    fun copy(values: ByteArray, strip: Strip, map: ByteArray, mapWidth: Int) {
-        require(values.size == strip.width * strip.height) { "Wrong strip map size" }
-        val (left, top, right, bottom) = strip.keep
-        for (y in top until bottom) {
-            System.arraycopy(values, (y - strip.y) * strip.width + (left - strip.x), map, y * mapWidth + left, right - left)
-        }
+    /** Copies the kept rows of [strip]'s map [values] into [map]. */
+    fun copy(values: ByteArray, strip: Strip, map: ByteArray) {
+        val (y, width, height, top, bottom) = strip
+        require(values.size == width * height) { "Wrong strip map size" }
+        System.arraycopy(values, (top - y) * width, map, top * width, (bottom - top) * width)
     }
 }
 

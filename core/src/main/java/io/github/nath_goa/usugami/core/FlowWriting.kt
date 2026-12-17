@@ -43,12 +43,7 @@ internal object FlowXml {
     inline fun forEachKept(text: String, use: (Int) -> Unit) {
         var i = 0
         while (i < text.length) {
-            val c = text[i]
-            val code = if (Character.isHighSurrogate(c) && i + 1 < text.length && Character.isLowSurrogate(text[i + 1])) {
-                Character.toCodePoint(c, text[i + 1])
-            } else {
-                c.code
-            }
+            val code = text.codePointAt(i)
             i += Character.charCount(code)
             if (isKept(code)) use(code)
         }
@@ -86,31 +81,23 @@ internal object FlowXml {
      * nothing in it can end a section or start a tag), a carriage return as a reference (written as
      * itself, it would be read back as a line feed).
      */
-    fun appendText(out: StringBuilder, text: String) {
-        forEachKept(text) { code ->
-            when (code) {
-                '&'.code -> out.append("&amp;")
-                '<'.code -> out.append("&lt;")
-                '>'.code -> out.append("&gt;")
-                '\r'.code -> out.append("&#xD;")
-                else -> out.appendCodePoint(code)
-            }
-        }
-    }
+    fun appendText(out: StringBuilder, text: String) = append(out, text, attribute = false)
 
     /**
      * Appends [text] as an attribute's value between double quotes: as [appendText], and " escaped,
      * and tab and line feed as references (written as themselves, they would be read back as spaces).
      */
-    fun appendAttribute(out: StringBuilder, text: String) {
+    fun appendAttribute(out: StringBuilder, text: String) = append(out, text, attribute = true)
+
+    private fun append(out: StringBuilder, text: String, attribute: Boolean) {
         forEachKept(text) { code ->
             when (code) {
                 '&'.code -> out.append("&amp;")
                 '<'.code -> out.append("&lt;")
                 '>'.code -> out.append("&gt;")
-                '"'.code -> out.append("&quot;")
-                '\t'.code -> out.append("&#x9;")
-                '\n'.code -> out.append("&#xA;")
+                '"'.code -> out.append(if (attribute) "&quot;" else "\"")
+                '\t'.code -> out.append(if (attribute) "&#x9;" else "\t")
+                '\n'.code -> out.append(if (attribute) "&#xA;" else "\n")
                 '\r'.code -> out.append("&#xD;")
                 else -> out.appendCodePoint(code)
             }
@@ -163,9 +150,6 @@ internal class FlowPictures(private val folder: File) {
     /** A picture to put in the file: [file] on disk, [name] in the file written; a PNG when [png], else a JPEG. */
     class Picture(val name: String, val file: File, val png: Boolean) {
         val mediaType: String get() = if (png) "image/png" else "image/jpeg"
-
-        /** Its width and height in pixels, from its header; null when the header doesn't say. */
-        val pixels: Pair<Int, Int>? by lazy { pixelSize(file, png) }
     }
 
     private val looked = HashMap<String, Picture?>()
@@ -213,34 +197,6 @@ internal class FlowPictures(private val folder: File) {
 
     private companion object {
         val PNG_SIGNATURE = byteArrayOf(0x89.toByte(), 'P'.code.toByte(), 'N'.code.toByte(), 'G'.code.toByte(), 0x0D, 0x0A, 0x1A, 0x0A)
-
-        /** How much of a JPEG is read for its size: its frame header comes after the metadata, which can be long. */
-        const val HEADER_BYTES = 256 * 1024
-
-        fun pixelSize(file: File, png: Boolean): Pair<Int, Int>? = try {
-            val head = file.inputStream().use { input ->
-                val bytes = ByteArray(if (png) 24 else HEADER_BYTES)
-                var total = 0
-                while (total < bytes.size) {
-                    val n = input.read(bytes, total, bytes.size - total)
-                    if (n < 0) break
-                    total += n
-                }
-                bytes.copyOf(total)
-            }
-            val size = if (png) {
-                if (head.size < 24) null else int32(head, 16) to int32(head, 20)
-            } else {
-                Jpeg.parse(head).let { it.width to it.height }
-            }
-            size?.takeIf { it.first > 0 && it.second > 0 }
-        } catch (_: Exception) {
-            null
-        }
-
-        fun int32(bytes: ByteArray, at: Int): Int =
-            (bytes[at].toInt() and 0xFF shl 24) or (bytes[at + 1].toInt() and 0xFF shl 16) or
-                (bytes[at + 2].toInt() and 0xFF shl 8) or (bytes[at + 3].toInt() and 0xFF)
     }
 }
 
@@ -271,27 +227,13 @@ internal class FlowPage(pageWidth: Float, pageHeight: Float, longest: Float = Fl
     val textHeight: Float get() = height - 2 * margin
 
     /**
-     * The size [picture] is shown at, in points: its size on the PDF's page (made smaller by [scale]),
-     * else its pixels' as a screen shows them (96 a inch), else half the text area's width in 4:3;
-     * then made smaller to fit [roomWidth] × [roomHeight], keeping its shape. A [FlowPicture.wholePage]
+     * The size [picture] is shown at, in points, scaled from the PDF's page by [scale] and then
+     * made smaller to fit [roomWidth] × [roomHeight], keeping its shape. A [FlowPicture.wholePage]
      * picture is made as big as fits instead.
      */
-    fun pictureSize(picture: FlowPicture, pixels: () -> Pair<Int, Int>?, roomWidth: Float = textWidth, roomHeight: Float = textHeight): Pair<Float, Float> {
-        var w: Float
-        var h: Float
-        if (picture.width.isFinite() && picture.height.isFinite() && picture.width > 0f && picture.height > 0f) {
-            w = picture.width * scale
-            h = picture.height * scale
-        } else {
-            val size = pixels()
-            if (size != null) {
-                w = size.first * POINTS_PER_PIXEL * scale
-                h = size.second * POINTS_PER_PIXEL * scale
-            } else {
-                w = textWidth / 2
-                h = w * 3 / 4
-            }
-        }
+    fun pictureSize(picture: FlowPicture, roomWidth: Float = textWidth, roomHeight: Float = textHeight): Pair<Float, Float> {
+        var w = picture.width * scale
+        var h = picture.height * scale
         val fit = min(roomWidth / w, roomHeight / h)
         if (picture.wholePage || fit < 1f) {
             w *= fit
@@ -304,7 +246,6 @@ internal class FlowPage(pageWidth: Float, pageHeight: Float, longest: Float = Fl
         const val A4_WIDTH = 595.28f
         const val A4_HEIGHT = 841.89f
         const val INCH = 72f
-        const val POINTS_PER_PIXEL = 0.75f
     }
 }
 
@@ -344,6 +285,17 @@ internal class FlowSizes(doc: FlowDocument) {
 
     private companion object {
         val DEFAULT_HEADINGS = floatArrayOf(1.6f, 1.35f, 1.15f)
+    }
+}
+
+internal inline fun writeZip(out: OutputStream, modified: Long, noinline check: () -> Unit, body: (FlowZip) -> Unit) {
+    val zip = FlowZip(out, modified, check)
+    try {
+        body(zip)
+        zip.finish()
+    } catch (e: Throwable) {
+        zip.abandon()
+        throw e
     }
 }
 

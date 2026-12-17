@@ -261,10 +261,10 @@ class TextDetectionTest {
             val strips = DetectionStrips.of(width, height, maxPixels = 1_250_000, overlap = 128)
             val kept = IntArray(width * height)
             for (strip in strips) {
-                assertTrue(strip.x == 0 && strip.width == width && strip.height % 32 == 0)
+                assertTrue(strip.width == width && strip.height % 32 == 0)
                 assertTrue(strips.size == 1 || strip.width * strip.height <= 1_250_000)
                 assertTrue(strip.y >= 0 && strip.y + strip.height <= height)
-                val (_, top, _, bottom) = strip.keep
+                val (_, _, _, top, bottom) = strip
                 for (y in top until bottom) for (x in 0 until width) kept[y * width + x]++
                 // What a strip keeps is at least half the overlap from its edges (except at the map's edges).
                 if (top > 0) assertTrue(top - strip.y >= 64)
@@ -283,7 +283,7 @@ class TextDetectionTest {
         for (strip in strips) {
             // Each strip's map holds the map's own coordinates: y in each byte.
             val values = ByteArray(strip.width * strip.height) { (strip.y + it / strip.width).toByte() }
-            DetectionStrips.copy(values, strip, map, 64)
+            DetectionStrips.copy(values, strip, map)
         }
         for (y in 0 until 96) for (x in 0 until 64) assertEquals(y.toByte(), map[y * 64 + x])
     }

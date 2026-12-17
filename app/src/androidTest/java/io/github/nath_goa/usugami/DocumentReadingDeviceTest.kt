@@ -128,10 +128,10 @@ class DocumentReadingDeviceTest {
         assertEquals("en-GB", document.language)
         assertEquals("Notes", document.name)
         assertEquals(PDRectangle.A4.width to PDRectangle.A4.height, document.pageWidth to document.pageHeight)
-        assertTrue(reading.asPictures.isEmpty() && reading.read.isEmpty() && reading.failed.isEmpty() && reading.pagesLeftOut.isEmpty())
-        assertTrue(reading.formsOrComments.isEmpty())
-        assertFalse(reading.withoutRunning)
-        assertEquals(0, reading.picturesLeftOut)
+        assertTrue(reading.report.asPictures.isEmpty() && reading.report.read.isEmpty() && reading.report.failed.isEmpty() && reading.report.pagesLeftOut.isEmpty())
+        assertTrue(reading.report.formsOrComments.isEmpty())
+        assertFalse(reading.report.withoutRunning)
+        assertEquals(0, reading.report.picturesLeftOut)
     }
 
     /**
@@ -169,7 +169,7 @@ class DocumentReadingDeviceTest {
             }
             doc.save(file)
         }
-        assertEquals(listOf(0, 1), read(import(file), listOf(0, 1, 2, 3)).formsOrComments)
+        assertEquals(listOf(0, 1), read(import(file), listOf(0, 1, 2, 3)).report.formsOrComments)
     }
 
     @Test fun aPageWithoutTextArrivesAsAPictureOfItselfAndABlankPageNotAtAll() {
@@ -189,8 +189,8 @@ class DocumentReadingDeviceTest {
         val progress = ArrayList<ExportProgress>()
         // In a language with digits of its own, the pictures' names keep plain ones.
         val reading = inLocale(Locale("ar", "EG")) { read(import(file), listOf(0, 1, 2), progress) }
-        assertEquals(listOf(1), reading.asPictures)
-        assertTrue(reading.read.isEmpty() && reading.failed.isEmpty() && reading.pagesLeftOut.isEmpty())
+        assertEquals(listOf(1), reading.report.asPictures)
+        assertTrue(reading.report.read.isEmpty() && reading.report.failed.isEmpty() && reading.report.pagesLeftOut.isEmpty())
         assertEquals(ExportProgress(ExportProgress.Stage.IMAGES, 0, 1), progress.last())
 
         val blocks = reading.document!!.blocks
@@ -222,8 +222,8 @@ class DocumentReadingDeviceTest {
             doc.save(file)
         }
         val reading = read(import(file), (0 until 40).toList())
-        assertEquals((0 until 40).toList(), reading.asPictures)
-        assertTrue(reading.failed.isEmpty() && reading.pagesLeftOut.isEmpty())
+        assertEquals((0 until 40).toList(), reading.report.asPictures)
+        assertTrue(reading.report.failed.isEmpty() && reading.report.pagesLeftOut.isEmpty())
         assertEquals((0 until 40).toList(), reading.document!!.blocks.map { (it as FlowPicture).page })
     }
 
@@ -262,7 +262,7 @@ class DocumentReadingDeviceTest {
         val pictures = reading.document!!.blocks.filterIsInstance<FlowPicture>()
         assertEquals(1, pictures.size)
         assertTrue(File(media, pictures[0].file).length() > 0)
-        assertEquals(0, reading.picturesLeftOut)
+        assertEquals(0, reading.report.picturesLeftOut)
     }
 
     /** Four photos, each over its whole page with only the book's title and the page's number on it: each page arrives as a picture of itself, with no note. */
@@ -284,7 +284,7 @@ class DocumentReadingDeviceTest {
         val pictures = reading.document!!.blocks.map { it as FlowPicture }
         assertEquals((0 until 4).toList(), pictures.map { it.page })
         assertTrue(pictures.all { it.wholePage })
-        assertTrue(reading.asPictures.isEmpty() && reading.pagesLeftOut.isEmpty())
+        assertTrue(reading.report.asPictures.isEmpty() && reading.report.pagesLeftOut.isEmpty())
     }
 
     /**
@@ -355,7 +355,7 @@ class DocumentReadingDeviceTest {
         val outcome = runBlocking { engine.pagesToDocument(input, listOf(0, 1), kind, null, OcrLanguage.ENGLISH, "Notes", {}) {} }
         assertEquals("Notes.${kind.type.extension}", outcome.file.name)
         assertEquals("Only the file is left", listOf(outcome.file.name), output.list()?.toList())
-        assertTrue(outcome.asPictures.isEmpty() && outcome.read.isEmpty() && outcome.failed.isEmpty() && outcome.pagesLeftOut.isEmpty())
+        assertTrue(outcome.report.asPictures.isEmpty() && outcome.report.read.isEmpty() && outcome.report.failed.isEmpty() && outcome.report.pagesLeftOut.isEmpty())
 
         val made = outcome.file.file.copyTo(File(dir, outcome.file.name))
         val parser = DocumentBuilderFactory.newInstance().apply { isNamespaceAware = true }.newDocumentBuilder()
