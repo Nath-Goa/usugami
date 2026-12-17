@@ -1,6 +1,7 @@
 package io.github.nath_goa.usugami.ui
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -12,17 +13,22 @@ import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.OpenInNew
 import androidx.compose.material.icons.rounded.Apps
+import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.EditNote
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.icons.rounded.KeyboardArrowUp
@@ -61,7 +67,6 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
-import androidx.compose.ui.keepScreenOn
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
@@ -85,12 +90,12 @@ import io.github.nath_goa.usugami.ui.kit.MenuItem
 import io.github.nath_goa.usugami.ui.kit.PagePill
 import io.github.nath_goa.usugami.ui.kit.PrimaryButton
 import io.github.nath_goa.usugami.ui.kit.QuietButton
+import io.github.nath_goa.usugami.ui.kit.Space
 import io.github.nath_goa.usugami.ui.kit.Usugami
 import io.github.nath_goa.usugami.ui.kit.UsugamiDialog
 import io.github.nath_goa.usugami.ui.kit.UsugamiTopBar
 import io.github.nath_goa.usugami.ui.kit.WellField
 import io.github.nath_goa.usugami.ui.kit.blockTouches
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
 
@@ -126,10 +131,9 @@ internal class ReaderActions(
  * is being copied in, or waits to be shown. While the file comes in, "Opening…" shows with Cancel,
  * which leaves as Back does; a PDF with a password asks for it, and Cancel there leaves too.
  *
- * Annotate (what Edit PDF was until 2.0.0, see ReaderAnnotate) shows the page that was showing with
- * Edit PDF's tools; Back to reading (its arrow, or Back) returns to that page, with what was added
- * drawn on the pages. Once something is added, Save PDF shows at the bottom, while reading and in
- * Annotate: it makes a new PDF with the additions, named as Annotate's File name says, and shows the
+ * Annotate shows the current page with editing tools. Back to reading (its arrow, or Back)
+ * returns to that page with the additions drawn on it. Once something is added, Save PDF shows at
+ * the bottom while reading and in Annotate. It makes a new PDF named as File name says and shows the
  * result, which has Share and Print for it; meanwhile More hides Share, Print and Open with another
  * app, which would give the file without them, and a PDF made of a document hides its Save as PDF.
  *
@@ -151,8 +155,6 @@ internal fun ReaderScreen(vm: PdfToolsViewModel, preview: Boolean, active: Boole
     val locked by vm.locked.collectAsStateWithLifecycle()
     val documents by vm.documents.collectAsStateWithLifecycle()
     val importing by vm.importing.collectAsStateWithLifecycle()
-    val unlocking by vm.unlocking.collectAsStateWithLifecycle()
-    val wrongPassword by vm.wrongPassword.collectAsStateWithLifecycle()
     val session by vm.reader.session.collectAsStateWithLifecycle()
     val previewSession by vm.reader.preview.collectAsStateWithLifecycle()
     val source by vm.reader.source.collectAsStateWithLifecycle()
@@ -323,7 +325,12 @@ internal fun ReaderScreen(vm: PdfToolsViewModel, preview: Boolean, active: Boole
                             verticalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
                             // While text is selected: Copy, over Save PDF when that shows too.
-                            if (selecting) ReaderCopyBar(onCopy = { selection.copy(copyLabel) })
+                            if (selecting) {
+                                EditToolButton(
+                                    Icons.Rounded.ContentCopy, stringResource(R.string.copy), active = null, enabled = true,
+                                    onClick = { selection.copy(copyLabel) }, modifier = Modifier.width(96.dp),
+                                )
+                            }
                             if (canSave) {
                                 PrimaryButton(
                                     onClick = { vm.runEdit(fileName) },
@@ -356,22 +363,52 @@ internal fun ReaderScreen(vm: PdfToolsViewModel, preview: Boolean, active: Boole
                     .then(if (aboveBar) Modifier.consumeWindowInsets(padding) else Modifier),
             ) {
                 when {
-                    annotate -> ReaderAnnotate(
-                        shown = shown.shown,
-                        vm = vm,
-                        importing = importing,
-                        page = annotatePage,
-                        onPage = { annotatePage = it },
-                        style = editStyle,
-                        onStyle = { editStyle = it },
-                        fileName = fileName,
-                        onFileName = { fileName = it },
-                        onPickPicture = { page ->
-                            vm.prepareEditPicture(page)
-                            actions.pickPicture()
-                        },
-                    )
-                    shown != null -> Column(Modifier.fillMaxSize()) {
+                    annotate -> Column(
+                        Modifier
+                            .imePadding()
+                            .fillMaxSize()
+                            .verticalScroll(rememberScrollState())
+                            .padding(start = 16.dp, top = 8.dp, end = 16.dp, bottom = 16.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                    ) {
+                        Column(
+                            Modifier
+                                .widthIn(max = Space.content)
+                                .fillMaxWidth(),
+                        ) {
+                            // Outside the spaced column, with its own gap, so the gap opens and closes with the bar (as in PdfToolScreen).
+                            AnimatedVisibility(visible = importing, enter = Motion.sectionEnter(), exit = Motion.sectionExit(), label = "importing") {
+                                LinearProgress(
+                                    Modifier
+                                        .padding(bottom = Space.gap)
+                                        .fillMaxWidth(),
+                                )
+                            }
+                            Column(verticalArrangement = Arrangement.spacedBy(Space.gap)) {
+                                EditPdfOptions(
+                                    input = shown.shown,
+                                    vm = vm,
+                                    importing = importing,
+                                    pageShown = annotatePage,
+                                    onPage = { annotatePage = it },
+                                    style = editStyle,
+                                    onStyle = { editStyle = it },
+                                    onPickPicture = { page ->
+                                        vm.prepareEditPicture(page)
+                                        actions.pickPicture()
+                                    },
+                                )
+                                Text(
+                                    stringResource(R.string.reader_save_note),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.padding(horizontal = Space.ground),
+                                )
+                                FileNameField(fileName, onChange = { fileName = it })
+                            }
+                        }
+                    }
+                    shown != null && selection != null -> Column(Modifier.fillMaxSize()) {
                         // Back from Annotate: the page it showed, once the pages are laid out again.
                         LaunchedEffect(backTo) {
                             val page = (backTo ?: return@LaunchedEffect).coerceIn(0, maxOf(0, shown.document.pageCount - 1))
@@ -402,14 +439,14 @@ internal fun ReaderScreen(vm: PdfToolsViewModel, preview: Boolean, active: Boole
                                 barBelow = canSave || selecting,
                                 selection = selection,
                                 onLongPress = { page, x, y, reach ->
-                                    selection?.select(
+                                    selection.select(
                                         page, x, y, reach,
                                         noText = { vm.message(vm.strings.getString(R.string.reader_no_text)) },
                                         selected = { haptic.performHapticFeedback(HapticFeedbackType.LongPress) },
                                     )
                                 },
-                                onTap = { selection?.letGo() },
-                                onCopyPage = { page -> selection?.copyPage(page, copyLabel) },
+                                onTap = selection::letGo,
+                                onCopyPage = { page -> selection.copyPage(page, copyLabel) },
                             )
                             PageIndicator(list, shown.document.pageCount, wentTo, onClick = { goingToPage = true }, modifier = Modifier.align(Alignment.BottomCenter))
                             // How far the search has got, under the search bar: over the pages, so they don't move.
@@ -444,27 +481,19 @@ internal fun ReaderScreen(vm: PdfToolsViewModel, preview: Boolean, active: Boole
     }
     // Not over the next screen while this one slides away.
     if (!preview && active) {
-        locked.firstOrNull()?.let { pending ->
-            PasswordDialog(
-                input = pending,
-                wrongPassword = wrongPassword,
-                unlocking = unlocking,
-                onUnlock = { vm.unlock(pending, it) },
-                onEdit = vm::clearWrongPassword,
-                // Cancel puts the copy away and leaves the reader as Back does: for a file another app
-                // opened, back to that app rather than by way of Home.
-                onDismiss = {
-                    vm.dismissPassword(pending)
-                    actions.back()
-                },
-            )
-        }
+        // Cancel puts the copy away and leaves the reader as Back does: for a file another app
+        // opened, back to that app rather than by way of Home.
+        locked.firstOrNull()?.let { PasswordDialog(vm, it, afterDismiss = actions.back) }
         // From the moment the document is in until its PDF shows: Cancel leaves the reader, which puts it away.
         documents.firstOrNull()?.let { opened ->
             OfficeProgressDialog(convertProgress, opened.kind, onCancel = actions.back, title = stringResource(R.string.reader_converting))
         }
     }
-    if (working) WorkingDialog(markProgress, onCancel = vm::cancel)
+    if (working) DelayedWorkingDialog {
+        WorkingDialog(if (markProgress != null) R.string.mark_adding else R.string.pdf_working, vm::cancel) {
+            LinearProgress(Modifier.fillMaxWidth())
+        }
+    }
     // Asked while the pages show; after Android closed Usugami, it comes back once they show again.
     val pageCount = shown?.document?.pageCount
     if (goingToPage && pageCount != null) {
@@ -538,35 +567,6 @@ private fun ConvertedNote(name: String, onSave: (() -> Unit)?) {
         if (onSave != null) QuietButton(onClick = onSave, contentColor = onLilac) { Text(stringResource(R.string.reader_save_as_pdf)) }
     }
 }
-
-/**
- * While Save as PDF or Save PDF makes its PDF: after a moment, as in every tool, the working dialog
- * ("Working on your PDF…"), or, once the Usugami mark goes on it ([marking]), the dialog that says so;
- * Cancel stops it.
- */
-@Composable
-private fun WorkingDialog(marking: BatchProgress?, onCancel: () -> Unit) {
-    // Most PDFs are done before a dialog could be read: it only shows for one that takes a while.
-    var showing by remember { mutableStateOf(false) }
-    LaunchedEffect(Unit) {
-        delay(WORKING_DIALOG_DELAY_MS)
-        showing = true
-    }
-    BackHandler {}
-    if (!showing) return
-    UsugamiDialog(
-        onDismissRequest = {},
-        // The screen stays on while it shows, as for every job (see ProgressDialog).
-        modifier = Modifier.keepScreenOn(),
-        title = { Text(stringResource(if (marking != null) R.string.mark_adding else R.string.pdf_working)) },
-        text = { LinearProgress(Modifier.fillMaxWidth()) },
-        confirmButton = {},
-        dismissButton = { QuietButton(onClick = onCancel) { Text(stringResource(R.string.cancel)) } },
-    )
-}
-
-/** How long Save as PDF or Save PDF works before its dialog shows, as in every tool (PdfToolScreen). */
-private const val WORKING_DIALOG_DELAY_MS = 400L
 
 /** "Opening…" with a moving bar, while a file opened is copied in and read, and Cancel. */
 @Composable

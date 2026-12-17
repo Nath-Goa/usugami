@@ -3,19 +3,13 @@ package io.github.nath_goa.usugami.ui
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
@@ -25,15 +19,11 @@ import androidx.compose.runtime.key
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.nath_goa.usugami.R
-import io.github.nath_goa.usugami.data.PdfInput
 import io.github.nath_goa.usugami.ui.kit.BackScaffold
-import io.github.nath_goa.usugami.ui.kit.GlyphButton
 import io.github.nath_goa.usugami.ui.kit.LinearProgress
-import io.github.nath_goa.usugami.ui.kit.Sheet
 import io.github.nath_goa.usugami.ui.kit.Space
 import io.github.nath_goa.usugami.ui.kit.Usugami
 
@@ -60,8 +50,6 @@ fun ShareScreen(
     val inputs by vm.inputs.collectAsStateWithLifecycle()
     val locked by vm.locked.collectAsStateWithLifecycle()
     val importing by vm.importing.collectAsStateWithLifecycle()
-    val unlocking by vm.unlocking.collectAsStateWithLifecycle()
-    val wrongPassword by vm.wrongPassword.collectAsStateWithLifecycle()
     val views by vm.views.collectAsStateWithLifecycle()
     val busy = importing || receiving
     BackScaffold(stringResource(R.string.share_title), snackbar, onBack) { padding ->
@@ -81,7 +69,12 @@ fun ShareScreen(
                 }
                 Column(verticalArrangement = Arrangement.spacedBy(Space.gap)) {
                     for (input in inputs) {
-                        key(input.id) { SharedPdfCard(input, thumbnail = views[input.id] ?: input, onRemove = { vm.removeInput(input.id) }) }
+                        key(input.id) {
+                            val thumbnail = views[input.id] ?: input
+                            FileSheet(pdfBatchEntry(input), onRemove = { vm.removeInput(input.id) }, rowPadding = 12.dp) {
+                                FileThumbnail(thumbnail)
+                            }
+                        }
                     }
                 }
                 // Which tools fit depends on how many PDFs there are, so they show once all are in.
@@ -110,39 +103,5 @@ fun ShareScreen(
         }
     }
     // Several locked PDFs shared at once are asked for one at a time.
-    locked.firstOrNull()?.let { pending ->
-        PasswordDialog(
-            input = pending,
-            wrongPassword = wrongPassword,
-            unlocking = unlocking,
-            onUnlock = { vm.unlock(pending, it) },
-            onEdit = vm::clearWrongPassword,
-            onDismiss = { vm.dismissPassword(pending) },
-        )
-    }
-}
-
-/**
- * A PDF shared to Usugami: its first page (drawn from [thumbnail]) with its other pages under it,
- * name, pages and size, and a button that removes it.
- */
-@Composable
-private fun SharedPdfCard(input: PdfInput, thumbnail: PdfInput, onRemove: () -> Unit) {
-    val entry = pdfBatchEntry(input)
-    Sheet(Modifier.fillMaxWidth()) {
-        // The padding is the room the pages under the first one need.
-        Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
-            FileThumbnail(thumbnail)
-            Spacer(Modifier.width(12.dp))
-            Column(Modifier.weight(1f)) {
-                Text(entry.name, maxLines = 2, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleMedium)
-                Text(
-                    entry.details,
-                    style = Usugami.type.tabular(MaterialTheme.typography.bodySmall),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-            GlyphButton(onClick = onRemove) { Icon(Icons.Rounded.Close, contentDescription = stringResource(R.string.remove_file, input.name)) }
-        }
-    }
+    locked.firstOrNull()?.let { PasswordDialog(vm, it) }
 }

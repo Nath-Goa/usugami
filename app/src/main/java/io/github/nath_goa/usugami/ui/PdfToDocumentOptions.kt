@@ -100,7 +100,7 @@ internal fun PdfToDocumentOptions(input: PdfInput, shown: PdfInput, kind: Docume
         )
     }
     // Once, here: the button stays on, with the tool's own words, for as long as these options show.
-    action.Bind(ready = true, suffix = ".${kind.type.extension}") { fileName ->
+    action.Bind(ready = true) { fileName ->
         vm.runPdfToDocument(input, kind, pages, readScans, language, fileName)
     }
 }

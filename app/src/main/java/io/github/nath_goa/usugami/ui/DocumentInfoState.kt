@@ -24,11 +24,6 @@ internal class DocumentInfoState(private val handle: SavedStateHandle) : ToolSta
     val details: StateFlow<DocumentDetails?> = _details.asStateFlow()
 
     private val _texts = MutableStateFlow(textsAt(KEY_TEXTS))
-    /**
-     * What the user typed, cleaned and cut: only the fields that differ from the PDF's, or, under
-     * [removeAll], from "" (a field emptied there is no change).
-     */
-    val texts: StateFlow<Map<InfoField, String>> = _texts.asStateFlow()
 
     private val _removeAll = MutableStateFlow(handle.get<Boolean>(KEY_REMOVE_ALL) == true)
     /** "Remove all info" was chosen: everything goes on saving, but for what is typed after it. */

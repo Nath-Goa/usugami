@@ -11,7 +11,6 @@ import io.github.nath_goa.usugami.data.PageMark
 import io.github.nath_goa.usugami.data.PdfInput
 import io.github.nath_goa.usugami.data.fillForm
 import io.github.nath_goa.usugami.data.formDetails
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -83,22 +82,14 @@ internal fun PdfToolsViewModel.loadForm(input: PdfInput) {
     if (inputs.value.singleOrNull()?.id != input.id || !form.begin(input.id)) return
     form.reading = viewModelScope.launch {
         var noSpace = false
-        val details = try {
+        val details = guarded(onFail = { e ->
+            noSpace = e is Exception && e.isOutOfSpace()
+            null
+        }) {
             withContext(fileOps) {
                 val job = coroutineContext[Job]!!
                 if (input.file.isFile) engine.formDetails(input, PageMark(getApplication())) { job.ensureActive() } else null
             }
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            noSpace = e.isOutOfSpace()
-            null
-        } catch (_: LinkageError) {
-            null
-        } catch (_: StackOverflowError) {
-            null
-        } catch (_: OutOfMemoryError) {
-            null
         }
         if (inputs.value.singleOrNull()?.id != input.id) return@launch
         if (details != null) {

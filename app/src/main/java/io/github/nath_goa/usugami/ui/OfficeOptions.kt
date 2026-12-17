@@ -15,7 +15,6 @@ import androidx.compose.material.icons.rounded.Slideshow
 import androidx.compose.material.icons.rounded.TableChart
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalTextStyle
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -26,11 +25,8 @@ import androidx.compose.ui.keepScreenOn
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.isTraversalGroup
-import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.DialogProperties
 import io.github.nath_goa.usugami.R
@@ -51,23 +47,6 @@ import io.github.nath_goa.usugami.ui.kit.SwitchRow
 import io.github.nath_goa.usugami.ui.kit.Usugami
 import io.github.nath_goa.usugami.ui.kit.UsugamiDialog
 import io.github.nath_goa.usugami.ui.kit.paper
-
-/**
- * The picked Word, PowerPoint, Excel or EPUB file: its name, kind and size, and a button to remove it;
- * at its foot, [add] picks more of them ([onAdd], off unless [addEnabled]).
- */
-@Composable
-internal fun DocumentInputCard(document: OfficeInput, onRemove: () -> Unit, add: String, onAdd: () -> Unit, addEnabled: Boolean) {
-    FileSheet(
-        name = document.name,
-        details = documentDetails(document),
-        removeLabel = stringResource(R.string.remove_file, document.name),
-        onRemove = onRemove,
-        add = add,
-        onAdd = onAdd,
-        addEnabled = addEnabled,
-    ) { DocumentIcon(document.kind, Modifier.size(width = 44.dp, height = 58.dp)) }
-}
 
 /**
  * Where the PDF tools show a PDF's first page: a file to convert has no pages until it is converted,
@@ -94,11 +73,11 @@ internal fun DocumentIcon(kind: OfficeKind, modifier: Modifier) {
 
 /** [document]'s kind and size, such as "Word document · 25 kB". */
 @Composable
-private fun documentDetails(document: OfficeInput): String {
+internal fun documentBatchEntry(document: OfficeInput): BatchEntry {
     val context = LocalContext.current
     // Read once: the copy doesn't change while it is listed.
     val size = remember(document.path) { document.file.length() }
-    return stringResource(
+    val details = stringResource(
         R.string.result_details,
         stringResource(
             when (document.kind) {
@@ -110,11 +89,8 @@ private fun documentDetails(document: OfficeInput): String {
         ),
         Formatter.formatShortFileSize(context, size),
     )
+    return BatchEntry(document.id, document.name, details)
 }
-
-/** [document] as a [BatchList] shows it: its name, kind and size. */
-@Composable
-internal fun documentBatchEntry(document: OfficeInput): BatchEntry = BatchEntry(document.id, document.name, documentDetails(document))
 
 /** What converts, and what changes, in a few words under the file. */
 @Composable
@@ -239,23 +215,7 @@ internal fun OfficeProgressDialog(
                 } else {
                     LinearProgress(progress = { fraction }, modifier = Modifier.fillMaxWidth())
                 }
-                if (many && batch != null) {
-                    Column {
-                        // A screen reader says it as it moves on to the next file.
-                        Text(
-                            stringResource(R.string.batch_progress, batch.number, batch.total),
-                            modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
-                            style = Usugami.type.tabular(LocalTextStyle.current),
-                        )
-                        Text(
-                            batch.name,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxLines = 2,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    }
-                }
+                if (many && batch != null) BatchCaption(batch)
                 if (progress != null && !progress.compressing && done > 0) {
                     Text(
                         when {

@@ -88,17 +88,6 @@ internal fun turnedLabel(rotation: Int): Int? = when (rotation) {
     else -> null
 }
 
-/**
- * A page thumbnail turned by [rotation], animated. Turned sideways it shrinks, so a portrait page
- * lying on its side still fits the space of an upright one; [aspect] is that space's width over its
- * height.
- */
-@Composable
-internal fun TurnedThumbnail(input: PdfInput, page: Int, rotation: Int, modifier: Modifier, aspect: Float = 55f / 72f) {
-    val angle by animatePdfPageRotationAsState(rotation)
-    PdfThumbnail(input, page, modifier.turnedBy(angle, aspect))
-}
-
 /** Turns the content [angle] degrees, shrinking it as it goes sideways so it stays in a box of [aspect]. */
 internal fun Modifier.turnedBy(angle: Float, aspect: Float): Modifier = graphicsLayer {
     rotationZ = angle
@@ -127,7 +116,6 @@ internal fun PageNumberOptions(
     skip: String,
     onSkip: (String) -> Unit,
 ) {
-    // Where and how big, on one sheet. Before, these lay bare on the ground: the sheet is only drawn.
     Sheet(Modifier.fillMaxWidth(), group = false) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text(stringResource(R.string.page_numbers_position), style = MaterialTheme.typography.titleSmall)
@@ -284,7 +272,6 @@ internal fun WatermarkOptions(
         keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
         modifier = Modifier.fillMaxWidth(),
     )
-    // Colour and opacity, on one sheet. Before, these lay bare on the ground: the sheet is only drawn.
     Sheet(Modifier.fillMaxWidth(), group = false) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text(stringResource(R.string.watermark_color), style = MaterialTheme.typography.titleSmall)

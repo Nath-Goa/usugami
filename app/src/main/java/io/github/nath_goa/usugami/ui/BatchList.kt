@@ -50,11 +50,26 @@ fun pdfBatchEntry(input: PdfInput): BatchEntry {
     return BatchEntry(input.id, input.name, stringResource(R.string.result_details, pages, Formatter.formatShortFileSize(context, size)))
 }
 
+@Composable
+internal fun FileHeader(entry: BatchEntry, onRemove: () -> Unit, modifier: Modifier = Modifier, thumbnail: @Composable () -> Unit) {
+    Row(modifier, verticalAlignment = Alignment.CenterVertically) {
+        thumbnail()
+        Spacer(Modifier.width(12.dp))
+        Column(Modifier.weight(1f)) {
+            Text(entry.name, maxLines = 2, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleMedium)
+            Text(entry.details, style = Usugami.type.tabular(MaterialTheme.typography.bodySmall), color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        GlyphButton(onClick = onRemove) {
+            Icon(Icons.Rounded.Close, contentDescription = stringResource(R.string.remove_file, entry.name))
+        }
+    }
+}
+
 /**
  * The files a tool works on one after another, each into a PDF of its own: for each, a card with
  * its name and [BatchEntry.details], the name its PDF gets ([outputName], changed with
  * [onOutputName]), what [options] puts above that (a level of its own, say), and a button that
- * removes it. [thumbnail] draws a file's first page beside its name, for files that have pages.
+ * removes it. [thumbnail] draws a file's first page or document icon beside its name.
  */
 @Composable
 fun BatchList(
@@ -62,7 +77,7 @@ fun BatchList(
     outputName: (Long) -> String,
     onOutputName: (Long, String) -> Unit,
     onRemove: (Long) -> Unit,
-    thumbnail: (@Composable (Long) -> Unit)? = null,
+    thumbnail: @Composable (Long) -> Unit,
     options: @Composable (Long) -> Unit = {},
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -72,19 +87,7 @@ fun BatchList(
                 Sheet(Modifier.fillMaxWidth()) {
                     // The thumbnail's fanned pages take 12 of the 16 round it.
                     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            if (thumbnail != null) {
-                                thumbnail(entry.id)
-                                Spacer(Modifier.width(12.dp))
-                            }
-                            Column(Modifier.weight(1f)) {
-                                Text(entry.name, maxLines = 2, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleMedium)
-                                Text(entry.details, style = Usugami.type.tabular(MaterialTheme.typography.bodySmall), color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            }
-                            GlyphButton(onClick = { onRemove(entry.id) }) {
-                                Icon(Icons.Rounded.Close, contentDescription = stringResource(R.string.remove_file, entry.name))
-                            }
-                        }
+                        FileHeader(entry, onRemove = { onRemove(entry.id) }) { thumbnail(entry.id) }
                         options(entry.id)
                         OutputNameField(entry.id, outputName(entry.id), onChange = { onOutputName(entry.id, it) })
                     }

@@ -56,7 +56,6 @@ import io.github.nath_goa.usugami.ui.kit.SectionHeading
 import io.github.nath_goa.usugami.ui.kit.Sheet
 import io.github.nath_goa.usugami.ui.kit.WellField
 import io.github.nath_goa.usugami.ui.kit.well
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.text.SimpleDateFormat
@@ -64,7 +63,7 @@ import java.util.Date
 import java.util.Locale
 
 /**
- * Document info's form, for [input] ([shown] isn't used: the tool draws no pages): a note when the
+ * Document info's form, for [input]: a note when the
  * PDF is digitally signed; its title, author, subject and keywords to change; what else it says of
  * itself (dates, the app that made it, pages, version, size); and Remove all info, with its Undo.
  * The button saves the PDF with the info as the form has it, once something differs from the PDF's.
@@ -73,7 +72,7 @@ import java.util.Locale
  * [DocumentInfoState]); the PDF's own info is read again.
  */
 @Composable
-internal fun DocumentInfoOptions(input: PdfInput, shown: PdfInput, vm: PdfToolsViewModel, action: ToolAction) {
+internal fun DocumentInfoOptions(input: PdfInput, vm: PdfToolsViewModel, action: ToolAction) {
     val state = vm.documentInfo
     val changed by state.changed.collectAsStateWithLifecycle()
     val details by state.details.collectAsStateWithLifecycle()
@@ -206,7 +205,6 @@ private fun AboutPdf(input: PdfInput, info: DocumentDetails, removeAll: Boolean)
     // What Remove all info takes says so once it is chosen.
     fun removable(value: String?) = if (value != null && removeAll) goes else value ?: notSet
     SectionHeading(stringResource(R.string.docinfo_about), top = 8.dp, bottom = 0.dp)
-    // Before, the rows lay bare on the ground: the sheet is only drawn.
     Sheet(Modifier.fillMaxWidth(), group = false) {
         DividedColumn(inset = 16.dp) {
             AboutRow(R.string.docinfo_created, removable(info.created?.let { shownDate(context, locale, it) }))
@@ -229,7 +227,6 @@ private fun AboutRow(@StringRes label: Int, value: String) {
     }
 }
 
-/** A note in a well, where 2.0.1 had a tonal card: the same one node, read as a group. */
 @Composable
 private fun WellNote(padding: PaddingValues = PaddingValues(16.dp), content: @Composable ColumnScope.() -> Unit) {
     Column(Modifier.fillMaxWidth().semantics { isTraversalGroup = true }.well().padding(padding), content = content)
@@ -250,7 +247,7 @@ internal fun PdfToolsViewModel.loadDocumentInfo(input: PdfInput) {
     val state = documentInfo
     if (!state.begin(input)) return
     state.reading = viewModelScope.launch {
-        try {
+        guarded(onFail = { e -> unreadable(input, e is Exception && e.isOutOfSpace()) }) {
             // On the view model's file-work thread, one job at a time: after the start-up cleanup that
             // deletes PDFBox's scratch folder, never beside it.
             val details = withContext(fileOps) {
@@ -267,16 +264,6 @@ internal fun PdfToolsViewModel.loadDocumentInfo(input: PdfInput) {
             pluralMessage(R.plurals.msg_files_cleared, 1)
             // The form goes with it (see DocumentInfoState.clear).
             removeInput(input.id)
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            unreadable(input, e.isOutOfSpace())
-        } catch (_: LinkageError) {
-            unreadable(input, false)
-        } catch (_: StackOverflowError) {
-            unreadable(input, false)
-        } catch (_: OutOfMemoryError) {
-            unreadable(input, false)
         }
     }
 }

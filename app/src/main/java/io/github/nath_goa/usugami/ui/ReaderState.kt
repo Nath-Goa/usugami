@@ -25,6 +25,20 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
 
+internal inline fun <T> guarded(onFail: (Throwable) -> T, block: () -> T): T = try {
+    block()
+} catch (e: CancellationException) {
+    throw e
+} catch (e: Exception) {
+    onFail(e)
+} catch (e: LinkageError) {
+    onFail(e)
+} catch (e: StackOverflowError) {
+    onFail(e)
+} catch (e: OutOfMemoryError) {
+    onFail(e)
+}
+
 /** What Find text has found so far in the PDF the reader shows. */
 internal data class Found(
     /** What was searched for; empty when nothing was. */
@@ -80,7 +94,7 @@ internal class ReaderSession(val id: Long, val shown: PdfInput, val document: Re
         // Known as the search running before it starts: what it finds is shown only while it is.
         val job = vm.viewModelScope.launch(start = CoroutineStart.LAZY) {
             val running = coroutineContext[Job]!!
-            try {
+            guarded(onFail = { failed(running, query) }) {
                 // From the page showing to the end, then from the first page up to it.
                 for (chunk in chunks(start, pageCount)) {
                     val result = document.find(query, chunk) { running.ensureActive() }
@@ -95,16 +109,6 @@ internal class ReaderSession(val id: Long, val shown: PdfInput, val document: Re
                 _found.value = done
                 if (done.matches.isEmpty()) vm.message(vm.strings.getString(R.string.reader_find_none))
                 if (done.unread > 0) vm.pluralMessage(R.plurals.reader_find_unread, done.unread)
-            } catch (e: CancellationException) {
-                throw e
-            } catch (_: Exception) {
-                failed(running, query)
-            } catch (_: LinkageError) {
-                failed(running, query)
-            } catch (_: StackOverflowError) {
-                failed(running, query)
-            } catch (_: OutOfMemoryError) {
-                failed(running, query)
             }
         }
         search = job
@@ -184,19 +188,7 @@ internal class ReaderSession(val id: Long, val shown: PdfInput, val document: Re
      */
     suspend fun glyphs(page: Int): PageGlyphs? {
         pageGlyphs[page]?.let { return it }
-        val read = try {
-            document.glyphs(page)
-        } catch (e: CancellationException) {
-            throw e
-        } catch (_: Exception) {
-            return null
-        } catch (_: LinkageError) {
-            return null
-        } catch (_: StackOverflowError) {
-            return null
-        } catch (_: OutOfMemoryError) {
-            return null
-        }
+        val read = guarded(onFail = { return null }) { document.glyphs(page) }
         pageGlyphs[page] = read
         while (pageGlyphs.size > GLYPH_PAGES) pageGlyphs.remove(pageGlyphs.keys.first())
         return read
@@ -323,53 +315,16 @@ internal class ReaderState(
         _session.value = null
         showing = input.id
         showJob = vm.viewModelScope.launch {
-            val job = coroutineContext[Job]!!
-            // The document once open, until it is shown: closed in the end if it isn't.
-            var opened: ReaderDocument? = null
-            try {
-                val (view, sizes) = withContext(vm.fileOps) {
-                    val check = { job.ensureActive() }
-                    // Without a password, the PDF itself can be drawn, without its comments and form
-                    // fields; with one, never: on Android 8 the renderer would refuse every PDF after it.
-                    fun itself(e: Throwable): PdfInput = if (input.password.isEmpty()) input else throw e
-                    val view = try {
-                        vm.engine.previewView(input, check, unmark = false)
-                    } catch (e: CancellationException) {
-                        throw e
-                    } catch (e: Exception) {
-                        itself(e)
-                    } catch (e: LinkageError) {
-                        itself(e)
-                    } catch (e: StackOverflowError) {
-                        itself(e)
-                    } catch (e: OutOfMemoryError) {
-                        itself(e)
-                    }
-                    check()
-                    view to vm.engine.shownPageSizes(view)
+            openDocument(
+                input, _session,
+                valid = { showing == input.id && vm.inputs.value.firstOrNull()?.id == input.id },
+                onFail = { e -> failed(input, if (e is Exception && e.isOutOfSpace()) R.string.open_no_space else R.string.pdf_import_failed) },
+            ) { check ->
+                // Without a password, the PDF itself can be drawn, without its comments and form
+                // fields; with one, never: on Android 8 the renderer would refuse every PDF after it.
+                guarded(onFail = { if (input.password.isEmpty()) input else throw it }) {
+                    vm.engine.previewView(input, check, unmark = false)
                 }
-                // Opened whatever happens meanwhile, and kept here rather than returned: a result is
-                // dropped when this job is cancelled meanwhile, and the document would never be closed.
-                withContext(NonCancellable + vm.fileOps) {
-                    opened = ReaderDocument.open(view.file, sizes) { vm.engine.load(view.file, "") }
-                }
-                if (job.isActive && showing == input.id && vm.inputs.value.firstOrNull()?.id == input.id) {
-                    _session.value = ReaderSession(input.id, view, opened!!, vm)
-                    opened = null
-                }
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                failed(input, if (e.isOutOfSpace()) R.string.open_no_space else R.string.pdf_import_failed)
-            } catch (_: LinkageError) {
-                failed(input, R.string.pdf_import_failed)
-            } catch (_: StackOverflowError) {
-                failed(input, R.string.pdf_import_failed)
-            } catch (_: OutOfMemoryError) {
-                failed(input, R.string.pdf_import_failed)
-            } finally {
-                // Not shown: the PDF went, or another took its place, while it was opened.
-                opened?.close()
             }
         }
     }
@@ -394,51 +349,45 @@ internal class ReaderState(
         previewing = path
         val input = PdfInput(PREVIEW_ID, path, file.name, file.pageCount)
         previewJob = vm.viewModelScope.launch {
-            val job = coroutineContext[Job]!!
-            // The document once open, until it is shown: closed in the end if it isn't.
-            var opened: ReaderDocument? = null
-            try {
+            openDocument(input, _preview, valid = { previewing == path }, onFail = { previewFailed(path, failed) }) { check ->
+                // A view left from the last preview would show the wrong PDF.
+                vm.engine.deleteViews(input)
+                // A result has no password: when its view can't be made, it is drawn as it is.
+                guarded(onFail = { input }) { vm.engine.previewView(input, check, unmark = false) }
+            }
+        }
+    }
+
+    private suspend fun openDocument(
+        input: PdfInput,
+        target: MutableStateFlow<ReaderSession?>,
+        valid: () -> Boolean,
+        onFail: (Throwable) -> Unit,
+        makeView: (check: () -> Unit) -> PdfInput,
+    ) {
+        val job = currentCoroutineContext()[Job]!!
+        var opened: ReaderDocument? = null
+        try {
+            guarded(onFail) {
                 val (view, sizes) = withContext(vm.fileOps) {
                     val check = { job.ensureActive() }
-                    // A view left from the last preview would show the wrong PDF.
-                    vm.engine.deleteViews(input)
-                    // A result has no password: when its view can't be made, it is drawn as it is.
-                    val view = try {
-                        vm.engine.previewView(input, check, unmark = false)
-                    } catch (e: CancellationException) {
-                        throw e
-                    } catch (_: Exception) {
-                        input
-                    } catch (_: LinkageError) {
-                        input
-                    } catch (_: StackOverflowError) {
-                        input
-                    } catch (_: OutOfMemoryError) {
-                        input
-                    }
+                    val view = makeView(check)
                     check()
                     view to vm.engine.shownPageSizes(view)
                 }
+                // Opened whatever happens meanwhile, and kept here rather than returned: a result is
+                // dropped when this job is cancelled meanwhile, and the document would never be closed.
                 withContext(NonCancellable + vm.fileOps) {
                     opened = ReaderDocument.open(view.file, sizes) { vm.engine.load(view.file, "") }
                 }
-                if (job.isActive && previewing == path) {
-                    _preview.value = ReaderSession(PREVIEW_ID, view, opened!!, vm)
+                if (job.isActive && valid()) {
+                    target.value = ReaderSession(input.id, view, opened!!, vm)
                     opened = null
                 }
-            } catch (e: CancellationException) {
-                throw e
-            } catch (_: Exception) {
-                previewFailed(path, failed)
-            } catch (_: LinkageError) {
-                previewFailed(path, failed)
-            } catch (_: StackOverflowError) {
-                previewFailed(path, failed)
-            } catch (_: OutOfMemoryError) {
-                previewFailed(path, failed)
-            } finally {
-                opened?.close()
             }
+        } finally {
+            // Not shown: the PDF went, or another took its place, while it was opened.
+            opened?.close()
         }
     }
 

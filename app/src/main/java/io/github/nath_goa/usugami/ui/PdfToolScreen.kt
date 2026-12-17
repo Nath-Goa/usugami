@@ -1,6 +1,5 @@
 package io.github.nath_goa.usugami.ui
 
-import android.text.format.Formatter
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.activity.compose.BackHandler
@@ -52,6 +51,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -62,7 +62,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.keepScreenOn
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
@@ -78,6 +77,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.nath_goa.usugami.R
@@ -139,8 +139,6 @@ fun PdfToolScreen(
     val inputs by vm.inputs.collectAsStateWithLifecycle()
     val pages by vm.pages.collectAsStateWithLifecycle()
     val locked by vm.locked.collectAsStateWithLifecycle()
-    val unlocking by vm.unlocking.collectAsStateWithLifecycle()
-    val wrongPassword by vm.wrongPassword.collectAsStateWithLifecycle()
     val adding by vm.importing.collectAsStateWithLifecycle()
     // Files shared to Usugami that are still being copied in for the tool are being added too.
     val importing = adding || receiving
@@ -200,10 +198,7 @@ fun PdfToolScreen(
         else -> inputs.firstOrNull()?.id
     }
     var fileName by rememberSaveable(tool, inputKey) { mutableStateOf(vm.defaultName(tool)) }
-    // What the options of a tool kept in a file of its own tell this screen (see ToolAction).
-    // PDF to images or text names its files itself: its name field isn't there even for the one
-    // frame before its options are first drawn and say so. PDF to EPUB's and PDF to Word's files
-    // end as theirs do from the first frame too.
+    // PDF to images or text has its own name field. The other tools show their suffix from the first frame.
     val toolAction = remember(tool) {
         ToolAction(suffix = if (tool == PdfTool.PDF_TO_IMAGES_OR_TEXT) null else tool.documentKind?.let { ".${it.type.extension}" } ?: ".pdf")
     }
@@ -219,7 +214,6 @@ fun PdfToolScreen(
         PdfTool.REDACT -> inputs.size == 1 && redactBoxes.isNotEmpty() && !finding
         PdfTool.PDF_TO_IMAGES_OR_TEXT, PdfTool.PDF_TO_EPUB, PdfTool.PDF_TO_WORD, PdfTool.PAGE_LAYOUT, PdfTool.DOCUMENT_INFO, PdfTool.FILL_FORM, PdfTool.TRANSLATE ->
             inputs.size == 1 && toolAction.ready
-        // The reader has a screen of its own (ReaderScreen); this screen is never shown for it.
         PdfTool.READER -> false
     }
     val title = tool.title
@@ -234,7 +228,6 @@ fun PdfToolScreen(
         PdfTool.FLATTEN -> R.string.pdf_flatten_action
         PdfTool.REDACT -> R.string.pdf_redact_action
         PdfTool.PDF_TO_IMAGES_OR_TEXT, PdfTool.PDF_TO_EPUB, PdfTool.PDF_TO_WORD -> R.string.pdf_to_images_or_text_action
-        // The reader has a screen of its own (ReaderScreen); this screen is never shown for it.
         PdfTool.REORGANIZE, PdfTool.PAGE_LAYOUT, PdfTool.DOCUMENT_INFO, PdfTool.FILL_FORM, PdfTool.READER -> R.string.pdf_edit_action
         // The standard edition's own text (see TranslateFeature).
         PdfTool.TRANSLATE -> translateFeature?.action ?: R.string.app_label
@@ -283,7 +276,6 @@ fun PdfToolScreen(
                                 // What their options told the screen they do.
                                 PdfTool.PDF_TO_IMAGES_OR_TEXT, PdfTool.PDF_TO_EPUB, PdfTool.PDF_TO_WORD, PdfTool.PAGE_LAYOUT, PdfTool.DOCUMENT_INFO, PdfTool.FILL_FORM, PdfTool.TRANSLATE ->
                                     toolAction.run(fileName)
-                                // The reader has a screen of its own (ReaderScreen); this screen is never shown for it.
                                 PdfTool.READER -> Unit
                             }
                         },
@@ -358,7 +350,14 @@ fun PdfToolScreen(
                         }
                     } else if (officeKind != null) {
                         if (!many) {
-                            DocumentInputCard(documents[0], onRemove = vm::startOver, add = stringResource(addDocuments(officeKind)), onAdd = pickMultiple, addEnabled = !importing)
+                            val document = documents[0]
+                            FileSheet(
+                                documentBatchEntry(document),
+                                onRemove = vm::startOver,
+                                add = stringResource(addDocuments(officeKind)),
+                                onAdd = pickMultiple,
+                                addEnabled = !importing,
+                            ) { DocumentIcon(document.kind, Modifier.size(width = 44.dp, height = 58.dp)) }
                         }
                         OfficeNote(officeKind)
                         if (officeKind == OfficeKind.EPUB) BookPageOptions(bookPage, onPage = { bookPage = it })
@@ -389,46 +388,18 @@ fun PdfToolScreen(
                                     }
                                 }
                             }
-                        } else if (many) {
-                            when (tool) {
-                                PdfTool.COMPRESS -> CompressBatch(inputs, vm, batch, drawn, importing, pickMultiple, blackAndWhite, onBlackAndWhite = { blackAndWhite = it })
-                                // The same choices for every PDF come first, then each PDF with its name.
-                                PdfTool.PAGE_NUMBERS -> {
-                                    PageNumberOptions(
-                                        numberPosition, onPosition = { numberPosition = it },
-                                        numberSize, onSize = { numberSize = it },
-                                        skipText, onSkip = { skipText = it },
-                                    )
-                                    Note(R.string.page_numbers_for_all_hint)
-                                    PdfBatchList(tool, inputs, vm, drawn, importing, pickMultiple)
-                                }
-                                PdfTool.WATERMARK -> {
-                                    WatermarkOptions(
-                                        shown ?: inputs[0],
-                                        watermarkText, onText = { watermarkText = it },
-                                        watermarkColor, onColor = { watermarkColor = it },
-                                        watermarkOpacity, onOpacity = { watermarkOpacity = it },
-                                    )
-                                    Note(R.string.watermark_for_all_hint)
-                                    PdfBatchList(tool, inputs, vm, drawn, importing, pickMultiple)
-                                }
-                                else -> {
-                                    FlattenOptions()
-                                    PdfBatchList(tool, inputs, vm, drawn, importing, pickMultiple)
-                                }
-                            }
-                        } else {
+                        } else if (!many) {
                             // A tool for several PDFs offers more from the sheet's foot, to work on all of them at once.
-                            PdfInputCard(
-                                inputs[0],
-                                thumbnail = drawn(inputs[0]),
+                            val thumbnail = drawn(inputs[0])
+                            FileSheet(
+                                pdfBatchEntry(inputs[0]),
                                 onRemove = onRemove,
                                 add = if (tool.isBatch) stringResource(R.string.add_pdfs) else null,
                                 onAdd = pickMultiple,
                                 addEnabled = !importing,
-                            )
+                            ) { FileThumbnail(thumbnail) }
                         }
-                        if (!many) when (tool) {
+                        when (tool) {
                             PdfTool.SPLIT -> SplitOptions(
                                 shown ?: inputs[0],
                                 splitMode, onMode = { splitMode = it },
@@ -438,22 +409,31 @@ fun PdfToolScreen(
                                 combine, onCombine = { combine = it },
                             )
                             PdfTool.MERGE -> Unit
-                            // Its level is the one for all: a PDF added gets it too.
-                            PdfTool.COMPRESS -> CompressOptions(
-                                batch.choiceOf(inputs[0].id), onChoice = vm::setBatchChoiceForAll,
-                                blackAndWhite, onBlackAndWhite = { blackAndWhite = it },
-                            )
-                            PdfTool.PAGE_NUMBERS -> PageNumberOptions(
-                                numberPosition, onPosition = { numberPosition = it },
-                                numberSize, onSize = { numberSize = it },
-                                skipText, onSkip = { skipText = it },
-                            )
-                            PdfTool.WATERMARK -> WatermarkOptions(
-                                shown ?: inputs[0],
-                                watermarkText, onText = { watermarkText = it },
-                                watermarkColor, onColor = { watermarkColor = it },
-                                watermarkOpacity, onOpacity = { watermarkOpacity = it },
-                            )
+                            PdfTool.COMPRESS -> if (many) {
+                                CompressBatch(inputs, vm, batch, drawn, importing, pickMultiple, blackAndWhite, onBlackAndWhite = { blackAndWhite = it })
+                            } else {
+                                // Its level is the one for all: a PDF added gets it too.
+                                CompressOptions(
+                                    batch.choiceOf(inputs[0].id), onChoice = vm::setBatchChoiceForAll,
+                                    blackAndWhite, onBlackAndWhite = { blackAndWhite = it },
+                                )
+                            }
+                            // The single and batch forms have separate field focus and preview state.
+                            PdfTool.PAGE_NUMBERS -> key(many) {
+                                PageNumberOptions(
+                                    numberPosition, onPosition = { numberPosition = it },
+                                    numberSize, onSize = { numberSize = it },
+                                    skipText, onSkip = { skipText = it },
+                                )
+                            }
+                            PdfTool.WATERMARK -> key(many) {
+                                WatermarkOptions(
+                                    shown ?: inputs[0],
+                                    watermarkText, onText = { watermarkText = it },
+                                    watermarkColor, onColor = { watermarkColor = it },
+                                    watermarkOpacity, onOpacity = { watermarkOpacity = it },
+                                )
+                            }
                             PdfTool.SIGN -> SignOptions(
                                 shown ?: inputs[0],
                                 signature, onDraw = { drawingSignature = true },
@@ -480,11 +460,15 @@ fun PdfToolScreen(
                             PdfTool.PDF_TO_WORD -> PdfToDocumentOptions(inputs[0], drawn(inputs[0]), DocumentKind.WORD, vm, toolAction)
                             PdfTool.PAGE_LAYOUT -> PageLayoutOptions(inputs[0], drawn(inputs[0]), vm, toolAction)
                             PdfTool.FILL_FORM -> FormOptions(inputs[0], drawn(inputs[0]), vm, toolAction)
-                            PdfTool.DOCUMENT_INFO -> DocumentInfoOptions(inputs[0], drawn(inputs[0]), vm, toolAction)
-                            // The reader has a screen of its own (ReaderScreen); this screen is never shown for it.
+                            PdfTool.DOCUMENT_INFO -> DocumentInfoOptions(inputs[0], vm, toolAction)
                             PdfTool.READER -> Unit
                             // In the standard edition's files (see TranslateFeature); the other editions never show it.
                             PdfTool.TRANSLATE -> translateFeature?.options?.invoke(inputs[0], drawn(inputs[0]), vm, toolAction)
+                        }
+                        if (many && tool != PdfTool.COMPRESS) {
+                            if (tool == PdfTool.PAGE_NUMBERS) Note(R.string.page_numbers_for_all_hint)
+                            if (tool == PdfTool.WATERMARK) Note(R.string.watermark_for_all_hint)
+                            PdfBatchList(tool, inputs, vm, drawn, importing, pickMultiple)
                         }
                         // A tool for several PDFs keeps each one's name, also while there is only one.
                         if (tool.isBatch) {
@@ -513,56 +497,48 @@ fun PdfToolScreen(
         )
     }
     // Several locked PDFs picked at once are asked for one at a time.
-    locked.firstOrNull()?.let { pending ->
-        PasswordDialog(
-            input = pending,
-            wrongPassword = wrongPassword,
-            unlocking = unlocking,
-            onUnlock = { vm.unlock(pending, it) },
-            onEdit = vm::clearWrongPassword,
-            onDismiss = { vm.dismissPassword(pending) },
-        )
-    }
-    if (processing) {
-        // Most PDFs are done before a dialog could be read: it only shows for one that takes a
-        // while, like the ZIP dialog. Until then Back does nothing, as it would behind the dialog.
-        var showWorking by remember { mutableStateOf(false) }
-        LaunchedEffect(Unit) {
-            delay(WORKING_DIALOG_DELAY_MS)
-            showWorking = true
-        }
-        BackHandler {}
+    locked.firstOrNull()?.let { PasswordDialog(vm, it) }
+    if (processing) DelayedWorkingDialog {
         val marking = markProgress
-        if (showWorking && marking != null) {
+        if (marking != null) {
             // The PDFs are made: the Usugami mark goes on them, one after another when there are several.
-            UsugamiDialog(
-                onDismissRequest = {},
-                // The screen stays on while it shows, as for every job (see ProgressDialog).
-                modifier = Modifier.keepScreenOn(),
-                title = { Text(stringResource(R.string.mark_adding)) },
-                text = { if (marking.total > 1) BatchProgressText(marking) else LinearProgress(Modifier.fillMaxWidth()) },
-                confirmButton = {},
-                dismissButton = { QuietButton(onClick = vm::cancel) { Text(stringResource(R.string.cancel)) } },
-            )
-        } else if (showWorking && officeKind != null) {
+            WorkingDialog(R.string.mark_adding, vm::cancel) {
+                if (marking.total > 1) BatchProgressText(marking) else LinearProgress(Modifier.fillMaxWidth())
+            }
+        } else if (officeKind != null) {
             OfficeProgressDialog(convertProgress, officeKind, onCancel = vm::cancel, many = many, batch = batchProgress)
-        } else if (showWorking) {
-            UsugamiDialog(
-                onDismissRequest = {},
-                modifier = Modifier.keepScreenOn(),
-                title = { Text(stringResource(if (many) R.string.pdf_working_many else R.string.pdf_working)) },
-                text = {
-                    when {
-                        many -> BatchProgressText(batchProgress)
-                        toolProgress != null -> ToolProgressText(toolProgress)
-                        else -> LinearProgress(Modifier.fillMaxWidth())
-                    }
-                },
-                confirmButton = {},
-                dismissButton = { QuietButton(onClick = vm::cancel) { Text(stringResource(R.string.cancel)) } },
-            )
+        } else {
+            WorkingDialog(if (many) R.string.pdf_working_many else R.string.pdf_working, vm::cancel) {
+                if (many) BatchProgressText(batchProgress)
+                else toolProgress?.let { ToolProgressText(it) } ?: LinearProgress(Modifier.fillMaxWidth())
+            }
         }
     }
+}
+
+@Composable
+internal fun DelayedWorkingDialog(dialog: @Composable () -> Unit) {
+    // Most PDFs are done before a dialog could be read. Until then Back does nothing, as behind the dialog.
+    var showing by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) {
+        delay(WORKING_DIALOG_DELAY_MS)
+        showing = true
+    }
+    BackHandler {}
+    if (showing) dialog()
+}
+
+@Composable
+internal fun WorkingDialog(@StringRes title: Int, onCancel: () -> Unit, text: @Composable () -> Unit) {
+    UsugamiDialog(
+        onDismissRequest = {},
+        // The screen stays on while it shows, as for every job (see ProgressDialog).
+        modifier = Modifier.keepScreenOn(),
+        title = { Text(stringResource(title)) },
+        text = text,
+        confirmButton = {},
+        dismissButton = { QuietButton(onClick = onCancel) { Text(stringResource(R.string.cancel)) } },
+    )
 }
 
 /** Which of several PDFs is being made ("PDF 2 of 5") and its name; until the first starts, just a bar. */
@@ -578,22 +554,27 @@ private fun BatchProgressText(progress: BatchProgress?) {
             LinearProgress(Modifier.fillMaxWidth())
         } else {
             LinearProgress(progress = { fraction }, modifier = Modifier.fillMaxWidth())
-            Column {
-                // A screen reader says it as it moves on to the next PDF.
-                Text(
-                    stringResource(R.string.batch_progress, progress.number, progress.total),
-                    modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
-                    style = Usugami.type.tabular(LocalTextStyle.current),
-                )
-                Text(
-                    progress.name,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
+            BatchCaption(progress)
         }
+    }
+}
+
+@Composable
+internal fun BatchCaption(progress: BatchProgress) {
+    Column {
+        // A screen reader says it as it moves on to the next file.
+        Text(
+            stringResource(R.string.batch_progress, progress.number, progress.total),
+            modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+            style = Usugami.type.tabular(LocalTextStyle.current),
+        )
+        Text(
+            progress.name,
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+        )
     }
 }
 
@@ -604,19 +585,19 @@ private fun BatchProgressText(progress: BatchProgress?) {
  * that changes with every page would have a screen reader talk without end.
  */
 @Composable
-private fun ToolProgressText(progress: ToolProgress?) {
+private fun ToolProgressText(progress: ToolProgress) {
     val fraction by animateFloatAsState(
-        if (progress == null || progress.total <= 0) 0f else (progress.done.toFloat() / progress.total).coerceIn(0f, 1f),
+        if (progress.total <= 0) 0f else (progress.done.toFloat() / progress.total).coerceIn(0f, 1f),
         Motion.move(),
         label = "tool progress",
     )
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        if (progress != null && progress.total <= 0) {
+        if (progress.total <= 0) {
             LinearProgress(Modifier.fillMaxWidth())
         } else {
             LinearProgress(progress = { fraction }, modifier = Modifier.fillMaxWidth())
         }
-        if (progress != null) Text(progress.text, style = Usugami.type.tabular(LocalTextStyle.current))
+        Text(progress.text, style = Usugami.type.tabular(LocalTextStyle.current))
     }
 }
 
@@ -722,14 +703,13 @@ internal fun FileNameField(fileName: String, onChange: (String) -> Unit, suffix:
 }
 
 @Composable
-internal fun PasswordDialog(
-    input: PdfInput,
-    wrongPassword: Boolean,
-    unlocking: Boolean,
-    onUnlock: (String) -> Unit,
-    onEdit: () -> Unit,
-    onDismiss: () -> Unit,
-) {
+internal fun PasswordDialog(vm: PdfToolsViewModel, input: PdfInput, afterDismiss: () -> Unit = {}) {
+    val unlocking by vm.unlocking.collectAsStateWithLifecycle()
+    val wrongPassword = vm.wrongPassword.collectAsStateWithLifecycle().value
+    val onDismiss = {
+        vm.dismissPassword(input)
+        afterDismiss()
+    }
     var password by rememberSaveable(input.id) { mutableStateOf("") }
     val canUnlock = password.isNotEmpty() && !unlocking
     // A wrong password is felt as well as seen, once as it turns wrong: not again as the dialog comes
@@ -751,7 +731,7 @@ internal fun PasswordDialog(
                     value = password,
                     onValueChange = {
                         password = it
-                        onEdit()
+                        vm.clearWrongPassword()
                     },
                     label = { Text(stringResource(R.string.pdf_password_hint)) },
                     // Shown here: a message under the dialog would be hidden by it and by the keyboard.
@@ -763,62 +743,31 @@ internal fun PasswordDialog(
                     visualTransformation = PasswordVisualTransformation(),
                     // A password keyboard shows no suggestions and learns nothing typed here.
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, autoCorrectEnabled = false, imeAction = ImeAction.Done),
-                    keyboardActions = KeyboardActions(onDone = { if (canUnlock) onUnlock(password) }),
+                    keyboardActions = KeyboardActions(onDone = { if (canUnlock) vm.unlock(input, password) }),
                     singleLine = true,
                     modifier = Modifier.padding(top = 8.dp),
                 )
             }
         },
-        confirmButton = { QuietButton(onClick = { onUnlock(password) }, enabled = canUnlock) { Text(stringResource(R.string.pdf_unlock)) } },
+        confirmButton = { QuietButton(onClick = { vm.unlock(input, password) }, enabled = canUnlock) { Text(stringResource(R.string.pdf_unlock)) } },
         dismissButton = { QuietButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
     )
 }
 
-/**
- * The tool's PDF, [input]; its first page is drawn from [thumbnail] (see [PdfToolsViewModel.views]).
- * With [add] (a tool for several PDFs) the sheet's foot picks more ([onAdd]).
- */
-@Composable
-private fun PdfInputCard(input: PdfInput, thumbnail: PdfInput, onRemove: () -> Unit, add: String?, onAdd: () -> Unit, addEnabled: Boolean) {
-    val context = LocalContext.current
-    FileSheet(
-        name = input.name,
-        details = stringResource(R.string.result_details, pluralStringResource(R.plurals.page_count, input.pageCount, input.pageCount), Formatter.formatShortFileSize(context, input.file.length())),
-        removeLabel = stringResource(R.string.remove_file, input.name),
-        onRemove = onRemove,
-        add = add,
-        onAdd = onAdd,
-        addEnabled = addEnabled,
-    ) { FileThumbnail(thumbnail) }
-}
-
-/**
- * The sheet of a tool's one file: [thumbnail] (44 × 58, with room for a stack round it), [name] on
- * up to two lines, [details], and a button that removes it. With [add], a foot row that picks more
- * files ([onAdd], off unless [addEnabled]).
- */
+/** A single file with an optional foot row to add more files. */
 @Composable
 internal fun FileSheet(
-    name: String,
-    details: String,
-    removeLabel: String,
+    entry: BatchEntry,
     onRemove: () -> Unit,
-    add: String?,
-    onAdd: () -> Unit,
-    addEnabled: Boolean,
+    add: String? = null,
+    onAdd: () -> Unit = {},
+    addEnabled: Boolean = false,
+    rowPadding: Dp = 16.dp,
     thumbnail: @Composable () -> Unit,
 ) {
     Sheet(Modifier.fillMaxWidth()) {
-        // The thumbnail's fanned pages take 12 of the 16 round it.
-        Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-            thumbnail()
-            Spacer(Modifier.width(12.dp))
-            Column(Modifier.weight(1f)) {
-                Text(name, maxLines = 2, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleMedium)
-                Text(details, style = Usugami.type.tabular(MaterialTheme.typography.bodySmall), color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-            GlyphButton(onClick = onRemove) { Icon(Icons.Rounded.Close, contentDescription = removeLabel) }
-        }
+        // Leave room for the thumbnail's fanned pages.
+        FileHeader(entry, onRemove, Modifier.fillMaxWidth().padding(rowPadding), thumbnail)
         if (add != null) {
             SheetDivider()
             SheetRow(onClick = onAdd, enabled = addEnabled, icon = Icons.Rounded.Add, minHeight = 52.dp, role = Role.Button) {
@@ -834,7 +783,6 @@ private fun MergeInputs(inputs: List<PdfInput>, vm: PdfToolsViewModel, pageMode:
     val switchLabel = stringResource(R.string.pdf_page_mode_switch)
     // The file list carries the gap above it, so the gap opens and closes with the list.
     Column {
-        // The sheet adds no accessibility node around the switch, hint and warning.
         Sheet(Modifier.fillMaxWidth(), group = false) {
             Row(
                 Modifier
@@ -865,7 +813,6 @@ private fun MergeInputs(inputs: List<PdfInput>, vm: PdfToolsViewModel, pageMode:
         }
         AnimatedVisibility(visible = !pageMode, enter = Motion.sectionEnter(), exit = Motion.sectionExit(), label = "file list") {
             Column(Modifier.padding(top = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                // Screen readers read the file list as one group.
                 Sheet(Modifier.fillMaxWidth()) {
                     DividedColumn(inset = 16.dp) {
                         inputs.forEachIndexed { index, input ->
@@ -988,7 +935,6 @@ private fun SplitOptions(
     // The sections under the chips carry the gap above them, so each gap opens and closes with its
     // section instead of snapping once the section has gone.
     Column {
-        // The sheet adds no accessibility node around the split options.
         Sheet(Modifier.fillMaxWidth(), group = false) {
             Column(Modifier.padding(16.dp)) {
                 // As many to a line as fit, so a long label (a translation, a large font size) moves to the next line.

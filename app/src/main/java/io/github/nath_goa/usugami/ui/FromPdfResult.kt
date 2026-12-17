@@ -3,7 +3,9 @@ package io.github.nath_goa.usugami.ui
 import android.app.Application
 import android.content.ClipData
 import android.content.ClipboardManager
+import android.content.res.Resources
 import android.os.Build
+import androidx.annotation.StringRes
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.VisibilityThreshold
 import androidx.compose.foundation.layout.Column
@@ -190,15 +192,19 @@ internal fun PdfToolsViewModel.copyResultText() {
         when {
             text == null -> message(res.getString(R.string.msg_copy_failed))
             text.length > ExportText.COPY_MAX_CHARS -> message(res.getString(R.string.msg_text_too_long))
-            else -> try {
-                val clipboard = getApplication<Application>().getSystemService(ClipboardManager::class.java)
-                clipboard.setPrimaryClip(ClipData.newPlainText(file.name, text))
-                if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) message(res.getString(R.string.msg_text_copied))
-            } catch (_: RuntimeException) {
-                // Android's clipboard turned it down.
-                message(res.getString(R.string.msg_copy_failed))
-            }
+            else -> copyToClipboard(file.name, text, R.string.msg_copy_failed, res)
         }
+    }
+}
+
+internal fun PdfToolsViewModel.copyToClipboard(label: String, text: String, @StringRes failed: Int, res: Resources? = null) {
+    try {
+        val clipboard = getApplication<Application>().getSystemService(ClipboardManager::class.java)
+        clipboard.setPrimaryClip(ClipData.newPlainText(label, text))
+        // Android 13 and later show their own confirmation.
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) message((res ?: strings).getString(R.string.msg_text_copied))
+    } catch (_: RuntimeException) {
+        message((res ?: strings).getString(failed))
     }
 }
 

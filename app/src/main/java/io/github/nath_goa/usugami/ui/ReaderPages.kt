@@ -183,10 +183,10 @@ internal fun ReaderPages(
     modifier: Modifier = Modifier,
     items: List<PageItem> = emptyList(),
     barBelow: Boolean = false,
-    selection: ReaderSelection? = null,
+    selection: ReaderSelection,
     onLongPress: (page: Int, x: Float, y: Float, reach: Float) -> Unit = { _, _, _, _ -> },
     onTap: () -> Unit = {},
-    onCopyPage: ((page: Int) -> Unit)? = null,
+    onCopyPage: (page: Int) -> Unit,
 ) {
     val document = session.document
     // The pictures of this PDF's pages, and the sharp parts: all recycled once it no longer shows.
@@ -231,7 +231,7 @@ internal fun ReaderPages(
             .pointerInput(list, document) {
                 awaitEachGesture {
                     val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
-                    val held = currentSelection?.takeIf { it.active } ?: return@awaitEachGesture
+                    val held = currentSelection.takeIf { it.active } ?: return@awaitEachGesture
                     val margin = PageMargin.roundToPx()
                     val width = size.width
                     val hang = HandleHang.toPx()
@@ -329,7 +329,7 @@ internal fun ReaderPages(
                             val change = event.changes.first { it.pressed }
                             val dx = change.position.x - change.previousPosition.x
                             // Not while a selection handle is dragged: the finger is the handle's.
-                            if (zoomNow > 1f && dx != 0f && currentSelection?.dragging != true) {
+                            if (zoomNow > 1f && dx != 0f && !currentSelection.dragging) {
                                 val pan = ReaderGeometry.clampPan(currentPan(), zoomNow, size.width.toFloat())
                                 currentOnView(zoomNow, ReaderGeometry.clampPan(pan - dx, zoomNow, size.width.toFloat()))
                             }
@@ -347,7 +347,7 @@ internal fun ReaderPages(
                         withTimeout(viewConfiguration.longPressTimeoutMillis) { awaitTap(first) } ?: return@awaitEachGesture
                     } catch (_: PointerEventTimeoutCancellationException) {
                         // Not a handle held still, which waits to be dragged.
-                        if (currentSelection?.dragging == true) return@awaitEachGesture
+                        if (currentSelection.dragging) return@awaitEachGesture
                         val point = pageUnder(first.position, document, list, currentZoom(), currentPan(), size.width, PageMargin.roundToPx(), nearest = false)
                         if (point != null) currentOnLongPress(point.page, point.x, point.y, LongPressReach.toPx() * point.pointsPerPixel)
                         return@awaitEachGesture
@@ -421,7 +421,7 @@ internal fun ReaderPages(
         }
         // Text just selected low on the screen: the bar with Copy that comes with it makes the page area
         // shorter, so the pages move up until the end handle shows above the bar and can be taken.
-        val selected = selection?.active == true
+        val selected = selection.active
         val currentHeight by rememberUpdatedState(height)
         val handleHang = with(LocalDensity.current) { HandleHang.toPx() }
         val handleTouch = with(LocalDensity.current) { HandleTouch.toPx() }
@@ -476,33 +476,29 @@ internal fun ReaderPages(
                     onZoom = { larger -> zoomStep(index, larger) },
                     items = added[index].orEmpty(),
                     selected = selectedBoxes(selection, index),
-                    onCopyPage = onCopyPage?.let { copy -> { copy(index) } },
+                    onCopyPage = { onCopyPage(index) },
                     zoom = { currentZoom() },
                 )
-                if (selection != null) {
-                    // The selection's text of this page, read when the selection runs over it; forgotten when it goes.
-                    if (selection.covers(index) && selection.pages[index] == null) LaunchedEffect(selection, index) { selection.need(index) }
-                    DisposableEffect(selection, index) { onDispose { selection.forget(index) } }
-                }
+                // The selection's text of this page, read when the selection runs over it; forgotten when it goes.
+                if (selection.covers(index) && selection.pages[index] == null) LaunchedEffect(selection, index) { selection.need(index) }
+                DisposableEffect(selection, index) { onDispose { selection.forget(index) } }
             }
         }
         // The selection's handles, over the pages, in screen pixels: the same size at any zoom.
-        if (selection != null) {
-            Canvas(Modifier.fillMaxSize()) {
-                if (!selection.active) return@Canvas
-                val hang = HandleHang.toPx()
-                for (startEnd in listOf(true, false)) {
-                    val centre = handleCentre(selection, startEnd, document, list, currentZoom(), currentPan(), width, margin, hang) ?: continue
-                    drawCircle(HandleColor, HandleRadius.toPx(), centre)
-                }
+        Canvas(Modifier.fillMaxSize()) {
+            if (!selection.active) return@Canvas
+            val hang = HandleHang.toPx()
+            for (startEnd in listOf(true, false)) {
+                val centre = handleCentre(selection, startEnd, document, list, currentZoom(), currentPan(), width, margin, hang) ?: continue
+                drawCircle(HandleColor, HandleRadius.toPx(), centre)
             }
         }
     }
 }
 
 /** The selection's boxes on page [index], one a line (TextSelection.lineBoxes), in points; none when nothing of it is selected or its text isn't read yet. */
-private fun selectedBoxes(selection: ReaderSelection?, index: Int): List<GlyphBox> {
-    val glyphs = selection?.pages?.get(index) ?: return emptyList()
+private fun selectedBoxes(selection: ReaderSelection, index: Int): List<GlyphBox> {
+    val glyphs = selection.pages[index] ?: return emptyList()
     val range = selection.on(index) ?: return emptyList()
     return TextSelection.lineBoxes(glyphs, range)
 }
@@ -648,7 +644,7 @@ private fun ReaderPage(
     onZoom: (larger: Boolean) -> Boolean,
     items: List<PageItem>,
     selected: List<GlyphBox>,
-    onCopyPage: (() -> Unit)?,
+    onCopyPage: () -> Unit,
     zoom: () -> Float,
 ) {
     val (shownWidth, shownHeight) = document.sizes[index]
@@ -716,14 +712,12 @@ private fun ReaderPage(
             .semantics {
                 contentDescription = spoken
                 // Zooming without a pinch, and copying the page's text without selecting it.
-                customActions = listOfNotNull(
+                customActions = listOf(
                     CustomAccessibilityAction(zoomIn) { onZoom(true) },
                     CustomAccessibilityAction(zoomOut) { onZoom(false) },
-                    onCopyPage?.let { copy ->
-                        CustomAccessibilityAction(copyPage) {
-                            copy()
-                            true
-                        }
+                    CustomAccessibilityAction(copyPage) {
+                        onCopyPage()
+                        true
                     },
                 )
             },

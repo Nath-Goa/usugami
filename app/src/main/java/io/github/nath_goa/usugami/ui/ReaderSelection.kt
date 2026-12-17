@@ -1,22 +1,11 @@
 package io.github.nath_goa.usugami.ui
 
-import android.app.Application
-import android.content.ClipData
-import android.content.ClipboardManager
-import android.os.Build
-import androidx.compose.foundation.layout.width
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.ContentCopy
-import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.dp
 import io.github.nath_goa.usugami.R
 import io.github.nath_goa.usugami.core.ExportText
 import io.github.nath_goa.usugami.core.PageGlyphs
@@ -208,7 +197,7 @@ internal class ReaderSelection(private val session: ReaderSession, private val v
                 letGo()
                 return@launch
             }
-            putOnClipboard(text, label)
+            vm.copyToClipboard(label, text, R.string.reader_copy_too_long)
             letGo()
         }
     }
@@ -231,7 +220,7 @@ internal class ReaderSelection(private val session: ReaderSession, private val v
             when {
                 text.isEmpty() -> vm.message(vm.strings.getString(R.string.reader_no_text))
                 text.length > ExportText.COPY_MAX_CHARS -> vm.message(vm.strings.getString(R.string.reader_copy_too_long))
-                else -> putOnClipboard(text, label)
+                else -> vm.copyToClipboard(label, text, R.string.reader_copy_too_long)
             }
         }
     }
@@ -266,27 +255,4 @@ internal class ReaderSelection(private val session: ReaderSession, private val v
         }
         return text.toString()
     }
-
-    /**
-     * [text] on the clipboard under [label], said below Android 13 (which says so itself); the
-     * clipboard turning it down (too large for it) says to select less.
-     */
-    private fun putOnClipboard(text: String, label: String) {
-        try {
-            val clipboard = vm.getApplication<Application>().getSystemService(ClipboardManager::class.java)
-            clipboard.setPrimaryClip(ClipData.newPlainText(label, text))
-            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) vm.message(vm.strings.getString(R.string.msg_text_copied))
-        } catch (_: RuntimeException) {
-            vm.message(vm.strings.getString(R.string.reader_copy_too_long))
-        }
-    }
-}
-
-/**
- * Copy ([onCopy]) while text is selected, in Annotate's toolbar style: the tool alone, which the
- * reader's action bar holds under the pages.
- */
-@Composable
-internal fun ReaderCopyBar(onCopy: () -> Unit, modifier: Modifier = Modifier) {
-    EditToolButton(Icons.Rounded.ContentCopy, stringResource(R.string.copy), active = null, enabled = true, onClick = onCopy, modifier = modifier.width(96.dp))
 }

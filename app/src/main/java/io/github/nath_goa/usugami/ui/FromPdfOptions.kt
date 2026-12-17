@@ -219,7 +219,6 @@ internal fun FromPdfOptions(input: PdfInput, shown: PdfInput, vm: PdfToolsViewMo
     action.Bind(
         ready = true,
         label = stringResource(if (kind == ExportKind.TEXT) R.string.export_text_action else R.string.export_images_action),
-        suffix = null,
     ) { _ ->
         if (kind == ExportKind.TEXT) vm.runExportText(input, pages, readScans, language, name)
         else vm.runExportImages(input, pages, format, size, name)

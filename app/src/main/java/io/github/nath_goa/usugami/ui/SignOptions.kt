@@ -39,7 +39,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
@@ -53,14 +52,10 @@ import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.asComposePath
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -69,7 +64,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.max
 import androidx.compose.ui.unit.min
 import io.github.nath_goa.usugami.R
 import io.github.nath_goa.usugami.core.SignatureLayout
@@ -90,8 +84,6 @@ import io.github.nath_goa.usugami.ui.kit.fadingEdges
 import io.github.nath_goa.usugami.ui.kit.paper
 import io.github.nath_goa.usugami.ui.kit.paperEdge
 import io.github.nath_goa.usugami.ui.kit.tile
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
 import kotlin.math.abs
 import kotlin.math.min
 
@@ -154,8 +146,6 @@ internal fun SignOptions(
 @Composable
 private fun SignatureCard(signature: Signature?, onDraw: () -> Unit) {
     if (signature == null) {
-        // The row is the one clickable, with its words and no role, as the card was; the sheet round
-        // it is only drawn.
         Sheet(Modifier.fillMaxWidth(), group = false) {
             // The row fills the sheet: its press tint and focus outline follow the sheet's corners.
             CompositionLocalProvider(LocalIndication provides PressIndication.shaped(SheetShape)) {
@@ -265,11 +255,7 @@ private fun SignaturePlacer(
     // Every page's size as shown, exactly, as the signed PDF has it: the page is drawn again exactly
     // that big once it is known, as Redact PDF's preview is, so the signature lands where it shows.
     val sizes by produceState<List<Pair<Float, Float>>?>(null, input.path) { value = pageSizes(input) }
-    // The page last drawn stays while the next one is drawn, instead of flashing blank.
-    var page by remember(input.path) { mutableStateOf<RenderedPage?>(null) }
-    LaunchedEffect(input.path, pageIndex, sizes) {
-        page = withContext(Dispatchers.IO) { renderShownPage(input, pageIndex, 1000, sizes?.getOrNull(pageIndex)) }
-    }
+    val page by rememberShownPage(input, pageIndex, sizes, 1000)
     // Until the page has been drawn, an A4 page stands in for it.
     val pageWidth = page?.width ?: 595f
     val pageHeight = page?.height ?: 842f
@@ -293,7 +279,6 @@ private fun SignaturePlacer(
     }
     val range = SignatureLayout.widthRange(pageWidth, pageHeight, aspect)
     val sizeDescription = stringResource(R.string.sign_size_description)
-    // Size and the steps, on one sheet. Before, these lay bare on the ground: the sheet is only drawn.
     Sheet(Modifier.fillMaxWidth(), group = false) {
         Row(Modifier.padding(horizontal = 16.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(stringResource(R.string.page_numbers_size), style = MaterialTheme.typography.bodyLarge, modifier = Modifier.clearAndSetSemantics {})
@@ -354,9 +339,7 @@ private fun PlacementPreview(
     val path = remember(signature) { signature.path().asComposePath() }
     val ink = Color(signature.ink.argb)
     val frame = Usugami.colors.paperInk
-    // A tall page is at most 440 dp high, and less in landscape, so the whole page fits on the screen.
-    val windowHeight = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.height.toDp() }
-    val tallest = min(440.dp, max(240.dp, windowHeight - 180.dp))
+    val tallest = previewMaxHeight()
     BoxWithConstraints(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
         val width = min(maxWidth, tallest * pageAspect)
         Canvas(
@@ -413,13 +396,7 @@ private fun PlacementPreview(
                 drawPath(path, ink, style = SignaturePen)
             }
             // A dashed frame shows what can be dragged. It isn't part of the PDF.
-            val gap = 4.dp.toPx()
-            drawRect(
-                frame,
-                topLeft = Offset(left - gap, top - gap),
-                size = Size(boxWidth + 2 * gap, boxHeight + 2 * gap),
-                style = Stroke(1.5.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(6.dp.toPx(), 4.dp.toPx()))),
-            )
+            selectionOutline(frame, Offset(left, top), Size(boxWidth, boxHeight), 4.dp.toPx())
         }
     }
 }

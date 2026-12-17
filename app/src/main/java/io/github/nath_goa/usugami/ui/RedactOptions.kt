@@ -60,16 +60,13 @@ import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.PathOperation
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.InterceptPlatformTextInput
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
-import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.platform.PlatformTextInputMethodRequest
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -85,7 +82,6 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.max
 import androidx.compose.ui.unit.min
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.nath_goa.usugami.R
@@ -359,9 +355,7 @@ private fun BoxEditor(
     val nextLabel = stringResource(R.string.redact_next_box)
     // Until the page has been drawn, an A4 page stands in for it.
     val aspect = rendered?.let { it.width / it.height } ?: (595f / 842f)
-    // A tall page is at most 440 dp high, and less in landscape, so the whole page fits on the screen.
-    val windowHeight = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.height.toDp() }
-    val tallest = min(440.dp, max(240.dp, windowHeight - 180.dp))
+    val tallest = previewMaxHeight()
     BoxWithConstraints(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
         val width = min(maxWidth, tallest * aspect)
         // Real paper: its edge outside, and what is drawn kept to the page.
@@ -496,13 +490,7 @@ private fun DrawScope.drawBox(box: RedactBox, chosen: Boolean, frame: Color, who
         drawRect(Color.Black, Offset(topLeft.x + line / 2, topLeft.y + line / 2), Size(boxSize.width - line, boxSize.height - line), style = Stroke(line))
     }
     if (!chosen) return
-    val gap = 3.dp.toPx()
-    drawRect(
-        frame,
-        topLeft = Offset(topLeft.x - gap, topLeft.y - gap),
-        size = Size(boxSize.width + 2 * gap, boxSize.height + 2 * gap),
-        style = Stroke(1.5.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(6.dp.toPx(), 4.dp.toPx()))),
-    )
+    selectionOutline(frame, topLeft, boxSize, 3.dp.toPx())
     // The corner to drag to resize it.
     val corner = Offset(topLeft.x + boxSize.width, topLeft.y + boxSize.height)
     drawCircle(Color.White, radius = 7.dp.toPx(), center = corner)

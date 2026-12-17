@@ -104,15 +104,7 @@ import io.github.nath_goa.usugami.ui.kit.Usugami
 import io.github.nath_goa.usugami.ui.kit.UsugamiDialog
 import io.github.nath_goa.usugami.ui.kit.UsugamiSlider
 import io.github.nath_goa.usugami.ui.kit.WellField
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
 import kotlin.math.min
-
-// The reader's Annotate (ReaderAnnotate hosts it; Edit PDF was this screen's tool until 2.0.0): one
-// page at a time, large, with what was added drawn on it. A row of tools adds text, shapes and
-// pictures (each put in the middle of the page and chosen, ready to move) or turns on drawing with a
-// pen or highlighter. The chosen item's controls sit under the page. Everything but drawing itself
-// also works with buttons, for those who can't drag.
 
 /** What a touch on the page does: choose and move what was added, or draw. */
 internal enum class EditMode { SELECT, PEN, HIGHLIGHTER }
@@ -176,12 +168,7 @@ internal fun EditPdfOptions(
 
     // Every page's size as shown, exactly, from the PDF itself: items are placed in points on it.
     val sizes by produceState<List<Pair<Float, Float>>?>(null, input.path) { value = vm.shownPageSizes(input) }
-    // The page last drawn stays while the next one is drawn, instead of flashing blank.
-    var rendered by remember(input.path) { mutableStateOf<RenderedPage?>(null) }
-    // Drawn again, exactly that big, once the page's size is known: items go where they show on it.
-    LaunchedEffect(input.path, page, sizes) {
-        rendered = withContext(Dispatchers.IO) { renderShownPage(input, page, 1400, sizes?.getOrNull(page)) }
-    }
+    val rendered by rememberShownPage(input, page, sizes, 1400)
     val size = sizes?.getOrNull(page) ?: rendered?.takeIf { it.index == page }?.let { it.width to it.height }
     // Until the page's size is known, an A4 page stands in, and nothing can be added.
     val (pageWidth, pageHeight) = size ?: (595f to 842f)
@@ -338,7 +325,7 @@ private fun EditToolbar(
     onShape: (ShapeKind, Boolean) -> Unit,
     onPicture: () -> Unit,
 ) {
-    // One sheet, drawn only (2.0.1 had no card here). The tools stand 4 in from its edge, so their
+    // The tools stand 4 in from the sheet's edge, so their
     // rounded press shape follows its corners: 16 − 4 = 12, the tile's radius.
     Sheet(Modifier.fillMaxWidth(), group = false) {
         Row(
@@ -479,9 +466,7 @@ private fun EditProperties(
     }
     val drawing = selected == null && mode != EditMode.SELECT
     val penMode = freezeWhen(!drawing, mode)
-    // One sheet, drawn only (2.0.1 had no card here), round whichever of the two shows, so going from
-    // a chosen item to drawing swaps what it holds under one frame. With neither it has no height and
-    // draws nothing. It is no AnimatedVisibility of its own: that would be a node 2.0.1 did not have.
+    // One frame holds both the chosen item's controls and the drawing controls as they swap.
     Sheet(Modifier.fillMaxWidth(), group = false) {
         AnimatedVisibility(visible = selected != null, enter = Motion.sectionEnter(), exit = Motion.sectionExit(), label = "item controls") {
             // The item's name over a hairline, then its controls.

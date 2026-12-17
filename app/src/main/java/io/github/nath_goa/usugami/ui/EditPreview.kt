@@ -16,13 +16,14 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.systemGestureExclusion
-import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.AbsoluteAlignment
@@ -53,9 +54,11 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.max
 import androidx.compose.ui.unit.min
 import androidx.core.graphics.withTranslation
 import io.github.nath_goa.usugami.core.EditLayout
@@ -68,6 +71,7 @@ import io.github.nath_goa.usugami.core.ShapeItem
 import io.github.nath_goa.usugami.core.TextItem
 import io.github.nath_goa.usugami.data.PagePictures
 import io.github.nath_goa.usugami.data.PageText
+import io.github.nath_goa.usugami.data.PdfInput
 import io.github.nath_goa.usugami.ui.kit.Usugami
 import io.github.nath_goa.usugami.ui.kit.paperEdge
 import kotlinx.coroutines.Dispatchers
@@ -76,9 +80,31 @@ import kotlin.math.hypot
 import kotlin.math.min
 import kotlin.math.roundToInt
 
-// Annotate's page (Edit PDF's until 2.0.0): what was added drawn as the PDF will have it, and the
-// touches that choose, move, resize and draw. What was added is drawn by PageItemsPainter, which the
-// reader's pages use too.
+/** Keep the last page visible while drawing the next, and redraw at the exact size once known. */
+@Composable
+internal fun rememberShownPage(input: PdfInput, index: Int, sizes: List<Pair<Float, Float>>?, maxPixels: Int): State<RenderedPage?> {
+    val page = remember(input.path) { mutableStateOf<RenderedPage?>(null) }
+    LaunchedEffect(input.path, index, sizes) {
+        page.value = withContext(Dispatchers.IO) { renderShownPage(input, index, maxPixels, sizes?.getOrNull(index)) }
+    }
+    return page
+}
+
+// A tall page is at most 440 dp high, and less in landscape, so the whole page fits on the screen.
+@Composable
+internal fun previewMaxHeight(): Dp {
+    val windowHeight = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.height.toDp() }
+    return min(440.dp, max(240.dp, windowHeight - 180.dp))
+}
+
+internal fun DrawScope.selectionOutline(color: Color, topLeft: Offset, size: Size, gap: Float) {
+    drawRect(
+        color,
+        topLeft = Offset(topLeft.x - gap, topLeft.y - gap),
+        size = Size(size.width + 2 * gap, size.height + 2 * gap),
+        style = Stroke(1.5.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(6.dp.toPx(), 4.dp.toPx()))),
+    )
+}
 
 /**
  * Draws what was added to a page as the PDF will have it, in points on the page as shown (the caller
@@ -334,11 +360,9 @@ internal fun EditPreview(
                 if (selected != null && mode == EditMode.SELECT) {
                     val bounds = selected.bounds
                     val gap = HANDLE_GAP.toPx()
-                    drawRect(
-                        frame,
-                        topLeft = Offset(bounds.x * pxPerPoint - gap, bounds.y * pxPerPoint - gap),
-                        size = Size(bounds.width * pxPerPoint + 2 * gap, bounds.height * pxPerPoint + 2 * gap),
-                        style = Stroke(1.5.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(6.dp.toPx(), 4.dp.toPx()))),
+                    selectionOutline(
+                        frame, Offset(bounds.x * pxPerPoint, bounds.y * pxPerPoint),
+                        Size(bounds.width * pxPerPoint, bounds.height * pxPerPoint), gap,
                     )
                     for ((_, at) in handleSpots(selected, gap / pxPerPoint)) {
                         val center = Offset(at.first * pxPerPoint, at.second * pxPerPoint)

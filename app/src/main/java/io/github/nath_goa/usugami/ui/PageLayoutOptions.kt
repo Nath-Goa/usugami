@@ -54,8 +54,6 @@ import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -68,7 +66,6 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.max
 import androidx.compose.ui.unit.min
 import io.github.nath_goa.usugami.R
 import io.github.nath_goa.usugami.core.CropBoxes
@@ -190,7 +187,6 @@ internal fun PageLayoutOptions(input: PdfInput, shown: PdfInput, vm: PdfToolsVie
 
     // The sections that come and go carry the gap above them, so each gap opens and closes with its section.
     Column {
-        // The sheet adds no accessibility node around the choice.
         Sheet(Modifier.fillMaxWidth(), group = false) {
             Segments(PageLayoutMode.entries, state.mode, onSelect = { state.mode = it }, modifier = Modifier.padding(16.dp)) {
                 stringResource(if (it == PageLayoutMode.CROP) R.string.layout_mode_crop else R.string.layout_mode_sheets)
@@ -268,7 +264,6 @@ private fun SheetChoices(input: PdfInput, shown: PdfInput, sizes: List<Pair<Floa
         }
         Note(R.string.layout_sheets_auto_note, Modifier.padding(top = 6.dp))
     }
-    // The whole row flips the switch. The sheet adds no accessibility node.
     Sheet(Modifier.fillMaxWidth(), group = false) {
         SwitchRow(stringResource(R.string.layout_sheets_border), state.border, onCheckedChange = { state.border = it })
     }
@@ -294,12 +289,7 @@ private fun SheetChoices(input: PdfInput, shown: PdfInput, sizes: List<Pair<Floa
  */
 @Composable
 private fun CropEditor(shown: PdfInput, pageIndex: Int, sizes: List<Pair<Float, Float>>?, crop: CropShare, onCrop: (CropShare) -> Unit) {
-    // The page last drawn stays while the next one is drawn, instead of flashing blank. It is drawn
-    // exactly as big as the PDF has it once that is known, as Sign PDF's and Redact PDF's are.
-    var page by remember(shown.path) { mutableStateOf<RenderedPage?>(null) }
-    LaunchedEffect(shown.path, pageIndex, sizes) {
-        page = withContext(Dispatchers.IO) { renderShownPage(shown, pageIndex, 1000, sizes?.getOrNull(pageIndex)) }
-    }
+    val page by rememberShownPage(shown, pageIndex, sizes, 1000)
     val latest by rememberUpdatedState(crop)
     val move by rememberUpdatedState(onCrop)
     val frame = Usugami.colors.paperInk
@@ -308,9 +298,7 @@ private fun CropEditor(shown: PdfInput, pageIndex: Int, sizes: List<Pair<Float, 
         ?.takeIf { it.isFinite() && it > 0f } ?: (595f / 842f)
     val description = stringResource(R.string.layout_crop_preview_description, pageIndex + 1)
     val kept = stringResource(R.string.layout_crop_preview_state, (crop.width * 100).roundToInt(), (crop.height * 100).roundToInt())
-    // A tall page is at most 440 dp high, and less in landscape, so the whole page fits on the screen.
-    val windowHeight = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.height.toDp() }
-    val tallest = min(440.dp, max(240.dp, windowHeight - 180.dp))
+    val tallest = previewMaxHeight()
     BoxWithConstraints(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
         val width = min(maxWidth - PAGE_INSET * 2, tallest * aspect)
         val height = width / aspect
