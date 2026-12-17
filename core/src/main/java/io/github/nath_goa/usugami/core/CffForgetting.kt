@@ -1069,13 +1069,6 @@ object CffForgetting {
     internal fun wide(value: Int, size: Int): ByteArray =
         if (size == 3) byteArrayOf(28, (value shr 8).toByte(), value.toByte()) else byteArrayOf(29, (value shr 24).toByte(), (value shr 16).toByte(), (value shr 8).toByte(), value.toByte())
 
-    private fun u16(b: ByteArray, at: Int) = ((b[at].toInt() and 0xFF) shl 8) or (b[at + 1].toInt() and 0xFF)
-
-    private fun put16(b: ByteArray, at: Int, value: Int) {
-        b[at] = (value shr 8).toByte()
-        b[at + 1] = value.toByte()
-    }
-
     /** How many strings every font has without holding them: a font's own are numbered from here on. */
     internal const val STANDARD = 391
 

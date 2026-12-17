@@ -18,13 +18,13 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.systemGestureExclusion
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -40,7 +40,6 @@ import androidx.compose.material.icons.rounded.South
 import androidx.compose.material.icons.rounded.West
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -76,7 +75,6 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.LiveRegionMode
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.customActions
@@ -105,6 +103,7 @@ import io.github.nath_goa.usugami.ui.kit.QuietButton
 import io.github.nath_goa.usugami.ui.kit.SectionHeading
 import io.github.nath_goa.usugami.ui.kit.Sheet
 import io.github.nath_goa.usugami.ui.kit.SheetDivider
+import io.github.nath_goa.usugami.ui.kit.SwitchRow
 import io.github.nath_goa.usugami.ui.kit.Usugami
 import io.github.nath_goa.usugami.ui.kit.UsugamiDialog
 import io.github.nath_goa.usugami.ui.kit.WellField
@@ -240,9 +239,15 @@ internal fun RedactOptions(input: PdfInput, vm: PdfToolsViewModel) {
     // Two ways to hide more than the boxes do. Each says what it costs, so neither is on unasked.
     SectionHeading(stringResource(R.string.redact_more), top = 8.dp, bottom = 0.dp)
     Sheet(Modifier.fillMaxWidth()) {
-        RedactSwitch(R.string.redact_whole_lines, R.string.redact_whole_lines_hint, wholeLines, vm::setRedactWholeLines)
+        SwitchRow(
+            stringResource(R.string.redact_whole_lines), wholeLines, vm::setRedactWholeLines,
+            detail = stringResource(R.string.redact_whole_lines_hint), padding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
+        )
         SheetDivider()
-        RedactSwitch(R.string.redact_every_page, R.string.redact_every_page_hint, everyPage, vm::setRedactEveryPage)
+        SwitchRow(
+            stringResource(R.string.redact_every_page), everyPage, vm::setRedactEveryPage,
+            detail = stringResource(R.string.redact_every_page_hint), padding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
+        )
     }
 
     if (confirmClear) {
@@ -258,25 +263,6 @@ internal fun RedactOptions(input: PdfInput, vm: PdfToolsViewModel) {
             },
             dismissButton = { QuietButton(onClick = { confirmClear = false }) { Text(stringResource(R.string.cancel)) } },
         )
-    }
-}
-
-/** A switch with its name and, under it, what turning it on does and costs: one thing to press, read as one. */
-@Composable
-private fun RedactSwitch(@StringRes title: Int, @StringRes hint: Int, on: Boolean, onChange: (Boolean) -> Unit) {
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .toggleable(value = on, role = Role.Switch, onValueChange = onChange)
-            .padding(horizontal = 16.dp, vertical = 12.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Column(Modifier.weight(1f)) {
-            Text(stringResource(title), style = MaterialTheme.typography.bodyLarge)
-            Text(stringResource(hint), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
-        Spacer(Modifier.width(16.dp))
-        Switch(checked = on, onCheckedChange = null)
     }
 }
 
@@ -532,7 +518,6 @@ private fun DrawScope.drawBox(box: RedactBox, chosen: Boolean, frame: Color, who
 private fun BoxControls(box: RedactBox, onStep: ((RedactBox) -> RedactBox) -> Unit, onDelete: () -> Unit, modifier: Modifier = Modifier) {
     val step = Redaction.STEP
     Column(modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-        // The steps and the sizes, on one sheet. Before, these lay bare on the ground: the sheet is only drawn.
         Sheet(Modifier.fillMaxWidth(), group = false) {
             Unmirrored {
                 Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), horizontalArrangement = Arrangement.Center) {

@@ -4,10 +4,7 @@ import java.util.regex.Matcher
 import java.util.regex.Pattern
 
 /**
- * The parts of making a PDF's fonts forget letters that need no PDF library, ported from the web
- * app's redact/fonts.js: a /ToUnicode map without some codes ([withoutCodes]), and a TrueType
- * program with some glyphs blanked ([blankGlyphs]). The app's FontCleanup finds which codes the
- * pages that stay show and calls these.
+ * Removes codes from /ToUnicode with [withoutCodes] and blanks TrueType glyphs with [blankGlyphs].
  *
  * A page that stays must look, and copy out, exactly as before. So whatever isn't fully understood
  * here gives null, and the map or program is then left as it was.
@@ -712,7 +709,10 @@ object FontForgetting {
      * nothing a page shows depends on it. Each subtable is written again in its own format, and read
      * back to see that the characters left lead where they did.
      */
-    internal fun cmapWithout(table: ByteArray, blank: (Int) -> Boolean): ByteArray? {
+    internal fun cmapWithout(table: ByteArray, blank: (Int) -> Boolean): ByteArray? =
+        rewriteCmap(table, keepIfUnchanged = true) { pairs -> pairs.filter { !blank(it[1]) } }
+
+    internal fun rewriteCmap(table: ByteArray, keepIfUnchanged: Boolean, transform: (List<IntArray>) -> List<IntArray>): ByteArray? {
         if (table.size < 4 || u16(table, 0) != 0) return null
         val count = u16(table, 2)
         if (4 + 8 * count > table.size) return null
@@ -727,17 +727,17 @@ object FontForgetting {
                 val pairs = cmapPairs(table, at, table.size) ?: return null
                 val format = u16(table, at)
                 val language = if (format == 12) u32(table, at + 8) else u16(table, at + 4).toLong()
-                val left = pairs.filter { !blank(it[1]) }.sortedBy { it[0] }
+                val left = transform(pairs).sortedBy { it[0] }
                 any = any || left.size != pairs.size
                 val bytes = cmapSubtable(format, language, left) ?: return null
-                // Read back: the characters left, each to the glyph it led to.
+                // Check each character against the glyph it should lead to.
                 val again = cmapPairs(bytes, 0, bytes.size) ?: return null
                 if (again.size != left.size || again.indices.any { again[it][0] != left[it][0] || again[it][1] != left[it][1] }) return null
                 written[offset] = bytes
             }
             records += longArrayOf(u16(table, 4 + 8 * i).toLong(), u16(table, 6 + 8 * i).toLong(), offset)
         }
-        if (!any) return table
+        if (keepIfUnchanged && !any) return table
         val places = HashMap<Long, Int>()
         var size = 4 + 8 * count
         for ((offset, bytes) in written) {
@@ -806,24 +806,24 @@ object FontForgetting {
         }
         return gids
     }
-
-    private fun u16(b: ByteArray, at: Int) = ((b[at].toInt() and 0xFF) shl 8) or (b[at + 1].toInt() and 0xFF)
-    private fun s16(b: ByteArray, at: Int) = u16(b, at).toShort().toInt()
-    private fun u32(b: ByteArray, at: Int): Long = (u16(b, at).toLong() shl 16) or u16(b, at + 2).toLong()
-
-    private fun put16(b: ByteArray, at: Int, value: Int) {
-        b[at] = (value shr 8).toByte()
-        b[at + 1] = value.toByte()
-    }
-
-    private fun put32(b: ByteArray, at: Int, value: Long) {
-        put16(b, at, (value shr 16).toInt() and 0xFFFF)
-        put16(b, at + 2, value.toInt() and 0xFFFF)
-    }
-
-    private const val ARGS_ARE_WORDS = 0x0001
-    private const val HAS_SCALE = 0x0008
-    private const val MORE_COMPONENTS = 0x0020
-    private const val HAS_XY_SCALE = 0x0040
-    private const val HAS_2X2 = 0x0080
 }
+
+internal fun u16(b: ByteArray, at: Int) = ((b[at].toInt() and 0xFF) shl 8) or (b[at + 1].toInt() and 0xFF)
+internal fun s16(b: ByteArray, at: Int) = u16(b, at).toShort().toInt()
+internal fun u32(b: ByteArray, at: Int): Long = (u16(b, at).toLong() shl 16) or u16(b, at + 2).toLong()
+
+internal fun put16(b: ByteArray, at: Int, value: Int) {
+    b[at] = (value shr 8).toByte()
+    b[at + 1] = value.toByte()
+}
+
+internal fun put32(b: ByteArray, at: Int, value: Long) {
+    put16(b, at, (value shr 16).toInt() and 0xFFFF)
+    put16(b, at + 2, value.toInt() and 0xFFFF)
+}
+
+internal const val ARGS_ARE_WORDS = 0x0001
+internal const val HAS_SCALE = 0x0008
+internal const val MORE_COMPONENTS = 0x0020
+internal const val HAS_XY_SCALE = 0x0040
+internal const val HAS_2X2 = 0x0080

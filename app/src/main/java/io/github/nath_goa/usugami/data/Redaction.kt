@@ -1203,7 +1203,7 @@ internal object Redactor {
             val areas = boxes.map { box ->
                 Flattening.pageArea(frame.matrix, box.left * frame.shownWidth, (1 - box.bottom) * frame.shownHeight, box.width * frame.shownWidth, box.height * frame.shownHeight)
             }
-            for (stream in contentStreams(page)) inStreams.getOrPut(stream) { ArrayList() } += areas.map(::Hidden)
+            for (stream in FontCleanup.contentsOf(page.cosObject)) inStreams.getOrPut(stream) { ArrayList() } += areas.map(::Hidden)
             shapeTables(page, tables)
             for (widget in widgetsOf(page)) {
                 if (widget.getInt(COSName.F, 0) and (HIDDEN or NO_VIEW) != 0) continue
@@ -1237,7 +1237,7 @@ internal object Redactor {
             val crop = page.cropBox.let { floatArrayOf(it.lowerLeftX, it.lowerLeftY, it.upperRightX, it.upperRightY) }
             fun shows(area: FloatArray, clip: FloatArray?) = shownPart(crop, clip)?.let { Areas.inside(area, it, SLACK) } == true
             val kept = ArrayList<Hidden>()
-            for (stream in contentStreams(page)) {
+            for (stream in FontCleanup.contentsOf(page.cosObject)) {
                 for (part in inStreams[stream].orEmpty()) if (shows(part.area, null)) shown += part else kept += part
             }
             // A page whose content can't be read is left as it is.
@@ -1343,13 +1343,6 @@ internal object Redactor {
 
     /** What of [area] the forms it is drawn in let show, if they cut it to [clip]; null for nothing. */
     private fun shownPart(area: FloatArray, clip: FloatArray?): FloatArray? = if (clip == null) area else Areas.intersection(area, clip)
-
-    /** The content streams [page] is drawn from. */
-    private fun contentStreams(page: PDPage): List<COSBase> = when (val contents = page.cosObject.getDictionaryObject(COSName.CONTENTS)) {
-        is COSStream -> listOf(contents)
-        is COSArray -> (0 until contents.size()).mapNotNull { contents.getObject(it) as? COSStream }
-        else -> emptyList()
-    }
 
     /** Draws page [index] from [renderer] with [boxes] in black, and makes that picture the page's only content. */
     private fun replaceWithPicture(doc: PDDocument, page: PDPage, renderer: PdfRenderer, index: Int, boxes: List<RedactBox>, check: () -> Unit) {

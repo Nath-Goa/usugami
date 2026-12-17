@@ -4,7 +4,6 @@ import com.tom_roush.pdfbox.cos.COSArray
 import com.tom_roush.pdfbox.cos.COSBase
 import com.tom_roush.pdfbox.cos.COSDictionary
 import com.tom_roush.pdfbox.cos.COSName
-import com.tom_roush.pdfbox.cos.COSObject
 import com.tom_roush.pdfbox.cos.COSStream
 import com.tom_roush.pdfbox.cos.COSString
 import com.tom_roush.pdfbox.pdmodel.PDDocument
@@ -113,23 +112,10 @@ internal object NameCleanup {
     }
 
     /** Every layer (a dictionary of /Type /OCG) that anything [catalog] leads to holds. */
-    private fun unlisted(catalog: COSDictionary): List<COSDictionary> {
-        val found = ArrayList<COSDictionary>()
-        val seen = identitySet<COSBase>()
-        val pending = ArrayDeque<COSBase>()
-        pending += catalog
-        while (pending.isNotEmpty()) {
-            val item = pending.removeLast().let { if (it is COSObject) it.`object` else it } ?: continue
-            when (item) {
-                is COSDictionary -> if (seen.add(item)) {
-                    if (item.getCOSName(COSName.TYPE) == COSName.OCG) found += item
-                    for (value in item.values) pending += value
-                }
-                is COSArray -> if (seen.add(item)) for (i in 0 until item.size()) item.get(i)?.let(pending::add)
-                else -> Unit
-            }
+    private fun unlisted(catalog: COSDictionary): List<COSDictionary> = ArrayList<COSDictionary>().also { found ->
+        FontCleanup.walk(catalog, pages = true) {
+            if (it is COSDictionary && it.getCOSName(COSName.TYPE) == COSName.OCG) found += it
         }
-        return found
     }
 
     /** Takes the prefix off every label under [node] of the page labels' tree (/Nums, and /Kids below it). */

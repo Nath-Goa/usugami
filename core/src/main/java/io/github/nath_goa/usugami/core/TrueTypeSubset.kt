@@ -369,24 +369,4 @@ object TrueTypeSubset {
         }
         return sum
     }
-
-    private fun u16(b: ByteArray, at: Int) = ((b[at].toInt() and 0xFF) shl 8) or (b[at + 1].toInt() and 0xFF)
-    private fun s16(b: ByteArray, at: Int) = u16(b, at).toShort().toInt()
-    private fun u32(b: ByteArray, at: Int): Long = (u16(b, at).toLong() shl 16) or u16(b, at + 2).toLong()
-
-    private fun put16(b: ByteArray, at: Int, value: Int) {
-        b[at] = (value shr 8).toByte()
-        b[at + 1] = value.toByte()
-    }
-
-    private fun put32(b: ByteArray, at: Int, value: Long) {
-        put16(b, at, (value shr 16).toInt() and 0xFFFF)
-        put16(b, at + 2, value.toInt() and 0xFFFF)
-    }
-
-    private const val ARGS_ARE_WORDS = 0x0001
-    private const val HAS_SCALE = 0x0008
-    private const val MORE_COMPONENTS = 0x0020
-    private const val HAS_XY_SCALE = 0x0040
-    private const val HAS_2X2 = 0x0080
 }

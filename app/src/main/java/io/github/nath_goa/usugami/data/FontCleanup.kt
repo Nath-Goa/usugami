@@ -56,7 +56,6 @@ import kotlin.math.floor
  * glyph names in /Encoding /Differences become /.notdef, and their glyphs go where a code leads to
  * its glyph beyond doubt (see [pruneProgram]); but a code that gives a space stays ([spaceCodes]):
  * code 32, where the map gives no space, keeps its width and glyph but not its letter in the map.
- * Ported from the web app's redact/fonts.js.
  *
  * A page that stays must look, and copy out, exactly as before. Whatever isn't fully understood here
  * is therefore left whole: an operator or an operand that isn't as the PDF format has it, a resource
@@ -396,8 +395,9 @@ internal object FontCleanup {
                 // numbered again, and counts where it was found to tell before that or would count
                 // without numbering; the others go on.
                 val understood = try {
-                    if (shownFirstThere(codes, kept)) firsts += font
-                    if (tells(font, codes, kept) || font in firsts && mayTellUnseen(font, codes, kept)) tellers += font
+                    val shownFirst = shownFirstThere(codes, kept)
+                    if (shownFirst) firsts += font
+                    if (tells(font, codes, kept, shownFirst) || font in firsts && mayTellUnseen(font, codes, kept)) tellers += font
                     if (FontRenumbering.byFirstUse(font, font in firsts, font in tellers) && unspoken(font, codes, kept)) unspokenFor += font
                     val size = codeBytes(font)
                     if (size != 0) spacesOf[font] = spaceCodes(font, size, cache)
@@ -432,7 +432,7 @@ internal object FontCleanup {
         // all the lists hold stays whole.
         val whole = identitySet<COSBase>()
         val listedSeen = identitySet<COSBase>()
-        val listed = { list: COSBase? -> walk(list, seen = listedSeen) { whole += it; false } }
+        val listed = { list: COSBase? -> walk(list, seen = listedSeen) { whole += it } }
         val form = doc.documentCatalog.cosObject.getDictionaryObject(COSName.ACRO_FORM) as? COSDictionary
         var fields = false
         for (page in stays) {
@@ -738,8 +738,8 @@ internal object FontCleanup {
      * counts by what was read before: it is left whole, the letters only the pages that go showed
      * in it too.
      */
-    private fun tells(font: COSDictionary, gone: Codes, kept: Codes): Boolean {
-        if (!shownFirstThere(gone, kept)) return false
+    private fun tells(font: COSDictionary, gone: Codes, kept: Codes, shownFirst: Boolean): Boolean {
+        if (!shownFirst) return false
         if (!gone.all) {
             val all = (gone.set.clone() as BitSet).apply { or(kept.set) }
             val first = all.nextSetBit(0)
@@ -801,14 +801,16 @@ internal object FontCleanup {
     /**
      * Whether the codes of [firsts], each the first time shown, rise when numbered by [number] (a
      * code it gives no number is passed over): [MIN_ORDERED] or more, or [MIN_COUNTED] or more
-     * that count up one by one from 0 or 1.
+     * that count up one by one from 0 or 1. With [kept], a page that goes must also have been
+     * the first to show a code that stays.
      */
-    private fun rises(firsts: List<Pair<Long, Boolean>>, number: (Int) -> Int?): Boolean {
+    private fun rises(firsts: List<Pair<Long, Boolean>>, kept: BitSet? = null, number: (Int) -> Int?): Boolean {
         val seen = BitSet()
         var last = -1
         var count = 0
         var counted = true
-        for ((first, _) in firsts) {
+        var told = kept == null
+        for ((first, going) in firsts) {
             val code = first.toInt()
             if (seen[code]) continue
             seen.set(code)
@@ -817,8 +819,9 @@ internal object FontCleanup {
             if (if (count == 0) n > 1 else n != last + 1) counted = false
             last = n
             count++
+            if (going && kept != null && kept[code]) told = true
         }
-        return count >= MIN_ORDERED || counted && count >= MIN_COUNTED
+        return told && (count >= MIN_ORDERED || counted && count >= MIN_COUNTED)
     }
 
     /**
@@ -843,23 +846,7 @@ internal object FontCleanup {
         if (gone.all || kept.all) return false
         // Each a page's place and a code; those of one page are all in one of the two lists, in the
         // order shown, and the sort keeps that order.
-        val firsts = (gone.firsts.map { it to true } + kept.firsts.map { it to false }).sortedBy { it.first ushr 32 }
-        val seen = BitSet()
-        var last = -1
-        var count = 0
-        var counted = true
-        var told = false
-        for ((first, going) in firsts) {
-            val code = first.toInt()
-            if (seen[code]) continue
-            seen.set(code)
-            if (code <= last) return false
-            if (if (count == 0) code > 1 else code != last + 1) counted = false
-            last = code
-            count++
-            if (going && kept.set[code]) told = true
-        }
-        return told && (count >= MIN_ORDERED || counted && count >= MIN_COUNTED)
+        return rises(firstsOf(gone, kept), kept.set) { it }
     }
 
     /** Makes [font] forget the codes the pages that go show ([codes]) and none that stays does ([kept]). */
@@ -1482,8 +1469,8 @@ internal object FontCleanup {
 
     /**
      * Walks everything reachable from [start], calling [visit] for each dictionary, array and stream
-     * once; stops as soon as [visit] says so, and says so. A page or a node of the page tree isn't
-     * walked into (a link leads to one, an annotation's /P, a page's /Parent), unless [pages].
+     * once. A page or a node of the page tree isn't walked into (a link leads to one, an
+     * annotation's /P, a page's /Parent), unless [pages].
      *
      * Every key is followed, /P and /Parent too. They lead up to a page or a field in an annotation,
      * but in a list of resources they are names like any other: a page whose font is named /P shows
@@ -1493,21 +1480,20 @@ internal object FontCleanup {
      *
      * What is in [seen] isn't walked again: walks that share it go on where the others stopped.
      */
-    internal fun walk(start: COSBase?, pages: Boolean = false, seen: MutableSet<COSBase> = identitySet(), visit: (COSBase) -> Boolean): Boolean {
-        val first = start?.resolve() ?: return false
+    internal fun walk(start: COSBase?, pages: Boolean = false, seen: MutableSet<COSBase> = identitySet(), visit: (COSBase) -> Unit) {
+        val first = start?.resolve() ?: return
         val pending = ArrayDeque<COSBase>()
         pending += first
         while (pending.isNotEmpty()) {
             val item = pending.removeLast()
             if (!seen.add(item)) continue
             if (!pages && item !== first && isPageNode(item)) continue
-            if (visit(item)) return true
+            visit(item)
             for (value in valuesOf(item)) {
                 val v = value?.resolve()
                 if (v is COSDictionary || v is COSArray) pending += v
             }
         }
-        return false
     }
 
     /** Whether [item] is a page or a node of the page tree. */
@@ -1524,7 +1510,6 @@ internal object FontCleanup {
     private fun fontsUnder(start: COSBase?, into: MutableSet<in COSDictionary>, seen: MutableSet<COSBase> = identitySet(), known: Set<COSDictionary> = emptySet()) {
         walk(start, seen = seen) { item ->
             if (isFont(item) || item is COSDictionary && item in known) into += item as COSDictionary
-            false
         }
     }
 
@@ -1543,7 +1528,6 @@ internal object FontCleanup {
                 (item.getDictionaryObject(COSName.FONT_DESC) as? COSDictionary)?.let(::use)
                 for (key in listOf(COSName.FONT_FILE, COSName.FONT_FILE2, COSName.FONT_FILE3)) use(item.getDictionaryObject(key))
             }
-            false
         }
         return users
     }

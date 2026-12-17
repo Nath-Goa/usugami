@@ -150,15 +150,6 @@ object CffReordering {
         return Source(b, font, prefix, at, size, dictionary)
     }
 
-    private fun contains(b: ByteArray, from: Int, to: Int, part: ByteArray): Boolean {
-        if (part.isEmpty()) return false
-        outer@ for (i in from..to - part.size) {
-            for (k in part.indices) if (b[i + k] != part[k]) continue@outer
-            return true
-        }
-        return false
-    }
-
     // ---- Planning ----
 
     private class Interrupted(override val cause: Throwable) : RuntimeException(cause)
@@ -396,7 +387,6 @@ object CffReordering {
         val topIndexSize = index(listOf(topDictionary(source, noPlaces, count))).size
         val fontIndexSize = if (cid) index(listOf(fontDictionary(source, 0))).size else 0
         var at = header.size + nameIndex.size
-        val topAt = at
         at += topIndexSize
         val stringsAt = at
         at += stringIndex.size
@@ -422,7 +412,7 @@ object CffReordering {
         out.write(header)
         out.write(nameIndex)
         out.write(index(listOf(topDictionary(source, places, count))))
-        if (out.size() != stringsAt || topAt != header.size + nameIndex.size) return null
+        if (out.size() != stringsAt) return null
         out.write(stringIndex)
         out.write(globalIndex)
         encoding?.let(out::write)

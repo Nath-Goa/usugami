@@ -103,16 +103,7 @@ object FontReordering {
         fun names(text: String): Boolean {
             val name = table("name") ?: return false
             val data = program.copyOfRange(name.offset, name.offset + name.length)
-            return contains(data, text.toByteArray(Charsets.ISO_8859_1)) || contains(data, text.toByteArray(Charsets.UTF_16BE))
-        }
-
-        private fun contains(data: ByteArray, part: ByteArray): Boolean {
-            if (part.isEmpty()) return false
-            outer@ for (i in 0..data.size - part.size) {
-                for (k in part.indices) if (data[i + k] != part[k]) continue@outer
-                return true
-            }
-            return false
+            return contains(data, part = text.toByteArray(Charsets.ISO_8859_1)) || contains(data, part = text.toByteArray(Charsets.UTF_16BE))
         }
     }
 
@@ -370,8 +361,6 @@ object FontReordering {
 
     /** Adds to [order] the parts of its glyphs not yet in it, by their digests, each led to the first glyph that looks the same. */
     private fun addParts(glyphs: Glyphs, order: MutableList<Int>, first: MutableMap<String, Int>, newGlyph: IntArray) {
-        // The glyphs placed so far, by digest, the first of each counting.
-        for ((at, glyph) in order.withIndex()) if (at > 0) first.putIfAbsent(hex(glyphs.digest(glyph)), at)
         val parts = withParts(glyphs, order.drop(1).flatMap { glyphs.parts(it).asIterable() })
         val fresh = java.util.TreeMap<String, Int>()
         for (part in parts) {
@@ -642,44 +631,10 @@ object FontReordering {
      * to their new numbers, in its own format and read back to check; null where it isn't fully
      * understood or can't be written so.
      */
-    private fun glyphTable(old: ByteArray, glyphOf: IntArray, count: Int): ByteArray? {
-        if (old.size < 4 || u16(old, 0) != 0) return null
-        val tables = u16(old, 2)
-        if (4 + 8 * tables > old.size) return null
-        val written = LinkedHashMap<Long, ByteArray>()
-        val records = ArrayList<LongArray>()
-        for (i in 0 until tables) {
-            val offset = u32(old, 8 + 8 * i)
-            if (offset !in written) {
-                if (offset > old.size) return null
-                val at = offset.toInt()
-                val pairs = FontForgetting.cmapPairs(old, at, old.size) ?: return null
-                val format = u16(old, at)
-                val language = if (format == 12) u32(old, at + 8) else u16(old, at + 4).toLong()
-                val left = pairs.mapNotNull { (code, glyph) -> glyphOf.getOrNull(glyph)?.takeIf { it > 0 && it < count }?.let { intArrayOf(code, it) } }.sortedBy { it[0] }
-                val subtable = FontForgetting.cmapSubtable(format, language, left) ?: return null
-                val again = FontForgetting.cmapPairs(subtable, 0, subtable.size) ?: return null
-                if (again.size != left.size || again.indices.any { again[it][0] != left[it][0] || again[it][1] != left[it][1] }) return null
-                written[offset] = subtable
-            }
-            records += longArrayOf(u16(old, 4 + 8 * i).toLong(), u16(old, 6 + 8 * i).toLong(), offset)
+    private fun glyphTable(old: ByteArray, glyphOf: IntArray, count: Int): ByteArray? =
+        FontForgetting.rewriteCmap(old, keepIfUnchanged = false) { pairs ->
+            pairs.mapNotNull { (code, glyph) -> glyphOf.getOrNull(glyph)?.takeIf { it > 0 && it < count }?.let { intArrayOf(code, it) } }
         }
-        val places = HashMap<Long, Int>()
-        var size = 4 + 8 * tables
-        for ((offset, bytes) in written) {
-            places[offset] = size
-            size += (bytes.size + 1) and 1.inv()
-        }
-        val out = ByteArray(size)
-        put16(out, 2, tables)
-        records.forEachIndexed { i, (platform, encoding, offset) ->
-            put16(out, 4 + 8 * i, platform.toInt())
-            put16(out, 6 + 8 * i, encoding.toInt())
-            put32(out, 8 + 8 * i, places.getValue(offset).toLong())
-        }
-        for ((offset, bytes) in written) bytes.copyInto(out, places.getValue(offset))
-        return out
-    }
 
     /**
      * [string], the bytes a page shows with a font of [size] bytes a code, each code put where
@@ -776,24 +731,14 @@ object FontReordering {
 
     private const val HEX_DIGITS = "0123456789abcdef"
 
-    private fun u16(b: ByteArray, at: Int) = ((b[at].toInt() and 0xFF) shl 8) or (b[at + 1].toInt() and 0xFF)
-    private fun s16(b: ByteArray, at: Int) = u16(b, at).toShort().toInt()
-    private fun u32(b: ByteArray, at: Int): Long = (u16(b, at).toLong() shl 16) or u16(b, at + 2).toLong()
-
-    private fun put16(b: ByteArray, at: Int, value: Int) {
-        b[at] = (value shr 8).toByte()
-        b[at + 1] = value.toByte()
-    }
-
-    private fun put32(b: ByteArray, at: Int, value: Long) {
-        put16(b, at, (value shr 16).toInt() and 0xFFFF)
-        put16(b, at + 2, value.toInt() and 0xFFFF)
-    }
-
-    private const val ARGS_ARE_WORDS = 0x0001
-    private const val HAS_SCALE = 0x0008
-    private const val MORE_COMPONENTS = 0x0020
-    private const val HAS_XY_SCALE = 0x0040
-    private const val HAS_2X2 = 0x0080
     private const val HAS_INSTRUCTIONS = 0x0100
+}
+
+internal fun contains(b: ByteArray, from: Int = 0, to: Int = b.size, part: ByteArray): Boolean {
+    if (part.isEmpty()) return false
+    outer@ for (i in from..to - part.size) {
+        for (k in part.indices) if (b[i + k] != part[k]) continue@outer
+        return true
+    }
+    return false
 }

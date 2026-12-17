@@ -440,7 +440,6 @@ internal object FontRenumbering {
                 for (start in listOf(page, FontCleanup.resourcesOf(page))) {
                     FontCleanup.walk(start, seen = seen) { item ->
                         if (item is COSStream && item in held) failed += notes.getValue(item).fonts
-                        false
                     }
                 }
             }
@@ -660,7 +659,7 @@ internal object FontRenumbering {
             if (!item.containsKey(COSName.DA)) return
             val style = item.getDictionaryObject(COSName.DA) ?: return
             val bytes = (style as? COSString)?.bytes
-            if (bytes == null || bytes.any { it <= 0 } || bytes.take(2) in BYTE_ORDER_MARKS || bytes.take(3) == UTF_8_MARK) {
+            if (bytes == null || bytes.any { it <= 0 }) {
                 anyWay = true
                 return
             }
@@ -701,6 +700,36 @@ internal object FontRenumbering {
     private fun liveCodes(item: Wanted, map: Boolean): BitSet = (item.kept.clone() as BitSet).apply {
         or(item.spaces.codes)
         if (map && item.spaces.unmapped && !item.kept[32]) clear(32)
+    }
+
+    private class Tag(val value: String?)
+
+    /** A missing tag is allowed. Conflicting tags rule out the font. */
+    private fun tagOf(named: List<Pair<COSDictionary, COSName>>): Tag? {
+        val tags = named.mapNotNull { (dictionary, key) -> (dictionary.getDictionaryObject(key) as? COSName)?.name?.takeIf { TAG.matches(it.take(7)) }?.take(6) }.toSet()
+        return if (tags.size > 1) null else Tag(tags.singleOrNull())
+    }
+
+    private fun retag(named: List<Pair<COSDictionary, COSName>>, old: String, newProgram: ByteArray, entries: MutableList<Triple<COSDictionary, COSName, COSBase?>>) {
+        val fresh = FontReordering.tag(newProgram)
+        for ((dictionary, key) in named) {
+            val name = (dictionary.getDictionaryObject(key) as? COSName)?.name ?: continue
+            if (name.startsWith("$old+")) entries += Triple(dictionary, key, COSName.getPDFName(fresh + name.substring(6)))
+        }
+    }
+
+    // The lists of every glyph the program has, by name or by CID: no viewer needs either.
+    private fun noLists(descriptor: COSDictionary, entries: MutableList<Triple<COSDictionary, COSName, COSBase?>>) {
+        entries += Triple(descriptor, COSName.CHAR_SET, null)
+        entries += Triple(descriptor, COSName.CID_SET, null)
+    }
+
+    private fun type1Stream(doc: PDDocument, file: COSStream, newProgram: Type1Reordering.Written): COSStream {
+        val stream = streamLike(doc, file, newProgram.program)
+        stream.setItem(COSName.LENGTH1, COSInteger.get(newProgram.length1.toLong()))
+        stream.setItem(COSName.LENGTH2, COSInteger.get(newProgram.length2.toLong()))
+        stream.setItem(LENGTH3, COSInteger.get(newProgram.length3.toLong()))
+        return stream
     }
 
     /** [item]'s font written again in memory, as [kind] has it; null where it isn't understood beyond doubt. */
@@ -792,13 +821,12 @@ internal object FontRenumbering {
                 // The codes stay; the widths of those that stay only.
                 val first = integer(font.getDictionaryObject(COSName.FIRST_CHAR)) ?: return null
                 val widths = numbers(font.getDictionaryObject(COSName.WIDTHS)) ?: return null
-                val all = liveCodes(item, map = false)
-                if (all.isEmpty || all.nextSetBit(0) < first || all.length() - 1 >= first + widths.size) return null
-                val low = all.nextSetBit(0)
-                val high = all.length() - 1
+                if (live.isEmpty || live.nextSetBit(0) < first || live.length() - 1 >= first + widths.size) return null
+                val low = live.nextSetBit(0)
+                val high = live.length() - 1
                 entries += Triple(font, COSName.FIRST_CHAR, COSInteger.get(low.toLong()))
                 entries += Triple(font, COSName.LAST_CHAR, COSInteger.get(high.toLong()))
-                entries += Triple(font, COSName.WIDTHS, COSArray().apply { for (code in low..high) add(if (all[code]) widths[code - first] else COSInteger.ZERO) })
+                entries += Triple(font, COSName.WIDTHS, COSArray().apply { for (code in low..high) add(if (live[code]) widths[code - first] else COSInteger.ZERO) })
                 if (letters != null) {
                     for (code in live.codes()) letters[code]?.let { newLetters[code] = it }
                     // A map left without any entry is taken for none by pdf.js.
@@ -815,22 +843,15 @@ internal object FontRenumbering {
         }
         // The tag before the name: from the new program, as it may tell the order (cairo hashes the glyphs in the order of use).
         val named = listOfNotNull(Pair(font, COSName.BASE_FONT), descendant?.let { Pair(it, COSName.BASE_FONT) }, Pair(descriptor, COSName.FONT_NAME))
-        val tags = named.mapNotNull { (dictionary, key) -> (dictionary.getDictionaryObject(key) as? COSName)?.name?.takeIf { TAG.matches(it.take(7)) }?.take(6) }.toSet()
-        if (tags.size > 1) return null
-        tags.singleOrNull()?.let { old ->
+        val tag = tagOf(named) ?: return null
+        tag.value?.let { old ->
             if (glyphs.names(old)) return null
-            val fresh = FontReordering.tag(newProgram)
-            for ((dictionary, key) in named) {
-                val name = (dictionary.getDictionaryObject(key) as? COSName)?.name ?: continue
-                if (name.startsWith("$old+")) entries += Triple(dictionary, key, COSName.getPDFName(fresh + name.substring(6)))
-            }
+            retag(named, old, newProgram, entries)
         }
         val stream = streamLike(doc, file, newProgram)
         stream.setItem(COSName.LENGTH1, COSInteger.get(newProgram.size.toLong()))
         entries += Triple(descriptor, COSName.FONT_FILE2, stream)
-        // The lists of every glyph the program has, by name or by CID: no viewer needs either.
-        entries += Triple(descriptor, COSName.CHAR_SET, null)
-        entries += Triple(descriptor, COSName.CID_SET, null)
+        noLists(descriptor, entries)
         return Plan(font, kind, descendant, descriptor, codes, size, entries)
     }
 
@@ -851,7 +872,8 @@ internal object FontRenumbering {
         val high = live.length() - 1
         entries += Triple(font, COSName.FIRST_CHAR, COSInteger.get(low.toLong()))
         entries += Triple(font, COSName.LAST_CHAR, COSInteger.get(high.toLong()))
-        entries += Triple(font, COSName.WIDTHS, COSArray().apply { for (code in low..high) add(if (live[code]) widths[code - first] else COSInteger.ZERO) })
+        val newWidths = COSArray().apply { for (code in low..high) add(if (live[code]) widths[code - first] else COSInteger.ZERO) }
+        entries += Triple(font, COSName.WIDTHS, newWidths)
         val map = font.getDictionaryObject(COSName.TO_UNICODE)
         if (map != null && (map !is COSStream || map.containsKey(USE_CMAP))) return null
         val text = (map as? COSStream)?.let { String(FontCleanup.bytesOf(it), Charsets.ISO_8859_1) }
@@ -863,7 +885,6 @@ internal object FontRenumbering {
             if (newLetters.isEmpty()) return null
         }
         // What pdf.js sizes a space by, from the widths and the map as they are and as they will be.
-        val newWidths = COSArray().apply { for (code in low..high) add(if (live[code]) widths[code - first] else COSInteger.ZERO) }
         if (pdfjsSpace(first, widths, letters) != pdfjsSpace(low, newWidths.let { list -> (0 until list.size()).map { list.getObject(it) as COSNumber } }, if (letters == null) null else newLetters)) return null
         if (map is COSStream && text != null) {
             val newText = FontForgetting.withLetters(text, 2, newLetters) ?: return null
@@ -890,11 +911,9 @@ internal object FontRenumbering {
         if (file.containsKey(COSName.F) || descriptor.getDictionaryObject(COSName.FONT_BBOX) !is COSArray) return null
         // The tag before the name, if any: the program may not hold it.
         val named = listOf(Pair(font, COSName.BASE_FONT), Pair(descriptor, COSName.FONT_NAME))
-        val tags = named.mapNotNull { (dictionary, key) -> (dictionary.getDictionaryObject(key) as? COSName)?.name?.takeIf { TAG.matches(it.take(7)) }?.take(6) }.toSet()
-        if (tags.size > 1) return null
-        val oldTag = tags.singleOrNull()
+        val tag = tagOf(named) ?: return null
         val program = FontCleanup.bytesOf(file)
-        val source = CffReordering.read(program, oldTag) ?: return null
+        val source = CffReordering.read(program, tag.value) ?: return null
         val encoding = Encoding.getInstance(font.getCOSName(COSName.ENCODING)) ?: return null
         val live = liveCodes(item, map = false)
         val glyphOf = TreeMap<Int, Int>()
@@ -909,18 +928,10 @@ internal object FontRenumbering {
         val newProgram = CffReordering.write(source, reordering) ?: return null
         if (!CffReordering.holds(source, reordering, newProgram)) return null
         val entries = keptEntries(doc, font, live) ?: return null
-        oldTag?.let { old ->
-            val fresh = FontReordering.tag(newProgram)
-            for ((dictionary, key) in named) {
-                val name = (dictionary.getDictionaryObject(key) as? COSName)?.name ?: continue
-                if (name.startsWith("$old+")) entries += Triple(dictionary, key, COSName.getPDFName(fresh + name.substring(6)))
-            }
-        }
+        tag.value?.let { retag(named, it, newProgram, entries) }
         // The program stays what it was (/Subtype /Type1C); no /Length1 for it.
         entries += Triple(descriptor, COSName.FONT_FILE3, streamLike(doc, file, newProgram))
-        // The lists of every glyph the program has, by name: no viewer needs one.
-        entries += Triple(descriptor, COSName.CHAR_SET, null)
-        entries += Triple(descriptor, COSName.CID_SET, null)
+        noLists(descriptor, entries)
         return Plan(font, Kind.CFF_NAMED, null, descriptor, null, 1, entries)
     }
 
@@ -944,10 +955,8 @@ internal object FontRenumbering {
         if (users[descriptor] != 1 || users[file] != 1 || users[descendant] != 1) return null
         if (file.containsKey(COSName.F) || descriptor.getDictionaryObject(COSName.FONT_BBOX) !is COSArray) return null
         val named = listOf(Pair(font, COSName.BASE_FONT), Pair(descendant, COSName.BASE_FONT), Pair(descriptor, COSName.FONT_NAME))
-        val tags = named.mapNotNull { (dictionary, key) -> (dictionary.getDictionaryObject(key) as? COSName)?.name?.takeIf { TAG.matches(it.take(7)) }?.take(6) }.toSet()
-        if (tags.size > 1) return null
-        val oldTag = tags.singleOrNull()
-        val source = CffReordering.read(FontCleanup.bytesOf(file), oldTag)?.takeIf { it.cidKeyed } ?: return null
+        val tag = tagOf(named) ?: return null
+        val source = CffReordering.read(FontCleanup.bytesOf(file), tag.value)?.takeIf { it.cidKeyed } ?: return null
         val map = font.getDictionaryObject(COSName.TO_UNICODE)
         if (map == null || map !is COSStream || map.containsKey(USE_CMAP)) return null
         val text = String(FontCleanup.bytesOf(map), Charsets.ISO_8859_1)
@@ -982,18 +991,39 @@ internal object FontRenumbering {
         })
         val newText = FontForgetting.withLetters(text, 4, newLetters) ?: return null
         entries += Triple(font, COSName.TO_UNICODE, streamLike(doc, map, newText.toByteArray(Charsets.ISO_8859_1)))
-        oldTag?.let { old ->
-            val fresh = FontReordering.tag(newProgram)
-            for ((dictionary, key) in named) {
-                val name = (dictionary.getDictionaryObject(key) as? COSName)?.name ?: continue
-                if (name.startsWith("$old+")) entries += Triple(dictionary, key, COSName.getPDFName(fresh + name.substring(6)))
-            }
-        }
+        tag.value?.let { retag(named, it, newProgram, entries) }
         entries += Triple(descriptor, COSName.FONT_FILE3, streamLike(doc, file, newProgram))
-        // The lists of every glyph the program has, by CID: no viewer needs one.
-        entries += Triple(descriptor, COSName.CHAR_SET, null)
-        entries += Triple(descriptor, COSName.CID_SET, null)
+        noLists(descriptor, entries)
         return Plan(font, Kind.CFF_CID, descendant, descriptor, newCodes, 2, entries)
+    }
+
+    private class Staged(val after: COSDictionary, val descendant: COSDictionary?)
+
+    /** The font as it would be, with the new entries in copies of its dictionaries. */
+    private fun Plan.staged(): Staged {
+        val copies = IdentityHashMap<COSDictionary, COSDictionary>()
+        for (part in listOfNotNull(font, descendant, descriptor)) copies[part] = COSDictionary(part)
+        for ((dictionary, key, value) in entries) copies.getValue(dictionary).let { if (value == null) it.removeItem(key) else it.setItem(key, value) }
+        val after = copies.getValue(font)
+        val descriptorCopy = copies.getValue(descriptor)
+        val descendantCopy = descendant?.let { copies.getValue(it) }
+        if (descendantCopy != null) {
+            descendantCopy.setItem(COSName.FONT_DESC, descriptorCopy)
+            after.setItem(COSName.DESCENDANT_FONTS, COSArray().apply { add(descendantCopy) })
+        } else {
+            after.setItem(COSName.FONT_DESC, descriptorCopy)
+        }
+        return Staged(after, descendantCopy)
+    }
+
+    private fun sameBasics(before: PDFont, now: PDFont, plan: Plan, staged: Staged, fixedPitchToo: Boolean = true): Boolean {
+        if (before.isDamaged || now.isDamaged) return false
+        val seen = FontCleanup.seen(plan.font) ?: return false
+        if (seen != FontCleanup.seen(staged.after)) return false
+        val box = before.boundingBox
+        val newBox = now.boundingBox
+        if (box.lowerLeftX != newBox.lowerLeftX || box.lowerLeftY != newBox.lowerLeftY || box.upperRightX != newBox.upperRightX || box.upperRightY != newBox.upperRightY) return false
+        return !fixedPitchToo || fixedPitch(plan.font, plan.descendant) == fixedPitch(staged.after, staged.descendant)
     }
 
     /**
@@ -1007,22 +1037,11 @@ internal object FontRenumbering {
     private fun verifiedCffCid(plan: Plan, item: Wanted, check: () -> Unit): Boolean {
         val font = plan.font
         val descendant = plan.descendant ?: return false
-        val copies = IdentityHashMap<COSDictionary, COSDictionary>()
-        for (part in listOf(font, descendant, plan.descriptor)) copies[part] = COSDictionary(part)
-        for ((dictionary, key, value) in plan.entries) copies.getValue(dictionary).let { if (value == null) it.removeItem(key) else it.setItem(key, value) }
-        val after = copies.getValue(font)
-        val newDescendant = copies.getValue(descendant)
-        newDescendant.setItem(COSName.FONT_DESC, copies.getValue(plan.descriptor))
-        after.setItem(COSName.DESCENDANT_FONTS, COSArray().apply { add(newDescendant) })
+        val staged = plan.staged()
+        val after = staged.after
         val before = PDFontFactory.createFont(font) as? PDType0Font ?: return false
         val now = PDFontFactory.createFont(after) as? PDType0Font ?: return false
-        if (before.isDamaged || now.isDamaged) return false
-        val seen = FontCleanup.seen(font) ?: return false
-        if (seen != FontCleanup.seen(after)) return false
-        val box = before.boundingBox
-        val newBox = now.boundingBox
-        if (box.lowerLeftX != newBox.lowerLeftX || box.lowerLeftY != newBox.lowerLeftY || box.upperRightX != newBox.upperRightX || box.upperRightY != newBox.upperRightY) return false
-        if (fixedPitch(font, descendant) != fixedPitch(after, newDescendant)) return false
+        if (!sameBasics(before, now, plan, staged)) return false
         val oldProgram = before.descendantFont as? PDCIDFontType0 ?: return false
         val newProgram = now.descendantFont as? PDCIDFontType0 ?: return false
         for (code in item.kept.codes()) {
@@ -1037,7 +1056,7 @@ internal object FontRenumbering {
             if (oldProgram.getWidthFromFont(code) != newProgram.getWidthFromFont(to)) return false
             if (oldProgram.getType2CharString(code).type2Sequence != newProgram.getType2CharString(to).type2Sequence) return false
         }
-        if (item.spaces.unmapped && spaceWidths(font, descendant) != spaceWidths(after, newDescendant)) return false
+        if (item.spaces.unmapped && spaceWidths(font, descendant) != spaceWidths(after, staged.descendant)) return false
         return true
     }
 
@@ -1066,20 +1085,11 @@ internal object FontRenumbering {
      */
     private fun verifiedCffNamed(plan: Plan, item: Wanted, check: () -> Unit): Boolean {
         val font = plan.font
-        val copies = IdentityHashMap<COSDictionary, COSDictionary>()
-        for (part in listOf(font, plan.descriptor)) copies[part] = COSDictionary(part)
-        for ((dictionary, key, value) in plan.entries) copies.getValue(dictionary).let { if (value == null) it.removeItem(key) else it.setItem(key, value) }
-        val after = copies.getValue(font)
-        after.setItem(COSName.FONT_DESC, copies.getValue(plan.descriptor))
+        val staged = plan.staged()
+        val after = staged.after
         val before = PDFontFactory.createFont(font) as? PDType1CFont ?: return false
         val now = PDFontFactory.createFont(after) as? PDType1CFont ?: return false
-        if (before.isDamaged || now.isDamaged) return false
-        val seen = FontCleanup.seen(font) ?: return false
-        if (seen != FontCleanup.seen(after)) return false
-        val box = before.boundingBox
-        val newBox = now.boundingBox
-        if (box.lowerLeftX != newBox.lowerLeftX || box.lowerLeftY != newBox.lowerLeftY || box.upperRightX != newBox.upperRightX || box.upperRightY != newBox.upperRightY) return false
-        if (fixedPitch(font, null) != fixedPitch(after, null)) return false
+        if (!sameBasics(before, now, plan, staged)) return false
         val oldProgram = before.cffType1Font ?: return false
         val newProgram = now.cffType1Font ?: return false
         for (code in item.kept.codes()) {
@@ -1110,28 +1120,11 @@ internal object FontRenumbering {
         if (plan.kind == Kind.TYPE1_CODED || plan.kind == Kind.TYPE1_NAMED) return verifiedType1(plan, item, check)
         if (!namesAlike(plan)) return false
         val font = plan.font
-        // The font as it would be: copies of its dictionaries with the new entries.
-        val copies = IdentityHashMap<COSDictionary, COSDictionary>()
-        for (part in listOfNotNull(font, plan.descendant, plan.descriptor)) copies[part] = COSDictionary(part)
-        for ((dictionary, key, value) in plan.entries) copies.getValue(dictionary).let { if (value == null) it.removeItem(key) else it.setItem(key, value) }
-        val after = copies.getValue(font)
-        val descriptor = copies.getValue(plan.descriptor)
-        if (plan.descendant != null) {
-            val descendant = copies.getValue(plan.descendant)
-            descendant.setItem(COSName.FONT_DESC, descriptor)
-            after.setItem(COSName.DESCENDANT_FONTS, COSArray().apply { add(descendant) })
-        } else {
-            after.setItem(COSName.FONT_DESC, descriptor)
-        }
+        val staged = plan.staged()
+        val after = staged.after
         val before = PDFontFactory.createFont(font)
         val now = PDFontFactory.createFont(after)
-        if (before.isDamaged || now.isDamaged) return false
-        val seen = FontCleanup.seen(font) ?: return false
-        if (seen != FontCleanup.seen(after)) return false
-        val box = before.boundingBox
-        val newBox = now.boundingBox
-        if (box.lowerLeftX != newBox.lowerLeftX || box.lowerLeftY != newBox.lowerLeftY || box.upperRightX != newBox.upperRightX || box.upperRightY != newBox.upperRightY) return false
-        if (fixedPitch(font, plan.descendant) != fixedPitch(after, plan.descendant?.let { copies.getValue(it) })) return false
+        if (!sameBasics(before, now, plan, staged)) return false
         val oldProgram = trueTypeOf(before) ?: return false
         val newProgram = trueTypeOf(now) ?: return false
         val budget = longArrayOf(POINTS)
@@ -1144,7 +1137,7 @@ internal object FontRenumbering {
             if (letter != now.toUnicode(to) || (letter == null && plan.kind != Kind.NAMED)) return false
             if (!sameGlyph(oldProgram, glyphOf(before, code), newProgram, glyphOf(now, to), budget)) return false
         }
-        if (item.spaces.unmapped && spaceWidths(font, plan.descendant) != spaceWidths(after, plan.descendant?.let { copies.getValue(it) })) return false
+        if (item.spaces.unmapped && spaceWidths(font, plan.descendant) != spaceWidths(after, staged.descendant)) return false
         return true
     }
 
@@ -1257,10 +1250,8 @@ internal object FontRenumbering {
         val length2 = integer(file.getDictionaryObject(COSName.LENGTH2)) ?: return null
         // The tag before the name, if any: the program may not hold it.
         val named = listOf(Pair(font, COSName.BASE_FONT), Pair(descriptor, COSName.FONT_NAME))
-        val tags = named.mapNotNull { (dictionary, key) -> (dictionary.getDictionaryObject(key) as? COSName)?.name?.takeIf { TAG.matches(it.take(7)) }?.take(6) }.toSet()
-        if (tags.size > 1) return null
-        val oldTag = tags.singleOrNull()
-        val source = Type1Reordering.read(FontCleanup.bytesOf(file), length1, length2, oldTag) ?: return null
+        val tag = tagOf(named) ?: return null
+        val source = Type1Reordering.read(FontCleanup.bytesOf(file), length1, length2, tag.value) ?: return null
         val map = font.getDictionaryObject(COSName.TO_UNICODE)
         if (map !is COSStream || map.containsKey(USE_CMAP)) return null
         val text = String(FontCleanup.bytesOf(map), Charsets.ISO_8859_1)
@@ -1295,21 +1286,9 @@ internal object FontRenumbering {
         entries += Triple(font, COSName.WIDTHS, list)
         val newText = FontForgetting.withLetters(text, 2, newLetters) ?: return null
         entries += Triple(font, COSName.TO_UNICODE, streamLike(doc, map, newText.toByteArray(Charsets.ISO_8859_1)))
-        oldTag?.let { old ->
-            val fresh = FontReordering.tag(newProgram.program)
-            for ((dictionary, key) in named) {
-                val name = (dictionary.getDictionaryObject(key) as? COSName)?.name ?: continue
-                if (name.startsWith("$old+")) entries += Triple(dictionary, key, COSName.getPDFName(fresh + name.substring(6)))
-            }
-        }
-        val stream = streamLike(doc, file, newProgram.program)
-        stream.setItem(COSName.LENGTH1, COSInteger.get(newProgram.length1.toLong()))
-        stream.setItem(COSName.LENGTH2, COSInteger.get(newProgram.length2.toLong()))
-        stream.setItem(LENGTH3, COSInteger.get(newProgram.length3.toLong()))
-        entries += Triple(descriptor, COSName.FONT_FILE, stream)
-        // The lists of every glyph the program has, by name: no viewer needs one.
-        entries += Triple(descriptor, COSName.CHAR_SET, null)
-        entries += Triple(descriptor, COSName.CID_SET, null)
+        tag.value?.let { retag(named, it, newProgram.program, entries) }
+        entries += Triple(descriptor, COSName.FONT_FILE, type1Stream(doc, file, newProgram))
+        noLists(descriptor, entries)
         return Plan(font, Kind.TYPE1_CODED, null, descriptor, newCodes, 1, entries)
     }
 
@@ -1333,10 +1312,8 @@ internal object FontRenumbering {
         val length2 = integer(file.getDictionaryObject(COSName.LENGTH2)) ?: return null
         // The tag before the name, if any: the program may not hold it.
         val named = listOf(Pair(font, COSName.BASE_FONT), Pair(descriptor, COSName.FONT_NAME))
-        val tags = named.mapNotNull { (dictionary, key) -> (dictionary.getDictionaryObject(key) as? COSName)?.name?.takeIf { TAG.matches(it.take(7)) }?.take(6) }.toSet()
-        if (tags.size > 1) return null
-        val oldTag = tags.singleOrNull()
-        val source = Type1Reordering.read(FontCleanup.bytesOf(file), length1, length2, oldTag) ?: return null
+        val tag = tagOf(named) ?: return null
+        val source = Type1Reordering.read(FontCleanup.bytesOf(file), length1, length2, tag.value) ?: return null
         val encoding = Encoding.getInstance(font.getCOSName(COSName.ENCODING)) ?: return null
         val live = liveCodes(item, map = false)
         val names = TreeMap<Int, String>()
@@ -1351,21 +1328,9 @@ internal object FontRenumbering {
         val newProgram = Type1Reordering.write(source, reordering) ?: return null
         if (!Type1Reordering.holds(source, reordering, newProgram)) return null
         val entries = keptEntries(doc, font, live) ?: return null
-        oldTag?.let { old ->
-            val fresh = FontReordering.tag(newProgram.program)
-            for ((dictionary, key) in named) {
-                val name = (dictionary.getDictionaryObject(key) as? COSName)?.name ?: continue
-                if (name.startsWith("$old+")) entries += Triple(dictionary, key, COSName.getPDFName(fresh + name.substring(6)))
-            }
-        }
-        val stream = streamLike(doc, file, newProgram.program)
-        stream.setItem(COSName.LENGTH1, COSInteger.get(newProgram.length1.toLong()))
-        stream.setItem(COSName.LENGTH2, COSInteger.get(newProgram.length2.toLong()))
-        stream.setItem(LENGTH3, COSInteger.get(newProgram.length3.toLong()))
-        entries += Triple(descriptor, COSName.FONT_FILE, stream)
-        // The lists of every glyph the program has, by name: no viewer needs one.
-        entries += Triple(descriptor, COSName.CHAR_SET, null)
-        entries += Triple(descriptor, COSName.CID_SET, null)
+        tag.value?.let { retag(named, it, newProgram.program, entries) }
+        entries += Triple(descriptor, COSName.FONT_FILE, type1Stream(doc, file, newProgram))
+        noLists(descriptor, entries)
         return Plan(font, Kind.TYPE1_NAMED, null, descriptor, null, 1, entries)
     }
 
@@ -1380,20 +1345,11 @@ internal object FontRenumbering {
      */
     private fun verifiedType1(plan: Plan, item: Wanted, check: () -> Unit): Boolean {
         val font = plan.font
-        val copies = IdentityHashMap<COSDictionary, COSDictionary>()
-        for (part in listOf(font, plan.descriptor)) copies[part] = COSDictionary(part)
-        for ((dictionary, key, value) in plan.entries) copies.getValue(dictionary).let { if (value == null) it.removeItem(key) else it.setItem(key, value) }
-        val after = copies.getValue(font)
-        after.setItem(COSName.FONT_DESC, copies.getValue(plan.descriptor))
+        val staged = plan.staged()
+        val after = staged.after
         val before = PDFontFactory.createFont(font) as? PDType1Font ?: return false
         val now = PDFontFactory.createFont(after) as? PDType1Font ?: return false
-        if (before.isDamaged || now.isDamaged) return false
-        val seen = FontCleanup.seen(font) ?: return false
-        if (seen != FontCleanup.seen(after)) return false
-        val box = before.boundingBox
-        val newBox = now.boundingBox
-        if (box.lowerLeftX != newBox.lowerLeftX || box.lowerLeftY != newBox.lowerLeftY || box.upperRightX != newBox.upperRightX || box.upperRightY != newBox.upperRightY) return false
-        if (fixedPitch(font, null) != fixedPitch(after, null)) return false
+        if (!sameBasics(before, now, plan, staged)) return false
         val oldProgram = before.type1Font ?: return false
         val newProgram = now.type1Font ?: return false
         val oldSubroutines = oldProgram.subrsArray
@@ -1654,18 +1610,9 @@ internal object FontRenumbering {
         entries += Triple(font, COSName.TO_UNICODE, streamLike(doc, map, newText.toByteArray(Charsets.ISO_8859_1)))
         // The tag before the name: from the new procedures, as it may tell the order.
         val named = listOfNotNull(font.takeIf { it.getDictionaryObject(COSName.BASE_FONT) is COSName }?.let { Pair(it, COSName.BASE_FONT) }, Pair(descriptor, COSName.FONT_NAME))
-        val tags = named.mapNotNull { (dictionary, key) -> (dictionary.getDictionaryObject(key) as? COSName)?.name?.takeIf { TAG.matches(it.take(7)) }?.take(6) }.toSet()
-        if (tags.size > 1) return null
-        tags.singleOrNull()?.let { old ->
-            val fresh = FontReordering.tag(written.toByteArray())
-            for ((dictionary, key) in named) {
-                val name = (dictionary.getDictionaryObject(key) as? COSName)?.name ?: continue
-                if (name.startsWith("$old+")) entries += Triple(dictionary, key, COSName.getPDFName(fresh + name.substring(6)))
-            }
-        }
-        // The lists of every glyph by name: no viewer needs one.
-        entries += Triple(descriptor, COSName.CHAR_SET, null)
-        entries += Triple(descriptor, COSName.CID_SET, null)
+        val tag = tagOf(named) ?: return null
+        tag.value?.let { retag(named, it, written.toByteArray(), entries) }
+        noLists(descriptor, entries)
         return Plan(font, Kind.TYPE3, null, descriptor, newCodes, 1, entries)
     }
 
@@ -1678,19 +1625,11 @@ internal object FontRenumbering {
      */
     private fun verifiedType3(plan: Plan, item: Wanted, check: () -> Unit): Boolean {
         val font = plan.font
-        val copies = IdentityHashMap<COSDictionary, COSDictionary>()
-        for (part in listOf(font, plan.descriptor)) copies[part] = COSDictionary(part)
-        for ((dictionary, key, value) in plan.entries) copies.getValue(dictionary).let { if (value == null) it.removeItem(key) else it.setItem(key, value) }
-        val after = copies.getValue(font)
-        after.setItem(COSName.FONT_DESC, copies.getValue(plan.descriptor))
+        val staged = plan.staged()
+        val after = staged.after
         val before = PDFontFactory.createFont(font) as? PDType3Font ?: return false
         val now = PDFontFactory.createFont(after) as? PDType3Font ?: return false
-        if (before.isDamaged || now.isDamaged) return false
-        val seen = FontCleanup.seen(font) ?: return false
-        if (seen != FontCleanup.seen(after)) return false
-        val box = before.boundingBox
-        val newBox = now.boundingBox
-        if (box.lowerLeftX != newBox.lowerLeftX || box.lowerLeftY != newBox.lowerLeftY || box.upperRightX != newBox.upperRightX || box.upperRightY != newBox.upperRightY) return false
+        if (!sameBasics(before, now, plan, staged, fixedPitchToo = false)) return false
         if (!before.fontMatrix.values.contentDeepEquals(now.fontMatrix.values)) return false
         val oldImages = ((font.getDictionaryObject(COSName.RESOURCES) as? COSDictionary)?.getDictionaryObject(COSName.XOBJECT) as? COSDictionary) ?: return false
         val newImages = ((after.getDictionaryObject(COSName.RESOURCES) as? COSDictionary)?.getDictionaryObject(COSName.XOBJECT) as? COSDictionary) ?: return false
@@ -2035,8 +1974,6 @@ internal object FontRenumbering {
 
     /** The bit of a field's flags (/Ff) that says its text is rich text (bit 26). */
     private const val RICH_TEXT = 1L shl 25
-    private val BYTE_ORDER_MARKS = listOf(listOf(0xFE.toByte(), 0xFF.toByte()), listOf(0xFF.toByte(), 0xFE.toByte()))
-    private val UTF_8_MARK = listOf(0xEF.toByte(), 0xBB.toByte(), 0xBF.toByte())
     private val TAG = Regex("[A-Z]{6}\\+")
     private const val HEX = "0123456789ABCDEF"
 }

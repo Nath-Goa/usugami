@@ -192,15 +192,6 @@ object Type1Reordering {
         return true
     }
 
-    private fun contains(b: ByteArray, from: Int, to: Int, part: ByteArray): Boolean {
-        if (part.isEmpty()) return false
-        outer@ for (i in from..to - part.size) {
-            for (k in part.indices) if (b[i + k] != part[k]) continue@outer
-            return true
-        }
-        return false
-    }
-
     // ---- Planning ----
 
     /**
@@ -379,7 +370,6 @@ object Type1Reordering {
         // The clear text with one line to each code that stays, in the order of the codes.
         val lines = (1 until plan.order.size).map { plan.ownCodes[it] to glyphs[plan.order[it]].name }.sortedBy { it.first }
         if (lines.map { it.first }.toSet().size != lines.size || lines.any { it.first !in 1..255 }) return null
-        val entries = source.encoding.entries
         val clear = ByteArrayOutputStream(source.length1)
         clear.write(source.before)
         for ((i, line) in lines.withIndex()) {

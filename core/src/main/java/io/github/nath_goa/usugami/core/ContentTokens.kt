@@ -1,8 +1,7 @@
 package io.github.nath_goa.usugami.core
 
 /**
- * A content stream read as its operators with their operands, as the web app's redact/content.js
- * reads them, for finding which codes pages show with which font (the app's FontCleanup). It never
+ * Reads operators and operands to find which codes a page shows with each font. The parser never
  * stops early: anything it can't read is skipped a byte at a time, and what it then gives is
  * checked operator by operator by its caller. PDFBox's own parser is not used for this because
  * it stops quietly at a stray control byte and drops what it can't read inside an array, so a page

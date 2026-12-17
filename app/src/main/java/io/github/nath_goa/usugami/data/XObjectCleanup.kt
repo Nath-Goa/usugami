@@ -234,11 +234,7 @@ internal object XObjectCleanup {
     }
 
     /** Where [page]'s content draws each image and form (see [Placement]); null if its content can't be read. */
-    fun placements(page: PDPage): List<Placement>? = try {
-        PlacedXObjects().apply { processPage(page) }.found
-    } catch (_: Exception) {
-        null
-    }
+    fun placements(page: PDPage): List<Placement>? = placementsAndInline(page)?.first
 
     /** [placements] of [page], and where it draws each image inline (see [InlinePlacement]); null if its content can't be read. */
     fun placementsAndInline(page: PDPage): Pair<List<Placement>, List<InlinePlacement>>? = try {
@@ -858,9 +854,9 @@ internal object XObjectCleanup {
      * and soft masks into a part of a split. Everything else in the list is shared with it;
      * [resources] itself when nothing has to go.
      */
-    fun namedOnly(resources: COSDictionary, named: Map<COSName, Set<COSName>>?): COSDictionary {
+    fun namedOnly(resources: COSDictionary, named: Map<COSName, Set<COSName>>?, kinds: List<COSName> = NAMED_KINDS): COSDictionary {
         var copy = resources
-        for (kind in NAMED_KINDS) {
+        for (kind in kinds) {
             val list = resources.getDictionaryObject(kind) as? COSDictionary ?: continue
             val kept = keeping(list, named?.get(kind).orEmpty())
             if (kept === list) continue
@@ -885,15 +881,7 @@ internal object XObjectCleanup {
             val reader = NamedResources()
             reader.font(font, listOf(own), 1)
             val named = reader.named[own]
-            var copy = namedOnly(own, named)
-            for (kind in listOf(COSName.SHADING, COSName.PROPERTIES)) {
-                val list = own.getDictionaryObject(kind) as? COSDictionary ?: continue
-                val kept = keeping(list, named?.get(kind).orEmpty())
-                if (kept === list) continue
-                if (copy === own) copy = COSDictionary(own)
-                copy.setItem(kind, kept)
-            }
-            copy.takeIf { it !== own }
+            namedOnly(own, named, NAMED_KINDS + listOf(COSName.SHADING, COSName.PROPERTIES)).takeIf { it !== own }
         } catch (_: Exception) {
             null
         } catch (_: StackOverflowError) {
