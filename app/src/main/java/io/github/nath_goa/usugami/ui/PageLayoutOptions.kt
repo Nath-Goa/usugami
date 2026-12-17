@@ -70,7 +70,6 @@ import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.max
 import androidx.compose.ui.unit.min
-import androidx.lifecycle.SavedStateHandle
 import io.github.nath_goa.usugami.R
 import io.github.nath_goa.usugami.core.CropBoxes
 import io.github.nath_goa.usugami.core.CropHandle
@@ -97,26 +96,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlin.math.roundToInt
 
-/**
- * Page layout's own state in the view model (see [ToolState]): nothing. Its choices live in the
- * options ([PageLayoutChoices]); Back has nothing to ask about and nothing needs clearing.
- */
-internal class PageLayoutState(@Suppress("unused") private val handle: SavedStateHandle) : ToolState
-
 /** The two things Page layout does: crop pages, or put several on each sheet. */
 internal enum class PageLayoutMode { CROP, SHEETS }
-
-/** What Page layout is asked to make. */
-internal sealed interface PageLayoutRequest {
-    /** Crop the pages typed in [pagesText] (null: all of them) to [share] of what each shows now. */
-    data class Crop(val share: CropShare, val pagesText: String?) : PageLayoutRequest
-
-    /**
-     * [perSheet] pages on each sheet of [paper], with a [border] round each. The screen always sends
-     * the paper its row shows; null (as the first page, SheetLayout.paperLike) is the engine's own default.
-     */
-    data class Sheets(val perSheet: Int, val paper: PageSize?, val border: Boolean) : PageLayoutRequest
-}
 
 /**
  * Page layout's choices, kept across rotation, Android closing Usugami and "Back to editing" by
@@ -161,12 +142,6 @@ internal class PageLayoutChoices {
     fun paperFor(sizes: List<Pair<Float, Float>>?): PageSize =
         paper ?: sizes?.firstOrNull()?.let { (width, height) -> SheetLayout.paperLike(width, height) } ?: PageSize.A4
 
-    /** What the button asks for; [sizes] as for [paperFor], so the sheets have the paper the screen shows. */
-    fun request(sizes: List<Pair<Float, Float>>?): PageLayoutRequest = when (mode) {
-        PageLayoutMode.CROP -> PageLayoutRequest.Crop(crop, if (somePages) pagesText else null)
-        PageLayoutMode.SHEETS -> PageLayoutRequest.Sheets(perSheet, paperFor(sizes), border)
-    }
-
     companion object {
         /** Anything saved that can't be read back gives the first choice for it. */
         val Saver: Saver<PageLayoutChoices, Any> = listSaver(
@@ -207,12 +182,15 @@ internal fun PageLayoutOptions(input: PdfInput, shown: PdfInput, vm: PdfToolsVie
     // Once, here: the button follows the choices for as long as these options show. The sizes are
     // read at the tap, so the paper asked for is the one the paper row shows then.
     action.Bind(ready = state.ready, label = state.action?.let { stringResource(it) }) { fileName ->
-        vm.runPageLayout(input, state.request(sizes), fileName)
+        when (state.mode) {
+            PageLayoutMode.CROP -> vm.cropPagesTool(input, state.crop, if (state.somePages) state.pagesText else null, fileName)
+            PageLayoutMode.SHEETS -> vm.sheetsTool(input, state.perSheet, state.paperFor(sizes), state.border, fileName)
+        }
     }
 
     // The sections that come and go carry the gap above them, so each gap opens and closes with its section.
     Column {
-        // Drawn round the choice, which lies bare in 2.0.1's tree: no node of its own.
+        // The sheet adds no accessibility node around the choice.
         Sheet(Modifier.fillMaxWidth(), group = false) {
             Segments(PageLayoutMode.entries, state.mode, onSelect = { state.mode = it }, modifier = Modifier.padding(16.dp)) {
                 stringResource(if (it == PageLayoutMode.CROP) R.string.layout_mode_crop else R.string.layout_mode_sheets)
@@ -290,7 +268,7 @@ private fun SheetChoices(input: PdfInput, shown: PdfInput, sizes: List<Pair<Floa
         }
         Note(R.string.layout_sheets_auto_note, Modifier.padding(top = 6.dp))
     }
-    // The whole row flips the switch. Drawn round it, as it lies bare in 2.0.1's tree: no node of its own.
+    // The whole row flips the switch. The sheet adds no accessibility node.
     Sheet(Modifier.fillMaxWidth(), group = false) {
         SwitchRow(stringResource(R.string.layout_sheets_border), state.border, onCheckedChange = { state.border = it })
     }
@@ -443,7 +421,7 @@ private fun DrawScope.drawCropBox(crop: CropShare, page: Size, frame: Color) {
 @Composable
 private fun CropSteps(crop: CropShare, onStep: ((CropShare) -> CropShare) -> Unit) {
     Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-        // A row for each side. Drawn round rows that lie bare in 2.0.1's tree: no node of its own.
+        // Keep the adjustment rows separate in the accessibility tree.
         Sheet(Modifier.fillMaxWidth(), group = false) {
             DividedColumn(inset = 16.dp) {
                 SideSteps(CropHandle.LEFT, R.string.layout_crop_left, R.string.layout_crop_less_left, R.string.layout_crop_more_left, crop, onStep)
@@ -558,31 +536,19 @@ private fun SheetPreview(shown: PdfInput, pageCount: Int, sizes: List<Pair<Float
  */
 private val SheetPreviewLongest = 214.dp
 
-/**
- * Saves [input] as [request] asks, named after [fileName]: its pages cropped, or several of them
- * on each sheet. Pages typed that can't be read are said with the other tools' words, and nothing
- * is made.
- */
-internal fun PdfToolsViewModel.runPageLayout(input: PdfInput, request: PageLayoutRequest, fileName: String) {
-    // As the tools in the view model do (see runExportImages): not for a PDF put away between the
-    // screen's last drawing and the tap.
-    if (inputs.value.singleOrNull()?.id != input.id) return
-    fun pages(text: String?): List<Int>? = text?.let { PdfPageSelection.selected(it, input.pageCount).sorted() }
-    // process only starts the job, so this covers just reading the pages typed.
-    try {
-        when (request) {
-            is PageLayoutRequest.Crop -> {
-                // The button is off for it: saving would crop nothing.
-                if (request.share.isWhole) return
-                val pages = pages(request.pagesText)
-                process(fileName, listOf(input)) { check -> listOf(engine.cropPages(input, request.share, pages, fileName, check)) }
-            }
-            is PageLayoutRequest.Sheets ->
-                process(fileName, listOf(input)) { check ->
-                    listOf(engine.pagesPerSheet(input, request.perSheet, request.paper, request.border, fileName, check))
-                }
-        }
+private fun PdfToolsViewModel.cropPagesTool(input: PdfInput, share: CropShare, pagesText: String?, fileName: String) {
+    // The PDF may have been put away between the screen's last drawing and the tap.
+    if (inputs.value.singleOrNull()?.id != input.id || share.isWhole) return
+    val pages = try {
+        pagesText?.let { PdfPageSelection.selected(it, input.pageCount).sorted() }
     } catch (e: PageSelectionException) {
         message(pageSelectionMessage(e))
+        return
     }
+    process(fileName, listOf(input)) { check -> listOf(engine.cropPages(input, share, pages, fileName, check)) }
+}
+
+private fun PdfToolsViewModel.sheetsTool(input: PdfInput, perSheet: Int, paper: PageSize, border: Boolean, fileName: String) {
+    if (inputs.value.singleOrNull()?.id != input.id) return
+    process(fileName, listOf(input)) { check -> listOf(engine.pagesPerSheet(input, perSheet, paper, border, fileName, check)) }
 }

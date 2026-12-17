@@ -90,10 +90,6 @@ import io.github.nath_goa.usugami.ui.kit.tile
 import sh.calvin.reorderable.ReorderableItem
 import sh.calvin.reorderable.rememberReorderableLazyGridState
 
-// Reorganize PDF shows a PDF's pages in a grid. Its options sit in PdfToolScreen's column, between
-// the PDF and the file name. Split PDF and PDF to images or text read the pages typed into their
-// fields with typedPages and tappedOnto.
-
 /** Pages in the grid are at least this wide: three across on most phones. */
 private val TileMinWidth = 96.dp
 
@@ -102,16 +98,6 @@ private const val TILE_ASPECT = 0.75f
 
 /** The grid scrolls inside the screen past this height, so the file name stays near. */
 private val GridMaxHeight = 480.dp
-
-/** The pages [text] names, zero-based and in the order typed; none while it can't be read. */
-internal fun typedPages(text: String, pageCount: Int): List<Int> = tappedOnto(text, pageCount).orEmpty()
-
-/**
- * The pages [text] names, for a page tapped to go in or out of them: null while it can't be read
- * and isn't blank, as with a typo or a range half typed. The tap then leaves the text as it is
- * rather than putting just that page in place of all that was typed.
- */
-internal fun tappedOnto(text: String, pageCount: Int): List<Int>? = PdfPageSelection.read(text, pageCount)
 
 /**
  * The PDF's pages in their new order. Pages are selected by tapping them, by typing their numbers

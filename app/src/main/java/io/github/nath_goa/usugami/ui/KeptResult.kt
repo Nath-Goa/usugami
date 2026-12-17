@@ -30,7 +30,7 @@ internal class KeptResult(private val handle: SavedStateHandle) {
         val keptOriginals = kept.getBooleanArray("kept_originals")?.takeIf { it.size == pages.size }
         val targets = kept.getIntArray("size_targets")?.takeIf { it.size == pages.size }
         val marks = kept.getIntArray("marks")?.takeIf { it.size == pages.size }
-        // Kept by Compress PDF with Black and white, from 2.0.0.
+        // Kept by Compress PDF with Black and white.
         val grays = kept.getByteArray("gray")?.decodeToString()?.split(SEPARATOR)?.takeIf { it.size == pages.size }
         return files.indices.map { i ->
             val file = if ('/' in files[i]) File(files[i]) else File(folder, files[i])
@@ -93,15 +93,7 @@ internal class KeptResult(private val handle: SavedStateHandle) {
             val colon = packed.indexOf(':')
             if (colon < 0) return null
             val pages = packed.substring(colon + 1)
-            val colorPages = if (pages.isEmpty() || pageCount <= 0) {
-                emptyList()
-            } else {
-                try {
-                    PdfPageSelection.selected(pages, pageCount)
-                } catch (_: IllegalArgumentException) {
-                    emptyList()
-                }
-            }
+            val colorPages = PdfPageSelection.read(pages, pageCount).orEmpty()
             return GrayOutcome(packed.substring(0, colon) == "1", colorPages)
         }
 

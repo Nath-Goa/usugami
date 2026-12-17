@@ -33,6 +33,7 @@ import io.github.nath_goa.usugami.core.GrayPixels
 import io.github.nath_goa.usugami.core.GraySpace
 import io.github.nath_goa.usugami.core.PdfSyntax
 import io.github.nath_goa.usugami.core.isOutOfSpace
+import io.github.nath_goa.usugami.core.readable
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import java.io.File
@@ -137,15 +138,7 @@ internal class PdfGray(
         val height = bitmap.height
         val image = GrayImage(width, height)
         try {
-            val row = IntArray(width)
-            for (y in 0 until height) {
-                if (y and 63 == 0) check()
-                bitmap.getPixels(row, 0, width, 0, y, width, 1)
-                for (x in 0 until width) {
-                    val p = row[x]
-                    image.pixels[y * width + x] = GrayMath.rgb8((p shr 16) and 0xFF, (p shr 8) and 0xFF, p and 0xFF).toByte()
-                }
-            }
+            bitmap.eachGrayRow(image, check) { p -> GrayMath.rgb8((p shr 16) and 0xFF, (p shr 8) and 0xFF, p and 0xFF) }
         } finally {
             bitmap.recycle()
         }
@@ -188,14 +181,6 @@ internal class PdfGray(
         prune()
         return GrayOutcome(changed, colorPages)
     }
-
-    /**
-     * The colour space [value] names, as Black and white reads it: a device name (or its short form
-     * in an inline image), a name in [resources]' /ColorSpace dictionary, or an array. Arrays are read
-     * once ([spaces]). What can't be read is [GraySpace.Unknown]; a palette or a spot colour whose
-     * colours can't be worked out is too.
-     */
-    internal fun space(value: COSBase?, resources: COSDictionary?): GraySpace = space(value, resources, 0)
 
     // ---- Content streams -------------------------------------------------------------------------
 
@@ -376,25 +361,21 @@ internal class PdfGray(
     private fun picture(stream: COSStream, res: Res): Boolean {
         // Drawn, a picture pass 1 turned gray is a change (in the sweep, [convert] doesn't count it).
         if (stream in fromColour) changed = true
-        val ok = converted[stream] ?: run {
-            converted[stream] = true
-            val done = pictures.convert(stream, drawnIn(stream.getDictionaryObject(COSName.COLORSPACE), res))
-            if (done == Grayed.CHANGED) changed = true
-            (done != Grayed.LEFT).also { converted[stream] = it }
-        }
-        stillNamed(stream, res, ok)
-        return ok
+        return convertOnce(stream, res) { pictures.convert(stream, it) }
     }
 
     /** A shading, turned gray in place once ([GrayShadings]), by `sh` or a shading pattern; as [picture] for the rest. */
-    private fun grayShading(shading: COSDictionary, res: Res): Boolean {
-        val ok = converted[shading] ?: run {
-            converted[shading] = true
-            val done = shadings.convert(shading, drawnIn(shading.getDictionaryObject(COSName.COLORSPACE), res))
+    private fun grayShading(shading: COSDictionary, res: Res): Boolean =
+        convertOnce(shading, res) { shadings.convert(shading, it) }
+
+    private inline fun convertOnce(item: COSDictionary, res: Res, convert: (GraySpace) -> Grayed): Boolean {
+        val ok = converted[item] ?: run {
+            converted[item] = true
+            val done = convert(drawnIn(item.getDictionaryObject(COSName.COLORSPACE), res))
             if (done == Grayed.CHANGED) changed = true
-            (done != Grayed.LEFT).also { converted[shading] = it }
+            (done != Grayed.LEFT).also { converted[item] = it }
         }
-        stillNamed(shading, res, ok)
+        stillNamed(item, res, ok)
         return ok
     }
 
@@ -417,7 +398,7 @@ internal class PdfGray(
             "DeviceCMYK", "CMYK" -> "DeviceCMYK"
             else -> return read
         }
-        return lookup(name, res)?.takeIf { it.components == read.components && readable(it) } ?: read
+        return lookup(name, res)?.takeIf { it.components == read.components && it.readable() } ?: read
     }
 
     /**
@@ -435,23 +416,32 @@ internal class PdfGray(
     }
 
     /**
-     * A form XObject or an annotation's appearance, changed in place, once: in the context of the
-     * first place that draws it (drawn again under another inherited colour space, it keeps that
-     * gray). Without /Resources of its own it uses [caller]'s. Its transparency group is made gray.
+     * A form XObject, appearance or tiling pattern is changed in place the first time it is drawn.
+     * It keeps that gray when drawn again under another inherited colour space. Without /Resources
+     * of its own it uses [caller]'s. For forms and appearances, also turn any transparency group gray.
      */
-    private fun form(stream: COSStream, caller: Res, fill: GraySpace, stroke: GraySpace, depth: Int): Boolean {
+    private fun form(stream: COSStream, caller: Res, fill: GraySpace, stroke: GraySpace, depth: Int, tiling: Boolean = false): Boolean {
         val own = stream.getDictionaryObject(COSName.RESOURCES) as? COSDictionary
         val res = if (own != null) Res(own, stream) else caller
         converted[stream]?.let { return it.also { if (own == null) drawnAgain(stream, caller) } }
         if (own == null) inheritedFrom[stream] = caller.dict
+        if (tiling && stream.getInt(COSName.PAINT_TYPE) == 2) {
+            res.dict?.let { protect(it) }
+            converted[stream] = true
+            return true
+        }
         if (depth >= MAX_DEPTH) return false.also { use(res)?.failed = true }
         converted[stream] = true
         val read = content({ stream.createInputStream() }, res, fill, stroke, depth + 1)
+        return commit(stream, read, withGroup = !tiling)
+    }
+
+    private fun commit(stream: COSStream, read: Read, withGroup: Boolean = false): Boolean {
         read.data?.let {
             replaceData(stream, it)
             changed = true
         }
-        group(stream)
+        if (withGroup) group(stream)
         converted[stream] = read.ok
         return read.ok
     }
@@ -503,26 +493,8 @@ internal class PdfGray(
      * it is: its colour comes from the `scn` that paints with it, which is rewritten; the colour
      * spaces its resources hold are then never pruned.
      */
-    private fun tiling(stream: COSStream, caller: Res, depth: Int): Boolean {
-        val own = stream.getDictionaryObject(COSName.RESOURCES) as? COSDictionary
-        val res = if (own != null) Res(own, stream) else caller
-        converted[stream]?.let { return it.also { if (own == null) drawnAgain(stream, caller) } }
-        if (own == null) inheritedFrom[stream] = caller.dict
-        if (stream.getInt(COSName.PAINT_TYPE) == 2) {
-            res.dict?.let { protect(it) }
-            converted[stream] = true
-            return true
-        }
-        if (depth >= MAX_DEPTH) return false.also { use(res)?.failed = true }
-        converted[stream] = true
-        val read = content({ stream.createInputStream() }, res, GraySpace.Gray, GraySpace.Gray, depth + 1)
-        read.data?.let {
-            replaceData(stream, it)
-            changed = true
-        }
-        converted[stream] = read.ok
-        return read.ok
-    }
+    private fun tiling(stream: COSStream, caller: Res, depth: Int): Boolean =
+        form(stream, caller, GraySpace.Gray, GraySpace.Gray, depth, tiling = true)
 
     /** `Tf`: a Type 3 font's glyph procedures. */
     private fun font(name: COSName, res: Res, depth: Int): Boolean {
@@ -558,12 +530,7 @@ internal class PdfGray(
         converted[stream]?.let { return it }
         converted[stream] = true
         val read = content({ stream.createInputStream() }, res, GraySpace.Gray, GraySpace.Gray, depth, glyph = true)
-        read.data?.let {
-            replaceData(stream, it)
-            changed = true
-        }
-        converted[stream] = read.ok
-        return read.ok
+        return commit(stream, read)
     }
 
     /**
@@ -630,7 +597,7 @@ internal class PdfGray(
             if (value is COSArray) kept += namesIn(value)
             return if (failed) Inline.FAILED else Inline.KEPT
         }
-        val space = if (value == null) GraySpace.Unknown(0) else space(value, res.dict, 0)
+        val space = space(value, res.dict)
         if (space.isGray || space is GraySpace.None) return keep(false)
         // PDFBox finds the end of the data by the first "EI" between spaces that the next operator it
         // knows follows: data holding another such "EI" may have swallowed what came after it (another
@@ -647,7 +614,7 @@ internal class PdfGray(
         val bits = params.getInt(COSName.BPC, COSName.BITS_PER_COMPONENT, -1)
         val width = params.getInt(COSName.W, COSName.WIDTH, -1)
         val height = params.getInt(COSName.H, COSName.HEIGHT, -1)
-        if (bits !in INLINE_BITS || width <= 0 || height <= 0 || width.toLong() * height > MAX_INLINE_PIXELS) return keep(true)
+        if (bits !in TABLE_BITS || width <= 0 || height <= 0 || width.toLong() * height > MAX_INLINE_PIXELS) return keep(true)
         val decode = (params.getDictionaryObject(COSName.D, COSName.DECODE) as? COSArray)?.let { floats(it) }
         val gray = try {
             val pixels = GrayPixels(space, bits, decode)
@@ -713,13 +680,19 @@ internal class PdfGray(
         removedGray[dict]?.let { return it }
         val value = dict.getDictionaryObject(COSName.DEFAULT_GRAY) ?: return null
         val space = space(value, resources, 1)
-        if (space.isGray || space.components != 1 || !readable(space)) return space
+        if (space.isGray || space.components != 1 || !space.readable()) return space
         dict.removeItem(COSName.DEFAULT_GRAY)
         removedGray[dict] = space
         return space
     }
 
-    private fun space(value: COSBase?, resources: COSDictionary?, depth: Int): GraySpace {
+    /**
+     * The colour space [value] names, as Black and white reads it: a device name (or its short form
+     * in an inline image), a name in [resources]' /ColorSpace dictionary, or an array. Arrays are read
+     * once ([spaces]). What can't be read is [GraySpace.Unknown]; a palette or a spot colour whose
+     * colours can't be worked out is too.
+     */
+    private fun space(value: COSBase?, resources: COSDictionary?, depth: Int = 0): GraySpace {
         val v = if (value is COSObject) value.`object` else value
         return when (v) {
             is COSName -> when (v.name) {
@@ -816,7 +789,7 @@ internal class PdfGray(
     /** A Separation or DeviceN space: its tint transform gives the alternate's colour. One whose alternate or transform can't be read is [GraySpace.Unknown]. */
     private fun tint(components: Int, alternate: COSBase?, transform: COSBase?, resources: COSDictionary?, depth: Int): GraySpace {
         val alt = space(alternate, resources, depth + 1)
-        if (!readable(alt) || alt is GraySpace.Pattern) return GraySpace.Unknown(components)
+        if (!alt.readable() || alt is GraySpace.Pattern) return GraySpace.Unknown(components)
         val function = try {
             PDFunction.create(transform ?: return GraySpace.Unknown(components))
         } catch (e: IOException) {
@@ -1115,24 +1088,12 @@ internal class PdfGray(
         const val MAX_INLINE_PIXELS = 16_000_000L
         val LEFT_ON_PURPOSE = Driven(changed = false, failed = false)
         val INLINE_DEVICE_NAMES = setOf("G", "RGB", "CMYK", "DeviceGray", "DeviceRGB", "DeviceCMYK", "I", "Indexed", "Pattern")
-        val INLINE_BITS = setOf(1, 2, 4, 8)
-        val LOSSLESS_FILTERS = setOf(
-            "AHx", "ASCIIHexDecode", "A85", "ASCII85Decode", "LZW", "LZWDecode", "Fl", "FlateDecode", "RL", "RunLengthDecode",
-        )
 
         /** Inline image entries the gray picture doesn't keep: its bits, space, decode, filters and lengths are new. */
         val INLINE_REPLACED = setOf(
             "BPC", "BitsPerComponent", "CS", "ColorSpace", "D", "Decode", "DP", "DecodeParms", "F", "Filter",
             "L", "Length", "DL", "IM", "ImageMask",
         )
-
-        /** Whether a colour in [space] has a gray. */
-        fun readable(space: GraySpace): Boolean = when (space) {
-            is GraySpace.Unknown, is GraySpace.None -> false
-            is GraySpace.Pattern -> space.base?.let { readable(it) } ?: false
-            is GraySpace.Tint -> space.alternate !is GraySpace.Pattern && readable(space.alternate)
-            else -> true
-        }
     }
 }
 
@@ -1211,6 +1172,11 @@ private fun deflate(bytes: ByteArray): ByteArray {
         deflater.end()
     }
 }
+
+internal val TABLE_BITS = setOf(1, 2, 4, 8)
+internal val LOSSLESS_FILTERS = setOf(
+    "AHx", "ASCIIHexDecode", "A85", "ASCII85Decode", "LZW", "LZWDecode", "Fl", "FlateDecode", "RL", "RunLengthDecode",
+)
 
 /** The filter names of an image's /F or /Filter (a name or an array of names); an empty list for none, null for something else. */
 internal fun filterNames(value: COSBase?): List<String>? = when (value) {

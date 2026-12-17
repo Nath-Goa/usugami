@@ -224,7 +224,7 @@ def build(font):
                 ys.append(p[1])
     # The circle's right edge: nothing reaches further.
     advance = centre[0] + diameter / 2
-    return layers, upm, advance, (min(xs), min(ys), max(xs), max(ys)), word_end, cap
+    return layers, upm, advance, (min(xs), min(ys), max(xs), max(ys)), word_end
 
 
 def main(font_path, out_path):
@@ -232,7 +232,7 @@ def main(font_path, out_path):
     if hashlib.sha256(data).hexdigest() != SOURCE_SHA256:
         sys.exit(f"{font_path} isn't Segoe UI Semibold 5.72")
     font = TTFont(font_path)
-    layers, upm, advance, (x_min, y_min, x_max, y_max), word_end, cap = build(font)
+    layers, upm, advance, (x_min, y_min, x_max, y_max), word_end = build(font)
 
     def float_literal(value):
         return number(value) + ("f" if "." in number(value) else ".0f")
@@ -256,9 +256,6 @@ internal object MarkGlyphs {{
 
     /** The mark's width: the word ({number(word_end)}, its letters' advance widths), a gap, and the logo's circle. */
     const val ADVANCE = {float_literal(advance)}
-
-    /** The capitals' height, which the logo's circle is centred on. */
-    const val CAP_HEIGHT = {cap}
 
     /** The outlines' bounds. */
     const val X_MIN = {float_literal(x_min)}

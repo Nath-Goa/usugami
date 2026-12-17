@@ -10,9 +10,8 @@ import kotlin.math.min
 import kotlin.math.sign
 import kotlin.math.sin
 
-// The reader's Annotate (Edit PDF until 2.0.0): text, pen and highlighter strokes, shapes and
-// pictures put on top of a page. The screen and the saved PDF both draw them from what is here, so
-// they match.
+// Annotate draws text, pen and highlighter strokes, shapes and pictures over a page.
+// The screen and the saved PDF use the same definitions so they match.
 
 /** What a [ShapeItem] draws. */
 enum class ShapeKind { RECTANGLE, ELLIPSE, LINE, ARROW }

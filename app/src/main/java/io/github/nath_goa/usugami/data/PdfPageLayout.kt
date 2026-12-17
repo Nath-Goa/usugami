@@ -29,13 +29,12 @@ internal fun PdfToolsEngine.cropPages(input: PdfInput, share: CropShare, pages: 
     edit(input, fileName, "Page_layout", check) { doc -> PageCropping.crop(doc, share, pages, check) }
 
 /**
- * Page layout's Pages per sheet: a new PDF of sheets of [paper] (null: A4, or US Letter when the
- * first page is US Letter) holding [perSheet] of [input]'s pages each (see [PageSheets.impose]),
- * named after [fileName]. In place of the PDFs made before; nothing is left if it fails or is cancelled.
+ * Pages per sheet places [perSheet] of [input]'s pages on each sheet of [paper] (see [PageSheets.impose]).
+ * The PDF named after [fileName] replaces the previous output. Failure or cancellation leaves no file.
  */
-internal fun PdfToolsEngine.pagesPerSheet(input: PdfInput, perSheet: Int, paper: PageSize?, border: Boolean, fileName: String, check: () -> Unit = {}): PdfFile {
+internal fun PdfToolsEngine.pagesPerSheet(input: PdfInput, perSheet: Int, paper: PageSize, border: Boolean, fileName: String, check: () -> Unit = {}): PdfFile {
     require(perSheet in SheetLayout.COUNTS) { "Pages per sheet must be one of ${SheetLayout.COUNTS}, not $perSheet" }
-    require(paper == null || paper in SheetLayout.PAPERS) { "Sheets are A4 or US Letter, not $paper" }
+    require(paper in SheetLayout.PAPERS) { "Sheets are A4 or US Letter, not $paper" }
     return newOutput {
         val target = outputFile(FileNames.sanitize(fileName, "Page_layout"))
         loadUnmarked(input.file, input.password).use { source ->
@@ -88,14 +87,13 @@ internal object PageSheets {
     /**
      * Lays [source]'s pages on sheets in [dest] (empty, new), [perSheet] to a sheet, across then
      * down, each page as it shows (turned by its /Rotate, cut to its crop box) fitted to its cell
-     * (see [SheetLayout]). [paper] null: as [SheetLayout.paperLike] says for the first page. With
-     * [border], a thin gray line round each page. Each page is drawn as a form XObject holding its
-     * content, so text stays text and pictures keep their pixels; the looks of its comments and
-     * filled-in form fields are drawn into it first. Links, bookmarks, form fields, page labels,
+     * (see [SheetLayout]). With [border], a thin gray line surrounds each page.
+     * Each page is drawn as a form XObject so text stays text and pictures keep their pixels.
+     * Comments and filled-in form fields are drawn into it first. Links, bookmarks, form fields, page labels,
      * tags and attached files are not carried over; the document details, language and layers are.
      * [source] is changed in memory (the looks drawn in) and must stay open until [dest] is saved.
      */
-    fun impose(source: PDDocument, dest: PDDocument, perSheet: Int, paper: PageSize?, border: Boolean, check: () -> Unit) {
+    fun impose(source: PDDocument, dest: PDDocument, perSheet: Int, paper: PageSize, border: Boolean, check: () -> Unit) {
         // For every page before the first is copied: drawing a look adds it to its page's
         // resources, and the copier copies a dictionary once, the first time it meets it, so
         // resources shared by several pages would otherwise be copied without later pages' looks.
@@ -104,7 +102,7 @@ internal object PageSheets {
         if (pages.isEmpty()) throw IOException("This PDF has no pages")
         val frames = pages.map { it.frame() }
         val sizes = frames.map { it.shownWidth to it.shownHeight }
-        val grid = SheetLayout.grid(perSheet, paper ?: SheetLayout.paperLike(sizes.first().first, sizes.first().second), sizes)
+        val grid = SheetLayout.grid(perSheet, paper, sizes)
         // One copier for the whole run, so fonts and pictures pages share are copied once.
         val cloner = PDFCloneUtility(dest)
         dest.version = maxOf(dest.version, source.version)

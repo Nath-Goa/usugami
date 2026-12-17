@@ -110,12 +110,12 @@ class ContentGray(
         if (space is GraySpace.Pattern) {
             val base = space.base
             if (base == null || base.isGray || base is GraySpace.None) return keep(name)
-            if (!readable(base)) return keep(name).also { failed = true }
+            if (!base.readable()) return keep(name).also { failed = true }
             val pattern = patternName ?: grayPattern().also { patternName = it }
             return "/" + pdfName(pattern) + if (fill) " cs" else " CS"
         }
         if (space.isGray || space is GraySpace.None) return keep(name)
-        if (!readable(space)) return keep(name).also { failed = true }
+        if (!space.readable()) return keep(name).also { failed = true }
         // `cs` alone sets the space's initial colour: full tint for a spot colour, no ink for an
         // ICCBased space of four, black otherwise.
         return gray(fill, space.gray(space.initial))
@@ -127,7 +127,7 @@ class ContentGray(
         val space = if (fill) this.fill else stroke
         if (space is GraySpace.Pattern) {
             val base = space.base
-            if (base == null || base.isGray || !readable(base)) return null
+            if (base == null || base.isGray || !base.readable()) return null
             // A colour base: `cs` was written as the gray pattern space, which takes one number and
             // the pattern's name. With no numbers it is a coloured pattern (or damaged): kept.
             if (!scn || name == null || numbers.isEmpty()) return null
@@ -137,7 +137,7 @@ class ContentGray(
         }
         // A real space that can't be read: its `cs` was kept (and counted), so this stays with it.
         if (space is GraySpace.Unknown && space.components > 0) return null
-        if (space !is GraySpace.Unknown && !readable(space)) return null
+        if (space !is GraySpace.Unknown && !space.readable()) return null
         if (numbers.isEmpty()) return null
         if (space !is GraySpace.Unknown && numbers.size == space.components) {
             return if (space.isGray) null else gray(fill, space.gray(numbers))
@@ -171,7 +171,7 @@ class ContentGray(
     private fun device(which: Int): GraySpace = devices[which] ?: run {
         val plain = DEVICE_SPACES[which]
         val found = space(DEVICE_NAMES[which])
-        val fits = found != null && found.components == plain.components && found !is GraySpace.Pattern && readable(found)
+        val fits = found != null && found.components == plain.components && found !is GraySpace.Pattern && found.readable()
         val chosen = if (fits) found!! else plain
         devices[which] = chosen
         chosen
@@ -216,14 +216,6 @@ class ContentGray(
         const val NAME_CHARACTERS = "+-_@*$;."
         const val HEX = "0123456789ABCDEF"
 
-        /** Whether a colour in [space] has a gray: not for /None, an unreadable space, or a spot colour whose alternate is one. */
-        fun readable(space: GraySpace): Boolean = when (space) {
-            is GraySpace.Unknown, is GraySpace.None -> false
-            is GraySpace.Pattern -> space.base?.let { readable(it) } ?: false
-            is GraySpace.Tint -> space.alternate !is GraySpace.Pattern && readable(space.alternate)
-            else -> true
-        }
-
         fun number(gray: Float): String = PdfSyntax.number(GrayMath.unit(gray).toDouble())
 
         /** A name as PDF syntax writes it, without its slash: bytes outside a safe set as #xx, as PDFBox writes names. */
@@ -238,4 +230,12 @@ class ContentGray(
             return sb.toString()
         }
     }
+}
+
+/** Whether colours in this space can be converted to gray. */
+fun GraySpace.readable(): Boolean = when (this) {
+    is GraySpace.Unknown, is GraySpace.None -> false
+    is GraySpace.Pattern -> base?.readable() ?: false
+    is GraySpace.Tint -> alternate !is GraySpace.Pattern && alternate.readable()
+    else -> true
 }

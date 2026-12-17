@@ -39,8 +39,7 @@ import kotlin.math.abs
  * - after it, a stream of the page's own that restores that state (Q), so nothing the page's content
  *   leaves behind can move or recolour the mark, and draws the form at the page's corner, marked as a
  *   pagination artifact so that screen readers and other accessibility tools pass over it. Its marker
- *   keeps the mark's version (1.6.1 wrote the word as text, 1.6.2 to 4.0.0 drew it in grey), the style, where on the page it was
- *   drawn, the form's name, what the page's content was, and which resources were added;
+ *   keeps the version, style, position, form name, original page content and added resources.
  * - the form's name in the page's XObject resources.
  *
  * A PDF with a signature that still holds would lose it if it was saved anew: the mark is appended to
@@ -65,7 +64,7 @@ class PageMark(context: Context) {
         val signed = File(file.parentFile, "${file.name}.signed.tmp")
         var markSigned = false
         try {
-            val changed = PDDocument.load(file, "", memory()).use { doc ->
+            PDDocument.load(file, "", memory()).use { doc ->
                 // Saving it would take its password off. No tool's PDF has one.
                 if (doc.isEncrypted) throw IOException("${file.name} has a password")
                 val pages = doc.pages.toList()
@@ -93,11 +92,10 @@ class PageMark(context: Context) {
                 }
                 // Saving can't be stopped part way: stopped meanwhile, the file stays as it was.
                 check()
-                true
             }
             if (markSigned) PDDocument.load(signed, "", memory()).use { append(it, signed, mark!!, check, temp) }
-            if (changed && !temp.renameTo(file)) throw IOException("Couldn't replace ${file.name}")
-            return changed
+            if (!temp.renameTo(file)) throw IOException("Couldn't replace ${file.name}")
+            return true
         } finally {
             temp.delete()
             signed.delete()
@@ -421,8 +419,8 @@ class PageMark(context: Context) {
         private val KEY_ORIGINAL_LENGTH = COSName.getPDFName("OriginalLength")
 
         /**
-         * The mark's version: 1.6.1's, without one, wrote the word as text; 2 drew its outlines in grey;
-         * 3 draws the word as the banners write it, in colour, with the logo.
+         * Version 1 (no version key, 1.6.1) used text. Version 2 (1.6.2 to 4.0.0) used grey outlines
+         * without the logo. Version 3 draws the word in colour with the logo.
          */
         private const val VERSION = 3
 

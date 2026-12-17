@@ -13,9 +13,6 @@ internal object MarkGlyphs {
     /** The mark's width: the word (8042, its letters' advance widths), a gap, and the logo's circle. */
     const val ADVANCE = 10745.96f
 
-    /** The capitals' height, which the logo's circle is centred on. */
-    const val CAP_HEIGHT = 1434
-
     /** The outlines' bounds. */
     const val X_MIN = 160.0f
     const val Y_MIN = -482.0f

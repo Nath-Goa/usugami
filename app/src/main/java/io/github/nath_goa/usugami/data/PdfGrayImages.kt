@@ -117,7 +117,7 @@ internal class GrayPictures(
             // A soft mask's /Matte is a colour in the picture's space: its gray, worked out before anything changes.
             val matte = matteColor?.let { GrayMath.unit(space.gray(if (it.size >= space.components) it else it.copyOf(space.components))) }
             when {
-                filters.all { it in LOSSLESS } && bits in ROW_BITS -> rows(image, space, bits, width, height, matte)
+                filters.all { it in LOSSLESS_FILTERS } && bits in ROW_BITS -> rows(image, space, bits, width, height, matte)
                 last in DCT && bits == 8 && (space is GraySpace.Rgb || space is GraySpace.CalRgb || (space is GraySpace.Tint && space.components == 1)) &&
                     !colorTransform(image, filters.size) -> jpeg(image, space, width, height, matte)
                 // A JPEG 2000 whose transparency is in its data: a renderer that ignores /SMaskInData
@@ -447,22 +447,12 @@ internal class GrayPictures(
      * (the JPEG's own gray, or the luma of its three channels) through the tint's table.
      */
     private fun grayOf(bitmap: Bitmap, space: GraySpace, decode: FloatArray?): GrayImage {
-        val width = bitmap.width
-        val height = bitmap.height
-        val image = GrayImage(width, height)
-        val row = IntArray(width)
+        val image = GrayImage(bitmap.width, bitmap.height)
         val ranges = decode ?: space.defaultDecode(8)
         fun decoded(channel: Int, s: Int): Float = ranges[2 * channel] + s * (ranges[2 * channel + 1] - ranges[2 * channel]) / 255f
         if (space.components == 1) {
             val table = IntArray(256) { s -> GrayMath.level(space.gray(floatArrayOf(decoded(0, s)))) }
-            for (y in 0 until height) {
-                if (y and 63 == 0) check()
-                bitmap.getPixels(row, 0, width, 0, y, width, 1)
-                for (x in 0 until width) {
-                    val p = row[x]
-                    image.pixels[y * width + x] = table[GrayMath.rgb8((p shr 16) and 0xFF, (p shr 8) and 0xFF, p and 0xFF)].toByte()
-                }
-            }
+            bitmap.eachGrayRow(image, check) { p -> table[GrayMath.rgb8((p shr 16) and 0xFF, (p shr 8) and 0xFF, p and 0xFF)] }
             return image
         }
         val gamma = (space as? GraySpace.CalRgb)?.gamma
@@ -473,14 +463,7 @@ internal class GrayPictures(
             }
         }
         val (red, green, blue) = tables
-        for (y in 0 until height) {
-            if (y and 63 == 0) check()
-            bitmap.getPixels(row, 0, width, 0, y, width, 1)
-            for (x in 0 until width) {
-                val p = row[x]
-                image.pixels[y * width + x] = GrayMath.rgb8(red[(p shr 16) and 0xFF], green[(p shr 8) and 0xFF], blue[p and 0xFF]).toByte()
-            }
-        }
+        bitmap.eachGrayRow(image, check) { p -> GrayMath.rgb8(red[(p shr 16) and 0xFF], green[(p shr 8) and 0xFF], blue[p and 0xFF]) }
         return image
     }
 
@@ -534,7 +517,6 @@ internal class GrayPictures(
             COSName.LENGTH, COSName.SMASK, COSName.MASK, COSName.METADATA, COSName.OC, COSName.STRUCT_PARENT,
             COSName.getPDFName("Alternates"), COSName.getPDFName("OPI"),
         )
-        val TABLE_BITS = setOf(1, 2, 4, 8)
         val ROW_BITS = setOf(1, 2, 4, 8, 16)
         val ALTERNATES: COSName = COSName.getPDFName("Alternates")
         val COLOR_TRANSFORM: COSName = COSName.getPDFName("ColorTransform")
@@ -542,8 +524,15 @@ internal class GrayPictures(
         val DCT = setOf("DCTDecode", "DCT")
         val JPX = setOf("JPXDecode")
         val JPEG_FILTERS = setOf("DCTDecode", "DCT", "JPXDecode")
-        val LOSSLESS = setOf(
-            "FlateDecode", "Fl", "LZWDecode", "LZW", "RunLengthDecode", "RL", "ASCIIHexDecode", "AHx", "ASCII85Decode", "A85",
-        )
+    }
+}
+
+internal inline fun Bitmap.eachGrayRow(image: GrayImage, check: () -> Unit, pixel: (Int) -> Int) {
+    val width = image.width
+    val row = IntArray(width)
+    for (y in 0 until image.height) {
+        if (y and 63 == 0) check()
+        getPixels(row, 0, width, 0, y, width, 1)
+        for (x in 0 until width) image.pixels[y * width + x] = pixel(row[x]).toByte()
     }
 }

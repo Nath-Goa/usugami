@@ -235,7 +235,7 @@ internal fun FromPdfOptions(input: PdfInput, shown: PdfInput, vm: PdfToolsViewMo
 internal fun exampleImageName(typed: String, pagesText: String, pageCount: Int): String {
     val example = minOf(3, pageCount) - 1
     // The last page has the longest number; typed pages are made in page order.
-    val last = typedPages(pagesText, pageCount).maxOrNull() ?: (pageCount - 1)
+    val last = PdfPageSelection.read(pagesText, pageCount).orEmpty().maxOrNull() ?: (pageCount - 1)
     return ExportImages.names(typed, listOf(example, last).distinct()).first()
 }
 
@@ -257,7 +257,7 @@ internal fun PagesChoice(
     @StringRes allPages: Int = R.string.export_pages_all,
     @StringRes somePages: Int = R.string.export_pages_count,
 ) {
-    val chosen = remember(text, input.pageCount) { typedPages(text, input.pageCount).toSet() }
+    val chosen = remember(text, input.pageCount) { PdfPageSelection.read(text, input.pageCount).orEmpty().toSet() }
     WellField(
         value = text,
         onValueChange = onText,
@@ -277,7 +277,7 @@ internal fun PagesChoice(
     PageRowPicker(shown, chosen, Modifier.padding(top = 12.dp).fillMaxWidth()) { i ->
         onTap { current ->
             // Left as it is while what is typed can't be read, rather than replaced by this page alone.
-            tappedOnto(current, input.pageCount)?.let { now -> PdfPageSelection.format(if (i in now) now - i else now + i) } ?: current
+            PdfPageSelection.read(current, input.pageCount)?.let { now -> PdfPageSelection.format(if (i in now) now - i else now + i) } ?: current
         }
     }
 }

@@ -50,11 +50,13 @@ object PdfPageSelection {
         for (part in normalized(text).split(',')) {
             for (page in range(part, pageCount)) result += page
         }
-        check(result.isNotEmpty()) // every part has at least one page
         return result.toList()
     }
 
-    /** The pages [text] names (zero-based, in the order typed); none when it is blank, null while it can't be read. */
+    /**
+     * The pages [text] names, zero-based and in the order typed. Blank text selects nothing.
+     * A typo or a half-typed range gives null so a tap leaves the text intact.
+     */
     fun read(text: String, pageCount: Int): List<Int>? = if (text.isBlank()) emptyList() else try {
         selected(text, pageCount)
     } catch (_: IllegalArgumentException) {
@@ -73,18 +75,7 @@ object PdfPageSelection {
      * [pages] (zero-based) written the way people type them, one-based with runs as ranges:
      * pages 1, 4, 5 and 6 become "2,5-7". Blank for no pages.
      */
-    fun format(pages: Collection<Int>): String {
-        val sorted = pages.toSortedSet().toList()
-        val parts = ArrayList<String>()
-        var start = 0
-        while (start < sorted.size) {
-            var end = start
-            while (end + 1 < sorted.size && sorted[end + 1] == sorted[end] + 1) end++
-            parts += if (end == start) "${sorted[start] + 1}" else "${sorted[start] + 1}-${sorted[end] + 1}"
-            start = end + 1
-        }
-        return parts.joinToString(",")
-    }
+    fun format(pages: Collection<Int>): String = formatInOrder(pages.toSortedSet().toList())
 
     /**
      * Like [format], but keeping [pages]' order, as typed into Split's "Selected pages", where the
@@ -104,7 +95,7 @@ object PdfPageSelection {
 
     fun customRanges(text: String, pageCount: Int): List<List<Int>> {
         require(pageCount > 0)
-        val ranges = normalized(text).split(';').map { part ->
+        return normalized(text).split(';').map { part ->
             try {
                 range(part, pageCount)
             } catch (e: PageSelectionException) {
@@ -113,8 +104,6 @@ object PdfPageSelection {
                 throw e
             }
         }
-        require(ranges.isNotEmpty())
-        return ranges
     }
 
     fun fixed(pageCount: Int, pagesPerFile: Int): List<List<Int>> {

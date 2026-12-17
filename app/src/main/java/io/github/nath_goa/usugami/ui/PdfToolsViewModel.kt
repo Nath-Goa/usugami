@@ -170,14 +170,13 @@ class PdfToolsViewModel(private val app: Application, private val handle: SavedS
     internal val fromPdf = ExportState<ExportNotes>(handle, "from_pdf_notes", "from_pdf_ran")
     /** PDF to EPUB's and PDF to Word's, one for both. */
     internal val document = ExportState<DocumentNotes>(handle, "pdf_to_document_notes", "pdf_to_document_ran")
-    internal val pageLayout = PageLayoutState(handle)
     internal val documentInfo = DocumentInfoState(handle)
     internal val form = FormState(handle)
     /** The reader's PDF as it shows (see ReaderState): given the view model too, which it uses only once it is built. */
     internal val reader = ReaderState(this, handle)
     /** Translate PDF's, in every edition: only the standard edition's screens use it. */
     internal val translate = TranslateState(handle)
-    private val ownStates: List<ToolState> = listOf(fromPdf, document, pageLayout, documentInfo, form, reader, translate)
+    private val ownStates: List<ToolState> = listOf(fromPdf, document, documentInfo, form, reader, translate)
 
     private val pictures = PagePictures(app)
     private val history = EditHistory(handle)
@@ -1325,33 +1324,14 @@ class PdfToolsViewModel(private val app: Application, private val handle: SavedS
         return BatchChoices.unpack(kept.getLongArray("ids"), names, kept.getIntArray("choices"), kept.getInt("all", DEFAULT_BATCH_CHOICE))
     }
 
-    /** [skip] lists pages to leave without a number, like "1" or "1-2,5"; it may be blank. */
-    fun runPageNumbers(position: PageNumberPosition, size: PageNumberSize, skip: String, fileName: String) {
-        val input = inputs.value.singleOrNull() ?: return
-        val numbered = try {
-            PageNumbers.numbered(skip, input.pageCount)
-        } catch (e: PageSelectionException) {
-            message(pageSelectionMessage(e))
-            return
-        }
-        if (numbered.isEmpty()) {
-            message(strings.getString(R.string.page_numbers_all_skipped))
-            return
-        }
-        process(fileName, listOf(input)) { check -> listOf(engine.addPageNumbers(input, numbered, position, size, fileName, check)) }
-    }
-
     /**
      * Numbers every PDF the same way, each into a PDF of its own name ([outputName]), one after
      * another. [skip] is read against the longest PDF, and a PDF with every page skipped is left out,
-     * saying so (see [PageNumbers.numberedEach]). One PDF is numbered as [runPageNumbers] does.
+     * saying so (see [PageNumbers.numberedEach]). Blank [skip] numbers every page.
      */
     fun runPageNumbersAll(position: PageNumberPosition, size: PageNumberSize, skip: String) {
         val list = inputs.value
-        if (list.size <= 1) {
-            list.firstOrNull()?.let { runPageNumbers(position, size, skip, outputName(PdfTool.PAGE_NUMBERS, it)) }
-            return
-        }
+        if (list.isEmpty()) return
         val numbered = try {
             PageNumbers.numberedEach(skip, list.map { it.pageCount })
         } catch (e: PageSelectionException) {
@@ -1362,34 +1342,29 @@ class PdfToolsViewModel(private val app: Application, private val handle: SavedS
             message(strings.getString(R.string.page_numbers_all_skipped))
             return
         }
+        if (list.size == 1) {
+            val input = list[0]
+            val fileName = outputName(PdfTool.PAGE_NUMBERS, input)
+            process(fileName, list) { check -> listOf(engine.addPageNumbers(input, numbered[0], position, size, fileName, check)) }
+            return
+        }
         val jobs = list.mapIndexed { i, input -> NumberingJob(input, numbered[i], outputName(PdfTool.PAGE_NUMBERS, input)) }
         processEach("Numbered_PDFs", list.map { it.name }, list) { check, onNext -> engine.addPageNumbersEach(jobs, position, size, check, onNext) }
     }
 
-    fun runWatermark(text: String, color: WatermarkColor, opacity: WatermarkOpacity, fileName: String) {
-        val input = inputs.value.singleOrNull() ?: return
-        if (text.isBlank()) return
-        // Checked here too, so the message comes at once rather than after the progress dialog.
-        if (!WatermarkText.canDraw(text)) {
-            message(strings.getString(R.string.watermark_no_font))
-            return
-        }
-        process(fileName, listOf(input)) { check -> listOf(engine.addWatermark(input, text, color, opacity, fileName, check)) }
-    }
-
-    /**
-     * Puts the same watermark on every PDF, each into a PDF of its own name ([outputName]), one
-     * after another. One PDF gets it as [runWatermark] does.
-     */
+    /** Puts the same watermark on every PDF, one after another, each with its own [outputName]. */
     fun runWatermarkAll(text: String, color: WatermarkColor, opacity: WatermarkOpacity) {
         val list = inputs.value
-        if (list.size <= 1) {
-            list.firstOrNull()?.let { runWatermark(text, color, opacity, outputName(PdfTool.WATERMARK, it)) }
-            return
-        }
-        if (text.isBlank()) return
+        if (list.isEmpty() || text.isBlank()) return
+        // Check before the progress dialog so the message comes at once.
         if (!WatermarkText.canDraw(text)) {
             message(strings.getString(R.string.watermark_no_font))
+            return
+        }
+        if (list.size == 1) {
+            val input = list[0]
+            val fileName = outputName(PdfTool.WATERMARK, input)
+            process(fileName, list) { check -> listOf(engine.addWatermark(input, text, color, opacity, fileName, check)) }
             return
         }
         val jobs = list.map { ToolJob(it, outputName(PdfTool.WATERMARK, it)) }

@@ -8,6 +8,7 @@ import android.net.Uri
 import android.os.Parcelable
 import io.github.nath_goa.usugami.core.Compressor
 import io.github.nath_goa.usugami.core.FileNames
+import io.github.nath_goa.usugami.core.OfficeFileType
 import io.github.nath_goa.usugami.core.OpenedFiles
 import io.github.nath_goa.usugami.core.OutputType
 import io.github.nath_goa.usugami.core.PageFrame
@@ -567,11 +568,8 @@ class PdfToolsEngine(private val context: Context) {
         all.mapTo(identitySet<COSDictionary>()) { it.cosObject }.size == all.size
 
     /**
-     * The in-place path, what 1.6.5's two page tools did: the pages of [doc] ([all]) that [pages] leaves
-     * out are taken out of its page tree, their bookmarks, form fields and links to them with them,
-     * and the pages it turns get their /Rotate changed. Nothing else of a page or of the page tree
-     * changes, but for the letters the fonts forget (see [PageCleanup.dropRemovedPages]). The pages
-     * left keep their labels (see [PageLabeling]).
+     * Rotate and remove pages in place. [PageCleanup.dropRemovedPages] removes references to
+     * deleted pages and the letters only they used. [PageLabeling] restores the remaining labels.
      */
     private fun turnAndRemove(doc: PDDocument, all: List<PDPage>, pages: List<PdfPageRef>, check: () -> Unit) {
         require(pages.all { it.page in all.indices && it.rotation % 90 == 0 })
@@ -986,16 +984,8 @@ class PdfToolsEngine(private val context: Context) {
      * Opens [input], lets [block] change it, and saves it as [fileName] without a password. [check]
      * is called before saving too, since saving a large PDF takes a while.
      */
-    internal fun edit(input: PdfInput, fileName: String, fallbackName: String, check: () -> Unit, block: (PDDocument) -> Unit): PdfFile {
-        clearOutput()
-        outputDir.mkdirs()
-        try {
-            return editInto(input, outputFile(FileNames.sanitize(fileName, fallbackName)), check, block)
-        } catch (t: Throwable) {
-            clearOutput()
-            throw t
-        }
-    }
+    internal fun edit(input: PdfInput, fileName: String, fallbackName: String, check: () -> Unit, block: (PDDocument) -> Unit): PdfFile =
+        newOutput { editInto(input, outputFile(FileNames.sanitize(fileName, fallbackName)), check, block) }
 
     /** As [edit], into [target] beside the other PDFs made; nothing is left at [target] if it fails. */
     internal fun editInto(input: PdfInput, target: File, check: () -> Unit, block: (PDDocument) -> Unit): PdfFile {
@@ -1079,32 +1069,25 @@ class PdfToolsEngine(private val context: Context) {
      * left out, its error in its place, and the others are still made. Cancelled through [check], it
      * leaves none behind.
      */
-    fun <T> each(count: Int, check: () -> Unit, onNext: (Int) -> Unit, make: (Int) -> T): List<Result<T>> {
-        clearOutput()
-        outputDir.mkdirs()
-        try {
-            return List(count) { i ->
-                check()
-                onNext(i)
-                try {
-                    Result.success(make(i))
-                } catch (e: CancellationException) {
-                    throw e
-                } catch (e: Exception) {
-                    Result.failure(e)
-                } catch (e: OutOfMemoryError) {
-                    // One PDF too big for memory doesn't stop the others: its objects are freed with it.
-                    Result.failure(e)
-                } catch (e: LinkageError) {
-                    Result.failure(e)
-                } catch (e: StackOverflowError) {
-                    // Nested deeper than PDFBox goes when it copies or saves: as a damaged PDF.
-                    Result.failure(IOException("Too deeply nested", e))
-                }
+    fun <T> each(count: Int, check: () -> Unit, onNext: (Int) -> Unit, make: (Int) -> T): List<Result<T>> = newOutput {
+        List(count) { i ->
+            check()
+            onNext(i)
+            try {
+                Result.success(make(i))
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Result.failure(e)
+            } catch (e: OutOfMemoryError) {
+                // One PDF too big for memory doesn't stop the others: its objects are freed with it.
+                Result.failure(e)
+            } catch (e: LinkageError) {
+                Result.failure(e)
+            } catch (e: StackOverflowError) {
+                // Nested deeper than PDFBox goes when it copies or saves: as a damaged PDF.
+                Result.failure(IOException("Too deeply nested", e))
             }
-        } catch (t: Throwable) {
-            clearOutput()
-            throw t
         }
     }
 
@@ -1273,26 +1256,17 @@ class PdfToolsEngine(private val context: Context) {
                             // decoder still marks its bitmaps as having alpha (gray ones use the gray
                             // value as alpha), which would make JPEGFactory add a bogus soft mask.
                             bitmap.setHasAlpha(false)
-                            if (gray == null) {
-                                val replacement = JPEGFactory.createFromImage(doc, bitmap, level.quality)
-                                if ((replacement.cosObject as COSStream).length < originalLength) {
-                                    keepDictionary(obj, replacement)
-                                    done[stream] = replacement
-                                    resources.put(name, replacement)
-                                }
-                            } else {
-                                // Black and white: a one-component gray JPEG, which pass 2 then leaves as it is.
-                                // A JPEG in colour is replaced also when that isn't smaller: it must turn gray
-                                // anyway, and it is already at the level's size and quality. A lossless picture
-                                // in colour whose gray JPEG isn't smaller is left for pass 2, which keeps it lossless.
-                                val inColor = !isGrayPicture(obj)
-                                val replacement = gray.jpeg(bitmap, level.quality)
-                                if ((replacement.cosObject as COSStream).length < originalLength || (inColor && obj.suffix == "jpg")) {
-                                    keepDictionary(obj, replacement)
-                                    done[stream] = replacement
-                                    resources.put(name, replacement)
-                                    if (inColor) gray.turnedGray(replacement.cosObject)
-                                }
+                            // Black and white: a one-component gray JPEG, which pass 2 then leaves as it is.
+                            // A JPEG in colour is replaced also when that isn't smaller: it must turn gray
+                            // anyway, and it is already at the level's size and quality. A lossless picture
+                            // in colour whose gray JPEG isn't smaller is left for pass 2, which keeps it lossless.
+                            val inColor = gray != null && !isGrayPicture(obj)
+                            val replacement = if (gray == null) JPEGFactory.createFromImage(doc, bitmap, level.quality) else gray.jpeg(bitmap, level.quality)
+                            if ((replacement.cosObject as COSStream).length < originalLength || (inColor && obj.suffix == "jpg")) {
+                                keepDictionary(obj, replacement)
+                                done[stream] = replacement
+                                resources.put(name, replacement)
+                                if (inColor) gray.turnedGray(replacement.cosObject)
                             }
                         } finally {
                             bitmap.recycle()
@@ -1441,24 +1415,8 @@ class PdfToolsEngine(private val context: Context) {
      * Whether [file] names the certificate security handler. The encryption dictionary is never
      * inside a compressed object stream, so the name is plain text. Only read after a failed load.
      */
-    private fun usesCertificateEncryption(file: File): Boolean {
-        val needle = "/Adobe.PubSec".toByteArray()
-        val buffer = ByteArray(64 * 1024)
-        var carried = 0
-        file.inputStream().use { input ->
-            while (true) {
-                val read = input.read(buffer, carried, buffer.size - carried)
-                if (read < 0) return false
-                val end = carried + read
-                for (start in 0..end - needle.size) {
-                    if (needle.indices.all { buffer[start + it] == needle[it] }) return true
-                }
-                // Keep the tail, in case the name straddles two reads.
-                carried = minOf(needle.size - 1, end)
-                System.arraycopy(buffer, end - carried, buffer, 0, carried)
-            }
-        }
-    }
+    private fun usesCertificateEncryption(file: File): Boolean =
+        file.inputStream().use { OfficeFileType.contains(it, "/Adobe.PubSec".toByteArray()) }
 
     /**
      * Whether "%PDF-" is in the first 1024 bytes, where viewers look for it: a byte order mark or a

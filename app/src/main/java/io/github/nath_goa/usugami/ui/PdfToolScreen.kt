@@ -834,7 +834,7 @@ private fun MergeInputs(inputs: List<PdfInput>, vm: PdfToolsViewModel, pageMode:
     val switchLabel = stringResource(R.string.pdf_page_mode_switch)
     // The file list carries the gap above it, so the gap opens and closes with the list.
     Column {
-        // Drawn round the switch, its hint and the warning, which lie bare in 2.0.1's tree: no node of its own.
+        // The sheet adds no accessibility node around the switch, hint and warning.
         Sheet(Modifier.fillMaxWidth(), group = false) {
             Row(
                 Modifier
@@ -865,7 +865,7 @@ private fun MergeInputs(inputs: List<PdfInput>, vm: PdfToolsViewModel, pageMode:
         }
         AnimatedVisibility(visible = !pageMode, enter = Motion.sectionEnter(), exit = Motion.sectionExit(), label = "file list") {
             Column(Modifier.padding(top = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                // One sheet in place of 2.0.1's card for each file, read as one group.
+                // Screen readers read the file list as one group.
                 Sheet(Modifier.fillMaxWidth()) {
                     DividedColumn(inset = 16.dp) {
                         inputs.forEachIndexed { index, input ->
@@ -988,7 +988,7 @@ private fun SplitOptions(
     // The sections under the chips carry the gap above them, so each gap opens and closes with its
     // section instead of snapping once the section has gone.
     Column {
-        // Drawn round what lies bare in 2.0.1's tree: no node of its own.
+        // The sheet adds no accessibility node around the split options.
         Sheet(Modifier.fillMaxWidth(), group = false) {
             Column(Modifier.padding(16.dp)) {
                 // As many to a line as fit, so a long label (a translation, a large font size) moves to the next line.
@@ -1026,12 +1026,12 @@ private fun SplitOptions(
         }
         AnimatedVisibility(visible = mode == SplitMode.SELECTED, enter = Motion.sectionEnter(), exit = Motion.sectionExit(), label = "page picker") {
             // In the order typed, which a combined PDF keeps.
-            val selected = typedPages(text, input.pageCount).toSet()
+            val selected = PdfPageSelection.read(text, input.pageCount).orEmpty().toSet()
             // A page tapped goes at the end; the others keep their order, and ranges stay short.
             // From the pages chosen now, not as last drawn: two tapped at once are both chosen.
             PageRowPicker(input, selected, Modifier.padding(top = 16.dp).fillMaxWidth()) { i ->
                 onTap tap@{ current ->
-                    val now = tappedOnto(current, input.pageCount) ?: return@tap current
+                    val now = PdfPageSelection.read(current, input.pageCount) ?: return@tap current
                     PdfPageSelection.formatInOrder(if (i in now) now - i else now + i)
                 }
             }
@@ -1052,8 +1052,8 @@ private fun CompressOptions(choice: Int, onChoice: (Int) -> Unit, blackAndWhite:
 }
 
 /**
- * The levels ([level], none chosen when null) with their [note], then the one Black and white switch,
- * on one sheet. The sheet is drawn round what lies bare in 2.0.1's tree, and is no node of its own.
+ * One sheet holds the levels, their [note] and the Black and white switch without adding an
+ * accessibility node. No level is chosen when [level] is null.
  */
 @Composable
 private fun CompressionSheet(

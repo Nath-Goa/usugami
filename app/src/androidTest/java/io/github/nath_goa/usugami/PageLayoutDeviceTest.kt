@@ -247,9 +247,9 @@ class PageLayoutDeviceTest {
         }
         assertTrue(output.listFiles().isNullOrEmpty())
         // A PDF made before goes too: the result it was is replaced.
-        engine.pagesPerSheet(source, 2, null, border = false, fileName = "before")
+        engine.pagesPerSheet(source, 2, PageSize.A4, border = false, fileName = "before")
         try {
-            engine.pagesPerSheet(source, 2, null, border = false, fileName = "sheets", check = stopsOnSecondCall())
+            engine.pagesPerSheet(source, 2, PageSize.A4, border = false, fileName = "sheets", check = stopsOnSecondCall())
             fail("Making the sheets should have been stopped")
         } catch (_: Stop) {
         }
