@@ -42,40 +42,40 @@ import com.tom_roush.pdfbox.pdmodel.common.PDStream
 import com.tom_roush.pdfbox.pdmodel.font.PDType1Font
 import com.tom_roush.pdfbox.pdmodel.graphics.image.JPEGFactory
 import com.tom_roush.pdfbox.text.PDFTextStripper
-import io.github.nath_goa.usugami.data.AppLanguage
-import android.content.Context
-import io.github.nath_goa.usugami.core.Compression
-import io.github.nath_goa.usugami.core.Compressor
-import io.github.nath_goa.usugami.core.CropQuad
-import io.github.nath_goa.usugami.core.InkItem
-import io.github.nath_goa.usugami.core.LookAdjustments
-import io.github.nath_goa.usugami.core.PageLook
 import io.github.nath_goa.usugami.core.ReadFrom
-import io.github.nath_goa.usugami.core.Redaction
-import io.github.nath_goa.usugami.core.ShapeItem
-import io.github.nath_goa.usugami.core.ShapeKind
 import io.github.nath_goa.usugami.core.SharedKind
 import io.github.nath_goa.usugami.core.ShortcutTarget
-import io.github.nath_goa.usugami.core.SignatureLayout
-import io.github.nath_goa.usugami.core.TextItem
-import io.github.nath_goa.usugami.core.TextSelection
+import io.github.nath_goa.usugami.core.image.Compression
+import io.github.nath_goa.usugami.core.image.Compressor
+import io.github.nath_goa.usugami.core.image.CropQuad
+import io.github.nath_goa.usugami.core.image.LookAdjustments
+import io.github.nath_goa.usugami.core.image.PageLook
+import io.github.nath_goa.usugami.core.page.InkItem
+import io.github.nath_goa.usugami.core.page.Redaction
+import io.github.nath_goa.usugami.core.page.ShapeItem
+import io.github.nath_goa.usugami.core.page.ShapeKind
+import io.github.nath_goa.usugami.core.page.SignatureLayout
+import io.github.nath_goa.usugami.core.page.TextItem
+import io.github.nath_goa.usugami.core.text.TextSelection
+import io.github.nath_goa.usugami.data.AppLanguage
 import io.github.nath_goa.usugami.data.AppLanguages
 import io.github.nath_goa.usugami.data.AppShortcuts
 import io.github.nath_goa.usugami.data.Appearance
 import io.github.nath_goa.usugami.data.Appearances
-import io.github.nath_goa.usugami.data.PdfCompression
-import io.github.nath_goa.usugami.data.PdfFile
-import io.github.nath_goa.usugami.data.PdfPrinting
-import io.github.nath_goa.usugami.data.RecentFiles
-import io.github.nath_goa.usugami.data.SignatureInk
+import io.github.nath_goa.usugami.data.files.PdfFile
+import io.github.nath_goa.usugami.data.files.PdfPrinting
+import io.github.nath_goa.usugami.data.files.RecentFiles
 import io.github.nath_goa.usugami.data.office.OfficeKind
+import io.github.nath_goa.usugami.data.tools.PdfCompression
+import io.github.nath_goa.usugami.data.tools.SignatureInk
 import io.github.nath_goa.usugami.ui.CropSession
-import io.github.nath_goa.usugami.ui.DONATE_URL
 import io.github.nath_goa.usugami.ui.MainViewModel
 import io.github.nath_goa.usugami.ui.Motion
 import io.github.nath_goa.usugami.ui.PdfToolsViewModel
-import io.github.nath_goa.usugami.ui.SOURCE_CODE_URL
 import io.github.nath_goa.usugami.ui.SplitMode
+import io.github.nath_goa.usugami.ui.settings.DONATE_URL
+import io.github.nath_goa.usugami.ui.settings.SOURCE_CODE_URL
+import android.content.Context
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineStart
@@ -1295,7 +1295,7 @@ class ScreensDeviceTest : ScanFilterSteps() {
             assertFalse(switch().chosen)
             val expected = java.util.zip.ZipFile(onMain { vm.documents.value.first().file }).use { zip ->
                 val source = zip.getEntry("word/media/image1.jpg")
-                zip.getInputStream(source).use { io.github.nath_goa.usugami.core.Jpeg.stripForEmbedding(it.readBytes()) }
+                zip.getInputStream(source).use { io.github.nath_goa.usugami.core.image.Jpeg.stripForEmbedding(it.readBytes()) }
             }
             val convert = app.resources.getQuantityString(R.plurals.convert_many, 2, 2)
             click(find("Convert both documents") { it.says(convert) })

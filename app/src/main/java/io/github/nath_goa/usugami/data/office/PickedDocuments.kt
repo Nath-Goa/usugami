@@ -4,8 +4,8 @@ import android.content.Context
 import android.net.Uri
 import io.github.nath_goa.usugami.core.DocumentPicks
 import io.github.nath_goa.usugami.core.SharedKind
-import io.github.nath_goa.usugami.data.ShareInbox
-import io.github.nath_goa.usugami.data.probeKind
+import io.github.nath_goa.usugami.data.files.ShareInbox
+import io.github.nath_goa.usugami.data.files.probeKind
 
 /** The files picked with Home's Documents to PDF, sorted: the [kind] whose converter opens, and its files, in the order picked. */
 class PickedDocuments(val kind: SharedKind, val uris: List<Uri>)

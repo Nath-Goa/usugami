@@ -8,8 +8,8 @@ import android.system.Os
 import androidx.lifecycle.SavedStateHandle
 import androidx.test.platform.app.InstrumentationRegistry
 import io.github.nath_goa.usugami.data.AppLanguages
-import io.github.nath_goa.usugami.data.PdfFile
-import io.github.nath_goa.usugami.data.PdfSaver
+import io.github.nath_goa.usugami.data.files.PdfFile
+import io.github.nath_goa.usugami.data.files.PdfSaver
 import io.github.nath_goa.usugami.ui.KeptCopies
 import io.github.nath_goa.usugami.ui.KeptResult
 import io.github.nath_goa.usugami.ui.MainViewModel

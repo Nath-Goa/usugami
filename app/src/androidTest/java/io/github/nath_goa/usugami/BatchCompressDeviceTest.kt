@@ -12,11 +12,11 @@ import com.tom_roush.pdfbox.pdmodel.PDPageContentStream
 import com.tom_roush.pdfbox.pdmodel.common.PDRectangle
 import com.tom_roush.pdfbox.pdmodel.font.PDType1Font
 import com.tom_roush.pdfbox.pdmodel.graphics.image.JPEGFactory
-import io.github.nath_goa.usugami.core.Compressor
 import io.github.nath_goa.usugami.core.SizeTarget
-import io.github.nath_goa.usugami.data.GrayOutcome
-import io.github.nath_goa.usugami.data.PdfCompression
-import io.github.nath_goa.usugami.data.PdfFile
+import io.github.nath_goa.usugami.core.image.Compressor
+import io.github.nath_goa.usugami.data.files.PdfFile
+import io.github.nath_goa.usugami.data.gray.GrayOutcome
+import io.github.nath_goa.usugami.data.tools.PdfCompression
 import io.github.nath_goa.usugami.ui.KeptResult
 import io.github.nath_goa.usugami.ui.PdfTool
 import io.github.nath_goa.usugami.ui.PdfToolsViewModel

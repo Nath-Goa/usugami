@@ -5,7 +5,7 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import androidx.activity.result.contract.ActivityResultContract
-import io.github.nath_goa.usugami.data.PdfFile
+import io.github.nath_goa.usugami.data.files.PdfFile
 
 /**
  * The system "Save as" screen for a new document named as the file to save, of its type: a PDF, an

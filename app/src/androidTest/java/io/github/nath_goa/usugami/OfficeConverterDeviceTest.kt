@@ -16,10 +16,9 @@ import com.tom_roush.pdfbox.filter.FilterFactory
 import com.tom_roush.pdfbox.pdmodel.PDDocument
 import com.tom_roush.pdfbox.text.PDFTextStripper
 import com.tom_roush.pdfbox.text.TextPosition
-import io.github.nath_goa.usugami.core.Compression
-import io.github.nath_goa.usugami.core.Jpeg
-import io.github.nath_goa.usugami.core.PageSize
-import io.github.nath_goa.usugami.data.PdfToolsEngine
+import io.github.nath_goa.usugami.core.image.Compression
+import io.github.nath_goa.usugami.core.image.Jpeg
+import io.github.nath_goa.usugami.core.page.PageSize
 import io.github.nath_goa.usugami.data.PictureCompression
 import io.github.nath_goa.usugami.data.office.Align
 import io.github.nath_goa.usugami.data.office.ConvertJob
@@ -38,6 +37,7 @@ import io.github.nath_goa.usugami.data.office.ParagraphBlock
 import io.github.nath_goa.usugami.data.office.ParagraphSpec
 import io.github.nath_goa.usugami.data.office.RichText
 import io.github.nath_goa.usugami.data.office.TextStyle
+import io.github.nath_goa.usugami.data.tools.PdfToolsEngine
 import org.junit.After
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals

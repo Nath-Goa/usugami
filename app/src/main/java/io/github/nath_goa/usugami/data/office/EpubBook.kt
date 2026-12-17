@@ -1,12 +1,12 @@
 package io.github.nath_goa.usugami.data.office
 
 import android.util.Xml
-import io.github.nath_goa.usugami.core.EpubPaths
-import io.github.nath_goa.usugami.core.EpubProtection
-import io.github.nath_goa.usugami.core.HtmlEntities
-import io.github.nath_goa.usugami.core.HtmlText
-import io.github.nath_goa.usugami.core.XmlPrefix
-import io.github.nath_goa.usugami.data.readFully
+import io.github.nath_goa.usugami.core.office.EpubPaths
+import io.github.nath_goa.usugami.core.office.EpubProtection
+import io.github.nath_goa.usugami.core.office.HtmlEntities
+import io.github.nath_goa.usugami.core.office.HtmlText
+import io.github.nath_goa.usugami.core.office.XmlPrefix
+import io.github.nath_goa.usugami.data.files.readFully
 import org.xmlpull.v1.XmlPullParser
 import java.io.BufferedInputStream
 import java.io.Closeable

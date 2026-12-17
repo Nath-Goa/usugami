@@ -70,8 +70,6 @@ import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import io.github.nath_goa.usugami.ui.Motion
-import io.github.nath_goa.usugami.ui.SegmentLabel
-import io.github.nath_goa.usugami.ui.SegmentPadding
 import kotlinx.coroutines.launch
 import kotlin.math.abs
 import kotlin.math.min

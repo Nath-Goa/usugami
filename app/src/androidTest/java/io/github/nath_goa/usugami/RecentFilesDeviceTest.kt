@@ -14,11 +14,11 @@ import androidx.core.content.IntentCompat
 import androidx.lifecycle.SavedStateHandle
 import androidx.test.platform.app.InstrumentationRegistry
 import io.github.nath_goa.usugami.data.AppLanguages
-import io.github.nath_goa.usugami.data.PdfFile
-import io.github.nath_goa.usugami.data.PdfPrinting
-import io.github.nath_goa.usugami.data.PdfSaver
-import io.github.nath_goa.usugami.data.RecentFiles
-import io.github.nath_goa.usugami.data.SavedFile
+import io.github.nath_goa.usugami.data.files.PdfFile
+import io.github.nath_goa.usugami.data.files.PdfPrinting
+import io.github.nath_goa.usugami.data.files.PdfSaver
+import io.github.nath_goa.usugami.data.files.RecentFiles
+import io.github.nath_goa.usugami.data.files.SavedFile
 import io.github.nath_goa.usugami.ui.KeptResult
 import io.github.nath_goa.usugami.ui.MainViewModel
 import kotlinx.coroutines.CompletableDeferred

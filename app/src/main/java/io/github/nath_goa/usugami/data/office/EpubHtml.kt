@@ -1,12 +1,12 @@
 package io.github.nath_goa.usugami.data.office
 
-import io.github.nath_goa.usugami.core.CssNode
-import io.github.nath_goa.usugami.core.CssSheet
-import io.github.nath_goa.usugami.core.CssValues
-import io.github.nath_goa.usugami.core.EpubPaths
-import io.github.nath_goa.usugami.core.HtmlText
-import io.github.nath_goa.usugami.core.ListNumbering
-import io.github.nath_goa.usugami.core.SimpleCss
+import io.github.nath_goa.usugami.core.office.CssNode
+import io.github.nath_goa.usugami.core.office.CssSheet
+import io.github.nath_goa.usugami.core.office.CssValues
+import io.github.nath_goa.usugami.core.office.EpubPaths
+import io.github.nath_goa.usugami.core.office.HtmlText
+import io.github.nath_goa.usugami.core.office.ListNumbering
+import io.github.nath_goa.usugami.core.office.SimpleCss
 import org.xmlpull.v1.XmlPullParser
 import java.io.InputStream
 import kotlin.math.max

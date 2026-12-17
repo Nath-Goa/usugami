@@ -12,8 +12,8 @@ import android.system.OsConstants
 import androidx.core.content.IntentCompat
 import androidx.lifecycle.SavedStateHandle
 import androidx.test.platform.app.InstrumentationRegistry
-import io.github.nath_goa.usugami.core.Compression
-import io.github.nath_goa.usugami.data.PdfFile
+import io.github.nath_goa.usugami.core.image.Compression
+import io.github.nath_goa.usugami.data.files.PdfFile
 import io.github.nath_goa.usugami.ui.MainViewModel
 import io.github.nath_goa.usugami.ui.PdfToolsViewModel
 import io.github.nath_goa.usugami.ui.SplitMode

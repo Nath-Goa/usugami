@@ -3,11 +3,11 @@ package io.github.nath_goa.usugami.ui
 import android.os.Bundle
 import androidx.annotation.VisibleForTesting
 import androidx.lifecycle.SavedStateHandle
-import io.github.nath_goa.usugami.core.MarkStyle
-import io.github.nath_goa.usugami.core.PdfPageSelection
 import io.github.nath_goa.usugami.core.SizeTarget
-import io.github.nath_goa.usugami.data.GrayOutcome
-import io.github.nath_goa.usugami.data.PdfFile
+import io.github.nath_goa.usugami.core.page.MarkStyle
+import io.github.nath_goa.usugami.core.page.PdfPageSelection
+import io.github.nath_goa.usugami.data.files.PdfFile
+import io.github.nath_goa.usugami.data.gray.GrayOutcome
 import java.io.File
 
 /**

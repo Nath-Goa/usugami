@@ -20,7 +20,7 @@ import io.github.nath_goa.usugami.core.ReadFrom
 import io.github.nath_goa.usugami.data.AppLanguages
 import io.github.nath_goa.usugami.data.AppShortcuts
 import io.github.nath_goa.usugami.data.Appearances
-import io.github.nath_goa.usugami.data.PdfPrinting
+import io.github.nath_goa.usugami.data.files.PdfPrinting
 import io.github.nath_goa.usugami.ui.MainViewModel
 import io.github.nath_goa.usugami.ui.PdfToolsViewModel
 import io.github.nath_goa.usugami.ui.UsugamiApp

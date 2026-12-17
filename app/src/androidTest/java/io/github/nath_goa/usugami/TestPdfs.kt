@@ -38,8 +38,8 @@ import com.tom_roush.pdfbox.pdmodel.interactive.form.PDCheckBox
 import com.tom_roush.pdfbox.pdmodel.interactive.form.PDTextField
 import com.tom_roush.pdfbox.pdmodel.interactive.form.PDXFAResource
 import com.tom_roush.pdfbox.text.PDFTextStripper
-import io.github.nath_goa.usugami.data.PdfInput
-import io.github.nath_goa.usugami.data.PdfPageRef
+import io.github.nath_goa.usugami.data.tools.PdfInput
+import io.github.nath_goa.usugami.data.tools.PdfPageRef
 import java.io.File
 import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream

@@ -27,9 +27,9 @@ import android.text.style.TabStopSpan
 import android.text.style.UnderlineSpan
 import androidx.core.graphics.withClip
 import androidx.core.graphics.withTranslation
-import io.github.nath_goa.usugami.core.LongWords
-import io.github.nath_goa.usugami.core.OfficeColors
-import io.github.nath_goa.usugami.core.PageBreaking
+import io.github.nath_goa.usugami.core.office.LongWords
+import io.github.nath_goa.usugami.core.office.OfficeColors
+import io.github.nath_goa.usugami.core.office.PageBreaking
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt

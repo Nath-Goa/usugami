@@ -13,10 +13,10 @@ import io.github.nath_goa.usugami.core.ToolSearch
 import io.github.nath_goa.usugami.data.AppLanguage
 import io.github.nath_goa.usugami.data.AppLanguages
 import io.github.nath_goa.usugami.data.Edition
-import io.github.nath_goa.usugami.data.OcrLanguage
-import io.github.nath_goa.usugami.data.ocrEngine
+import io.github.nath_goa.usugami.data.read.OcrLanguage
+import io.github.nath_goa.usugami.data.read.ocrEngine
 import io.github.nath_goa.usugami.ui.MainViewModel
-import io.github.nath_goa.usugami.ui.label
+import io.github.nath_goa.usugami.ui.scan.label
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue

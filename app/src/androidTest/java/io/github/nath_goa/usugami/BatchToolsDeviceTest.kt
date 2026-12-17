@@ -4,12 +4,12 @@ import android.net.Uri
 import androidx.lifecycle.SavedStateHandle
 import com.tom_roush.pdfbox.pdmodel.PDDocument
 import com.tom_roush.pdfbox.text.PDFTextStripper
-import io.github.nath_goa.usugami.core.PageNumberPosition
-import io.github.nath_goa.usugami.core.PageNumberSize
-import io.github.nath_goa.usugami.core.PageSize
-import io.github.nath_goa.usugami.data.WatermarkColor
-import io.github.nath_goa.usugami.data.WatermarkOpacity
+import io.github.nath_goa.usugami.core.page.PageNumberPosition
+import io.github.nath_goa.usugami.core.page.PageNumberSize
+import io.github.nath_goa.usugami.core.page.PageSize
 import io.github.nath_goa.usugami.data.office.OfficeKind
+import io.github.nath_goa.usugami.data.tools.WatermarkColor
+import io.github.nath_goa.usugami.data.tools.WatermarkOpacity
 import io.github.nath_goa.usugami.ui.PdfTool
 import io.github.nath_goa.usugami.ui.PdfToolsViewModel
 import kotlinx.coroutines.runBlocking

@@ -14,10 +14,10 @@ import android.text.TextPaint
 import android.text.style.ScaleXSpan
 import androidx.core.graphics.withClip
 import androidx.core.graphics.withRotation
-import io.github.nath_goa.usugami.core.CellText
-import io.github.nath_goa.usugami.core.SheetLocale
-import io.github.nath_goa.usugami.core.SheetUnits
-import io.github.nath_goa.usugami.core.SpreadsheetNumbers
+import io.github.nath_goa.usugami.core.office.CellText
+import io.github.nath_goa.usugami.core.office.SheetLocale
+import io.github.nath_goa.usugami.core.office.SheetUnits
+import io.github.nath_goa.usugami.core.office.SpreadsheetNumbers
 import java.text.DateFormat
 import java.text.DateFormatSymbols
 import java.text.DecimalFormatSymbols

@@ -369,7 +369,7 @@ All fonts here are licensed under the SIL Open Font License, Version 1.1 (full t
 
 The word in the Usugami watermark is not a font: it is Usugami's logo, the outlines of the word as
 the app's banners write it in Segoe UI Semibold, Microsoft's font, which Microsoft lets logos be
-made with. They are kept in core/src/main/java/io/github/nath_goa/usugami/core/MarkGlyphs.kt, made
+made with. They are kept in core/src/main/java/io/github/nath_goa/usugami/core/page/MarkGlyphs.kt, made
 with tools/make_mark_glyphs.py. No font file of Segoe UI is included.
 
 ### Usugami OCR font (fonts/UsugamiOcr-Regular.ttf), Usugami and Usugami OCR

@@ -13,9 +13,9 @@ import com.tom_roush.pdfbox.cos.COSDictionary
 import com.tom_roush.pdfbox.pdmodel.PDDocument
 import io.github.nath_goa.usugami.data.AppLanguages
 import io.github.nath_goa.usugami.data.MarkSetting
-import io.github.nath_goa.usugami.data.PageMark
-import io.github.nath_goa.usugami.data.RecentFiles
 import io.github.nath_goa.usugami.data.SettingsStore
+import io.github.nath_goa.usugami.data.files.RecentFiles
+import io.github.nath_goa.usugami.data.tools.PageMark
 import io.github.nath_goa.usugami.ui.PdfToolsViewModel
 import kotlinx.coroutines.runBlocking
 import org.junit.After

@@ -1,5 +1,6 @@
 package io.github.nath_goa.usugami.core
 
+import io.github.nath_goa.usugami.core.image.PdfSyntax
 import java.time.DateTimeException
 import java.time.LocalDateTime
 import java.time.ZoneId

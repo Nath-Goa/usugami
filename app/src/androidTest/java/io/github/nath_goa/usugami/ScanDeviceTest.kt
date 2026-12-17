@@ -6,9 +6,9 @@ import android.net.Uri
 import android.system.Os
 import androidx.lifecycle.SavedStateHandle
 import androidx.test.platform.app.InstrumentationRegistry
-import io.github.nath_goa.usugami.core.CropQuad
-import io.github.nath_goa.usugami.core.LookAdjustments
-import io.github.nath_goa.usugami.core.PageLook
+import io.github.nath_goa.usugami.core.image.CropQuad
+import io.github.nath_goa.usugami.core.image.LookAdjustments
+import io.github.nath_goa.usugami.core.image.PageLook
 import io.github.nath_goa.usugami.ui.CropSession
 import io.github.nath_goa.usugami.ui.MainViewModel
 import io.github.nath_goa.usugami.ui.ScanQueue

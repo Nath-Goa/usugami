@@ -23,9 +23,9 @@ import com.tom_roush.pdfbox.pdmodel.font.PDFontFactory
 import com.tom_roush.pdfbox.pdmodel.font.PDType1Font
 import com.tom_roush.pdfbox.rendering.PDFRenderer
 import com.tom_roush.pdfbox.text.PDFTextStripper
-import io.github.nath_goa.usugami.core.Type1Forgetting
-import io.github.nath_goa.usugami.data.FontCleanup
-import io.github.nath_goa.usugami.data.XObjectCleanup
+import io.github.nath_goa.usugami.core.font.Type1Forgetting
+import io.github.nath_goa.usugami.data.redact.FontCleanup
+import io.github.nath_goa.usugami.data.redact.XObjectCleanup
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse

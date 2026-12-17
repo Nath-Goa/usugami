@@ -15,8 +15,8 @@ import com.tom_roush.pdfbox.pdmodel.font.PDType0Font
 import com.tom_roush.pdfbox.text.PDFTextStripper
 import com.tom_roush.pdfbox.util.Matrix
 import com.tom_roush.pdfbox.util.Vector
-import io.github.nath_goa.usugami.core.TrueTypeSubset
-import io.github.nath_goa.usugami.data.identitySet
+import io.github.nath_goa.usugami.core.font.TrueTypeSubset
+import io.github.nath_goa.usugami.data.tools.identitySet
 import java.io.ByteArrayInputStream
 import java.io.StringWriter
 import java.util.IdentityHashMap

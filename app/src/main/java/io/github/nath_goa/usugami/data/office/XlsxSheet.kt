@@ -1,14 +1,14 @@
 package io.github.nath_goa.usugami.data.office
 
 import android.graphics.RectF
-import io.github.nath_goa.usugami.core.OfficeUnits
-import io.github.nath_goa.usugami.core.SheetDates
-import io.github.nath_goa.usugami.core.SheetFormulas
-import io.github.nath_goa.usugami.core.SheetPaper
-import io.github.nath_goa.usugami.core.SheetRange
-import io.github.nath_goa.usugami.core.SheetRefs
-import io.github.nath_goa.usugami.core.SheetStrings
-import io.github.nath_goa.usugami.core.SheetUnits
+import io.github.nath_goa.usugami.core.office.OfficeUnits
+import io.github.nath_goa.usugami.core.office.SheetDates
+import io.github.nath_goa.usugami.core.office.SheetFormulas
+import io.github.nath_goa.usugami.core.office.SheetPaper
+import io.github.nath_goa.usugami.core.office.SheetRange
+import io.github.nath_goa.usugami.core.office.SheetRefs
+import io.github.nath_goa.usugami.core.office.SheetStrings
+import io.github.nath_goa.usugami.core.office.SheetUnits
 import kotlin.math.floor
 import kotlin.math.max
 import kotlin.math.roundToInt

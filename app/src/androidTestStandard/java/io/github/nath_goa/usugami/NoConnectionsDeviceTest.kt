@@ -5,7 +5,7 @@ import android.os.Process
 import android.os.SystemClock
 import androidx.test.platform.app.InstrumentationRegistry
 import io.github.nath_goa.usugami.data.REFUSED
-import io.github.nath_goa.usugami.data.translationEngine
+import io.github.nath_goa.usugami.data.translate.translationEngine
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse

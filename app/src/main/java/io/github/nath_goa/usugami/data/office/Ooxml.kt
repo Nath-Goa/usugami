@@ -3,8 +3,8 @@ package io.github.nath_goa.usugami.data.office
 import android.os.Build
 import android.util.Xml
 import dalvik.system.ZipPathValidator
-import io.github.nath_goa.usugami.core.OfficeUnits
-import io.github.nath_goa.usugami.core.XmlTokenGuard
+import io.github.nath_goa.usugami.core.office.OfficeUnits
+import io.github.nath_goa.usugami.core.office.XmlTokenGuard
 import org.xmlpull.v1.XmlPullParser
 import java.io.Closeable
 import java.io.File

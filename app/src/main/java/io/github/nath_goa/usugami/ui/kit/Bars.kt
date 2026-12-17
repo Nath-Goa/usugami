@@ -47,7 +47,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.max
 import io.github.nath_goa.usugami.R
-import io.github.nath_goa.usugami.ui.BarTitle
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable

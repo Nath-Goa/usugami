@@ -7,11 +7,11 @@ import android.graphics.Paint
 import android.graphics.RectF
 import androidx.core.graphics.withClip
 import androidx.core.graphics.withTranslation
-import io.github.nath_goa.usugami.core.HeaderRun
-import io.github.nath_goa.usugami.core.SheetHeaders
-import io.github.nath_goa.usugami.core.SheetPages
-import io.github.nath_goa.usugami.core.SheetRange
-import io.github.nath_goa.usugami.core.SheetRefs
+import io.github.nath_goa.usugami.core.office.HeaderRun
+import io.github.nath_goa.usugami.core.office.SheetHeaders
+import io.github.nath_goa.usugami.core.office.SheetPages
+import io.github.nath_goa.usugami.core.office.SheetRange
+import io.github.nath_goa.usugami.core.office.SheetRefs
 import kotlin.math.max
 import kotlin.math.min
 

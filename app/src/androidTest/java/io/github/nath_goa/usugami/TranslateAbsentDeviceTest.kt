@@ -9,7 +9,7 @@ import androidx.test.platform.app.InstrumentationRegistry
 import io.github.nath_goa.usugami.data.AppLanguage
 import io.github.nath_goa.usugami.data.AppLanguages
 import io.github.nath_goa.usugami.data.Edition
-import io.github.nath_goa.usugami.ui.translateFeature
+import io.github.nath_goa.usugami.ui.tools.translateFeature
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue

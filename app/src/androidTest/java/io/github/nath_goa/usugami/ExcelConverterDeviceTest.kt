@@ -10,8 +10,7 @@ import androidx.test.platform.app.InstrumentationRegistry
 import com.tom_roush.pdfbox.pdmodel.PDDocument
 import com.tom_roush.pdfbox.text.PDFTextStripper
 import com.tom_roush.pdfbox.text.TextPosition
-import io.github.nath_goa.usugami.core.PageSize
-import io.github.nath_goa.usugami.data.PdfToolsEngine
+import io.github.nath_goa.usugami.core.page.PageSize
 import io.github.nath_goa.usugami.data.PictureCompression
 import io.github.nath_goa.usugami.data.office.OfficeConverter
 import io.github.nath_goa.usugami.data.office.OfficeEncrypted
@@ -21,6 +20,7 @@ import io.github.nath_goa.usugami.data.office.OfficeLegacyFormat
 import io.github.nath_goa.usugami.data.office.OfficeNotRecognized
 import io.github.nath_goa.usugami.data.office.OfficeNothingToConvert
 import io.github.nath_goa.usugami.data.office.SheetOptions
+import io.github.nath_goa.usugami.data.tools.PdfToolsEngine
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse

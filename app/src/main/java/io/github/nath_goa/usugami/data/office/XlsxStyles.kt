@@ -1,8 +1,8 @@
 package io.github.nath_goa.usugami.data.office
 
 import android.graphics.Color
-import io.github.nath_goa.usugami.core.SheetColors
-import io.github.nath_goa.usugami.core.SheetStrings
+import io.github.nath_goa.usugami.core.office.SheetColors
+import io.github.nath_goa.usugami.core.office.SheetStrings
 
 /**
  * A colour as a spreadsheet's styles give it: as RGB, by theme colour or by its number in the

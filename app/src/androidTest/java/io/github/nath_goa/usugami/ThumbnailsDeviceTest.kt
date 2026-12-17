@@ -3,9 +3,9 @@ package io.github.nath_goa.usugami
 import android.graphics.Bitmap
 import android.graphics.Color
 import androidx.test.platform.app.InstrumentationRegistry
-import io.github.nath_goa.usugami.data.ImageFormat
-import io.github.nath_goa.usugami.data.ImageItem
-import io.github.nath_goa.usugami.data.Thumbnails
+import io.github.nath_goa.usugami.data.image.ImageFormat
+import io.github.nath_goa.usugami.data.image.ImageItem
+import io.github.nath_goa.usugami.data.image.Thumbnails
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertTrue
 import org.junit.Test

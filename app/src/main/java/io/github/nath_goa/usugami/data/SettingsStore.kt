@@ -3,9 +3,9 @@ package io.github.nath_goa.usugami.data
 import android.content.Context
 import android.content.SharedPreferences
 import androidx.core.content.edit
-import io.github.nath_goa.usugami.core.Compression
-import io.github.nath_goa.usugami.core.LayoutSettings
-import io.github.nath_goa.usugami.core.MarkStyle
+import io.github.nath_goa.usugami.core.image.Compression
+import io.github.nath_goa.usugami.core.page.LayoutSettings
+import io.github.nath_goa.usugami.core.page.MarkStyle
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow

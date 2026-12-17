@@ -12,8 +12,8 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.lifecycle.ViewModelProvider
 import androidx.test.platform.app.InstrumentationRegistry
-import io.github.nath_goa.usugami.core.RedactBox
-import io.github.nath_goa.usugami.core.Redaction
+import io.github.nath_goa.usugami.core.page.RedactBox
+import io.github.nath_goa.usugami.core.page.Redaction
 import io.github.nath_goa.usugami.data.AppLanguages
 import io.github.nath_goa.usugami.ui.PdfToolsViewModel
 import org.junit.After

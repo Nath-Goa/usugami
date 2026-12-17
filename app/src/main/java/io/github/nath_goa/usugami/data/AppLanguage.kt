@@ -8,6 +8,7 @@ import android.os.Build
 import android.os.LocaleList
 import androidx.annotation.VisibleForTesting
 import androidx.core.content.edit
+import io.github.nath_goa.usugami.data.read.OcrLanguage
 import java.util.Locale
 
 /**

@@ -8,8 +8,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import io.github.nath_goa.usugami.core.ExportText
-import io.github.nath_goa.usugami.ui.NotedPages
+import io.github.nath_goa.usugami.core.page.ExportText
+import io.github.nath_goa.usugami.ui.tools.NotedPages
 
 /** A small grey line saying more about the choices around it, set in from the screen margin. */
 @Composable

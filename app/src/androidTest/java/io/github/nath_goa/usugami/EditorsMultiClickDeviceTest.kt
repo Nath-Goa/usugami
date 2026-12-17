@@ -32,10 +32,10 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.test.platform.app.InstrumentationRegistry
 import com.tom_roush.pdfbox.pdmodel.PDDocument
 import io.github.nath_goa.usugami.core.ReadFrom
-import io.github.nath_goa.usugami.core.RedactBox
-import io.github.nath_goa.usugami.core.Redaction
-import io.github.nath_goa.usugami.core.ShapeItem
-import io.github.nath_goa.usugami.core.ShapeKind
+import io.github.nath_goa.usugami.core.page.RedactBox
+import io.github.nath_goa.usugami.core.page.Redaction
+import io.github.nath_goa.usugami.core.page.ShapeItem
+import io.github.nath_goa.usugami.core.page.ShapeKind
 import io.github.nath_goa.usugami.data.AppLanguages
 import io.github.nath_goa.usugami.ui.MainViewModel
 import io.github.nath_goa.usugami.ui.PdfToolsViewModel

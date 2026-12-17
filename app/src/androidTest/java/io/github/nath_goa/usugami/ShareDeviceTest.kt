@@ -6,14 +6,14 @@ import android.net.Uri
 import androidx.core.content.IntentCompat
 import androidx.lifecycle.SavedStateHandle
 import io.github.nath_goa.usugami.core.SharedKind
-import io.github.nath_goa.usugami.data.PdfFile
+import io.github.nath_goa.usugami.data.files.PdfFile
 import io.github.nath_goa.usugami.data.office.OfficeKind
 import io.github.nath_goa.usugami.ui.MainViewModel
 import io.github.nath_goa.usugami.ui.PdfTool
 import io.github.nath_goa.usugami.ui.PdfToolsViewModel
 import io.github.nath_goa.usugami.ui.SplitMode
+import io.github.nath_goa.usugami.ui.home.takesShared
 import io.github.nath_goa.usugami.ui.officeKind
-import io.github.nath_goa.usugami.ui.takesShared
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse

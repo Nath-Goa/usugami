@@ -14,10 +14,10 @@ import androidx.test.platform.app.InstrumentationRegistry
 import com.tom_roush.pdfbox.pdmodel.PDDocument
 import com.tom_roush.pdfbox.text.PDFTextStripper
 import com.tom_roush.pdfbox.text.TextPosition
-import io.github.nath_goa.usugami.data.OcrLanguage
-import io.github.nath_goa.usugami.data.PdfFile
-import io.github.nath_goa.usugami.data.PdfOcr
-import io.github.nath_goa.usugami.data.ocrEngine
+import io.github.nath_goa.usugami.data.files.PdfFile
+import io.github.nath_goa.usugami.data.read.OcrLanguage
+import io.github.nath_goa.usugami.data.read.PdfOcr
+import io.github.nath_goa.usugami.data.read.ocrEngine
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.delay

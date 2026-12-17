@@ -5,8 +5,8 @@ import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Matrix
 import android.graphics.Paint
-import io.github.nath_goa.usugami.core.CropPoint
-import io.github.nath_goa.usugami.core.CropQuad
+import io.github.nath_goa.usugami.core.image.CropPoint
+import io.github.nath_goa.usugami.core.image.CropQuad
 import java.io.File
 import kotlin.math.sin
 

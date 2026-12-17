@@ -1,5 +1,6 @@
 package io.github.nath_goa.usugami.core
 
+import io.github.nath_goa.usugami.core.page.PdfPageSelection
 import java.text.BreakIterator
 import java.util.Locale
 

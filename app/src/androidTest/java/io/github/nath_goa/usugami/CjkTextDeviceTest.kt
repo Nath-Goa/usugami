@@ -21,11 +21,11 @@ import com.tom_roush.pdfbox.pdmodel.interactive.form.PDAcroForm
 import com.tom_roush.pdfbox.pdmodel.interactive.form.PDTerminalField
 import com.tom_roush.pdfbox.pdmodel.interactive.form.PDTextField
 import com.tom_roush.pdfbox.text.PDFTextStripper
-import io.github.nath_goa.usugami.core.RedactBox
-import io.github.nath_goa.usugami.data.Flattening
-import io.github.nath_goa.usugami.data.PdfInput
-import io.github.nath_goa.usugami.data.PdfPageRef
-import io.github.nath_goa.usugami.data.PdfToolsEngine
+import io.github.nath_goa.usugami.core.page.RedactBox
+import io.github.nath_goa.usugami.data.tools.Flattening
+import io.github.nath_goa.usugami.data.tools.PdfInput
+import io.github.nath_goa.usugami.data.tools.PdfPageRef
+import io.github.nath_goa.usugami.data.tools.PdfToolsEngine
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull

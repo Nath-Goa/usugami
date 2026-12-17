@@ -11,9 +11,9 @@ import com.tom_roush.pdfbox.pdmodel.PDPage
 import com.tom_roush.pdfbox.pdmodel.PDPageContentStream
 import com.tom_roush.pdfbox.pdmodel.common.PDRectangle
 import com.tom_roush.pdfbox.pdmodel.graphics.image.LosslessFactory
-import io.github.nath_goa.usugami.core.TextSelection
-import io.github.nath_goa.usugami.data.ReaderDocument
-import io.github.nath_goa.usugami.data.shownFrame
+import io.github.nath_goa.usugami.core.text.TextSelection
+import io.github.nath_goa.usugami.data.read.ReaderDocument
+import io.github.nath_goa.usugami.data.redact.shownFrame
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals

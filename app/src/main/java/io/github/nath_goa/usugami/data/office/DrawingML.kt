@@ -9,7 +9,7 @@ import android.graphics.RadialGradient
 import android.graphics.RectF
 import android.graphics.Shader
 import androidx.core.graphics.withClip
-import io.github.nath_goa.usugami.core.OfficeColors
+import io.github.nath_goa.usugami.core.office.OfficeColors
 import kotlin.math.cos
 import kotlin.math.max
 import kotlin.math.min

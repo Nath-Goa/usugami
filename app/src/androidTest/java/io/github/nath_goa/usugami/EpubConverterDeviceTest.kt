@@ -12,9 +12,8 @@ import com.tom_roush.pdfbox.pdmodel.interactive.documentnavigation.destination.P
 import com.tom_roush.pdfbox.pdmodel.interactive.documentnavigation.outline.PDOutlineItem
 import com.tom_roush.pdfbox.text.PDFTextStripper
 import com.tom_roush.pdfbox.text.TextPosition
-import io.github.nath_goa.usugami.core.PageSize
-import io.github.nath_goa.usugami.core.SimpleCss
-import io.github.nath_goa.usugami.data.PdfToolsEngine
+import io.github.nath_goa.usugami.core.office.SimpleCss
+import io.github.nath_goa.usugami.core.page.PageSize
 import io.github.nath_goa.usugami.data.PictureCompression
 import io.github.nath_goa.usugami.data.office.BookEntry
 import io.github.nath_goa.usugami.data.office.BookPara
@@ -28,6 +27,7 @@ import io.github.nath_goa.usugami.data.office.OfficeNothingToConvert
 import io.github.nath_goa.usugami.data.office.OfficeProgress
 import io.github.nath_goa.usugami.data.office.PagedPdf
 import io.github.nath_goa.usugami.data.office.XhtmlReader
+import io.github.nath_goa.usugami.data.tools.PdfToolsEngine
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse

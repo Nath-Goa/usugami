@@ -10,12 +10,12 @@ import androidx.core.content.IntentCompat
 import androidx.lifecycle.SavedStateHandle
 import androidx.test.platform.app.InstrumentationRegistry
 import io.github.nath_goa.usugami.data.MarkSetting
-import io.github.nath_goa.usugami.data.PdfFile
-import io.github.nath_goa.usugami.data.RecentFiles
 import io.github.nath_goa.usugami.data.SettingsStore
+import io.github.nath_goa.usugami.data.files.PdfFile
+import io.github.nath_goa.usugami.data.files.RecentFiles
 import io.github.nath_goa.usugami.ui.KeptResult
 import io.github.nath_goa.usugami.ui.PdfToolsViewModel
-import io.github.nath_goa.usugami.ui.ToolMessage
+import io.github.nath_goa.usugami.ui.tools.ToolMessage
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking

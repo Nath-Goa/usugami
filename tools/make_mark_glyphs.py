@@ -1,4 +1,4 @@
-"""Writes core/src/main/java/io/github/nath_goa/usugami/core/MarkGlyphs.kt, the outlines the Usugami
+"""Writes core/src/main/java/io/github/nath_goa/usugami/core/page/MarkGlyphs.kt, the outlines the Usugami
 watermark draws on a PDF's pages: the word "Usugami" as the banners write it, and the app's logo to
 its right. Drawn as filled shapes rather than written as text, the word isn't found by a PDF's text
 search, copied with its text or read out by screen readers.
@@ -18,7 +18,7 @@ curves, close enough that no difference shows.
 
     python -m pip install fonttools==4.66.1
     python -I tools/make_mark_glyphs.py C:/Windows/Fonts/seguisb.ttf \
-        core/src/main/java/io/github/nath_goa/usugami/core/MarkGlyphs.kt
+        core/src/main/java/io/github/nath_goa/usugami/core/page/MarkGlyphs.kt
 
 The build doesn't run it: the Kotlin file it writes is kept with the source code.
 """
@@ -244,7 +244,7 @@ def main(font_path, out_path):
         blocks.append(f"        // {name[0].upper()}{name[1:]}.\n        MarkLayer(0x{colour:06X}, {opacity}f,\n{body},\n        ),")
     kotlin = f"""// Made by tools/make_mark_glyphs.py from Segoe UI Semibold 5.72 and the app's icon (docs/icon.svg).
 // Don't change it by hand: run the script again.
-package io.github.nath_goa.usugami.core
+package io.github.nath_goa.usugami.core.page
 
 /**
  * The Usugami watermark as outlines: the word "{WORD}" in Segoe UI Semibold as the banners set it,

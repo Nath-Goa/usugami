@@ -86,7 +86,7 @@ The three editions are product flavors in the `edition` dimension:
 
 Shared code lives in `app/src/main` and should work in all three. Each edition provides
 `ocrEngine(context)` (null in Usugami Lite) and `translationEngine(context)` (null in Usugami Lite
-and Usugami OCR), and its own `ui/TranslateFeature.kt`; `BuildConfig.EDITION`,
+and Usugami OCR), and its own `ui/tools/TranslateFeature.kt`; `BuildConfig.EDITION`,
 `BuildConfig.HAS_OCR` and `BuildConfig.HAS_TRANSLATION` tell them apart. Release builds are only signed when a key is configured (see the README), so you don't
 need one to contribute. [docs/TESTING.md](docs/TESTING.md) explains the tests.
 

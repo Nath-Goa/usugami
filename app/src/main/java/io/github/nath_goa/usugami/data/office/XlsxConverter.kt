@@ -1,10 +1,10 @@
 package io.github.nath_goa.usugami.data.office
 
 import android.graphics.Canvas
-import io.github.nath_goa.usugami.core.PageSize
-import io.github.nath_goa.usugami.core.SheetRange
-import io.github.nath_goa.usugami.core.SheetHeaders
-import io.github.nath_goa.usugami.core.SheetRefs
+import io.github.nath_goa.usugami.core.office.SheetHeaders
+import io.github.nath_goa.usugami.core.office.SheetRange
+import io.github.nath_goa.usugami.core.office.SheetRefs
+import io.github.nath_goa.usugami.core.page.PageSize
 import java.text.DateFormat
 import java.util.Date
 import java.util.Locale

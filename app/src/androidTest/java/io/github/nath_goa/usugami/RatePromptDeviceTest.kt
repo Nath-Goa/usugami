@@ -10,11 +10,11 @@ import io.github.nath_goa.usugami.core.RateRules
 import io.github.nath_goa.usugami.data.AppLanguages
 import io.github.nath_goa.usugami.data.Edition
 import io.github.nath_goa.usugami.data.RatePrompts
-import io.github.nath_goa.usugami.data.RecentFiles
-import io.github.nath_goa.usugami.ui.PLAY_APP_PAGE
+import io.github.nath_goa.usugami.data.files.RecentFiles
 import io.github.nath_goa.usugami.ui.PdfToolsViewModel
-import io.github.nath_goa.usugami.ui.RATE_WAIT_MS
-import io.github.nath_goa.usugami.ui.SOURCE_CODE_URL
+import io.github.nath_goa.usugami.ui.settings.PLAY_APP_PAGE
+import io.github.nath_goa.usugami.ui.settings.RATE_WAIT_MS
+import io.github.nath_goa.usugami.ui.settings.SOURCE_CODE_URL
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals

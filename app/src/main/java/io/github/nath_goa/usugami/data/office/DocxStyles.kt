@@ -1,11 +1,11 @@
 package io.github.nath_goa.usugami.data.office
 
 import android.graphics.Color
-import io.github.nath_goa.usugami.core.ListNumbering
-import io.github.nath_goa.usugami.core.OfficeColors
-import io.github.nath_goa.usugami.core.SymbolFonts
-import io.github.nath_goa.usugami.core.TabAlign
-import io.github.nath_goa.usugami.core.TabStops
+import io.github.nath_goa.usugami.core.office.ListNumbering
+import io.github.nath_goa.usugami.core.office.OfficeColors
+import io.github.nath_goa.usugami.core.office.SymbolFonts
+import io.github.nath_goa.usugami.core.office.TabAlign
+import io.github.nath_goa.usugami.core.office.TabStops
 import java.util.EnumSet
 
 /** Run (character) formatting from a Word file. Null means "not set here": it comes from further up. */

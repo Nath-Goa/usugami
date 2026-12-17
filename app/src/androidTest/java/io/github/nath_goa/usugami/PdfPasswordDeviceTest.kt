@@ -3,9 +3,9 @@ package io.github.nath_goa.usugami
 import android.app.Application
 import androidx.lifecycle.SavedStateHandle
 import androidx.test.platform.app.InstrumentationRegistry
-import io.github.nath_goa.usugami.data.PdfInput
+import io.github.nath_goa.usugami.data.tools.PdfInput
 import io.github.nath_goa.usugami.ui.PdfToolsViewModel
-import io.github.nath_goa.usugami.ui.renderPdfPage
+import io.github.nath_goa.usugami.ui.tools.renderPdfPage
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse

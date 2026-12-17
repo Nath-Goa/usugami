@@ -12,11 +12,11 @@ import com.tom_roush.pdfbox.pdmodel.interactive.documentnavigation.destination.P
 import com.tom_roush.pdfbox.pdmodel.interactive.documentnavigation.outline.PDDocumentOutline
 import com.tom_roush.pdfbox.pdmodel.interactive.documentnavigation.outline.PDOutlineItem
 import com.tom_roush.pdfbox.pdmodel.interactive.documentnavigation.outline.PDOutlineNode
-import io.github.nath_goa.usugami.core.CssSheet
-import io.github.nath_goa.usugami.core.HtmlText
-import io.github.nath_goa.usugami.core.PageSize
-import io.github.nath_goa.usugami.core.SimpleCss
-import io.github.nath_goa.usugami.data.readAtMost
+import io.github.nath_goa.usugami.core.office.CssSheet
+import io.github.nath_goa.usugami.core.office.HtmlText
+import io.github.nath_goa.usugami.core.office.SimpleCss
+import io.github.nath_goa.usugami.core.page.PageSize
+import io.github.nath_goa.usugami.data.files.readAtMost
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt

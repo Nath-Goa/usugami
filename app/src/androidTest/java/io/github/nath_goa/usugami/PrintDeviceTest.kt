@@ -8,9 +8,9 @@ import com.tom_roush.pdfbox.android.PDFBoxResourceLoader
 import io.github.nath_goa.usugami.core.RecentFile
 import io.github.nath_goa.usugami.data.AppLanguage
 import io.github.nath_goa.usugami.data.AppLanguages
-import io.github.nath_goa.usugami.data.PdfPrinting
-import io.github.nath_goa.usugami.data.PdfSaver
-import io.github.nath_goa.usugami.data.RecentFiles
+import io.github.nath_goa.usugami.data.files.PdfPrinting
+import io.github.nath_goa.usugami.data.files.PdfSaver
+import io.github.nath_goa.usugami.data.files.RecentFiles
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertArrayEquals

@@ -6,10 +6,10 @@ import android.os.SystemClock
 import android.util.Log
 import androidx.test.platform.app.InstrumentationRegistry
 import com.google.mlkit.common.MlKitException
-import io.github.nath_goa.usugami.data.TranslationProblem
-import io.github.nath_goa.usugami.data.TranslationUnavailableException
-import io.github.nath_goa.usugami.data.problemOf
-import io.github.nath_goa.usugami.data.translationEngine
+import io.github.nath_goa.usugami.data.translate.TranslationProblem
+import io.github.nath_goa.usugami.data.translate.TranslationUnavailableException
+import io.github.nath_goa.usugami.data.translate.problemOf
+import io.github.nath_goa.usugami.data.translate.translationEngine
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.cancelAndJoin
