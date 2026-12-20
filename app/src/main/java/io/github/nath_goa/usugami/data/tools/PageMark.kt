@@ -396,7 +396,7 @@ class PageMark(context: Context) {
         val references = signature.getDictionaryObject(COSName.REFERENCE) as? COSArray ?: return@any false
         (0 until references.size()).any { i ->
             val reference = references.getObject(i) as? COSDictionary
-            reference?.getCOSName(COSName.TRANSFORM_METHOD) == COSName.DOCMDP &&
+            reference != null && reference.getCOSName(COSName.TRANSFORM_METHOD) == COSName.DOCMDP &&
                 (reference.getDictionaryObject(COSName.TRANSFORM_PARAMS) as? COSDictionary)?.getInt(COSName.P, 2) == 1
         }
     }

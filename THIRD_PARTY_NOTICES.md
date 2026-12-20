@@ -127,8 +127,8 @@ above and add no code of their own.
 
 ### Kotlin and kotlinx
 
-- Kotlin standard library (org.jetbrains.kotlin: kotlin-stdlib, kotlin-stdlib-common 2.4.21;
-  kotlin-stdlib-jdk7, kotlin-stdlib-jdk8 1.9.0) and kotlin-parcelize-runtime 2.4.21.
+- Kotlin standard library (org.jetbrains.kotlin: kotlin-stdlib, kotlin-stdlib-common 2.5.0;
+  kotlin-stdlib-jdk7, kotlin-stdlib-jdk8 1.9.0) and kotlin-parcelize-runtime 2.5.0.
   Copyright 2010-2025 JetBrains s.r.o. and Kotlin Programming Language contributors.
 - kotlinx.coroutines (org.jetbrains.kotlinx: kotlinx-coroutines-core, kotlinx-coroutines-core-jvm,
   kotlinx-coroutines-android 1.11.0).

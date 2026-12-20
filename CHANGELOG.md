@@ -8,6 +8,11 @@ For releases before 4.2.0, see the [full notes in the 4.4.0 changelog](https://g
 
 ## [Unreleased]
 
+### Changed
+
+- **Build tools updated; nothing changes in the apps.** Usugami is now built with Kotlin 2.5 (it was
+  2.4).
+
 ## [4.4.1] - 2026-12-17
 
 ### Changed
