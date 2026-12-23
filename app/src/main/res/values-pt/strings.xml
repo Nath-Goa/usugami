@@ -221,6 +221,9 @@
     <string name="sign_draw">Desenhe sua assinatura</string>
     <string name="sign_change">Alterar assinatura</string>
     <string name="sign_note">Sua assinatura é adicionada à página como uma imagem. Esta não é uma assinatura digital certificada.</string>
+    <string name="sign_keep">Manter minha assinatura neste celular</string>
+    <string name="sign_keep_detail">Ela fica guardada apenas no armazenamento privado do Usugami neste celular e não entra em backups. Qualquer pessoa que consiga abrir o Usugami neste celular pode usá-la. Se você desativar esta opção, ela será excluída.</string>
+    <string name="sign_keep_failed">Não foi possível manter sua assinatura neste celular. Você ainda pode usá-la agora.</string>
     <string name="sign_pad">Área de assinatura</string>
     <string name="sign_pad_hint">Assine acima da linha com o dedo.</string>
     <string name="sign_ink">Tinta</string>
@@ -714,6 +717,8 @@
     <string name="settings">Configurações</string>
     <string name="settings_language">Idioma</string>
     <string name="settings_appearance">Aparência</string>
+    <string name="settings_signature_delete">Excluir assinatura salva</string>
+    <string name="settings_signature_deleted">Assinatura salva excluída.</string>
     <string name="appearance_system">Padrão do sistema</string>
     <string name="appearance_light">Claro</string>
     <string name="appearance_dark">Escuro</string>

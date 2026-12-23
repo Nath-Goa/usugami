@@ -70,6 +70,7 @@ import io.github.nath_goa.usugami.data.files.PdfPrinting
 import io.github.nath_goa.usugami.data.files.RecentFiles
 import io.github.nath_goa.usugami.data.office.OfficeKind
 import io.github.nath_goa.usugami.data.tools.PdfCompression
+import io.github.nath_goa.usugami.data.tools.SavedSignature
 import io.github.nath_goa.usugami.data.tools.SignatureInk
 import io.github.nath_goa.usugami.ui.CropSession
 import io.github.nath_goa.usugami.ui.MainViewModel
@@ -150,10 +151,13 @@ class ScreensDeviceTest : ScanFilterSteps() {
         // Files saved by the tests before would show in Recent files on Home, and leave it while a test
         // reads Home as each deleted file is noticed, moving everything under it.
         RecentFiles.of(app).run { clear(); runBlocking { awaitWrites() } }
+        // Kept by a test, or left by a run stopped part way: off, and no file.
+        SavedSignature(app).setKeep(false)
     }
 
     @After fun tearDown() {
         activity?.let { onMain { it.finish() } }
+        SavedSignature(app).setKeep(false)
         File(app.cacheDir, "output/test-picked").deleteRecursively()
         downloadsMade.forEach { app.contentResolver.delete(it, null, null) }
         if (languageChanged) forgetLanguage()
@@ -855,7 +859,8 @@ class ScreensDeviceTest : ScanFilterSteps() {
         val first = launch()
         openToolWithAlpha(R.string.tool_sign, first)
         assertFalse("Nothing to sign without a signature", clickable(button(R.string.pdf_sign_action)).isEnabled)
-        click(find("the card to draw a signature") { it.says(app.getString(R.string.sign_draw)) })
+        assertFalse("Nothing is kept unless asked for", keepSwitch().chosen)
+        click(findAbove("the card to draw a signature") { it.says(app.getString(R.string.sign_draw)) })
         val pad = find("the signature pad") { it.says(app.getString(R.string.sign_pad)) }
         assertFalse("Nothing drawn yet", clickable(button(R.string.crop_done)).isEnabled)
         drawOn(pad)
@@ -866,6 +871,7 @@ class ScreensDeviceTest : ScanFilterSteps() {
         find("the drawn signature") { it.says(app.getString(R.string.sign_change)) }
 
         // A signature usually goes on the last page, so that is chosen first.
+        findBelow("the pages to sign") { it.says(app.getString(R.string.pdf_page_number, 3)) }
         assertTrue(radio(app.getString(R.string.pdf_page_number, 3)).chosen)
         val page2 = app.getString(R.string.pdf_page_number, 2)
         click(radio(page2))
@@ -910,6 +916,79 @@ class ScreensDeviceTest : ScanFilterSteps() {
         findBelow("page 2 in the preview, after the result") { it.says(app.getString(R.string.sign_preview_description, 2)) }
         click(actionButton(R.string.pdf_sign_action))
         checkSigned()
+    }
+
+    /** The switch that keeps the signature on the phone, in Sign PDF. */
+    private fun keepSwitch(): AccessibilityNodeInfo {
+        val label = app.getString(R.string.sign_keep)
+        findBelow("the switch to keep the signature") { it.says(label) }
+        return radio(label)
+    }
+
+    /** Draws a signature from Sign PDF's card, and confirms it. */
+    private fun drawSignature() {
+        click(findAbove("the card to draw a signature") { it.says(app.getString(R.string.sign_draw)) })
+        drawOn(find("the signature pad") { it.says(app.getString(R.string.sign_pad)) })
+        click(actionButton(R.string.crop_done))
+        find("the drawn signature") { it.says(app.getString(R.string.sign_change)) }
+    }
+
+    /** Usugami started anew, with no saved state, once [old] has gone. */
+    private fun startedAfresh(old: MainActivity): MainActivity {
+        onMain { old.finish() }
+        waitUntil("the activity to go") { onMain { old.isDestroyed } }
+        return launch()
+    }
+
+    private fun openSettings() {
+        click(find("the settings button") { it.says(app.getString(R.string.settings)) && clickableAncestor(it) != null })
+        find("Settings") { it.says(app.getString(R.string.settings_language)) }
+    }
+
+    private val signatureFile get() = File(app.noBackupFilesDir, "signature")
+
+    @Test fun settingsHasNoSignatureRowWithoutOne() {
+        val first = launch()
+        openToolWithAlpha(R.string.tool_sign, first)
+        assertFalse("Off on a fresh install", keepSwitch().chosen)
+        drawSignature()
+        assertFalse(keepSwitch().chosen)
+
+        val again = startedAfresh(first)
+        assertFalse("Nothing was saved", signatureFile.exists())
+        openSettings()
+        assertTrue(nodes().none { it.says(app.getString(R.string.settings_signature_delete)) })
+        backKey()
+        openToolWithAlpha(R.string.tool_sign, again)
+        find("the card to draw a signature") { it.says(app.getString(R.string.sign_draw)) }
+    }
+
+    @Test fun aKeptSignatureCanBeDeletedInSettings() {
+        val first = launch()
+        openToolWithAlpha(R.string.tool_sign, first)
+        click(keepSwitch())
+        waitUntil("the switch to turn on") { keepSwitch().chosen }
+        drawSignature()
+        waitUntil("the signature to be saved") { signatureFile.isFile }
+
+        val second = startedAfresh(first)
+        openToolWithAlpha(R.string.tool_sign, second)
+        find("the saved signature, ready") { it.says(app.getString(R.string.sign_change)) }
+        assertTrue(keepSwitch().chosen)
+
+        // Started anew again, so that Settings is reached from Home with the signature still only saved.
+        val third = startedAfresh(second)
+        openSettings()
+        val delete = app.getString(R.string.settings_signature_delete)
+        click(findBelow("the row to delete the signature") { it.says(delete) })
+        find("the message") { it.says(app.getString(R.string.settings_signature_deleted)) }
+        waitUntil("the row to go") { nodes().none { it.says(delete) } }
+        assertFalse(signatureFile.exists())
+
+        backKey()
+        openToolWithAlpha(R.string.tool_sign, third)
+        assertFalse(keepSwitch().chosen)
+        findAbove("the card to draw a signature") { it.says(app.getString(R.string.sign_draw)) }
     }
 
     @Test fun reorganizeMovesTurnsAddsAndRemovesPagesWithButtons() {

@@ -156,6 +156,9 @@ fun PdfToolScreen(
     val importing = adding || receiving
     val processing by vm.processing.collectAsStateWithLifecycle()
     val signature by vm.signature.collectAsStateWithLifecycle()
+    val keepSignature by vm.keepSignature.collectAsStateWithLifecycle()
+    // With no signature in use, Sign PDF takes up the one kept on the phone.
+    LaunchedEffect(tool) { if (tool == PdfTool.SIGN) vm.openSavedSignature() }
     val documents by vm.documents.collectAsStateWithLifecycle()
     val documentPictures by vm.documentPictures.collectAsStateWithLifecycle()
     val convertProgress by vm.convertProgress.collectAsStateWithLifecycle()
@@ -449,6 +452,7 @@ fun PdfToolScreen(
                             PdfTool.SIGN -> SignOptions(
                                 shown ?: inputs[0],
                                 signature, onDraw = { drawingSignature = true },
+                                keepSignature, onKeep = vm::setKeepSignature,
                                 signPage, onPage = { signPage = it },
                                 signPlacement, onPlacement = { signPlacement = it },
                                 // Read and written at once, so a second press before the screen redraws moves on from the first.

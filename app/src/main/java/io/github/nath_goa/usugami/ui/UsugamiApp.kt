@@ -1089,6 +1089,7 @@ fun UsugamiApp(
                 }
                 current == "settings" -> {
                     BackHandler(enabled = active) { route = "home" }
+                    val signatureSaved by pdfVm.signatureSaved.collectAsStateWithLifecycle()
                     SettingsScreen(
                         snackbar = screenSnackbar,
                         onBack = { route = "home" },
@@ -1098,6 +1099,7 @@ fun UsugamiApp(
                         onFeedback = { feedback = true },
                         onDonate = { route = "settings/donate" },
                         onAbout = { route = "settings/about" },
+                        onDeleteSignature = if (signatureSaved) pdfVm::deleteSavedSignature else null,
                     )
                 }
                 current == "settings/donate" -> {

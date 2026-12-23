@@ -221,6 +221,9 @@
     <string name="sign_draw">Dessiner votre signature</string>
     <string name="sign_change">Modifier la signature</string>
     <string name="sign_note">Votre signature est ajoutée à la page sous forme d\'image. Ce n\'est pas une signature numérique certifiée.</string>
+    <string name="sign_keep">Conserver ma signature sur ce téléphone</string>
+    <string name="sign_keep_detail">Elle est enregistrée uniquement dans le stockage privé d\'Usugami sur ce téléphone et n\'est pas incluse dans les sauvegardes. Toute personne qui peut ouvrir Usugami sur ce téléphone peut l\'utiliser. Si vous désactivez cette option, elle est supprimée.</string>
+    <string name="sign_keep_failed">Impossible de conserver votre signature sur ce téléphone. Vous pouvez quand même l\'utiliser maintenant.</string>
     <string name="sign_pad">Zone de signature</string>
     <string name="sign_pad_hint">Signez au-dessus de la ligne avec votre doigt.</string>
     <string name="sign_ink">Encre</string>
@@ -714,6 +717,8 @@
     <string name="settings">Paramètres</string>
     <string name="settings_language">Langue</string>
     <string name="settings_appearance">Apparence</string>
+    <string name="settings_signature_delete">Supprimer la signature enregistrée</string>
+    <string name="settings_signature_deleted">La signature enregistrée a été supprimée.</string>
     <string name="appearance_system">Valeur par défaut du système</string>
     <string name="appearance_light">Clair</string>
     <string name="appearance_dark">Sombre</string>

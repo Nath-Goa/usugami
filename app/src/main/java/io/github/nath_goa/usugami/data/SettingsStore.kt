@@ -79,6 +79,12 @@ class SettingsStore(context: Context) {
         markFlow(prefs).value = setting
     }
 
+    /** Whether the signature drawn for Sign PDF is kept on the phone (see SavedSignature): off until the user turns it on. */
+    val keepSignature: Boolean get() = prefs.getBoolean(KEY_KEEP_SIGNATURE, false)
+
+    /** On disk when this returns: the saved signature's file follows the choice. */
+    fun setKeepSignature(on: Boolean) = prefs.edit(commit = true) { putBoolean(KEY_KEEP_SIGNATURE, on) }
+
     private inline fun <reified T : Enum<T>> enumOr(name: String?, default: T): T =
         enumValues<T>().firstOrNull { it.name == name } ?: default
 
@@ -94,6 +100,7 @@ class SettingsStore(context: Context) {
         const val KEY_MARK_ON = "mark_on"
         const val KEY_MARK_SIZE = "mark_size"
         const val KEY_MARK_OPACITY = "mark_opacity"
+        const val KEY_KEEP_SIGNATURE = "keep_signature"
 
         /** The mark's setting as the app sees it, read once from the preferences. */
         @Volatile private var mark: MutableStateFlow<MarkSetting>? = null

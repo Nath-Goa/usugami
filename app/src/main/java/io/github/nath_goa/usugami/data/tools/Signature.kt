@@ -12,7 +12,7 @@ import kotlinx.parcelize.IgnoredOnParcel
 import kotlinx.parcelize.Parcelize
 import kotlin.math.roundToInt
 
-/** Ink colours for a signature, as ARGB. */
+/** Ink colours for a signature, as ARGB. Add new ones at the end only: a saved signature holds its ink's position. */
 enum class SignatureInk(val argb: Int) {
     BLACK(0xFF000000.toInt()),
 
@@ -25,8 +25,8 @@ enum class SignatureInk(val argb: Int) {
  * coordinates in turn (x0, y0, x1, y1, …), in [ink].
  *
  * It is a picture of a handwritten signature, not a digital (certificate) signature. Usugami keeps
- * it in memory and in the screen state Android saves, for this session only; it is only ever
- * written to a file inside a signed PDF.
+ * it in memory and in the screen state Android saves. It is written to a file only inside a signed
+ * PDF, and in the app's private storage while the user asks to keep it (see [SavedSignature]).
  */
 @Parcelize
 class Signature(val strokes: List<FloatArray>, val ink: SignatureInk) : Parcelable {

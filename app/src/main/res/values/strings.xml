@@ -260,6 +260,9 @@
     <string name="sign_draw">Draw your signature</string>
     <string name="sign_change">Change signature</string>
     <string name="sign_note">Your signature is added to the page as a picture. This isn\'t a certified digital signature.</string>
+    <string name="sign_keep">Keep my signature on this phone</string>
+    <string name="sign_keep_detail">It is stored only in Usugami\'s private storage on this phone and isn\'t backed up. Anyone who can open Usugami on this phone can use it. Turning this off deletes it.</string>
+    <string name="sign_keep_failed">Couldn\'t keep your signature on this phone. You can still use it now.</string>
     <string name="sign_pad">Signature pad</string>
     <string name="sign_pad_hint">Sign above the line with your finger.</string>
     <string name="sign_ink">Ink</string>
@@ -915,6 +918,8 @@
     <string name="settings">Settings</string>
     <string name="settings_language">Language</string>
     <string name="settings_appearance">Appearance</string>
+    <string name="settings_signature_delete">Delete saved signature</string>
+    <string name="settings_signature_deleted">Saved signature deleted.</string>
     <string name="appearance_system">System default</string>
     <string name="appearance_light">Light</string>
     <string name="appearance_dark">Dark</string>

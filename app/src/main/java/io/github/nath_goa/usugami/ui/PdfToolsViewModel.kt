@@ -76,6 +76,7 @@ import io.github.nath_goa.usugami.data.tools.PdfPageRef
 import io.github.nath_goa.usugami.data.tools.PdfPasswordRequired
 import io.github.nath_goa.usugami.data.tools.PdfToolsEngine
 import io.github.nath_goa.usugami.data.tools.PdfWrongPassword
+import io.github.nath_goa.usugami.data.tools.SavedSignature
 import io.github.nath_goa.usugami.data.tools.Signature
 import io.github.nath_goa.usugami.data.tools.ToolJob
 import io.github.nath_goa.usugami.data.tools.WatermarkColor
@@ -204,9 +205,18 @@ class PdfToolsViewModel(private val app: Application, private val handle: SavedS
 
     /**
      * The signature drawn for Sign PDF. It stays for the whole session, so it can go on another PDF
-     * without drawing it again: [reset] keeps it. It lives only here, in the saved state.
+     * without drawing it again: [reset] keeps it. It lives here, in the saved state, and in a file
+     * of its own only while the user asks to keep it (see [SavedSignature]).
      */
     val signature: StateFlow<Signature?> = handle.getStateFlow(KEY_SIGNATURE, null)
+
+    private val savedSignature = SavedSignature(app)
+    /** Whether the signature is to be kept on the phone for next time. */
+    val keepSignature: StateFlow<Boolean> = savedSignature.keep
+    /** Whether a signature is saved on the phone. */
+    val signatureSaved: StateFlow<Boolean> = savedSignature.exists
+    /** The saved signature's file work, in turn and apart from [fileOps], which a long PDF may keep busy. */
+    private val signatureFiles = Dispatchers.IO.limitedParallelism(1)
 
     /** The Word, PowerPoint, Excel or EPUB files picked for Word, PowerPoint, Excel or EPUB to PDF, in order. */
     val documents: StateFlow<List<OfficeInput>> = handle.getStateFlow(KEY_DOCUMENTS, ArrayList<OfficeInput>())
@@ -1607,9 +1617,48 @@ class PdfToolsViewModel(private val app: Application, private val handle: SavedS
         pluralMessage(R.plurals.msg_files_cleared, gone.size)
     }
 
+    /** The signature the user confirmed: used from now on, and saved if it is to be kept. */
     fun setSignature(signature: Signature) {
-        if (!signature.isEmpty) handle[KEY_SIGNATURE] = signature
+        if (signature.isEmpty) return
+        handle[KEY_SIGNATURE] = signature
+        saveSignature()
     }
+
+    /** Turning it on saves the signature in use; off deletes the saved one at once, and leaves the one in use. */
+    fun setKeepSignature(on: Boolean) {
+        savedSignature.setKeep(on)
+        if (on) saveSignature()
+    }
+
+    /** For Sign PDF as it opens: with no signature in use, takes up the saved one, if any. */
+    fun openSavedSignature() {
+        if (signature.value != null || !keepSignature.value) return
+        viewModelScope.launch {
+            val saved = withContext(signatureFiles) { savedSignature.read() } ?: return@launch
+            // Not over one drawn meanwhile, nor once it is no longer to be kept.
+            if (signature.value == null && keepSignature.value) handle[KEY_SIGNATURE] = saved
+        }
+    }
+
+    /** Deletes the saved signature, stops keeping one, and forgets the one in use. */
+    fun deleteSavedSignature() {
+        savedSignature.setKeep(false)
+        // Set rather than removed: a removed key leaves the [signature] flow showing what it held.
+        handle[KEY_SIGNATURE] = null
+        message(strings.getString(R.string.settings_signature_deleted))
+    }
+
+    private fun saveSignature() {
+        viewModelScope.launch(signatureFiles) {
+            // The one in use as the write starts, so that none since replaced or forgotten is saved.
+            val current = signature.value ?: return@launch
+            if (!savedSignature.write(current)) message(strings.getString(R.string.sign_keep_failed))
+        }
+    }
+
+    /** For tests: returns once the saved signature's file work started so far is done. */
+    @VisibleForTesting
+    internal suspend fun awaitSignatureWork() = withContext(signatureFiles) {}
 
     /** Signs page [page] (zero-based) where [placement] says, or in its lower right when it is null. */
     fun runSign(page: Int, placement: SignaturePlacement?, fileName: String) {

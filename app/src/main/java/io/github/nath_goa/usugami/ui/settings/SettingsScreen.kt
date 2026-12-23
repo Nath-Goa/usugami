@@ -13,6 +13,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.rounded.BrightnessMedium
 import androidx.compose.material.icons.rounded.Code
+import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.Feedback
 import androidx.compose.material.icons.rounded.Language
 import androidx.compose.material.icons.rounded.VolunteerActivism
@@ -60,6 +61,8 @@ fun SettingsScreen(
     onFeedback: () -> Unit,
     onDonate: () -> Unit,
     onAbout: () -> Unit,
+    /** Deletes the saved signature: null while there is none, when there is no row for it. */
+    onDeleteSignature: (() -> Unit)? = null,
 ) {
     val context = LocalContext.current
     // The language chosen last, until the activity is recreated in it. From Android 13 that happens a
@@ -87,6 +90,9 @@ fun SettingsScreen(
                 DividedColumn {
                     ListRow(Icons.Rounded.Language, stringResource(R.string.settings_language), current.nativeName) { choosing = true }
                     ListRow(Icons.Rounded.BrightnessMedium, stringResource(R.string.settings_appearance), stringResource(appearance.label)) { choosingAppearance = true }
+                    if (onDeleteSignature != null) {
+                        ListRow(Icons.Rounded.Delete, stringResource(R.string.settings_signature_delete), onClick = onDeleteSignature)
+                    }
                     ListRow(Icons.Rounded.Feedback, stringResource(R.string.feedback_title), onClick = onFeedback)
                     ListRow(Icons.Rounded.Code, stringResource(R.string.settings_github), stringResource(R.string.about_source_detail), external = true, onClick = onSourceCode)
                     // No line under it: the page it opens leads to GitHub Sponsors as well as Buy Me a Coffee.

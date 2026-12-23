@@ -257,6 +257,9 @@
     <string name="sign_draw">ارسم توقيعك</string>
     <string name="sign_change">تغيير التوقيع</string>
     <string name="sign_note">يُضاف توقيعك إلى الصفحة كصورة. وهذا ليس توقيعًا رقميًا معتمدًا.</string>
+    <string name="sign_keep">الاحتفاظ بتوقيعي على هذا الهاتف</string>
+    <string name="sign_keep_detail">يُخزَّن فقط في مساحة التخزين الخاصة التابعة لتطبيق Usugami على هذا الهاتف، ولا يُنسخ احتياطيًا. يمكن لأي شخص يستطيع فتح Usugami على هذا الهاتف أن يستخدمه. يؤدي إيقاف هذا الخيار إلى حذفه.</string>
+    <string name="sign_keep_failed">تعذر الاحتفاظ بتوقيعك على هذا الهاتف. لا يزال بإمكانك استخدامه الآن.</string>
     <string name="sign_pad">لوحة التوقيع</string>
     <string name="sign_pad_hint">ضع توقيعك فوق الخط بإصبعك.</string>
     <string name="sign_ink">الحبر</string>
@@ -822,6 +825,8 @@
     <string name="settings">الإعدادات</string>
     <string name="settings_language">اللغة</string>
     <string name="settings_appearance">المظهر</string>
+    <string name="settings_signature_delete">حذف التوقيع المحفوظ</string>
+    <string name="settings_signature_deleted">تم حذف التوقيع المحفوظ.</string>
     <string name="appearance_system">افتراضي النظام</string>
     <string name="appearance_light">فاتح</string>
     <string name="appearance_dark">داكن</string>

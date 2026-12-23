@@ -221,6 +221,9 @@
     <string name="sign_draw">Dibuja tu firma</string>
     <string name="sign_change">Cambiar la firma</string>
     <string name="sign_note">Tu firma se añade a la página como una imagen. No es una firma digital certificada.</string>
+    <string name="sign_keep">Conservar mi firma en este teléfono</string>
+    <string name="sign_keep_detail">Se guarda solo en el almacenamiento privado de Usugami en este teléfono y no se incluye en las copias de seguridad. Cualquiera que pueda abrir Usugami en este teléfono puede usarla. Si desactivas esta opción, se elimina.</string>
+    <string name="sign_keep_failed">No se pudo conservar tu firma en este teléfono. Aún puedes usarla ahora.</string>
     <string name="sign_pad">Área de firma</string>
     <string name="sign_pad_hint">Firma con el dedo encima de la línea.</string>
     <string name="sign_ink">Tinta</string>
@@ -714,6 +717,8 @@
     <string name="settings">Ajustes</string>
     <string name="settings_language">Idioma</string>
     <string name="settings_appearance">Apariencia</string>
+    <string name="settings_signature_delete">Eliminar la firma guardada</string>
+    <string name="settings_signature_deleted">Firma guardada eliminada.</string>
     <string name="appearance_system">Predeterminado del sistema</string>
     <string name="appearance_light">Claro</string>
     <string name="appearance_dark">Oscuro</string>

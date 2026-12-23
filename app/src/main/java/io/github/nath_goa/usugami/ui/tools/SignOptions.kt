@@ -79,6 +79,7 @@ import io.github.nath_goa.usugami.ui.kit.Sheet
 import io.github.nath_goa.usugami.ui.kit.SheetDivider
 import io.github.nath_goa.usugami.ui.kit.SheetRow
 import io.github.nath_goa.usugami.ui.kit.SheetShape
+import io.github.nath_goa.usugami.ui.kit.SwitchRow
 import io.github.nath_goa.usugami.ui.kit.TileShape
 import io.github.nath_goa.usugami.ui.kit.Unmirrored
 import io.github.nath_goa.usugami.ui.kit.Usugami
@@ -113,6 +114,8 @@ internal fun SignOptions(
     input: PdfInput,
     signature: Signature?,
     onDraw: () -> Unit,
+    keep: Boolean,
+    onKeep: (Boolean) -> Unit,
     page: Int,
     onPage: (Int) -> Unit,
     placement: SignaturePlacement?,
@@ -129,6 +132,9 @@ internal fun SignOptions(
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(start = 8.dp, top = 8.dp, end = 8.dp),
         )
+        Sheet(Modifier.padding(top = 16.dp).fillMaxWidth(), group = false) {
+            SwitchRow(stringResource(R.string.sign_keep), keep, onCheckedChange = onKeep, detail = stringResource(R.string.sign_keep_detail))
+        }
         // Choosing the page and the place comes once there is a signature to place.
         val shown = freezeWhen(signature == null, signature)
         AnimatedVisibility(visible = signature != null, enter = Motion.sectionEnter(), exit = Motion.sectionExit(), label = "placement") {
