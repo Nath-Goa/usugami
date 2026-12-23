@@ -1110,14 +1110,21 @@
 
     <string name="tool_fill_form">Compila modulo PDF</string>
     <string name="tool_fill_form_detail">Scrivi nei campi e spunta le caselle</string>
-    <string name="search_keywords_fill_form">compilabile, compilare, casella di controllo, AcroForm, domanda</string>
+    <string name="search_keywords_fill_form">compilabile, compilare, completare, casella di controllo, casella di spunta, pulsante di opzione, radio button, menu a discesa, menu a tendina, AcroForm, modulo di domanda</string>
     <string name="form_hint">Tocca un campo evidenziato o sceglilo qui sotto. I campi restano modificabili nella copia salvata.</string>
-    <string name="form_none">Nessun campo di testo o casella modificabile. Per scrivere su una scansione o un PDF appiattito, usa Leggi e annota.</string>
+    <string name="form_none">Nessun campo che Usugami possa compilare. Per scrivere su una scansione o un PDF appiattito, usa Leggi e annota.</string>
     <string name="form_xfa">Questo modulo usa XFA. Usugami non può compilarlo. Richiedi un modulo PDF standard (AcroForm).</string>
     <string name="form_field">Campo %1$d</string>
     <string name="form_marked">Contiene campi modificabili</string>
     <string name="form_page">Modulo a pagina %1$d</string>
     <string name="form_no_fields_here">Nessun campo modificabile in questa pagina. Scegli una pagina contrassegnata da un punto.</string>
+    <string name="form_no_answer">Nessuna risposta</string>
+    <string name="form_option">Opzione %1$d</string>
+    <plurals name="form_left_out">
+        <item quantity="one">%d campo non può essere compilato con Usugami. Potrebbe essere di sola lettura, un campo password, una firma o un pulsante.</item>
+        <item quantity="many">%d campi non possono essere compilati con Usugami. Potrebbero essere di sola lettura, campi password, firme o pulsanti.</item>
+        <item quantity="other">%d campi non possono essere compilati con Usugami. Potrebbero essere di sola lettura, campi password, firme o pulsanti.</item>
+    </plurals>
 
     <string name="size_target">Dimensione desiderata</string>
     <string name="size_limit">Riduci a meno di</string>

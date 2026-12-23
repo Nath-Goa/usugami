@@ -3,6 +3,7 @@ package io.github.nath_goa.usugami
 import android.graphics.Bitmap
 import com.tom_roush.pdfbox.cos.COSArray
 import com.tom_roush.pdfbox.cos.COSDictionary
+import com.tom_roush.pdfbox.cos.COSFloat
 import com.tom_roush.pdfbox.cos.COSInteger
 import com.tom_roush.pdfbox.cos.COSName
 import com.tom_roush.pdfbox.cos.COSStream
@@ -26,6 +27,7 @@ import com.tom_roush.pdfbox.pdmodel.interactive.annotation.PDAnnotationLink
 import com.tom_roush.pdfbox.pdmodel.interactive.annotation.PDAnnotationPopup
 import com.tom_roush.pdfbox.pdmodel.interactive.annotation.PDAnnotationSquareCircle
 import com.tom_roush.pdfbox.pdmodel.interactive.annotation.PDAnnotationText
+import com.tom_roush.pdfbox.pdmodel.interactive.annotation.PDAnnotationWidget
 import com.tom_roush.pdfbox.pdmodel.interactive.annotation.PDAppearanceCharacteristicsDictionary
 import com.tom_roush.pdfbox.pdmodel.interactive.annotation.PDAppearanceDictionary
 import com.tom_roush.pdfbox.pdmodel.interactive.annotation.PDAppearanceEntry
@@ -35,6 +37,11 @@ import com.tom_roush.pdfbox.pdmodel.interactive.documentnavigation.outline.PDDoc
 import com.tom_roush.pdfbox.pdmodel.interactive.documentnavigation.outline.PDOutlineItem
 import com.tom_roush.pdfbox.pdmodel.interactive.form.PDAcroForm
 import com.tom_roush.pdfbox.pdmodel.interactive.form.PDCheckBox
+import com.tom_roush.pdfbox.pdmodel.interactive.form.PDComboBox
+import com.tom_roush.pdfbox.pdmodel.interactive.form.PDListBox
+import com.tom_roush.pdfbox.pdmodel.interactive.form.PDPushButton
+import com.tom_roush.pdfbox.pdmodel.interactive.form.PDSignatureField
+import com.tom_roush.pdfbox.pdmodel.interactive.form.PDTerminalField
 import com.tom_roush.pdfbox.pdmodel.interactive.form.PDTextField
 import com.tom_roush.pdfbox.pdmodel.interactive.form.PDXFAResource
 import com.tom_roush.pdfbox.text.PDFTextStripper
@@ -739,6 +746,117 @@ internal fun unseenSpacesPdf(file: File, vararg extra: String) {
             *extra,
         ).joinToString("\n")
         page.setContents(PDStream(doc, content.byteInputStream()))
+        doc.save(file)
+    }
+}
+
+/**
+ * One A4 page saying "CHOICE FORM" with:
+ * - a radio group "plan" of three buttons with states 0, 1 and 2, the export texts "1", "2" and "3",
+ *   no look for Off and NoToggleToOff; none chosen
+ * - a check box "size" whose two boxes have the states S and L; neither ticked
+ * - a drop-down "country" of codes and names, two names sharing a code, holding "pt"
+ * - an editable drop-down "city" holding "Lisbon", with a black border on pale yellow
+ * - a list box "days" of ten rows that takes several, with a /DA size of 0, a border and a background
+ * - a read-only text field, a push button, a signature field and a hidden text field
+ * With [needAppearances], the form asks viewers to draw its fields.
+ */
+fun choiceFormPdf(file: File, needAppearances: Boolean = false): File = file.also {
+    PDDocument().use { doc ->
+        val page = PDPage(PDRectangle.A4)
+        doc.addPage(page)
+        writeText(doc, page, "CHOICE FORM", y = 760f)
+        val form = newForm(doc)
+        val fields = COSArray().also { form.cosObject.setItem(COSName.FIELDS, it) }
+        val annotations = COSArray().also { page.cosObject.setItem(COSName.ANNOTS, it) }
+
+        fun mark(radio: Boolean) = PDAppearanceStream(doc).apply { bBox = PDRectangle(20f, 20f); resources = PDResources() }.also { look ->
+            PDPageContentStream(doc, look).use { content ->
+                content.addRect(4f, 4f, 12f, if (radio) 12f else 6f)
+                content.fill()
+            }
+        }
+        fun buttons(name: String, flags: Int, states: List<String>, y: Float, radio: Boolean) = COSDictionary().also { field ->
+            field.setItem(COSName.FT, COSName.BTN)
+            field.setString(COSName.T, name)
+            field.setInt(COSName.FF, flags)
+            field.setName(COSName.V, "Off")
+            val kids = COSArray().also { field.setItem(COSName.KIDS, it) }
+            states.forEachIndexed { i, state ->
+                val widget = COSDictionary().apply {
+                    setItem(COSName.TYPE, COSName.ANNOT)
+                    setItem(COSName.SUBTYPE, COSName.WIDGET)
+                    setItem(COSName.PARENT, field)
+                    setItem(COSName.RECT, PDRectangle(72f + 48f * i, y, 20f, 20f).cosArray)
+                    setItem(COSName.P, page.cosObject)
+                    setInt(COSName.F, 4)
+                    setItem(COSName.AP, COSDictionary().apply {
+                        setItem(COSName.N, COSDictionary().apply { setItem(COSName.getPDFName(state), mark(radio)) })
+                    })
+                    setName(COSName.AS, "Off")
+                }
+                kids.add(widget)
+                annotations.add(widget)
+            }
+            fields.add(field)
+        }
+        buttons("plan", (1 shl 14) or (1 shl 15), listOf("0", "1", "2"), 700f, radio = true)
+            .setItem(COSName.OPT, COSArray().apply { listOf("1", "2", "3").forEach { add(COSString(it)) } })
+        buttons("size", 0, listOf("S", "L"), 660f, radio = false)
+
+        fun place(field: PDTerminalField, name: String, rect: PDRectangle): PDAnnotationWidget {
+            field.partialName = name
+            val widget = field.widgets.single()
+            widget.rectangle = rect
+            widget.page = page
+            widget.isPrinted = true
+            fields.add(field.cosObject)
+            annotations.add(widget.cosObject)
+            return widget
+        }
+        fun colours(widget: PDAnnotationWidget, border: Float, fill: FloatArray) {
+            widget.cosObject.setItem(COSName.MK, COSDictionary().apply {
+                setItem(COSName.getPDFName("BC"), COSArray().apply { add(COSFloat(border)) })
+                setItem(COSName.getPDFName("BG"), COSArray().apply { fill.forEach { add(COSFloat(it)) } })
+            })
+        }
+        fun options(field: PDTerminalField, entries: List<Pair<String, String?>>) {
+            field.cosObject.setItem(COSName.OPT, COSArray().apply {
+                for ((export, label) in entries) {
+                    add(if (label == null) COSString(export) else COSArray().apply { add(COSString(export)); add(COSString(label)) })
+                }
+            })
+        }
+
+        val country = PDComboBox(form)
+        country.defaultAppearance = "/Helv 12 Tf 0 g"
+        options(country, listOf("pt" to "Portugal", "es" to "Spain", "ch" to "Switzerland", "ch" to "Schweiz"))
+        country.cosObject.setString(COSName.V, "pt")
+        place(country, "country", PDRectangle(72f, 610f, 200f, 24f))
+
+        val city = PDComboBox(form)
+        city.defaultAppearance = "/Helv 12 Tf 0 g"
+        city.cosObject.setInt(COSName.FF, (1 shl 17) or (1 shl 18))
+        options(city, listOf("Lisbon" to null, "Porto" to null))
+        city.cosObject.setString(COSName.V, "Lisbon")
+        colours(place(city, "city", PDRectangle(72f, 570f, 200f, 24f)), 0f, floatArrayOf(1f, 1f, 0.8f))
+
+        val days = PDListBox(form)
+        days.defaultAppearance = "/Helv 0 Tf 0 g"
+        days.cosObject.setInt(COSName.FF, 1 shl 21)
+        options(days, listOf(
+            "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday", "Holiday", "Weekend", "Never",
+        ).map { it to null })
+        colours(place(days, "days", PDRectangle(72f, 490f, 200f, 64f)), 0f, floatArrayOf(1f, 1f, 1f))
+
+        val locked = PDTextField(form)
+        locked.isReadOnly = true
+        place(locked, "number", PDRectangle(72f, 450f, 200f, 24f))
+        place(PDPushButton(form), "photo", PDRectangle(72f, 410f, 80f, 24f))
+        place(PDSignatureField(form), "signature", PDRectangle(72f, 370f, 200f, 30f))
+        place(PDTextField(form), "hidden", PDRectangle(72f, 330f, 200f, 24f)).isHidden = true
+
+        form.needAppearances = needAppearances
         doc.save(file)
     }
 }

@@ -1108,14 +1108,21 @@
 
     <string name="tool_fill_form">Preencher formulário PDF</string>
     <string name="tool_fill_form_detail">Digite nos campos e marque as caixas</string>
-    <string name="search_keywords_fill_form">preenchível, completar, caixa de seleção, AcroForm, inscrição</string>
+    <string name="search_keywords_fill_form">preenchível, preenchimento, completar, caixa de seleção, botão de opção, botão de rádio, lista suspensa, menu suspenso, AcroForm, formulário de inscrição</string>
     <string name="form_hint">Toque em um campo destacado ou escolha um abaixo. Os campos continuam editáveis na cópia salva.</string>
-    <string name="form_none">Nenhum campo de texto ou caixa de seleção editável. Para escrever em uma digitalização ou em um PDF achatado, use Ler e anotar.</string>
+    <string name="form_none">Nenhum campo que o Usugami possa preencher. Para escrever em uma digitalização ou em um PDF achatado, use Ler e anotar.</string>
     <string name="form_xfa">Este formulário usa XFA. O Usugami não pode preenchê-lo. Peça um formulário PDF padrão (AcroForm).</string>
     <string name="form_field">Campo %1$d</string>
     <string name="form_marked">Tem campos editáveis</string>
     <string name="form_page">Formulário na página %1$d</string>
     <string name="form_no_fields_here">Não há campos editáveis nesta página. Escolha uma página marcada com um ponto.</string>
+    <string name="form_no_answer">Sem resposta</string>
+    <string name="form_option">Opção %1$d</string>
+    <plurals name="form_left_out">
+        <item quantity="one">%d campo não pode ser preenchido com o Usugami. Ele pode ser somente leitura, um campo de senha, uma assinatura ou um botão.</item>
+        <item quantity="many">%d campos não podem ser preenchidos com o Usugami. Eles podem ser somente leitura, campos de senha, assinaturas ou botões.</item>
+        <item quantity="other">%d campos não podem ser preenchidos com o Usugami. Eles podem ser somente leitura, campos de senha, assinaturas ou botões.</item>
+    </plurals>
 
     <string name="size_target">Tamanho desejado</string>
     <string name="size_limit">Reduzir para menos de</string>

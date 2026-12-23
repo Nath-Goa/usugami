@@ -1417,14 +1417,20 @@
     <!-- Fill PDF form. XFA and AcroForm are names of PDF form formats. -->
     <string name="tool_fill_form">Fill PDF form</string>
     <string name="tool_fill_form_detail">Type in fields and tick boxes</string>
-    <string name="search_keywords_fill_form">fillable, fill out a form, complete, checkbox, AcroForm, application form</string>
+    <string name="search_keywords_fill_form">fillable, fill out a form, complete, checkbox, radio button, drop-down, AcroForm, application form</string>
     <string name="form_hint">Tap a highlighted field or choose it below. Fields stay editable in the saved copy.</string>
-    <string name="form_none">No editable text fields or check boxes. To write on a scan or a flat PDF, use Read and annotate.</string>
+    <string name="form_none">No fields Usugami can fill in. To write on a scan or a flat PDF, use Read and annotate.</string>
     <string name="form_xfa">This form uses XFA. Usugami can’t fill it in. Ask for a standard PDF form (AcroForm).</string>
     <string name="form_field">Field %1$d</string>
     <string name="form_marked">Has editable fields</string>
     <string name="form_page">Form on page %1$d</string>
     <string name="form_no_fields_here">No editable fields on this page. Choose a page marked with a dot.</string>
+    <string name="form_no_answer">No answer</string>
+    <string name="form_option">Option %1$d</string>
+    <plurals name="form_left_out">
+        <item quantity="one">%d field can\'t be filled in with Usugami. It may be read-only, a password field, a signature or a button.</item>
+        <item quantity="other">%d fields can\'t be filled in with Usugami. They may be read-only, password fields, signatures or buttons.</item>
+    </plurals>
 
     <!-- Compress PDF. %1$s in size_mb is a number. In the other messages it includes the unit. -->
     <string name="size_target">Target size</string>

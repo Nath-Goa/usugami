@@ -1,5 +1,6 @@
 package io.github.nath_goa.usugami.ui.tools
 
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -10,16 +11,17 @@ import androidx.compose.foundation.layout.absoluteOffset
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.toggleable
-import androidx.compose.foundation.text.KeyboardActions
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.ArrowDropDown
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -30,40 +32,40 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.AbsoluteAlignment
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
-import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
-import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.min
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.nath_goa.usugami.R
+import io.github.nath_goa.usugami.core.form.ChoiceKind
+import io.github.nath_goa.usugami.core.form.FormAnswer
+import io.github.nath_goa.usugami.core.form.FormEntry
 import io.github.nath_goa.usugami.data.tools.FormBox
 import io.github.nath_goa.usugami.data.tools.FormField
 import io.github.nath_goa.usugami.data.tools.PdfInput
 import io.github.nath_goa.usugami.ui.PdfToolsViewModel
 import io.github.nath_goa.usugami.ui.kit.DividedColumn
 import io.github.nath_goa.usugami.ui.kit.LinearProgress
-import io.github.nath_goa.usugami.ui.kit.QuietButton
 import io.github.nath_goa.usugami.ui.kit.Sheet
 import io.github.nath_goa.usugami.ui.kit.SheetRow
 import io.github.nath_goa.usugami.ui.kit.Usugami
-import io.github.nath_goa.usugami.ui.kit.UsugamiDialog
-import io.github.nath_goa.usugami.ui.kit.WellField
 import io.github.nath_goa.usugami.ui.kit.paperEdge
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -81,10 +83,14 @@ internal fun FormOptions(input: PdfInput, shown: PdfInput, vm: PdfToolsViewModel
     when {
         form == null -> LinearProgress(Modifier.fillMaxWidth())
         form.xfa -> FormNote(stringResource(R.string.form_xfa))
-        form.fields.isEmpty() -> FormNote(stringResource(R.string.form_none))
+        form.fields.isEmpty() -> {
+            FormNote(stringResource(R.string.form_none))
+            LeftOutNote(form.leftOut)
+        }
         else -> key(input.id) {
             if (form.signed) FormNote(stringResource(R.string.docinfo_signed_note))
             FormNote(stringResource(R.string.form_hint))
+            LeftOutNote(form.leftOut)
             val marked = remember(form) { form.fields.flatMap { it.boxes }.map { it.page }.toSet() }
             var page by rememberSaveable { mutableIntStateOf(marked.min()) }
             if (input.pageCount > 1) {
@@ -95,10 +101,12 @@ internal fun FormOptions(input: PdfInput, shown: PdfInput, vm: PdfToolsViewModel
                     .sortedWith(compareBy({ it.second.top }, { it.second.left }))
             }
             var editing by rememberSaveable { mutableStateOf<Int?>(null) }
-            fun choose(field: FormField) {
-                if (field.on == null) editing = field.id else {
-                    val value = state.changes.value[field.id] ?: field.original
-                    state.edit(field, if (value.isEmpty()) field.on else "")
+            fun choose(field: FormField, option: Int?) {
+                val entry = field.entry
+                if (entry is FormEntry.Choice && option != null) {
+                    state.edit(field, entry.tapped(state.changes.value[field.id] ?: field.original, option))
+                } else {
+                    editing = field.id
                 }
             }
             val sizes by produceState<List<Pair<Float, Float>>?>(null, shown.path) { value = vm.shownPageSizes(shown) }
@@ -113,31 +121,81 @@ internal fun FormOptions(input: PdfInput, shown: PdfInput, vm: PdfToolsViewModel
             else Sheet {
                 DividedColumn {
                     for (field in widgets.map { it.first }.distinct()) {
-                        val value = changes[field.id] ?: field.original
-                        val label = field.label.ifBlank { stringResource(R.string.form_field, field.id + 1) }
-                        if (field.on != null) {
-                            SheetRow(
-                                modifier = Modifier.toggleable(value.isNotEmpty(), role = Role.Checkbox) { choose(field) },
-                                trailing = { Checkbox(checked = value.isNotEmpty(), onCheckedChange = null) },
-                            ) { Text(label) }
-                        } else {
-                            SheetRow(
-                                onClick = { choose(field) }, role = Role.Button,
-                                trailing = { Icon(Icons.Rounded.Edit, contentDescription = null) },
-                            ) {
-                                Text(label, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                if (value.isNotEmpty()) Text(value, maxLines = 3, overflow = TextOverflow.Ellipsis)
-                            }
-                            if (editing == field.id) EditField(field, label, value, onDismiss = { editing = null }) {
-                                state.edit(field, it)
-                                editing = null
-                            }
-                        }
+                        FieldRow(field, changes[field.id] ?: field.original, onTick = { choose(field, 0) }) { editing = field.id }
+                    }
+                }
+            }
+            form.fields.firstOrNull { it.id == editing }?.let { field ->
+                key(field.id) {
+                    val label = fieldLabel(field)
+                    val answer = changes[field.id] ?: field.original
+                    val save = { new: FormAnswer ->
+                        state.edit(field, new)
+                        editing = null
+                    }
+                    when (val entry = field.entry) {
+                        is FormEntry.Words -> EditField(
+                            field.id, entry, label, (answer as? FormAnswer.Words)?.text.orEmpty(), onDismiss = { editing = null },
+                        ) { save(FormAnswer.Words(it)) }
+                        is FormEntry.Choice -> PickDialog(field, label, answer, onDismiss = { editing = null }, onSave = save)
                     }
                 }
             }
         }
     }
+}
+
+@Composable
+private fun fieldLabel(field: FormField): String = field.label.ifBlank { stringResource(R.string.form_field, field.id + 1) }
+
+/**
+ * A field in the list under the page. A lone button that can be turned off is ticked here
+ * ([onTick]); every other field shows its answer and opens a dialog ([onOpen]).
+ */
+@Composable
+private fun FieldRow(field: FormField, answer: FormAnswer, onTick: () -> Unit, onOpen: () -> Unit) {
+    val label = fieldLabel(field)
+    val entry = field.entry
+    val picks = (answer as? FormAnswer.Picked)?.options.orEmpty()
+    if (entry is FormEntry.Choice && entry.buttons && entry.options.size == 1 && entry.optional) {
+        val on = picks.isNotEmpty()
+        val radio = entry.kind == ChoiceKind.RADIO
+        SheetRow(
+            modifier = if (radio) Modifier.selectable(on, role = Role.RadioButton, onClick = onTick)
+            else Modifier.toggleable(on, role = Role.Checkbox) { onTick() },
+            trailing = {
+                if (radio) RadioButton(selected = on, onClick = null) else Checkbox(checked = on, onCheckedChange = null)
+            },
+        ) { Text(label) }
+        return
+    }
+    val resources = LocalResources.current
+    val value = when (entry) {
+        is FormEntry.Words -> (answer as? FormAnswer.Words)?.text.orEmpty()
+        is FormEntry.Choice -> entry.shown(answer) { resources.getString(R.string.form_option, it) }
+            .ifEmpty { stringResource(R.string.form_no_answer) }
+    }
+    val options = entry is FormEntry.Choice && entry.options.isNotEmpty()
+    // How many are picked, for a screen reader: the row may not have room for all their names.
+    val count = if (entry is FormEntry.Choice && entry.many) {
+        stringResource(R.string.reorganize_selected_count, picks.size, entry.options.size)
+    } else {
+        null
+    }
+    SheetRow(
+        modifier = if (count != null) Modifier.semantics { stateDescription = count } else Modifier,
+        onClick = onOpen,
+        role = if (options) Role.DropdownList else Role.Button,
+        trailing = { Icon(if (options) Icons.Rounded.ArrowDropDown else Icons.Rounded.Edit, contentDescription = null) },
+    ) {
+        Text(label, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        if (value.isNotEmpty()) Text(value, maxLines = 3, overflow = TextOverflow.Ellipsis)
+    }
+}
+
+@Composable
+private fun LeftOutNote(count: Int) {
+    if (count > 0) FormNote(pluralStringResource(R.plurals.form_left_out, count, count))
 }
 
 @Composable
@@ -148,38 +206,13 @@ private fun FormNote(note: String) {
     )
 }
 
-@Composable
-private fun EditField(field: FormField, label: String, initial: String, onDismiss: () -> Unit, onSave: (String) -> Unit) {
-    // A long value from the PDF must not overflow Android's screen state while the dialog is open.
-    val draft = remember { Saver<String, String>(save = { it.takeIf { text -> text.length <= 32768 } }, restore = { it }) }
-    var value by rememberSaveable(field.id, stateSaver = draft) { mutableStateOf(initial) }
-    val focus = remember { FocusRequester() }
-    UsugamiDialog(
-        onDismissRequest = onDismiss,
-        text = {
-            WellField(
-                value, onValueChange = { value = field.typed(it) },
-                label = { Text(label) },
-                singleLine = !field.multiline,
-                maxLines = if (field.multiline) 6 else 1,
-                keyboardOptions = KeyboardOptions(imeAction = if (field.multiline) ImeAction.Default else ImeAction.Done),
-                keyboardActions = KeyboardActions(onDone = { onSave(value) }),
-                modifier = Modifier.fillMaxWidth().focusRequester(focus),
-            )
-            LaunchedEffect(focus) { focus.requestFocus() }
-        },
-        confirmButton = { QuietButton(onClick = { onSave(value) }) { Text(stringResource(R.string.ok)) } },
-        dismissButton = { QuietButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
-    )
-}
-
 /** Page coordinates always start on the left, including when the app's language is Arabic. */
 @Composable
 private fun FormPreview(
     page: RenderedPage,
     widgets: List<Pair<FormField, FormBox>>,
-    changes: Map<Int, String>,
-    onChoose: (FormField) -> Unit,
+    changes: Map<Int, FormAnswer>,
+    onChoose: (FormField, Int?) -> Unit,
 ) {
     val choose by rememberUpdatedState(onChoose)
     val aspect = page.width / page.height
@@ -197,7 +230,7 @@ private fun FormPreview(
                     }
                     val hit = widgets.minByOrNull { distance(it.second) }
                     val reach = 12.dp.toPx()
-                    if (hit != null && distance(hit.second) <= reach * reach) choose(hit.first)
+                    if (hit != null && distance(hit.second) <= reach * reach) choose(hit.first, hit.second.option)
                 }
             },
         ) {
@@ -214,14 +247,33 @@ private fun FormPreview(
                         .clipToBounds().background(if (changed != null) Color.White else Color.Transparent)
                         .background(edge.copy(alpha = 0.13f))
                         .border(1.dp, edge).clearAndSetSemantics {},
-                    contentAlignment = if (field.on != null) Alignment.Center else Alignment.CenterStart,
+                    contentAlignment = if ((field.entry as? FormEntry.Choice)?.buttons == true) Alignment.Center else Alignment.CenterStart,
                 ) {
-                    if (!changed.isNullOrEmpty()) {
-                        if (field.on != null) Icon(Icons.Rounded.Check, null, tint = edge)
-                        else Text(
-                            changed, color = Color.Black, modifier = Modifier.padding(horizontal = 1.dp),
-                            autoSize = TextAutoSize.StepBased(3.sp, 14.sp), maxLines = if (field.multiline) 6 else 1,
-                        )
+                    val entry = field.entry
+                    if (changed != null) {
+                        if (entry is FormEntry.Choice && entry.buttons) {
+                            if (changed is FormAnswer.Picked && box.option in changed.options) {
+                                if (entry.kind == ChoiceKind.RADIO) {
+                                    Canvas(Modifier.matchParentSize()) { drawCircle(edge, size.minDimension / 4) }
+                                } else {
+                                    Icon(Icons.Rounded.Check, null, tint = edge)
+                                }
+                            }
+                        } else {
+                            // What the field will say: typed words, or the names of its picks.
+                            val text = when (entry) {
+                                is FormEntry.Choice -> entry.shown(changed) { "" }
+                                is FormEntry.Words -> (changed as? FormAnswer.Words)?.text.orEmpty()
+                            }
+                            val lines = when (entry) {
+                                is FormEntry.Choice -> if (entry.kind == ChoiceKind.LIST) 6 else 1
+                                is FormEntry.Words -> if (entry.multiline) 6 else 1
+                            }
+                            if (text.isNotEmpty()) Text(
+                                text, color = Color.Black, modifier = Modifier.padding(horizontal = 1.dp),
+                                autoSize = TextAutoSize.StepBased(3.sp, 14.sp), maxLines = lines,
+                            )
+                        }
                     }
                 }
             }

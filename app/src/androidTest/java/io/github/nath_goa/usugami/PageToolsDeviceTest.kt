@@ -1019,6 +1019,25 @@ class PageToolsDeviceTest {
     }
 
     /**
+     * A radio group whose export texts are numbers shows the button its value names, not the one at
+     * that number, when the form asks viewers to draw it.
+     */
+    @Test fun flattenKeepsARadioWhoseTextsAreNumbers() {
+        val file = made("numbered_radios.pdf")
+        PDDocument.load(choiceFormPdf(made("numbered_radios_start.pdf"), needAppearances = true)).use { doc ->
+            // The first button, whose export text is "1"; none is lit yet.
+            doc.documentCatalog.getAcroForm(null).getField("plan").cosObject.setName(COSName.V, "0")
+            doc.save(file)
+        }
+        val flat = save(engine.flatten(import(file), "numbered_radios_flattened").file.file, "numbered_radios_flattened.pdf")
+        val bitmap = render(flat, 0)
+        fun ink(i: Int) = count(bitmap, 72 + 48 * i, 700, 92 + 48 * i, 720) { Color.red(it) < 100 }
+        assertTrue("The first button is marked", ink(0) > 50)
+        assertEquals(0, ink(1))
+        assertEquals(0, ink(2))
+    }
+
+    /**
      * Fields kept stay fields, widgets and all, though a field flattened has a widget that doesn't
      * say which page it is on: PDFBox then looks for widgets on every page.
      */

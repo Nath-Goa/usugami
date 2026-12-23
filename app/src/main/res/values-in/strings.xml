@@ -992,14 +992,19 @@
 
     <string name="tool_fill_form">Isi formulir PDF</string>
     <string name="tool_fill_form_detail">Ketik di kolom dan centang kotak</string>
-    <string name="search_keywords_fill_form">isian, mengisi, kotak centang, AcroForm, pendaftaran</string>
+    <string name="search_keywords_fill_form">isian, mengisi, melengkapi, kotak centang, checkbox, tombol radio, tombol opsi, radio button, menu tarik-turun, daftar pilihan, drop-down, dropdown, AcroForm, formulir pendaftaran</string>
     <string name="form_hint">Ketuk kolom yang disorot atau pilih di bawah. Kolom tetap bisa diedit dalam salinan yang disimpan.</string>
-    <string name="form_none">Tidak ada kolom teks atau kotak centang yang bisa diedit. Untuk menulis di hasil pindai atau PDF datar, gunakan Baca dan beri anotasi.</string>
+    <string name="form_none">Tidak ada kolom yang bisa diisi Usugami. Untuk menulis di hasil pindai atau PDF datar, gunakan Baca dan beri anotasi.</string>
     <string name="form_xfa">Formulir ini memakai XFA. Usugami tidak bisa mengisinya. Minta formulir PDF standar (AcroForm).</string>
     <string name="form_field">Kolom %1$d</string>
     <string name="form_marked">Ada kolom yang bisa diedit</string>
     <string name="form_page">Formulir di halaman %1$d</string>
     <string name="form_no_fields_here">Tidak ada kolom yang bisa diedit di halaman ini. Pilih halaman bertanda titik.</string>
+    <string name="form_no_answer">Tanpa jawaban</string>
+    <string name="form_option">Opsi %1$d</string>
+    <plurals name="form_left_out">
+        <item quantity="other">%d kolom tidak bisa diisi dengan Usugami. Kolom tersebut mungkin hanya-baca, kolom sandi, tanda tangan, atau tombol.</item>
+    </plurals>
 
     <string name="size_target">Ukuran target</string>
     <string name="size_limit">Perkecil hingga di bawah</string>

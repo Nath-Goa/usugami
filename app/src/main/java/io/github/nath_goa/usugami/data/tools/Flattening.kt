@@ -6,7 +6,6 @@ import com.tom_roush.pdfbox.cos.COSDictionary
 import com.tom_roush.pdfbox.cos.COSName
 import com.tom_roush.pdfbox.cos.COSObject
 import com.tom_roush.pdfbox.cos.COSStream
-import com.tom_roush.pdfbox.cos.COSString
 import com.tom_roush.pdfbox.pdmodel.PDDocument
 import com.tom_roush.pdfbox.pdmodel.PDPage
 import com.tom_roush.pdfbox.pdmodel.PDPageContentStream
@@ -19,12 +18,14 @@ import com.tom_roush.pdfbox.pdmodel.interactive.annotation.PDAnnotationPopup
 import com.tom_roush.pdfbox.pdmodel.interactive.annotation.PDAnnotationWidget
 import com.tom_roush.pdfbox.pdmodel.interactive.annotation.PDAppearanceStream
 import com.tom_roush.pdfbox.pdmodel.interactive.form.PDAcroForm
+import com.tom_roush.pdfbox.pdmodel.interactive.form.PDButton
 import com.tom_roush.pdfbox.pdmodel.interactive.form.PDChoice
 import com.tom_roush.pdfbox.pdmodel.interactive.form.PDComboBox
 import com.tom_roush.pdfbox.pdmodel.interactive.form.PDField
 import com.tom_roush.pdfbox.pdmodel.interactive.form.PDTerminalField
 import com.tom_roush.pdfbox.pdmodel.interactive.form.PDTextField
 import com.tom_roush.pdfbox.util.Matrix
+import io.github.nath_goa.usugami.core.form.ChoiceList
 import io.github.nath_goa.usugami.core.page.AppearancePlacement
 import java.io.IOException
 import java.util.IdentityHashMap
@@ -141,6 +142,16 @@ internal object Flattening {
         val undrawn = ArrayList<PDTerminalField>()
         for (field in fields) {
             if (field !is PDTerminalField) continue
+            // A button is never handed to PDFBox: with export texts that are numbers its redrawing
+            // picks another button. When the form asks viewers to draw it, its widgets are only set
+            // to the look its value names, which they have already or don't get.
+            if (field is PDButton) {
+                if (all) {
+                    check()
+                    try { FormButtons.settle(field) } catch (_: RuntimeException) {}
+                }
+                continue
+            }
             if (!all && field.widgets.all { PageAnnotations.lookOf(it) != null }) continue
             check()
             // PDFBox redraws a widget's appearance in place, its background and border first, and
@@ -184,21 +195,17 @@ internal object Flattening {
 
     /**
      * The text [field]'s list shows for its value [value]: the text its choices pair with it (/Opt),
-     * or itself. Each choice is read as a whole: PDFBox's lists of values and of texts leave out
-     * different choices (a text kept elsewhere in the file, a pair with no text), so they don't line
-     * up, and the same place in them can be another choice's text.
+     * or itself. Of choices that share the value, the one /I names. Each choice is read as a whole:
+     * PDFBox's lists of values and of texts leave out different choices (a text kept elsewhere in the
+     * file, a pair with no text), so they don't line up, and the same place in them can be another
+     * choice's text.
      */
-    internal fun shownChoice(field: PDChoice, value: String): String {
-        val choices = field.cosObject.getDictionaryObject(COSName.OPT) as? COSArray ?: return value
-        fun COSArray.text(index: Int) = if (index < size()) (getObject(index) as? COSString)?.string else null
-        for (i in 0 until choices.size()) {
-            when (val choice = choices.getObject(i)) {
-                is COSString -> if (choice.string == value) return value
-                is COSArray -> if (choice.text(0) == value) return choice.text(1) ?: value
-            }
-        }
-        return value
-    }
+    internal fun shownChoice(field: PDChoice, value: String): String =
+        ChoiceList.labelFor(FormLists.optionsOf(field), value, FormLists.indexesOf(field))
+
+    /** [shownChoice] of each of [values], reading the choices once; each pick takes its own of those /I names. */
+    fun shownChoices(field: PDChoice, values: List<String>): List<String> =
+        ChoiceList.labels(FormLists.optionsOf(field), values, FormLists.indexesOf(field))
 
     private fun hasValue(field: PDTerminalField) = when (field) {
         is PDTextField -> field.value.isNotEmpty()

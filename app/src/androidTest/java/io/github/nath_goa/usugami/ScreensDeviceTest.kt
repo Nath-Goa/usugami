@@ -32,8 +32,11 @@ import androidx.core.view.WindowCompat
 import androidx.lifecycle.ViewModelProvider
 import androidx.test.runner.lifecycle.ActivityLifecycleMonitorRegistry
 import androidx.test.runner.lifecycle.Stage
+import com.tom_roush.pdfbox.cos.COSArray
 import com.tom_roush.pdfbox.cos.COSDictionary
+import com.tom_roush.pdfbox.cos.COSInteger
 import com.tom_roush.pdfbox.cos.COSName
+import com.tom_roush.pdfbox.cos.COSString
 import com.tom_roush.pdfbox.pdmodel.PDDocument
 import com.tom_roush.pdfbox.pdmodel.PDPage
 import com.tom_roush.pdfbox.pdmodel.PDPageContentStream
@@ -285,6 +288,168 @@ class ScreensDeviceTest : ScanFilterSteps() {
             assertEquals("Off", saved.getField("agree").valueAsString)
             assertEquals("Lisbon", saved.getField("city").valueAsString)
         }
+    }
+
+    /** A choice form as a picker gives it, after [change]. */
+    private fun choiceForm(change: (PDDocument) -> Unit = {}): Uri {
+        val start = choiceFormPdf(File(app.cacheDir, "choices-start.pdf"))
+        val file = File(app.cacheDir, "choices.pdf")
+        PDDocument.load(start).use { doc ->
+            change(doc)
+            doc.save(file)
+        }
+        return picked("Choices.pdf", file.readBytes()).also {
+            start.delete()
+            file.delete()
+        }
+    }
+
+    private fun openForm(activity: MainActivity, form: Uri): PdfToolsViewModel {
+        val vm = openTool(R.string.tool_fill_form, activity)
+        onMain { vm.addPdfs(listOf(form), replace = true) }
+        return vm
+    }
+
+    /** Taps the point ([x], [y]), in PDF points, of the A4 page shown above the form's fields. */
+    private fun tapFormPage(x: Float, y: Float) {
+        val shown = app.getString(R.string.form_page, 1)
+        findBelow("the form page") { it.says(shown) }
+        var bounds = Rect()
+        waitUntil("the form page to stay put") {
+            val now = Rect()
+            nodes().firstOrNull { it.says(shown) }?.getBoundsInScreen(now)
+            (!now.isEmpty && now == bounds).also { bounds = now }
+        }
+        // From the top and the width: the bottom of the page may be below the screen.
+        val atX = bounds.left + bounds.width() * x / 595f
+        val atY = bounds.top + bounds.width() * (842f - y) / 595f
+        assertTrue("The place to tap is on screen", atY < bounds.bottom)
+        val down = SystemClock.uptimeMillis()
+        touch(down, MotionEvent.ACTION_DOWN, atX, atY)
+        touch(down, MotionEvent.ACTION_UP, atX, atY)
+    }
+
+    /** The row of the form's list that names the field [label] and says [answer]. */
+    private fun formRow(label: String, answer: String): AccessibilityNodeInfo {
+        val text = findBelow("the field \"$label\" answered \"$answer\"") {
+            it.says(answer) && clickableAncestor(it)?.holds { other -> other.says(label) } == true
+        }
+        return clickable(text)
+    }
+
+    private fun AccessibilityNodeInfo.isDropDown(): Boolean {
+        val spinner = "android.widget.Spinner"
+        return className?.toString() == spinner || holds { it.className?.toString() == spinner }
+    }
+
+    private fun savedForm(vm: PdfToolsViewModel, look: (PDDocument) -> Unit) {
+        click(actionButton(R.string.pdf_edit_action))
+        PDDocument.load(resultFile(vm)).use(look)
+    }
+
+    @Test fun answerRadiosAndAListOnTheFormScreen() {
+        val first = launch()
+        val vm = openForm(first, choiceForm())
+        find("the fields that can't be filled in") {
+            it.says(app.resources.getQuantityString(R.plurals.form_left_out, 3, 3))
+        }
+        // The second radio button, on the page.
+        tapFormPage(130f, 710f)
+        formRow("plan", "2")
+
+        val country = formRow("country", "Portugal")
+        assertTrue("Heard as a drop-down list", country.isDropDown())
+        click(country)
+        assertTrue(radio("Portugal").chosen)
+        assertFalse(radio("Spain").chosen)
+        click(radio("Spain"))
+        formRow("country", "Spain")
+
+        click(formRow("days", app.getString(R.string.form_no_answer)))
+        click(radio("Tuesday"))
+        click(radio("Thursday"))
+        waitUntil("both days to be ticked") { radio("Tuesday").chosen && radio("Thursday").chosen }
+        // Turning the phone with the dialog open keeps what is ticked.
+        onMain { first.recreate() }
+        val second = recreatedFrom(first)
+        assertTrue(radio("Tuesday").chosen)
+        assertTrue(radio("Thursday").chosen)
+        assertFalse(radio("Monday").chosen)
+        click(button(R.string.ok))
+        val days = formRow("days", "Tuesday\nThursday")
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            assertEquals(app.getString(R.string.reorganize_selected_count, 2, 10), days.stateDescription?.toString())
+        }
+
+        // And the answers stay when it is turned again.
+        onMain { second.recreate() }
+        recreatedFrom(second)
+        formRow("days", "Tuesday\nThursday")
+        savedForm(vm) { doc ->
+            val form = doc.documentCatalog.getAcroForm(null)
+            val plan = form.getField("plan")
+            assertEquals("1", plan.cosObject.getNameAsString(COSName.V))
+            val kids = plan.cosObject.getDictionaryObject(COSName.KIDS) as COSArray
+            assertEquals(listOf("Off", "1", "Off"), (0..2).map { (kids.getObject(it) as COSDictionary).getNameAsString(COSName.AS) })
+            assertEquals("es", form.getField("country").cosObject.getString(COSName.V))
+            assertEquals(1, (form.getField("country").cosObject.getDictionaryObject(COSName.I) as COSArray).getInt(0))
+            val daysSaved = form.getField("days").cosObject
+            val values = daysSaved.getDictionaryObject(COSName.V) as COSArray
+            assertEquals(listOf("Tuesday", "Thursday"), (0 until values.size()).map { values.getString(it) })
+            val places = daysSaved.getDictionaryObject(COSName.I) as COSArray
+            assertEquals(listOf(1, 3), (0 until places.size()).map { places.getInt(it) })
+            assertEquals("Lisbon", form.getField("city").cosObject.getString(COSName.V))
+        }
+    }
+
+    @Test fun aTapOnADropDownOnThePageOpensItsOptions() {
+        val vm = openForm(launch(), choiceForm())
+        tapFormPage(172f, 622f)
+        assertTrue(radio("Portugal").chosen)
+        click(radio("Spain"))
+        formRow("country", "Spain")
+        savedForm(vm) { assertEquals("es", it.documentCatalog.getAcroForm(null).getField("country").cosObject.getString(COSName.V)) }
+    }
+
+    @Test fun anEditableDropDownWithNoOptionsIsTypedIn() {
+        val vm = openForm(launch(), choiceForm {
+            it.documentCatalog.getAcroForm(null).getField("city").cosObject.removeItem(COSName.OPT)
+        })
+        click(formRow("city", "Lisbon"))
+        type(find("the typed city") { it.isEditable && it.text?.contains("Lisbon") == true }, "Oslo")
+        click(button(R.string.ok))
+        formRow("city", "Oslo")
+        savedForm(vm) {
+            val city = it.documentCatalog.getAcroForm(null).getField("city").cosObject
+            assertEquals("Oslo", city.getString(COSName.V))
+            assertFalse(city.containsKey(COSName.I))
+        }
+    }
+
+    @Test fun okOnUnchangedTextKeepsTheSecondOfTwoSameNames() {
+        openForm(launch(), choiceForm { doc ->
+            val city = doc.documentCatalog.getAcroForm(null).getField("city").cosObject
+            city.setItem(COSName.OPT, COSArray().apply {
+                for (code in listOf("a", "b")) add(COSArray().apply { add(COSString(code)); add(COSString("Paris")) })
+            })
+            city.setString(COSName.V, "b")
+            city.setItem(COSName.I, COSArray().apply { add(COSInteger.get(1)) })
+        })
+        click(formRow("city", "Paris"))
+        click(button(R.string.ok))
+        formRow("city", "Paris")
+        assertFalse("Nothing has changed", clickable(button(R.string.pdf_edit_action)).isEnabled)
+    }
+
+    @Test fun aLongListOpensAtItsPick() {
+        openForm(launch(), choiceForm { doc ->
+            val country = doc.documentCatalog.getAcroForm(null).getField("country").cosObject
+            country.setItem(COSName.OPT, COSArray().apply { (1..400).forEach { add(COSString("Item $it")) } })
+            country.setString(COSName.V, "Item 300")
+        })
+        click(formRow("country", "Item 300"))
+        assertTrue(radio("Item 300").chosen)
+        assertTrue("Only the rows in sight are made", nodes().none { it.says("Item 1") })
     }
 
     private val sections = listOf(

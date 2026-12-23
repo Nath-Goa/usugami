@@ -1050,14 +1050,20 @@
 
     <string name="tool_fill_form">PDF फ़ॉर्म भरें</string>
     <string name="tool_fill_form_detail">फ़ील्ड में लिखें और बॉक्स पर टिक करें</string>
-    <string name="search_keywords_fill_form">भरना, आवेदन, चेकबॉक्स, टिक, AcroForm</string>
+    <string name="search_keywords_fill_form">भरना, भरने लायक, पूरा करें, आवेदन फ़ॉर्म, चेकबॉक्स, टिक, रेडियो बटन, विकल्प, ड्रॉप-डाउन सूची, AcroForm, fill, form, checkbox, radio button, drop-down</string>
     <string name="form_hint">हाइलाइट किए गए फ़ील्ड पर टैप करें या नीचे से चुनें। सहेजी गई कॉपी में भी फ़ील्ड बदले जा सकते हैं।</string>
-    <string name="form_none">कोई ऐसा टेक्स्ट फ़ील्ड या चेकबॉक्स नहीं मिला जिसे बदला जा सके। स्कैन या फ़्लैट PDF पर लिखने के लिए पढ़ें और एनोटेट करें का इस्तेमाल करें।</string>
+    <string name="form_none">ऐसा कोई फ़ील्ड नहीं है जिसे Usugami भर सके। स्कैन या फ़्लैट PDF पर लिखने के लिए पढ़ें और एनोटेट करें का इस्तेमाल करें।</string>
     <string name="form_xfa">यह फ़ॉर्म XFA का इस्तेमाल करता है। Usugami इसे नहीं भर सकता। मानक PDF फ़ॉर्म (AcroForm) माँगें।</string>
     <string name="form_field">फ़ील्ड %1$d</string>
     <string name="form_marked">इसमें बदलाव करने लायक फ़ील्ड हैं</string>
     <string name="form_page">पेज %1$d पर फ़ॉर्म</string>
     <string name="form_no_fields_here">इस पेज पर कोई फ़ील्ड बदला नहीं जा सकता। बिंदु वाला पेज चुनें।</string>
+    <string name="form_no_answer">कोई जवाब नहीं</string>
+    <string name="form_option">विकल्प %1$d</string>
+    <plurals name="form_left_out">
+        <item quantity="one">%d फ़ील्ड Usugami से नहीं भरा जा सकता। यह सिर्फ़ पढ़ने वाला फ़ील्ड, पासवर्ड फ़ील्ड, हस्ताक्षर या बटन हो सकता है।</item>
+        <item quantity="other">%d फ़ील्ड Usugami से नहीं भरे जा सकते। ये सिर्फ़ पढ़ने वाले फ़ील्ड, पासवर्ड फ़ील्ड, हस्ताक्षर या बटन हो सकते हैं।</item>
+    </plurals>
 
     <string name="size_target">तय आकार</string>
     <string name="size_limit">इससे छोटा करें</string>

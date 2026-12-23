@@ -1050,14 +1050,20 @@
 
     <string name="tool_fill_form">PDF-Formular ausfüllen</string>
     <string name="tool_fill_form_detail">Text eingeben und Kästchen ankreuzen</string>
-    <string name="search_keywords_fill_form">ausfüllbar, eintragen, Kontrollkästchen, AcroForm, Antrag</string>
+    <string name="search_keywords_fill_form">ausfüllbar, eintragen, vervollständigen, Kontrollkästchen, Ankreuzfeld, Optionsfeld, Radiobutton, Dropdown-Liste, Drop-down, Auswahlliste, AcroForm, Antragsformular</string>
     <string name="form_hint">Tippe auf ein markiertes Feld oder wähle es unten aus. Die Felder bleiben in der gespeicherten Kopie bearbeitbar.</string>
-    <string name="form_none">Keine bearbeitbaren Textfelder oder Kontrollkästchen. Verwende zum Schreiben auf einem Scan oder einem flachen PDF „Lesen und annotieren“.</string>
+    <string name="form_none">Keine Felder, die Usugami ausfüllen kann. Verwende zum Schreiben auf einem Scan oder einem flachen PDF „Lesen und annotieren“.</string>
     <string name="form_xfa">Dieses Formular verwendet XFA. Usugami kann es nicht ausfüllen. Bitte um ein Standard-PDF-Formular (AcroForm).</string>
     <string name="form_field">Feld %1$d</string>
     <string name="form_marked">Mit bearbeitbaren Feldern</string>
     <string name="form_page">Formular auf Seite %1$d</string>
     <string name="form_no_fields_here">Keine bearbeitbaren Felder auf dieser Seite. Wähle eine Seite mit einem Punkt.</string>
+    <string name="form_no_answer">Keine Antwort</string>
+    <string name="form_option">Option %1$d</string>
+    <plurals name="form_left_out">
+        <item quantity="one">%d Feld kann mit Usugami nicht ausgefüllt werden. Es kann sich um ein schreibgeschütztes Feld, ein Passwortfeld, eine Unterschrift oder eine Schaltfläche handeln.</item>
+        <item quantity="other">%d Felder können mit Usugami nicht ausgefüllt werden. Es kann sich um schreibgeschützte Felder, Passwortfelder, Unterschriften oder Schaltflächen handeln.</item>
+    </plurals>
 
     <string name="size_target">Zielgröße</string>
     <string name="size_limit">Verkleinern auf unter</string>

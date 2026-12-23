@@ -1108,14 +1108,21 @@
 
     <string name="tool_fill_form">Remplir un formulaire PDF</string>
     <string name="tool_fill_form_detail">Saisir du texte et cocher des cases</string>
-    <string name="search_keywords_fill_form">remplissable, compléter, case à cocher, AcroForm, demande</string>
+    <string name="search_keywords_fill_form">remplissable, remplissage, compléter, case à cocher, bouton radio, bouton d\'option, liste déroulante, AcroForm, formulaire de demande</string>
     <string name="form_hint">Touchez un champ en surbrillance ou choisissez-le ci-dessous. Les champs restent modifiables dans la copie enregistrée.</string>
-    <string name="form_none">Aucun champ de texte ni case à cocher modifiable. Pour écrire sur un document numérisé ou un PDF aplati, utilisez Lire et annoter.</string>
+    <string name="form_none">Aucun champ qu\'Usugami puisse remplir. Pour écrire sur un document numérisé ou un PDF aplati, utilisez Lire et annoter.</string>
     <string name="form_xfa">Ce formulaire utilise XFA. Usugami ne peut pas le remplir. Demandez un formulaire PDF standard (AcroForm).</string>
     <string name="form_field">Champ %1$d</string>
     <string name="form_marked">Champs modifiables</string>
     <string name="form_page">Formulaire à la page %1$d</string>
     <string name="form_no_fields_here">Aucun champ modifiable sur cette page. Choisissez une page marquée d’un point.</string>
+    <string name="form_no_answer">Aucune réponse</string>
+    <string name="form_option">Option %1$d</string>
+    <plurals name="form_left_out">
+        <item quantity="one">%d champ ne peut pas être rempli avec Usugami. Il peut s\'agir d\'un champ en lecture seule, d\'un champ de mot de passe, d\'une signature ou d\'un bouton.</item>
+        <item quantity="many">%d champs ne peuvent pas être remplis avec Usugami. Il peut s\'agir de champs en lecture seule, de champs de mot de passe, de signatures ou de boutons.</item>
+        <item quantity="other">%d champs ne peuvent pas être remplis avec Usugami. Il peut s\'agir de champs en lecture seule, de champs de mot de passe, de signatures ou de boutons.</item>
+    </plurals>
 
     <string name="size_target">Taille cible</string>
     <string name="size_limit">Réduire à moins de</string>

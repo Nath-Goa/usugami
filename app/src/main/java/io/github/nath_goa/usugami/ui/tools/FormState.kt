@@ -4,6 +4,7 @@ import android.os.Bundle
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.viewModelScope
 import io.github.nath_goa.usugami.R
+import io.github.nath_goa.usugami.core.form.FormAnswer
 import io.github.nath_goa.usugami.core.isOutOfSpace
 import io.github.nath_goa.usugami.data.tools.FormDetails
 import io.github.nath_goa.usugami.data.tools.FormField
@@ -24,8 +25,10 @@ import kotlinx.coroutines.withContext
 internal class FormState(private val handle: SavedStateHandle) : ToolState {
     private val _details = MutableStateFlow<FormDetails?>(null)
     val details = _details.asStateFlow()
-    private val _changes = MutableStateFlow(handle.get<Bundle>(EDITS)?.let { saved ->
-        saved.keySet().associate { it.toInt() to saved.getString(it).orEmpty() }
+    private val _changes = MutableStateFlow(handle.get<Bundle>(ANSWERS)?.let { saved ->
+        saved.keySet().mapNotNull { key ->
+            saved.getString(key)?.let(FormAnswer::restore)?.let { key.toInt() to it }
+        }.toMap()
     }.orEmpty())
     val changes = _changes.asStateFlow()
     private val _generation = MutableStateFlow(0)
@@ -46,22 +49,23 @@ internal class FormState(private val handle: SavedStateHandle) : ToolState {
         if (handle.get<Long>(INPUT) != form.inputId) return
         _details.value = form
         val fields = form.fields.associateBy { it.id }
-        keep(_changes.value.filter { (id, value) -> fields[id]?.let { it.original != value } == true })
+        keep(_changes.value.filter { (id, answer) -> fields[id]?.let { it.entry.accepts(answer) && it.original != answer } == true })
     }
 
-    fun edit(field: FormField, value: String) {
+    fun edit(field: FormField, answer: FormAnswer) {
         if (_details.value?.fields?.contains(field) != true) return
-        keep(if (value == field.original) _changes.value - field.id else _changes.value + (field.id to value))
+        keep(if (answer == field.original) _changes.value - field.id else _changes.value + (field.id to answer))
     }
 
-    private fun keep(values: Map<Int, String>) {
+    private fun keep(values: Map<Int, FormAnswer>) {
         _changes.value = values
         // An unusually long answer must not overflow Android's activity state. Keep such a draft
         // in the view model alone (still across rotation), never restore a partial or older one.
-        if (values.isEmpty() || values.entries.sumOf { 32L + it.value.length } > 32768L) {
-            handle.remove<Bundle>(EDITS)
+        val saved = values.mapValues { it.value.saved() }
+        if (saved.isEmpty() || saved.values.sumOf { 32L + it.length } > 32768L) {
+            handle.remove<Bundle>(ANSWERS)
         } else {
-            handle[EDITS] = Bundle().apply { values.forEach { (id, value) -> putString(id.toString(), value) } }
+            handle[ANSWERS] = Bundle().apply { saved.forEach { (id, answer) -> putString(id.toString(), answer) } }
         }
     }
 
@@ -76,7 +80,7 @@ internal class FormState(private val handle: SavedStateHandle) : ToolState {
 
     private companion object {
         const val INPUT = "formInput"
-        const val EDITS = "formEdits"
+        const val ANSWERS = "formAnswers"
     }
 }
 

@@ -1284,14 +1284,24 @@
 
     <string name="tool_fill_form">تعبئة نموذج PDF</string>
     <string name="tool_fill_form_detail">اكتب في الحقول وحدّد مربعات الاختيار</string>
-    <string name="search_keywords_fill_form">قابل للتعبئة، ملء، استمارة، طلب، مربع اختيار، AcroForm</string>
+    <string name="search_keywords_fill_form">قابل للتعبئة، ملء، إكمال، استمارة، طلب، مربع اختيار، زر اختيار، زر راديو، قائمة منسدلة، AcroForm، fill، form، checkbox، radio button، drop-down</string>
     <string name="form_hint">اضغط على حقل مميّز أو اختره أدناه. تبقى الحقول قابلة للتعديل في النسخة المحفوظة.</string>
-    <string name="form_none">لا توجد حقول نصية أو مربعات اختيار قابلة للتعديل. للكتابة على صورة ممسوحة ضوئيًا أو ملف PDF مسطّح، استخدم القراءة والتعليق التوضيحي.</string>
+    <string name="form_none">لا توجد حقول يستطيع Usugami تعبئتها. للكتابة على صورة ممسوحة ضوئيًا أو ملف PDF مسطّح، استخدم القراءة والتعليق التوضيحي.</string>
     <string name="form_xfa">يستخدم هذا النموذج تنسيق XFA. لا يستطيع Usugami تعبئته. اطلب نموذج PDF قياسيًا (AcroForm).</string>
     <string name="form_field">الحقل %1$d</string>
     <string name="form_marked">تحتوي على حقول قابلة للتعديل</string>
     <string name="form_page">النموذج في الصفحة %1$d</string>
     <string name="form_no_fields_here">لا توجد حقول قابلة للتعديل في هذه الصفحة. اختر صفحة عليها نقطة.</string>
+    <string name="form_no_answer">بلا إجابة</string>
+    <string name="form_option">الخيار %1$d</string>
+    <plurals name="form_left_out">
+        <item quantity="zero">لا يمكن تعبئة %d حقل باستخدام Usugami. قد يكون للقراءة فقط، أو حقل كلمة مرور، أو توقيعًا، أو زرًا.</item>
+        <item quantity="one">لا يمكن تعبئة %d حقل باستخدام Usugami. قد يكون للقراءة فقط، أو حقل كلمة مرور، أو توقيعًا، أو زرًا.</item>
+        <item quantity="two">لا يمكن تعبئة %d حقلين باستخدام Usugami. قد يكونان للقراءة فقط، أو حقلي كلمة مرور، أو توقيعين، أو زرين.</item>
+        <item quantity="few">لا يمكن تعبئة %d حقول باستخدام Usugami. قد تكون للقراءة فقط، أو حقول كلمة مرور، أو توقيعات، أو أزرارًا.</item>
+        <item quantity="many">لا يمكن تعبئة %d حقلًا باستخدام Usugami. قد تكون للقراءة فقط، أو حقول كلمة مرور، أو توقيعات، أو أزرارًا.</item>
+        <item quantity="other">لا يمكن تعبئة %d حقل باستخدام Usugami. قد تكون للقراءة فقط، أو حقول كلمة مرور، أو توقيعات، أو أزرارًا.</item>
+    </plurals>
 
     <string name="size_target">الحجم المطلوب</string>
     <string name="size_limit">تصغيره إلى أقل من</string>
