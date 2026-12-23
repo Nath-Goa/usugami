@@ -12,7 +12,8 @@ For releases before 4.2.0, see the [full notes in the 4.4.0 changelog](https://g
 
 - **Fill PDF form** fills in radio buttons, drop-down lists, including those you can type in, list
   boxes and check boxes with several choices. It tells you how many fields it can't fill in.
-
+- **Sign PDF** can keep your signature on the phone for next time. It is off until you turn it on,
+  and you can delete it in Settings.
 - **Translate PDF** says on its screen that Google's translation library writes the text and the
   translation to the phone's system log. Until now only the README and the privacy policy did.
 

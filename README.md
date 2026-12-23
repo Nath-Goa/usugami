@@ -212,8 +212,10 @@ page numbers in each PDF and leaves out any file with no pages left to number.
 choose from five colours and three opacity levels. The phone needs a font for the text.
 
 **Sign PDF** lets you draw in black or blue, choose a page, move and resize the signature.
-You can reuse it while Usugami is open. It adds a picture of your handwriting. It doesn't
-certify the PDF. An existing certificate signature won't be valid in an edited or flattened copy.
+You can reuse it while Usugami is open, or turn on **Keep my signature on this phone** to have it
+next time. Anyone who can open Usugami on your phone can then use it. Turn the switch off or use
+**Delete saved signature** in Settings to delete it. Sign PDF adds a picture of your handwriting.
+It doesn't certify the PDF. An existing certificate signature won't be valid in an edited or flattened copy.
 
 ### Redact PDF and Document info
 

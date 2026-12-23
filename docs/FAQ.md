@@ -149,6 +149,12 @@ Keep the signed original. If you edit fields, flatten the PDF, change document i
 it, the certificate signature won't be valid in the copy. Redaction also removes signer details.
 A signature drawn with Sign PDF doesn't provide certificate verification.
 
+### Can Usugami remember my signature?
+
+Yes, if you turn on **Keep my signature on this phone** in Sign PDF. It stays in Usugami's private
+storage and isn't backed up, so it won't move to a new phone. Anyone who can open Usugami on your
+phone can use it. Turn the switch off to delete it, or use **Delete saved signature** in Settings.
+
 The optional **Usugami watermark** on a signed PDF goes after the signed part. A verifier
 can show the mark as a later change. Certification that allows only comments or form filling
 may show as broken. If the certificate allows no changes at all, Usugami skips the mark and

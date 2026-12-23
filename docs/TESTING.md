@@ -76,6 +76,7 @@ The tests live in `core/src/test`. To rebuild the PaddleOCR reference data in
 - `SharedFilesTest` recognises shared files by type and name and sorts mixed shares.
 - `SheetLayoutTest` fits several pages on one sheet and chooses its orientation.
 - `ShortcutRulesTest` routes known shortcuts according to the current screen.
+- `SignatureFileTest` reads back saved signatures and refuses damaged or oversized ones.
 - `SignatureLayoutTest` fits the smoothed strokes and pen width inside the signature bounds.
 - `SimpleMarkdownTest` reads headings, paragraphs, lists and hard line breaks in bundled documents.
 - `SizeTargetTest` applies a strict decimal MB limit and keeps each target through reordering and restore.
@@ -200,11 +201,13 @@ grayscale fixtures with `tools/make_gray_fixtures.py` (Pillow 12.3.0, without `-
   the font warning on the result until it is redone as pictures.
 - `RedactionDeviceTest` finds text, removes covered content and checks the whole file for hidden copies.
 - `ResultZipDeviceTest` saves or shares several results in one archive.
+- `SavedSignatureDeviceTest` keeps a signature only when asked and deletes it everywhere.
 - `SavingDeviceTest` copies results and protects existing documents when a save fails.
 - `ScanDeviceTest` keeps photos in order through Done, crop, discard and Back.
 - `ScanFlowDeviceTest` exercises the camera, crops, filters, saving and cancellation on screen.
 - `ScanPhotosAndFiltersDeviceTest` checks when Done is available, discard confirmation and when slider changes take effect.
 - `ScreensDeviceTest` exercises Home, tools, settings, results and restored screens through Compose, including radio buttons, drop-down lists and list boxes in Fill PDF form.
+  It also keeps a signature from Sign PDF, finds it after a fresh start and deletes it in Settings.
 - `ShareDeviceTest` routes incoming files to tools and keeps abandoned work out of the new job.
 - `ThumbnailsDeviceTest` keeps white page edges free of gray borders.
 - `TranslateAbsentDeviceTest` keeps Translate PDF out of Home and search in Lite and OCR.
@@ -462,6 +465,11 @@ On a phone or emulator, with the release APKs:
   With a screen reader it is read out, and with large text on a small phone it scrolls into reach.
 - Sign PDF in landscape and in the dark theme: the pad fills the screen, drawing feels smooth, and
   dragging the signature doesn't scroll the screen (a swipe off it does).
+- Keep my signature: draw in blue with the switch on, close Usugami from the recent apps and sign
+  another PDF: the signature is there, in blue. Turn the switch off, close and reopen: it is gone.
+  Keep one again and use Delete saved signature in Settings: the row goes and Sign PDF asks for a
+  drawing. With TalkBack, the switch says its state and reads the line under it, and in Arabic it
+  sits on the left. On a second phone set up by device-to-device transfer, Usugami has no signature.
 - Annotate, from the reader, on a page turned sideways: add text in Hindi, a photo and a PNG with
   transparency, draw and highlight, drag and resize with the handles, undo and redo, then check the
   result in another PDF viewer (the highlight see-through, the text selectable). Close Usugami from

@@ -70,9 +70,17 @@ public, so please don't include personal details. To report a security problem p
   files it makes in its private cache on your phone, where other apps can't read them. Usugami
   deletes them automatically once they are no longer needed (for example, when you start over), and
   Android may also clear the cache when storage runs low.
-- Signatures: a signature you draw for "Sign PDF" is kept only while Usugami is open, in its
-  memory and in the screen state Android keeps for it, so you can use it again. It is never saved
-  in a file of its own, only in the PDFs you sign.
+- Signatures: a signature you draw for "Sign PDF" is kept while Usugami is open, in its memory
+  and in the screen state Android keeps for it, so you can use it again. It isn't saved in a file
+  of its own unless you turn on "Keep my signature on this phone", which is off at first. Usugami
+  then keeps the drawing and its ink colour in one file in its private storage on your phone, where
+  other apps can't read it. Android's cloud backup and device-to-device transfer don't carry it.
+  Usugami doesn't encrypt the file itself (Android's protection of app storage is what covers it)
+  or lock it with a password: anyone who can open Usugami on your phone can use the signature. The
+  file is deleted when you turn the switch off, when you use "Delete saved signature" in Settings,
+  and when you clear Usugami's storage or uninstall it. Turning the switch off leaves the signature
+  you are using in place while Usugami is open; "Delete saved signature" forgets that too. PDFs you
+  already signed keep their signature.
 - Annotate: the text, drawings and shapes you add to a PDF in the reader are kept the same way,
   until you close it, and only end up in the PDF you save. Pictures you add are working copies, as
   above. The file you opened is never changed.
