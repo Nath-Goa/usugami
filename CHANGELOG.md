@@ -10,6 +10,9 @@ For releases before 4.2.0, see the [full notes in the 4.4.0 changelog](https://g
 
 ### Added
 
+- **Fill PDF form** fills in radio buttons, drop-down lists, including those you can type in, list
+  boxes and check boxes with several choices. It tells you how many fields it can't fill in.
+
 - **Translate PDF** says on its screen that Google's translation library writes the text and the
   translation to the phone's system log. Until now only the README and the privacy policy did.
 
@@ -21,6 +24,15 @@ For releases before 4.2.0, see the [full notes in the 4.4.0 changelog](https://g
   saved or shared stay as they are.
 - **Build tools updated; nothing changes in the apps.** Usugami is now built with Kotlin 2.5 (it was
   2.4).
+
+### Fixed
+
+- **Flatten PDF**, **Redact PDF** and previews could show a different radio button from the one
+  chosen when a form's choices are numbers.
+- In **Fill PDF form**, an answer drawn with a font from your phone keeps the field's border and
+  background, and turns with a turned field.
+- **Fill PDF form** no longer adds a square to check boxes that the form leaves empty when they
+  are off.
 
 ## [4.4.1] - 2026-12-17
 

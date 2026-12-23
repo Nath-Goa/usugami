@@ -18,9 +18,11 @@ The tests live in `core/src/test`. To rebuild the PaddleOCR reference data in
 - `AppearancePlacementTest` fits an annotation’s appearance to its rectangle after scaling and rotation.
 - `AreasTest` maps rectangles between coordinate systems and checks overlap and containment.
 - `BatchChoicesTest` keeps names and individual choices with files when the batch changes.
+- `ButtonGroupTest` works out which radio button or check box is on and what each one is set to.
 - `CcittG4Test` decodes black and white runs and patterns after Group 4 compression.
 - `CffForgettingTest` removes unused CFF glyph programs and names.
 - `CffReorderingTest` rebuilds CFF fonts independently of the old glyph order and padding.
+- `ChoiceListTest` pairs list values with their names and keeps several answers in order.
 - `CompressionTest` sizes pictures for the page, margins and level without enlarging them.
 - `ContentGrayTest` converts PDF colour operators and restores nested graphics states.
 - `ContentTokensTest` locates operators, strings and names in PDF content streams.
@@ -31,11 +33,13 @@ The tests live in `core/src/test`. To rebuild the PaddleOCR reference data in
 - `DocxWriterTest` writes well-formed Word parts, content types and hyperlink relationships.
 - `EpubFormatsTest` resolves book paths, links and HTML character references.
 - `EpubWriterTest` writes valid XHTML, links and a stored mimetype first in the EPUB archive.
+- `FieldRulesTest` decides which form fields can be filled in and counts the rest.
 - `FileNamesTest` cleans and shortens names without splitting characters or losing suffixes.
 - `FixturePdfTest` builds the PDFs for the independent checks in section 3.
 - `FlowBuilderTest` turns page content into headings, paragraphs, lists and tables for Word and EPUB.
 - `FontForgettingTest` removes unused font data and character mappings without guessing at unknown maps.
 - `FontReorderingTest` renumbers TrueType glyphs and recomputes tables from the letters kept.
+- `FormAnswerTest` restores form answers and rejects those a field can't hold.
 - `GrayJpegTest` encodes decodable grayscale JPEGs at the chosen quality.
 - `GrayMathTest` converts RGB, CMYK and Lab colours to gray.
 - `GrayPixelsTest` unpacks image samples and applies decode arrays before grayscale conversion.
@@ -45,6 +49,7 @@ The tests live in `core/src/test`. To rebuild the PaddleOCR reference data in
 - `ImagePlacementTest` places pictures within margins for every orientation.
 - `ImageTransformTest` combines EXIF orientation and rotation without losing or mirroring pixels.
 - `JpegTest` reads JPEG frames and removes metadata while keeping the data needed to draw them.
+- `ListBoxLayoutTest` scrolls a list box to the first answer.
 - `MarkLayoutTest` keeps the optional Usugami mark in the bottom right at every size.
 - `MeshGrayTest` converts mesh colours while preserving coordinates and patch flags.
 - `OfficeFormatsTest` reads Office units, colours, styles and tab stops.
@@ -91,6 +96,7 @@ The tests live in `core/src/test`. To rebuild the PaddleOCR reference data in
 - `Type1ReorderingTest` renumbers Type 1 subsets independently of first use.
 - `WebLinksTest` keeps web, email and phone links separate from surrounding punctuation.
 - `WebpTest` distinguishes lossy photos from lossless, transparent, animated or truncated files.
+- `WidgetLookTest` turns, frames and colours the appearance of a filled field.
 - `XmlTokenGuardTest` limits oversized XML tokens and deeply nested attributes across encodings.
 - `ZipArchiveTest` keeps file order, contents and Unicode names and resolves case-insensitive clashes.
 
@@ -161,7 +167,7 @@ grayscale fixtures with `tools/make_gray_fixtures.py` (Pillow 12.3.0, without `-
 - `ExcelConverterDeviceTest` prints formatted values, pictures, merged cells and visible sheets with the right pagination.
 - `ExportResultDeviceTest` makes images and text through the view model and checks the example filename.
 - `FontCleanupDeviceTest` checks for traces of removed pages in LibreOffice and cairo fonts, emoji and split subsets.
-- `FormFillingDeviceTest` saves field values and check states, restores drafts and respects locked fields and XFA.
+- `FormFillingDeviceTest` saves text, buttons and lists, restores drafts, counts fields it can't fill and respects locked fields and XFA.
 - `GrayDeviceTest` converts PDF colours and pictures while preserving text and reporting pages left partly in colour.
 - `IdCardDeviceTest` places both sides at actual size and moves or removes them together.
 - `ImageExportDeviceTest` removes EXIF and checks wide-gamut colour, HDR and PDF properties after OCR.
@@ -178,7 +184,7 @@ grayscale fixtures with `tools/make_gray_fixtures.py` (Pillow 12.3.0, without `-
 - `PageExportDeviceTest` renders selected pages as seen in a viewer, including forms and protected files.
 - `PageLayoutDeviceTest` crops rotated pages and lays out several pages per sheet.
 - `PageMarkDeviceTest` replaces or removes old marks and checks placement on each page.
-- `PageToolsDeviceTest` keeps split and merged pages, links and labels without content from discarded pages.
+- `PageToolsDeviceTest` keeps split and merged pages, links and labels without content from discarded pages, and flattens radio buttons whose choices are numbers.
 - `PdfEditingDeviceTest` checks rotation, numbering, watermark text and signature placement in the saved PDF.
 - `PdfPasswordDeviceTest` prompts for one password at a time and renders protected pages from a copy.
 - `PdfToolsDeviceTest` checks split, merge and compression, including unreachable targets and intact originals.
@@ -198,7 +204,7 @@ grayscale fixtures with `tools/make_gray_fixtures.py` (Pillow 12.3.0, without `-
 - `ScanDeviceTest` keeps photos in order through Done, crop, discard and Back.
 - `ScanFlowDeviceTest` exercises the camera, crops, filters, saving and cancellation on screen.
 - `ScanPhotosAndFiltersDeviceTest` checks when Done is available, discard confirmation and when slider changes take effect.
-- `ScreensDeviceTest` exercises Home, tools, settings, results and restored screens through Compose.
+- `ScreensDeviceTest` exercises Home, tools, settings, results and restored screens through Compose, including radio buttons, drop-down lists and list boxes in Fill PDF form.
 - `ShareDeviceTest` routes incoming files to tools and keeps abandoned work out of the new job.
 - `ThumbnailsDeviceTest` keeps white page edges free of gray borders.
 - `TranslateAbsentDeviceTest` keeps Translate PDF out of Home and search in Lite and OCR.
@@ -346,6 +352,25 @@ On a phone or emulator, with the release APKs:
   page turned sideways, undo, and save. Remove a few pages of a PDF with bookmarks in Reorganize
   PDF. Flatten a
   filled-in form and a PDF with comments, and check in another viewer that nothing can be edited.
+- Fill PDF form with a few real forms from different makers (Acrobat, LibreOffice, a government
+  form): answer a Yes/No question on the page and in the list, choose from a drop-down list, type in
+  one that allows it, pick several rows in a list box, and answer in Hindi. The number of fields
+  that can't be filled in matches the form. Open the copy in two other viewers: every answer shows
+  and can still be changed. Fill the copy again, then flatten it and compare. Try a form with a
+  turned page and one with a list of countries.
+- Fill PDF form in Arabic: the dialogs for text, one choice, several choices and a drop-down list
+  you can type in read from the right, with nothing cut off or overlapping.
+- Fill PDF form at the largest font: the list under the page and those dialogs have nothing cut
+  off, long lists scroll and the dialogs' buttons can be reached.
+- Fill PDF form with a keyboard alone: every field in the list under the page can be reached,
+  answered and saved, and every dialog can be closed.
+- Fill PDF form with TalkBack: each row in the list is read with its name, answer and kind, a list
+  box that takes several says how many are selected, and every dialog option says whether it is
+  picked.
+- Fill PDF form with a required field left empty: the copy saves, and the field is still empty in
+  another viewer.
+- Turn the phone while a dialog for one choice is open in Fill PDF form, also with text typed in a
+  drop-down list: the dialog stays, with the text, and the answer can still be picked.
 - Word to PDF and PowerPoint to PDF with a few real documents and presentations from Files; compare
   the result with the original, and check that an old .doc file is refused. A document with
   different odd and even headers shows the even ones on even pages, and a contents page keeps its

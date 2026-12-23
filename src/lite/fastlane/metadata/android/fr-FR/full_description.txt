@@ -21,7 +21,7 @@ Scannez un document, signez un formulaire ou réduisez un PDF pour l’envoyer p
 <li>Mise en page : recadrer les pages, ou mettre 2, 4, 6 ou 9 pages sur une feuille</li>
 <li>Compresser des PDF en choisissant si besoin une taille cible, ou les passer en noir et blanc</li>
 <li>Signer, numéroter les pages ou ajouter un filigrane</li>
-<li>Remplir les champs de texte, cocher les cases et enregistrer une copie modifiable, ou aplatir les formulaires et les commentaires</li>
+<li>Remplir les formulaires (texte, cases, boutons radio, listes déroulantes) et enregistrer une copie modifiable, ou les aplatir avec les commentaires</li>
 <li>Caviarder pour de vrai : ce qui est sous les cadres noirs est retiré, pas seulement masqué</li>
 <li>Infos du document : voir, modifier ou effacer le titre, l'auteur, etc.</li>
 <li>PDF en images ou texte : les pages en JPG ou PNG, ou leur texte</li>

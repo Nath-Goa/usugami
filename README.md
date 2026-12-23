@@ -194,10 +194,11 @@ that and gives you the smallest copy it found. A watermark can put it over the l
 saves no space, Usugami keeps the original unless another change, such as removing a password
 or a previous mark or turning the PDF gray, requires a new file.
 
-**Fill PDF form** highlights editable text fields and check boxes on standard PDF forms
-(AcroForms). Tap one on the page or choose it from the list. The saved copy stays editable.
-Read-only fields, password fields, lists and radio buttons stay as they are. For a flat scan,
-use Annotate. For XFA, ask for a standard form.
+**Fill PDF form** highlights the fields you can fill in on standard PDF forms (AcroForms): text,
+check boxes, radio buttons, drop-down lists and list boxes. Tap one on the page or choose it from
+the list. The saved copy stays editable. If the form has fields Usugami can't fill in, such as
+read-only fields, password fields, signatures and buttons that add a photo, it says how many. For
+a flat scan, use Annotate. For XFA, ask for a standard form.
 
 **Flatten PDF** makes answers, comments, highlights, drawings and stamps part of the page.
 Links still work. Fields it can't draw stay editable to preserve their text. It skips files with

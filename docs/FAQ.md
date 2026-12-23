@@ -118,10 +118,24 @@ Usugami can't remove DRM. Kindle .mobi and .azw files aren't EPUB books.
 
 ### Why can't I type in a form?
 
-Look for a dot on a page in **Fill PDF form**. If no fields are editable, the PDF may be a
-scan or a flat page. Use **Read and annotate** to put text on top. If the field accepts a
-letter its own font lacks, Usugami draws the answer with a font from your phone and keeps
-the value in the field.
+Look for a dot on a page in **Fill PDF form**. If there are none, the PDF may be a scan or a
+flat page. Use **Read and annotate** to put text on top. If the field accepts a letter its own
+font lacks, Usugami draws the answer with a font from your phone and keeps the value in the
+field.
+
+Usugami fills in text fields, check boxes, radio buttons, drop-down lists and list boxes. In a
+drop-down list that lets you type, you can give an answer that isn't in the list. It can't fill
+in read-only fields, password fields, digital signatures or buttons that do something, such as
+adding a photo. The tool tells you how many fields it can't fill in.
+
+Usugami doesn't check whether a form marks a field as required. You can leave it empty and save
+the copy.
+
+Usugami doesn't run a form's scripts. What you type isn't checked or formatted by the form, and
+totals the form works out by itself don't change, so check them before you send the form.
+
+A list box shows only the rows that fit. If you pick several, some may be out of sight on the
+page, though the saved copy keeps them all until you flatten it.
 
 ### What does Flatten PDF do with XFA?
 

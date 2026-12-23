@@ -21,7 +21,7 @@ Pindai dokumen, tanda tangani formulir, atau perkecil PDF untuk dikirim lewat em
 <li>Tata letak halaman: pangkas halaman, atau letakkan 2, 4, 6, atau 9 halaman di satu lembar</li>
 <li>Kompres PDF dengan target ukuran jika perlu, atau jadikan hitam putih</li>
 <li>Tanda tangani, dan tambahkan nomor halaman atau tanda air</li>
-<li>Isi kolom teks, centang kotak, dan simpan salinan yang bisa diedit, atau ratakan formulir dan komentar</li>
+<li>Isi formulir (teks, kotak centang, tombol radio, menu tarik-turun) dan simpan salinan yang bisa diedit, atau ratakan formulir dan komentar</li>
 <li>Sensor sungguhan: isi di bawah kotak hitam dihapus, bukan sekadar ditutupi</li>
 <li>Info dokumen: lihat, ubah, atau hapus judul, penulis, dan lainnya</li>
 <li>PDF ke gambar atau teks: halaman sebagai JPG atau PNG, atau teksnya</li>

@@ -21,7 +21,7 @@ Digitalize um documento, assine um formulário ou reduza um PDF para enviar por 
 <li>Layout da página: corte páginas ou coloque 2, 4, 6 ou 9 páginas em uma folha</li>
 <li>Compacte PDFs com a opção de definir um tamanho alvo ou deixe-os em preto e branco</li>
 <li>Assine, numere páginas ou adicione uma marca-d'água</li>
-<li>Preencha campos de texto, marque caixas e salve uma cópia editável ou achate formulários e comentários, incorporando-os à página</li>
+<li>Preencha formulários (texto, caixas de seleção, botões de opção, listas suspensas) e salve uma cópia editável ou achate formulários e comentários, incorporando-os à página</li>
 <li>Censure de verdade: o que fica sob as tarjas pretas é removido, e não só coberto</li>
 <li>Informações do documento: veja, altere ou remova título, autor e mais</li>
 <li>PDF para imagens ou texto: páginas em JPG ou PNG, ou o texto delas</li>

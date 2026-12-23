@@ -21,7 +21,7 @@ Escanea un documento, firma un formulario o reduce un PDF para enviarlo por corr
 <li>Diseño de página: recortar páginas o poner 2, 4, 6 o 9 páginas en una hoja</li>
 <li>Comprimir PDF con un tamaño objetivo opcional o pasarlos a blanco y negro</li>
 <li>Firmar, numerar páginas o añadir una marca de agua</li>
-<li>Rellenar campos de texto, marcar casillas y guardar una copia editable, o acoplar formularios y comentarios</li>
+<li>Rellenar formularios (texto, casillas, botones de opción, listas desplegables) y guardar una copia editable, o acoplar formularios y comentarios</li>
 <li>Censurar de verdad: lo que queda bajo los recuadros negros se elimina, no solo se tapa</li>
 <li>Información del documento: consultar, cambiar o quitar el título, el autor y más</li>
 <li>PDF a imágenes o texto: páginas como JPG o PNG, o su texto</li>
