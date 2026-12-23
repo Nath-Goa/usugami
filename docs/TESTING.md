@@ -190,7 +190,8 @@ grayscale fixtures with `tools/make_gray_fixtures.py` (Pillow 12.3.0, without `-
 - `ReaderDeviceTest` opens a private copy, detects its type and waits for the reader.
 - `ReaderTextDeviceTest` selects and copies text at its displayed position, including on rotated pages.
 - `RecentFilesDeviceTest` opens and shares saved files and clears the list without deleting files.
-- `RedactQuickTapsDeviceTest` deletes only the chosen box when taps arrive together.
+- `RedactQuickTapsDeviceTest` deletes only the chosen box when taps arrive together, and keeps
+  the font warning on the result until it is redone as pictures.
 - `RedactionDeviceTest` finds text, removes covered content and checks the whole file for hidden copies.
 - `ResultZipDeviceTest` saves or shares several results in one archive.
 - `SavingDeviceTest` copies results and protects existing documents when a save fails.
@@ -426,10 +427,14 @@ On a phone or emulator, with the release APKs:
   font whose name tag begins DF or DLC through the font's own hinting. The emoji documents of the
   device test are LibreOffice's own (LibreOffice for Windows 26.8.3 with Noto Color Emoji). Also
   take a LibreOffice document in which one face has more than 255 different letters (a long text
-  in a large script, or many emoji): redact its first page, and the message about fonts must
+  in a large script, or many emoji): redact its first page, and the warning about fonts must
   come (where pages that stay show at least two of the face's subsets); redact its last page, and
   it must not. A pixel difference of the edge pixels of a few letters in Poppler at 250 or 300
   dpi, where nearly all of a font's letters were taken out, is known and not a failure.
+- Redact PDF's font warning (a LibreOffice document as above): it is on the result above Share and
+  Save, not in a message, also after rotating; Redo with "Save every page as a picture" shows
+  progress and replaces the result without it, and Cancel during the redo leaves both as they were.
+  With a screen reader it is read out, and with large text on a small phone it scrolls into reach.
 - Sign PDF in landscape and in the dark theme: the pad fills the screen, drawing feels smooth, and
   dragging the signature doesn't scroll the screen (a swipe off it does).
 - Annotate, from the reader, on a page turned sideways: add text in Hindi, a photo and a PNG with
@@ -486,6 +491,8 @@ On a phone or emulator, with the release APKs:
   Spanish, German, Portuguese, Indonesian and Italian, and one for Hindi). With Italian chosen as
   the app's language, the text language starts on Italian and reads a printed page of Italian with
   its accents.
+- Translate PDF's note about the system log is on the screen before translating, on a small phone
+  too, and a screen reader reads it.
 - Translate PDF in Usugami, freshly installed, on a phone with Google Play:
   - First use, a French PDF of a few pages: From says French with "Detected from the PDF's text",
     To the app's language, and the packs line names the French pack and about 40 MB. Translate PDF

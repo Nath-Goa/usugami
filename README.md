@@ -231,7 +231,9 @@ box can still give away the length of a name.
 Pages without boxes can retain hidden content and shared fonts can give away letters or their
 order. **Save every page as a picture** avoids those font traces. The file gets bigger and
 loses selectable text, working links and editable fields throughout. Both switches are off
-again for the next PDF. Check the [redaction limits](docs/FAQ.md#redact-pdf) before sharing.
+again for the next PDF. When a font still holds traces, the result says so above Share and
+Save, and can redo the redaction with every page as a picture. Check the
+[redaction limits](docs/FAQ.md#redact-pdf) before sharing.
 **Share the new PDF. The original stays intact.**
 
 **Document info** shows file size, pages, version, dates and apps used. Edit the title, author,
@@ -325,7 +327,8 @@ For Play installs, Google also reports totals and, from phones sharing diagnosti
 **Translate PDF writes the source text and translation to the phone's system log** through
 Google's library. Other ordinary apps can't read it, but a bug report or a computer connected
 for USB debugging can. Newer entries replace old ones. Avoid translating sensitive text if
-that matters to you. See the [privacy policy](PRIVACY.md), also in About.
+that matters to you. Translate PDF's screen says this before you translate. See the
+[privacy policy](PRIVACY.md), also in About.
 
 ## Verify your download
 

@@ -212,6 +212,11 @@ Other programs' subset boundaries, a font's name or the presence of an empty fon
 can still give something away. Saving every page as a picture removes the text and font data
 used to draw those pages at the cost of a larger, image-only PDF.
 
+The warning stays on the result, above Share and Save. **Redo with "Save every page as a
+picture"** redacts the original again with the same boxes, replaces the result and deletes the
+first one from Usugami's storage. It can't change a copy you've already saved or shared, so
+delete those yourself. Such a copy leaves Recent files, but the file stays where you put it.
+
 ## PDF to EPUB and Word
 
 ### Why does the document look different?
@@ -284,6 +289,7 @@ over a word, and a clause number can stay where it was while the words beside it
 
 Scans add a recognition step. Check for missed letters, misread numbers, uneven type sizes
 and lost bold text. A tilted photo can leave smears or lose part of a line beside the writing.
+Translate PDF's screen says that Google's library writes the text to the phone's system log.
 See [Privacy](../README.md#privacy) before sharing a phone bug report after a translation.
 
 ## Storage and Recent files

@@ -8,8 +8,17 @@ For releases before 4.2.0, see the [full notes in the 4.4.0 changelog](https://g
 
 ## [Unreleased]
 
+### Added
+
+- **Translate PDF** says on its screen that Google's translation library writes the text and the
+  translation to the phone's system log. Until now only the README and the privacy policy did.
+
 ### Changed
 
+- When a font in a redacted PDF still holds traces of the redacted pages, the warning stays on the
+  result, above Share and Save, instead of showing in a message. One button redoes the redaction
+  with every page saved as a picture, replaces the result and deletes the first one. Copies already
+  saved or shared stay as they are.
 - **Build tools updated; nothing changes in the apps.** Usugami is now built with Kotlin 2.5 (it was
   2.4).
 
