@@ -83,6 +83,7 @@ import io.github.nath_goa.usugami.ui.reader.ReaderActions
 import io.github.nath_goa.usugami.ui.reader.ReaderScreen
 import io.github.nath_goa.usugami.ui.result.ResultActions
 import io.github.nath_goa.usugami.ui.result.ResultScreen
+import io.github.nath_goa.usugami.ui.result.ResultWarning
 import io.github.nath_goa.usugami.ui.result.ZipProgressDialog
 import io.github.nath_goa.usugami.ui.result.copyResultText
 import io.github.nath_goa.usugami.ui.result.exportNotesText
@@ -113,6 +114,7 @@ import io.github.nath_goa.usugami.ui.settings.SOURCE_CODE_URL
 import io.github.nath_goa.usugami.ui.settings.SettingsScreen
 import io.github.nath_goa.usugami.ui.settings.openRatePage
 import io.github.nath_goa.usugami.ui.tools.PdfToolScreen
+import io.github.nath_goa.usugami.ui.tools.RedoWorkingDialog
 import io.github.nath_goa.usugami.ui.tools.ToolAction
 import io.github.nath_goa.usugami.ui.tools.TranslateNotes
 import io.github.nath_goa.usugami.ui.tools.documentNotesText
@@ -188,6 +190,9 @@ fun UsugamiApp(
     val pdfSaving by pdfVm.saving.collectAsStateWithLifecycle()
     val pdfSavedFiles by pdfVm.savedFiles.collectAsStateWithLifecycle()
     val pdfPasswordRemoved by pdfVm.passwordRemoved.collectAsStateWithLifecycle()
+    val redactFontsTell by pdfVm.redactFontsTell.collectAsStateWithLifecycle()
+    val everyPage by pdfVm.redactEveryPage.collectAsStateWithLifecycle()
+    val finding by pdfVm.finding.collectAsStateWithLifecycle()
     val fromPdfNotes by pdfVm.fromPdf.notes.collectAsStateWithLifecycle()
     val fromPdfOcrProblem by pdfVm.fromPdf.ocrProblem.collectAsStateWithLifecycle()
     val documentNotes by pdfVm.document.notes.collectAsStateWithLifecycle()
@@ -224,7 +229,7 @@ fun UsugamiApp(
         vm.messages.collect { snackbar.showSnackbar(it) }
     }
     LaunchedEffect(pdfVm) {
-        // A long message (what a redacted PDF's fonts still tell, and what to do about it) stays
+        // A long message (several files that couldn't be made, and why) stays
         // until it is closed: nobody reads a paragraph in the four seconds a short one shows.
         pdfVm.messages.collect {
             val long = it.length > LONG_MESSAGE
@@ -1347,6 +1352,17 @@ fun UsugamiApp(
                 }
                 current.endsWith("/result") -> {
                     val files = freezeWhen(!active, pdfResult) ?: emptyList()
+                    val redactWarning = if (redactFontsTell) {
+                        ResultWarning(
+                            text = stringResource(R.string.redact_font_order),
+                            actionLabel = stringResource(R.string.redact_redo_pictures),
+                            enabled = !finding,
+                            // Not once the PDF it was made from has gone, or when every page was a picture already.
+                            action = { pdfVm.redoRedactAsPictures() }.takeIf { pdfInputs.size == 1 && !everyPage },
+                        )
+                    } else {
+                        null
+                    }
                     // Start over forgets the notes as the screen starts to slide away with its files.
                     val notes = freezeWhen(!active, fromPdfNotes)
                     val documented = freezeWhen(!active, documentNotes)
@@ -1355,7 +1371,7 @@ fun UsugamiApp(
                     ResultScreen(
                         files = files,
                         saved = pdfSaved,
-                        busy = pdfSaving,
+                        busy = pdfSaving || pdfProcessing,
                         snackbar = screenSnackbar,
                         actions = ResultActions(
                             back = pdfVm::backToEditing,
@@ -1405,6 +1421,7 @@ fun UsugamiApp(
                             copyText = pdfVm::copyResultText,
                         ),
                         zipProgress = pdfZipProgress,
+                        warning = freezeWhen(!active, redactWarning),
                         // Said of PDFs only, and the notes of PDF to images or text's images or text only: never both.
                         // Translate PDF's notes are of a PDF, which may have had a password too: both, one after the other.
                         // PDF to EPUB's and PDF to Word's are of their file, which never has a password.
@@ -1422,6 +1439,8 @@ fun UsugamiApp(
                         onGreeted = { pdfResultGreeted = true },
                         onOverlay = { resultOverlay = it },
                     )
+                    // Redact PDF's redo runs from this screen.
+                    if (active && pdfProcessing) RedoWorkingDialog(pdfVm)
                 }
                 else -> {
                     // Translate PDF is no tool in an edition without translating, whatever route says.
@@ -1505,7 +1524,8 @@ fun UsugamiApp(
                     }
                 }
             }
-            if (!active) {
+            // As behind the working dialog, also while it waits to show.
+            if (!active || (pdfProcessing && current.endsWith("/result"))) {
                 Box(Modifier.matchParentSize().blockTouches())
             }
         }

@@ -528,6 +528,17 @@ fun PdfToolScreen(
     }
 }
 
+/** The progress of a redo asked for on a result screen, as this screen shows it for a run. */
+@Composable
+internal fun RedoWorkingDialog(vm: PdfToolsViewModel) {
+    val marking by vm.markProgress.collectAsStateWithLifecycle()
+    DelayedWorkingDialog {
+        WorkingDialog(if (marking != null) R.string.mark_adding else R.string.pdf_working, vm::cancel) {
+            LinearProgress(Modifier.fillMaxWidth())
+        }
+    }
+}
+
 @Composable
 internal fun DelayedWorkingDialog(dialog: @Composable () -> Unit) {
     // Most PDFs are done before a dialog could be read. Until then Back does nothing, as behind the dialog.

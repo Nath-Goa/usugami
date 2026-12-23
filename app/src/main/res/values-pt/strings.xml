@@ -244,7 +244,8 @@
     <string name="redact_too_many" tools:ignore="PluralsCandidate">O Usugami permite até %1$d caixas.</string>
     <string name="redact_find_failed">Não foi possível buscar neste PDF.</string>
     <string name="redact_name_changed">O nome do arquivo continha o que você buscou, então o PDF censurado se chama %1$s.</string>
-    <string name="redact_font_order">Uma fonte deste PDF ainda guarda vestígios das páginas censuradas: a ordem em que o documento usou suas letras pela primeira vez, o texto que uma letra gera ao ser copiada ou o tamanho da sua maior letra. Isso pode revelar algumas das letras dessas páginas. Para descartar isso, censure o PDF de novo com \"Salvar cada página como imagem\" ativado.</string>
+    <string name="redact_font_order">Uma fonte deste PDF ainda guarda vestígios das páginas censuradas: a ordem em que o documento usou suas letras pela primeira vez, o texto que uma letra gera ao ser copiada ou o tamanho da sua maior letra. Isso pode revelar algumas das letras dessas páginas. Censurar de novo salvando cada página como imagem descarta isso. As cópias que você já salvou ou compartilhou continuam como estão.</string>
+    <string name="redact_redo_pictures">Refazer com \"Salvar cada página como imagem\"</string>
     <plurals name="redact_find_unread" tools:ignore="ImpliedQuantity">
         <item quantity="one">A busca de texto não consegue ler parte do texto da página %1$s. Confira essa página por conta própria e desenhe caixas onde for preciso.</item>
         <item quantity="many">A busca de texto não consegue ler parte do texto das páginas %1$s. Confira essas páginas por conta própria e desenhe caixas onde for preciso.</item>

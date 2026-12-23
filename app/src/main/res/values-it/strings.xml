@@ -244,7 +244,8 @@
     <string name="redact_too_many" tools:ignore="PluralsCandidate">Usugami gestisce al massimo %1$d riquadri.</string>
     <string name="redact_find_failed">Impossibile cercare in questo PDF.</string>
     <string name="redact_name_changed">Il nome del file conteneva ciò che hai cercato, quindi il PDF oscurato si chiama %1$s.</string>
-    <string name="redact_font_order">Un font di questo PDF conserva ancora tracce delle pagine che hai oscurato: l\'ordine in cui il documento ha usato per la prima volta le sue lettere, il testo che una lettera produce quando viene copiata o la dimensione della sua lettera più grande. Possono rivelare alcune lettere di quelle pagine. Per escluderlo, oscura di nuovo il PDF con l\'opzione “Salva ogni pagina come immagine” attiva.</string>
+    <string name="redact_font_order">Un font di questo PDF conserva ancora tracce delle pagine che hai oscurato: l\'ordine in cui il documento ha usato per la prima volta le sue lettere, il testo che una lettera produce quando viene copiata o la dimensione della sua lettera più grande. Possono rivelare alcune lettere di quelle pagine. Oscurare di nuovo il PDF salvando ogni pagina come immagine lo esclude. Le copie che hai già salvato o condiviso restano come sono.</string>
+    <string name="redact_redo_pictures">Rifai con “Salva ogni pagina come immagine”</string>
     <plurals name="redact_find_unread" tools:ignore="ImpliedQuantity">
         <item quantity="one">Trova testo non riesce a leggere una parte del testo a pagina %1$s. Controlla la pagina di persona e disegna dei riquadri dove serve.</item>
         <item quantity="many">Trova testo non riesce a leggere una parte del testo alle pagine %1$s. Controlla le pagine di persona e disegna dei riquadri dove serve.</item>

@@ -18,6 +18,7 @@ import io.github.nath_goa.usugami.data.AppLanguages
 import io.github.nath_goa.usugami.ui.PdfToolsViewModel
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import java.io.File
@@ -83,8 +84,8 @@ class RedactQuickTapsDeviceTest {
     private fun pdf(fixture: String) =
         providerUri(copyAsset(fixture, File(app.cacheDir, "output/test-picked")))
 
-    /** Redact PDF on alpha.pdf with box A (page 1), B (page 2) and C (page 1), A chosen. */
-    private fun redactWithThreeBoxes(): Pair<PdfToolsViewModel, List<RedactBox>> {
+    /** Redact PDF, opened from Home on the PDF [fixture], its page drawn so that boxes can be added. */
+    private fun openRedact(fixture: String): PdfToolsViewModel {
         AppLanguages.skipChoice(app)
         val intent = Intent(app, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
         val main = (instrumentation.startActivitySync(intent) as MainActivity).also { activity = it }
@@ -102,10 +103,16 @@ class RedactQuickTapsDeviceTest {
         pressTogether(tool)
         waitUntil("Home to slide away") { nodes().none { it.says(app.getString(R.string.settings)) } }
         val vm = onMain { ViewModelProvider(main)[PdfToolsViewModel::class.java] }
-        onMain { vm.addPdfs(listOf(pdf("alpha.pdf")), replace = true) }
+        onMain { vm.addPdfs(listOf(pdf(fixture)), replace = true) }
         // Boxes can be added once the page is drawn.
         waitUntil("the preview's copy") { onMain { vm.previewView.value } != null }
         waitUntil("the page to be drawn") { enabled(app.getString(R.string.redact_add_box)) }
+        return vm
+    }
+
+    /** Redact PDF on alpha.pdf with box A (page 1), B (page 2) and C (page 1), A chosen. */
+    private fun redactWithThreeBoxes(): Pair<PdfToolsViewModel, List<RedactBox>> {
+        val vm = openRedact("alpha.pdf")
         onMain {
             vm.addRedactBox(RedactBox(0, 0.15f, 0.84f, 0.55f, 0.92f))
             vm.addRedactBox(RedactBox(1, 0.1f, 0.1f, 0.5f, 0.2f))
@@ -147,5 +154,32 @@ class RedactQuickTapsDeviceTest {
         val moved = onMain { vm.redactBoxes.value }
         assertEquals(boxes[0].left + 2 * Redaction.STEP, moved[0].left, 1e-4f)
         assertEquals(boxes.drop(1), moved.drop(1))
+    }
+
+    /**
+     * A redaction whose fonts still tell something is warned of on its result, not in a passing
+     * message, also after the activity is made again, until it is redone with every page a picture.
+     */
+    @Test fun theFontWarningStaysOnTheResultUntilRedoneAsPictures() {
+        val vm = openRedact("cairo-box-leak.pdf")
+        // Page 2 whole: its font's box still tells of it (see FontCleanupDeviceTest).
+        onMain {
+            vm.addRedactBox(RedactBox(1, 0f, 0f, 1f, 1f))
+            vm.runRedact("leak")
+        }
+        val warning = app.getString(R.string.redact_font_order)
+        val redo = app.getString(R.string.redact_redo_pictures)
+        fun shown(text: String) = scrollDownTo({ it.says(text) }) { findNode(text, 15_000, { it.says(text) }) }
+        shown(warning)
+        assertEquals("Said once, on the result", 1, nodes().count { it.says(warning) })
+        val main = activity!!
+        onMain { main.recreate() }
+        activity = awaitRecreation(main)
+        shown(warning)
+        val first = onMain { vm.result.value!!.single().file }
+        click(shown(redo))
+        waitUntil("the redo") { onMain { !vm.processing.value && vm.result.value?.single()?.file != first } }
+        waitUntil("the warning to go") { nodes().none { it.says(warning) || it.says(redo) } }
+        assertTrue(onMain { vm.redactEveryPage.value })
     }
 }

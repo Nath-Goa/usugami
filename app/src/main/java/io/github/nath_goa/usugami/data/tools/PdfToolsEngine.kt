@@ -92,7 +92,10 @@ class PdfToolsEngine(private val context: Context) {
     internal fun memory() = pdfScratch(scratchDir.apply { mkdirs() })
 
     /** Deletes the PDFs made before, but [keep]: a result showing again after Android restarted Usugami. */
-    fun clearOutput(keep: Collection<File> = emptyList()) { outputDir.deleteAllBut(keep, context) }
+    fun clearOutput(keep: Collection<File> = emptyList()) {
+        // A file in a folder of its own (a redaction redone, see [redact]) keeps that folder.
+        outputDir.deleteAllBut(keep.map { file -> generateSequence(file) { it.parentFile }.firstOrNull { it.parentFile == outputDir } ?: file }, context)
+    }
 
     /** Where a ZIP file of the results is made, beside them, so it goes when they do. */
     val zipDir get() = File(outputDir, "zip")
@@ -875,7 +878,9 @@ class PdfToolsEngine(private val context: Context) {
      * that couldn't be numbered again beyond doubt and so stays as it was, one that copies a letter
      * out as the text of a group of letters a redacted page typed first, one whose box still says
      * how big a letter only a redacted page showed was, or one of the several subsets LibreOffice
-     * wrote a face as (split by first use) where a redacted page may have shaped the split.
+     * wrote a face as (split by first use) where a redacted page may have shaped the split. With
+     * [beside], the PDF is made in a folder of its own and the result made before stays as it is, for
+     * a redo that may yet fail; the caller deletes it once the new one is made.
      */
     fun redact(
         input: PdfInput,
@@ -885,13 +890,20 @@ class PdfToolsEngine(private val context: Context) {
         searched: List<String> = emptyList(),
         everyPage: Boolean = false,
         fontsTell: (Int) -> Unit = {},
+        beside: Boolean = false,
         check: () -> Unit = {},
     ): PdfFile {
         require(boxes.isNotEmpty())
         val view = view ?: previewView(input, check)
         var telling = 0
-        return edit(input, fileName, "Redacted", check) { doc -> telling = Redactor.redact(doc, view.file, boxes, searched, everyPage, check) }
-            .also { if (telling > 0) fontsTell(telling) }
+        val block: (PDDocument) -> Unit = { doc -> telling = Redactor.redact(doc, view.file, boxes, searched, everyPage, check) }
+        val made = if (beside) {
+            val folder = File(outputDir, "redo").apply { mkdirs() }
+            editInto(input, File(folder, "${FileNames.sanitize(fileName, "Redacted")}.pdf"), check, block)
+        } else {
+            edit(input, fileName, "Redacted", check, block)
+        }
+        return made.also { if (telling > 0) fontsTell(telling) }
     }
 
     /**

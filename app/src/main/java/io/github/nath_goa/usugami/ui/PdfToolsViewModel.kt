@@ -45,6 +45,7 @@ import io.github.nath_goa.usugami.data.files.DownloadsCopy
 import io.github.nath_goa.usugami.data.files.PdfFile
 import io.github.nath_goa.usugami.data.files.PdfSaver
 import io.github.nath_goa.usugami.data.files.ReaderFiles
+import io.github.nath_goa.usugami.data.files.RecentFiles
 import io.github.nath_goa.usugami.data.files.ResultZip
 import io.github.nath_goa.usugami.data.files.SharedFile
 import io.github.nath_goa.usugami.data.files.saveCopy
@@ -244,6 +245,21 @@ class PdfToolsViewModel(private val app: Application, private val handle: SavedS
      */
     val redactEveryPage: StateFlow<Boolean> = handle.getStateFlow(KEY_REDACT_EVERY_PAGE, false)
     val redactWholeLines: StateFlow<Boolean> = handle.getStateFlow(KEY_REDACT_WHOLE_LINES, false)
+
+    /**
+     * A font in the redacted PDF showing still tells something of the redacted pages: the result
+     * screen warns of it and offers to redo it (see [redoRedactAsPictures]). It belongs to that
+     * result, and goes with it.
+     */
+    val redactFontsTell: StateFlow<Boolean> = handle.getStateFlow(KEY_REDACT_FONTS_TELL, false)
+
+    /**
+     * Where the result warned about ([redactFontsTell]) was saved, so that redoing it takes those
+     * copies off Recent files. Added to by file work.
+     */
+    private val savedCopies: MutableSet<String> = ConcurrentHashMap.newKeySet<String>().apply {
+        addAll(handle.get<ArrayList<String>>(KEY_REDACT_SAVED_COPIES).orEmpty())
+    }
 
     /**
      * The pages (zero-based) of the PDF being redacted with text Find text couldn't read, as its
@@ -1850,7 +1866,22 @@ class PdfToolsViewModel(private val app: Application, private val handle: SavedS
         }
     }
 
-    fun runRedact(fileName: String) {
+    fun runRedact(fileName: String) = redact(fileName, replacing = null)
+
+    /**
+     * Redacts the PDF again, the same boxes, with every page saved as a picture, in place of the
+     * result showing, whose fonts still tell something ([redactFontsTell]). The result stays as it is
+     * until the new one is made: cancelled or failed, nothing changes. Then its file is deleted and
+     * the copies saved of it go off Recent files; the copies themselves are the user's and stay.
+     */
+    fun redoRedactAsPictures() {
+        if (!redactFontsTell.value || redactEveryPage.value) return
+        if (_saving.value || marker.working.value || zipper.busy) return
+        val first = _result.value?.singleOrNull() ?: return
+        if (checkResult()) redact(first.file.nameWithoutExtension, replacing = first)
+    }
+
+    private fun redact(fileName: String, replacing: PdfFile?) {
         val input = inputs.value.singleOrNull() ?: return
         val drawn = _redactBoxes.value.filter { it.page in 0 until input.pageCount }
         if (drawn.isEmpty() || _finding.value) return
@@ -1859,19 +1890,31 @@ class PdfToolsViewModel(private val app: Application, private val handle: SavedS
         // Never on a guess: the lines of every page with a box are known, and they are those the preview drew from.
         if (wholeLines && Redaction.unreadPages(drawn, lines).isNotEmpty()) return
         val boxes = Redaction.saved(drawn, wholeLines, lines)
-        val everyPage = redactEveryPage.value
+        val everyPage = replacing != null || redactEveryPage.value
         val view = _previewView.value?.takeIf { it.id == input.id }
         val searched = redactSearched
         // The name the PDF came with may hold the very words Find text was told to take out
         // (Smith_Jane_report.pdf). Unless the user typed a name of their own, the redacted PDF
-        // isn't named after it then, and a message says so.
-        val unchanged = FileNames.sanitize(fileName, "Usugami") == defaultName(PdfTool.REDACT, input)
+        // isn't named after it then, and a message says so. Redone, it keeps the name it has.
+        val unchanged = replacing == null && FileNames.sanitize(fileName, "Usugami") == defaultName(PdfTool.REDACT, input)
         val name = if (unchanged && searched.any { Redaction.nameHolds(FileNames.baseName(input.name), it) }) REDACTED_NAME.also { message(strings.getString(R.string.redact_name_changed, it)) } else fileName
-        // Said once the PDF shows, and only then: a font whose letters are numbered in the order
-        // the document first used them still tells something of the redacted pages.
+        val copies = if (replacing != null) savedCopies.toSet() else emptySet()
+        // Warned of once the PDF shows, and only then: a font whose letters are numbered in the
+        // order the document first used them still tells something of the redacted pages.
         var fontsTell = false
-        process(name, listOf(input), afterResult = { if (fontsTell) message(strings.getString(R.string.redact_font_order)) }) { check ->
-            listOf(engine.redact(input, boxes, name, view, searched, everyPage, { fontsTell = true }, check))
+        val afterResult: (List<PdfFile>) -> Unit = { files ->
+            handle[KEY_REDACT_FONTS_TELL] = fontsTell
+            if (replacing != null) {
+                // As the switch reads, back at the tool.
+                handle[KEY_REDACT_EVERY_PAGE] = true
+                val recent = RecentFiles.of(app)
+                recent.files.value.filter { it.uri in copies }.forEach(recent::remove)
+                val made = files.map { it.file }
+                viewModelScope.launch(fileOps) { engine.clearOutput(keep = made) }
+            }
+        }
+        process(name, listOf(input), afterResult = afterResult) { check ->
+            listOf(engine.redact(input, boxes, name, view, searched, everyPage, { fontsTell = true }, replacing != null, check))
         }
     }
 
@@ -2045,6 +2088,7 @@ class PdfToolsViewModel(private val app: Application, private val handle: SavedS
                 _passwordRemoved.value = sources.any { it.password.isNotEmpty() } && files.all { it.isPdf }
                 resultName = name
                 resultType = files.first().type
+                forgetFontWarning()
                 _result.value = files
                 afterResult(files)
             } catch (_: CancellationException) {
@@ -2114,6 +2158,7 @@ class PdfToolsViewModel(private val app: Application, private val handle: SavedS
     private fun putAwayResult() {
         if (_result.value != null) resultPutAway = true
         _result.value = null
+        forgetFontWarning()
         marker.stop()
     }
 
@@ -2283,8 +2328,16 @@ class PdfToolsViewModel(private val app: Application, private val handle: SavedS
         return false
     }
 
+    /** The warning of [redactFontsTell] goes with the result it was about. */
+    private fun forgetFontWarning() {
+        handle[KEY_REDACT_FONTS_TELL] = false
+        savedCopies.clear()
+        handle.remove<ArrayList<String>>(KEY_REDACT_SAVED_COPIES)
+    }
+
     private fun resultCleared(count: Int) {
         _result.value = null
+        forgetFontWarning()
         marker.stop()
         val cleared = if (resultType == OutputType.PDF) R.plurals.msg_result_cleared else R.plurals.msg_result_files_cleared
         message(strings.getQuantityString(cleared, count))
@@ -2304,6 +2357,7 @@ class PdfToolsViewModel(private val app: Application, private val handle: SavedS
             val copies = downloadsCopies(files)
             saver.saveToDownloads(files.map { it.file }, earlier = files.map { copies[it.file.path] }) { i, copy ->
                 copies[files[i].file.path] = copy
+                savedCopies += copy.uri.toString()
                 done += files[i]
             }
             strings.getString(R.string.pdf_saved_downloads)
@@ -2377,7 +2431,11 @@ class PdfToolsViewModel(private val app: Application, private val handle: SavedS
             if (resultPutAway) notSaved() else resultCleared(files?.size ?: 1)
             return
         }
-        save(listOf(file)) { saver.saveTo(file.file, uri); strings.getString(R.string.msg_saved) }
+        save(listOf(file)) {
+            saver.saveTo(file.file, uri)
+            savedCopies += uri.toString()
+            strings.getString(R.string.msg_saved)
+        }
     }
 
     fun saveToFolder(tree: Uri) {
@@ -2447,6 +2505,8 @@ class PdfToolsViewModel(private val app: Application, private val handle: SavedS
                     // Otherwise the result was put away and its PDFs have gone: cleared, which was said then.
                 }
             } finally {
+                // Only the warned-of result needs them after Android stops Usugami.
+                if (redactFontsTell.value) handle[KEY_REDACT_SAVED_COPIES] = ArrayList(savedCopies)
                 endSave()
             }
         }
@@ -2660,6 +2720,8 @@ class PdfToolsViewModel(private val app: Application, private val handle: SavedS
         const val KEY_REDACT_UNREAD = "redact_unread"
         const val KEY_REDACT_EVERY_PAGE = "redact_every_page"
         const val KEY_REDACT_WHOLE_LINES = "redact_whole_lines"
+        const val KEY_REDACT_FONTS_TELL = "redact_fonts_tell"
+        const val KEY_REDACT_SAVED_COPIES = "redact_saved_copies"
     }
 }
 

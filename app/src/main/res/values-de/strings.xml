@@ -232,7 +232,8 @@
     <string name="redact_too_many" tools:ignore="PluralsCandidate">Usugami erlaubt bis zu %1$d Kästen.</string>
     <string name="redact_find_failed">Dieses PDF konnte nicht durchsucht werden.</string>
     <string name="redact_name_changed">Der Dateiname enthielt, wonach du gesucht hast. Das geschwärzte PDF heißt deshalb %1$s.</string>
-    <string name="redact_font_order">Eine Schrift in diesem PDF enthält noch Spuren der geschwärzten Seiten: die Reihenfolge, in der das Dokument ihre Buchstaben zuerst verwendet hat, den Text, den ein Buchstabe beim Kopieren ergibt, oder die Größe ihres größten Buchstabens. Daran lassen sich einige Buchstaben dieser Seiten erkennen. Um das auszuschließen, schwärze das PDF noch einmal und schalte dabei „Jede Seite als Bild speichern“ ein.</string>
+    <string name="redact_font_order">Eine Schrift in diesem PDF enthält noch Spuren der geschwärzten Seiten: die Reihenfolge, in der das Dokument ihre Buchstaben zuerst verwendet hat, den Text, den ein Buchstabe beim Kopieren ergibt, oder die Größe ihres größten Buchstabens. Daran lassen sich einige Buchstaben dieser Seiten erkennen. Schwärzt du das PDF noch einmal und speicherst dabei jede Seite als Bild, ist das ausgeschlossen. Kopien, die du schon gespeichert oder geteilt hast, bleiben unverändert.</string>
+    <string name="redact_redo_pictures">Mit „Jede Seite als Bild speichern“ neu erstellen</string>
     <plurals name="redact_find_unread">
         <item quantity="one">Die Textsuche kann einen Teil des Textes auf Seite %1$s nicht lesen. Prüfe diese Seite selbst und zeichne Kästen, wo nötig.</item>
         <item quantity="other">Die Textsuche kann einen Teil des Textes auf den Seiten %1$s nicht lesen. Prüfe diese Seiten selbst und zeichne Kästen, wo nötig.</item>

@@ -69,9 +69,11 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.isTraversalGroup
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -142,6 +144,9 @@ class ResultActions(
     val copyText: (() -> Unit)? = null,
 )
 
+/** Something to know about the result before it is shared or saved, with what can be done about it, if anything. */
+class ResultWarning(val text: String, val actionLabel: String, val enabled: Boolean, val action: (() -> Unit)?)
+
 /**
  * What a tool made: PDFs, images or text files (PDF to images or text), or an e-book or a Word
  * document (PDF to EPUB, PDF to Word), each with Open, and Share and the ways to save them. The
@@ -156,6 +161,8 @@ fun ResultScreen(
     actions: ResultActions,
     zipProgress: ZipProgress? = null,
     note: String? = null,
+    /** Shown under the files, above everything that shares or saves them, for as long as they are shown. */
+    warning: ResultWarning? = null,
     /** The names of the files saved so far, each marked as saved (with [ResultActions.saveOneAs]). */
     savedFiles: Set<String> = emptySet(),
     /** Whether the PDFs carry the Usugami mark, and its size and opacity. */
@@ -314,6 +321,9 @@ fun ResultScreen(
                     }
                 }
             }
+            if (warning != null) {
+                item(key = "warning") { WarningSheet(warning, idle, wide.padding(top = 12.dp)) }
+            }
             if (withMark && single) {
                 item(key = "mark") { markCard(wide.padding(top = 12.dp)) }
             }
@@ -419,6 +429,26 @@ fun ResultScreen(
             },
             dismissButton = { QuietButton(onClick = { confirmStartOver = false }) { Text(stringResource(R.string.cancel)) } },
         )
+    }
+}
+
+/** A [ResultWarning]: what it says, and the button that does something about it, off unless [idle]. */
+@Composable
+private fun WarningSheet(warning: ResultWarning, idle: Boolean, modifier: Modifier) {
+    Sheet(modifier, group = false) {
+        Column(Modifier.padding(16.dp)) {
+            // Said by a screen reader as it shows.
+            Text(
+                warning.text,
+                style = MaterialTheme.typography.bodyMedium,
+                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+            )
+            warning.action?.let { action ->
+                TonalButton(onClick = action, modifier = Modifier.fillMaxWidth().padding(top = 12.dp), enabled = idle && warning.enabled) {
+                    Text(warning.actionLabel, textAlign = TextAlign.Center)
+                }
+            }
+        }
     }
 }
 

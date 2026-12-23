@@ -244,7 +244,8 @@
     <string name="redact_too_many" tools:ignore="PluralsCandidate">Usugami guarda hasta %1$d recuadros.</string>
     <string name="redact_find_failed">No se pudo buscar en este PDF.</string>
     <string name="redact_name_changed">El nombre del archivo contenía lo que buscaste, así que el PDF censurado se llama %1$s.</string>
-    <string name="redact_font_order">Una fuente de este PDF aún conserva rastros de las páginas censuradas: el orden en que el documento usó sus letras por primera vez, el texto que da una letra al copiarla o el tamaño de su letra más grande. Eso puede revelar algunas de las letras de esas páginas. Para descartarlo, vuelve a censurar el PDF con \"Guardar cada página como imagen\" activado.</string>
+    <string name="redact_font_order">Una fuente de este PDF aún conserva rastros de las páginas censuradas: el orden en que el documento usó sus letras por primera vez, el texto que da una letra al copiarla o el tamaño de su letra más grande. Eso puede revelar algunas de las letras de esas páginas. Volver a censurarlo guardando cada página como imagen lo descarta. Las copias que ya hayas guardado o compartido se quedan como están.</string>
+    <string name="redact_redo_pictures">Rehacer con \"Guardar cada página como imagen\"</string>
     <plurals name="redact_find_unread">
         <item quantity="one">Buscar texto no puede leer parte del texto de la página %1$s. Revisa esa página por tu cuenta y dibuja recuadros donde haga falta.</item>
         <item quantity="many">Buscar texto no puede leer parte del texto de las páginas %1$s. Revisa esas páginas por tu cuenta y dibuja recuadros donde haga falta.</item>

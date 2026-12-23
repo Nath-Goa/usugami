@@ -68,13 +68,16 @@ import com.tom_roush.pdfbox.text.TextPosition
 import io.github.nath_goa.usugami.core.page.PageLines
 import io.github.nath_goa.usugami.core.page.RedactBox
 import io.github.nath_goa.usugami.core.page.Redaction
+import io.github.nath_goa.usugami.data.files.RecentFiles
 import io.github.nath_goa.usugami.data.redact.Redactor
 import io.github.nath_goa.usugami.data.tools.PageRendering
 import io.github.nath_goa.usugami.data.tools.PdfInput
 import io.github.nath_goa.usugami.data.tools.PdfPasswordRequired
 import io.github.nath_goa.usugami.data.tools.PdfToolsEngine
 import io.github.nath_goa.usugami.ui.PdfToolsViewModel
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeoutOrNull
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -2257,6 +2260,69 @@ class RedactionDeviceTest {
             assertEquals(setOf(0), vm.redactLines.value.keys)
         } finally {
             instrumentation.runOnMainSync { vm.reset() }
+            runBlocking { vm.awaitFileWork() }
+        }
+    }
+
+    /**
+     * A font that still tells of a redacted page is kept as a warning with the result, not said in a
+     * message. Redone, every page is a picture, the warning goes and so does the first PDF, with the
+     * copy saved of it off Recent files; the copy itself stays. A redo cancelled changes nothing.
+     */
+    @Test fun aRedoAsPicturesReplacesAResultWhoseFontsStillTell() {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val app = context.applicationContext as Application
+        val source = File(context.cacheDir, "cairo-box-leak.pdf").also { file -> instrumentation.context.assets.open("cairo-box-leak.pdf").use { input -> file.outputStream().use(input::copyTo) } }
+        val handle = SavedStateHandle(mapOf("pdf_inputs" to arrayListOf(import(source)), "redact_boxes" to Redaction.pack(listOf(RedactBox(1, 0f, 0f, 1f, 1f)))))
+        var made: PdfToolsViewModel? = null
+        instrumentation.runOnMainSync { made = PdfToolsViewModel(app, handle) }
+        val vm = made!!
+        val recent = RecentFiles.of(app)
+        var saved: String? = null
+        fun main(block: () -> Unit) = instrumentation.runOnMainSync(block)
+        fun waitUntil(what: String, condition: () -> Boolean) = pollUntil(what, 60_000, 50, false, condition = condition)
+        try {
+            runBlocking { vm.awaitFileWork() }
+            main { vm.runRedact("leak") }
+            waitUntil("the PDF to be redacted") { vm.result.value != null && !vm.processing.value }
+            assertTrue("Warned of on the result", vm.redactFontsTell.value)
+            assertNull("Not in a message", runBlocking { withTimeoutOrNull(1_000) { vm.messages.first() } })
+            val first = vm.result.value!!.single().file
+
+            main {
+                vm.redoRedactAsPictures()
+                vm.cancel()
+            }
+            waitUntil("the cancel") { !vm.processing.value }
+            runBlocking { vm.awaitFileWork() }
+            assertTrue("The first PDF stays", first.isFile && vm.redactFontsTell.value)
+            assertEquals(first, vm.result.value!!.single().file)
+
+            if (vm.canSaveToDownloads) {
+                val before = recent.files.value.map { it.uri }.toSet()
+                main { vm.saveToDownloads() }
+                waitUntil("the copy") { vm.saved.value && !vm.saving.value }
+                saved = recent.files.value.map { it.uri }.single { it !in before }
+            }
+            main { vm.redoRedactAsPictures() }
+            waitUntil("the redo") { !vm.processing.value && vm.result.value!!.single().file != first }
+            runBlocking { vm.awaitFileWork() }
+            val again = vm.result.value!!.single().file
+            assertEquals("Under the same name", first.name, again.name)
+            assertFalse("The first PDF is deleted", first.exists())
+            assertTrue(again.isFile)
+            assertFalse(vm.redactFontsTell.value)
+            assertTrue(vm.redactEveryPage.value)
+            PDDocument.load(again).use { doc ->
+                for (page in doc.pages) assertFalse("A picture has no font", page.resources.fontNames.iterator().hasNext())
+            }
+            saved?.let { uri ->
+                assertTrue("Off Recent files", recent.files.value.none { it.uri == uri })
+                context.contentResolver.openInputStream(Uri.parse(uri))!!.close()
+            }
+        } finally {
+            saved?.let { context.contentResolver.delete(Uri.parse(it), null, null) }
+            main { vm.reset() }
             runBlocking { vm.awaitFileWork() }
         }
     }
