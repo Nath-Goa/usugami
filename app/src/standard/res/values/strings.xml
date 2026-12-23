@@ -51,6 +51,8 @@
     <string name="translate_pages_count">To translate: %1$d of %2$d</string>
     <!-- A note under the choices. Scanned pages are pictures of text. The Latin alphabet is the one of English, French, Spanish and the like. Text recognition is downloaded the first time it is used, as in Images to PDF. -->
     <string name="translate_scans_note">Scanned pages (pictures of text) are read with text recognition first. It reads languages written in the Latin alphabet, and Hindi and Marathi. It is downloaded the first time, which needs an internet connection.</string>
+    <!-- On Translate PDF's options, always there: what Google's library keeps of the text, as PRIVACY.md says. -->
+    <string name="translate_log_note">Google\'s translation library writes the text it reads and the translation to this phone\'s system log. Other apps can\'t read the log, but a bug report or a computer connected for USB debugging can. Avoid translating text that must stay private.</string>
 
     <!-- The list of language packs on the phone. MB is megabytes. -->
     <string name="translate_packs_intro">Each pack is about 40 MB. With the packs on this phone, translating needs no internet.</string>

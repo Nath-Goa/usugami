@@ -28,6 +28,7 @@
     <string name="translate_pages_all">Akan diterjemahkan: semua halaman</string>
     <string name="translate_pages_count">Akan diterjemahkan: %1$d dari %2$d</string>
     <string name="translate_scans_note">Halaman hasil pindaian (gambar teks) dibaca dulu dengan pengenalan teks, yang membaca bahasa berhuruf Latin, serta Hindi dan Marathi. Pengenalan teks didownload saat pertama kali digunakan, sehingga memerlukan koneksi internet.</string>
+    <string name="translate_log_note">Library terjemahan Google menulis teks yang dibacanya beserta terjemahannya ke log sistem ponsel ini. Aplikasi lain tidak dapat membaca log tersebut, tetapi laporan bug atau komputer yang terhubung untuk proses debug USB dapat membacanya. Hindari menerjemahkan teks yang harus tetap pribadi.</string>
 
     <string name="translate_packs_intro">Tiap paket sekitar 40 MB. Dengan paket yang ada di ponsel ini, menerjemahkan tidak memerlukan internet.</string>
     <string name="translate_packs_none">Tidak ada paket bahasa di ponsel ini. Paket didownload saat terjemahan memerlukannya.</string>

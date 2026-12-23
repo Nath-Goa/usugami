@@ -30,6 +30,7 @@
     <string name="translate_pages_all">Seiten zum Übersetzen: alle</string>
     <string name="translate_pages_count">Seiten zum Übersetzen: %1$d von %2$d</string>
     <string name="translate_scans_note">Gescannte Seiten (Bilder von Text) werden zuerst mit der Texterkennung gelesen. Sie liest Sprachen in lateinischer Schrift sowie Hindi und Marathi. Bei der ersten Verwendung wird sie heruntergeladen. Dafür ist eine Internetverbindung nötig.</string>
+    <string name="translate_log_note">Die Übersetzungsbibliothek von Google schreibt den gelesenen Text und die Übersetzung in das Systemprotokoll dieses Telefons. Andere Apps können das Protokoll nicht lesen, ein Fehlerbericht oder ein für USB-Debugging angeschlossener Computer aber schon. Übersetze keinen Text, der privat bleiben muss.</string>
 
     <string name="translate_packs_intro">Jedes Paket ist etwa 40 MB groß. Mit den Paketen auf diesem Smartphone funktioniert Übersetzen ohne Internet.</string>
     <string name="translate_packs_none">Auf diesem Smartphone sind keine Sprachpakete. Sie werden heruntergeladen, wenn eine Übersetzung sie braucht.</string>

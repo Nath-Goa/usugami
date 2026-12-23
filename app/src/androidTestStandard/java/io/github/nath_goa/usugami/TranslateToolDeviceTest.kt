@@ -211,6 +211,14 @@ class TranslateToolDeviceTest {
         }
     }
 
+    /** What Google's library writes to the system log is said on the options, before anything is translated. */
+    @Test fun theOptionsSayWhatReachesTheSystemLog() {
+        TranslationTestHook.engine = { FakeEngine(onPhone = languages.toSet()) }
+        openWithAlpha(launch())
+        findBelow("the note about the system log") { it.says(app.getString(R.string.translate_log_note)) }
+        assertTrue("Nothing is translated yet", runs.isEmpty())
+    }
+
     /**
      * From starts as the language detected, To as the app's; To set to the same turns the button off
      * and says so. The packs missing are named before the run, which asks to download them, shows

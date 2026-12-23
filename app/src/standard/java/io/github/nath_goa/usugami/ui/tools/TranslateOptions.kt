@@ -48,6 +48,7 @@ import io.github.nath_goa.usugami.data.translate.currentTranslationEngine
 import io.github.nath_goa.usugami.ui.PdfToolsViewModel
 import io.github.nath_goa.usugami.ui.kit.DividedColumn
 import io.github.nath_goa.usugami.ui.kit.GlyphButton
+import io.github.nath_goa.usugami.ui.kit.Note
 import io.github.nath_goa.usugami.ui.kit.QuietButton
 import io.github.nath_goa.usugami.ui.kit.SectionHeading
 import io.github.nath_goa.usugami.ui.kit.Sheet
@@ -161,6 +162,8 @@ internal fun TranslateOptions(input: PdfInput, shown: PdfInput, vm: PdfToolsView
                 }
             }
         }
+        // Said before anything is translated, up here where it shows without scrolling.
+        Note(R.string.translate_log_note, Modifier.padding(top = 12.dp))
         // A PDF of one page has no pages to choose from. The pages are translated, not converted.
         if (input.pageCount > 1) {
             PagesChoice(

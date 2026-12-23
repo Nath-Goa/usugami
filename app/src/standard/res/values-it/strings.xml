@@ -32,6 +32,7 @@
     <string name="translate_pages_all">Da tradurre: tutte le pagine</string>
     <string name="translate_pages_count">Da tradurre: %1$d di %2$d</string>
     <string name="translate_scans_note">Le pagine scansionate (immagini di testo) vengono prima lette con il riconoscimento del testo. Legge le lingue scritte in alfabeto latino, oltre a hindi e marathi. Viene scaricato la prima volta, e serve una connessione a internet.</string>
+    <string name="translate_log_note">La libreria di traduzione di Google scrive il testo che legge e la traduzione nel registro di sistema di questo telefono. Le altre app non possono leggere il registro, ma una segnalazione di bug o un computer collegato per il debug USB sì. Evita di tradurre testo che deve restare privato.</string>
 
     <string name="translate_packs_intro">Ogni pacchetto è di circa 40 MB. Con i pacchetti su questo telefono, per tradurre non serve internet.</string>
     <string name="translate_packs_none">Non ci sono pacchetti lingua su questo telefono. Vengono scaricati quando una traduzione ne ha bisogno.</string>
