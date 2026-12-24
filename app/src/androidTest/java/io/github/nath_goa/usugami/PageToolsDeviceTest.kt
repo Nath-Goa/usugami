@@ -1019,6 +1019,53 @@ class PageToolsDeviceTest {
     }
 
     /**
+     * A ticked box and a chosen radio button with no look of their own, in a form that asks viewers
+     * to draw it, are drawn into the page; a box that is off stays empty.
+     */
+    @Test fun flattenDrawsATickThatHasNoLook() {
+        val file = made("unlooked_ticks.pdf")
+        PDDocument().use { doc ->
+            val page = PDPage(PDRectangle.A4).also(doc::addPage)
+            fun widget(x: Float, state: String) = COSDictionary().apply {
+                setItem(COSName.TYPE, COSName.ANNOT)
+                setItem(COSName.SUBTYPE, COSName.WIDGET)
+                setItem(COSName.RECT, PDRectangle(x, 700f, 20f, 20f).cosArray)
+                setInt(COSName.F, 4)
+                setName(COSName.AS, state)
+            }
+            fun COSDictionary.button(name: String, value: String) = apply {
+                setItem(COSName.FT, COSName.BTN)
+                setString(COSName.T, name)
+                setName(COSName.V, value)
+            }
+            val box = widget(72f, "Yes").button("agree", "Yes")
+            val radio = COSDictionary().button("plan", "b").apply { setInt(COSName.FF, 1 shl 15) }
+            val chosen = widget(144f, "b").apply { setItem(COSName.PARENT, radio) }
+            val other = widget(192f, "Off").apply { setItem(COSName.PARENT, radio) }
+            radio.setItem(COSName.KIDS, COSArray().apply { add(chosen); add(other) })
+            val control = widget(264f, "Off").button("news", "Off")
+            page.cosObject.setItem(COSName.ANNOTS, COSArray().apply { listOf(box, chosen, other, control).forEach { add(it) } })
+            val form = PDAcroForm(doc).also { doc.documentCatalog.acroForm = it }
+            form.cosObject.setItem(COSName.FIELDS, COSArray().apply { listOf(box, radio, control).forEach { add(it) } })
+            form.needAppearances = true
+            doc.save(file)
+        }
+        val result = engine.flatten(import(file), "unlooked_ticks_flattened")
+        assertEquals(0, result.keptFields)
+        val flat = save(result.file.file, "unlooked_ticks_flattened.pdf")
+        PDDocument.load(flat).use { doc ->
+            assertTrue(doc.documentCatalog.getAcroForm(null)?.fields.orEmpty().isEmpty())
+            assertTrue(doc.getPage(0).annotations.isEmpty())
+        }
+        val bitmap = render(flat, 0)
+        fun ink(x: Int) = count(bitmap, x, 700, x + 20, 720) { Color.red(it) < 128 }
+        assertTrue("The box is ticked", ink(72) > 20)
+        assertTrue("The radio button is chosen", ink(144) > 20)
+        assertEquals("The other radio button stays empty", 0, ink(192))
+        assertEquals("The box that is off stays empty", 0, ink(264))
+    }
+
+    /**
      * A radio group whose export texts are numbers shows the button its value names, not the one at
      * that number, when the form asks viewers to draw it.
      */

@@ -77,7 +77,7 @@ internal object Flattening {
                 // A field whose text can't be drawn and that has no look of its own, or only one the
                 // form says is out of date, would come out blank or wrong: it stays a field, value
                 // and all, for viewers to draw, rather than be lost.
-                val undrawn = redrawFields(form, fields, check)
+                val undrawn = redrawFields(doc, form, fields, check)
                 val keep = identitySet<COSDictionary>()
                 for (field in undrawn) {
                     keep += field.cosObject
@@ -137,18 +137,18 @@ internal object Flattening {
      * (apps that fill forms that way set the value and leave the look as it was, often blank).
      * Drawn into the page, they would come out blank, or show an older value.
      */
-    internal fun redrawFields(form: PDAcroForm, fields: List<PDField>, check: () -> Unit): List<PDTerminalField> {
+    internal fun redrawFields(doc: PDDocument, form: PDAcroForm, fields: List<PDField>, check: () -> Unit): List<PDTerminalField> {
         val all = form.needAppearances
         val undrawn = ArrayList<PDTerminalField>()
         for (field in fields) {
             if (field !is PDTerminalField) continue
             // A button is never handed to PDFBox: with export texts that are numbers its redrawing
-            // picks another button. When the form asks viewers to draw it, its widgets are only set
-            // to the look its value names, which they have already or don't get.
+            // picks another button. When the form asks viewers to draw it, its widgets are set to
+            // the look its value names (see FormButtons.settle).
             if (field is PDButton) {
                 if (all) {
                     check()
-                    try { FormButtons.settle(field) } catch (_: RuntimeException) {}
+                    try { FormButtons.settle(doc, field) } catch (_: RuntimeException) {}
                 }
                 continue
             }
@@ -324,7 +324,7 @@ internal object Flattening {
         val seen = identitySet<COSDictionary>()
         val fields = under.mapNotNull { owners[it.cosObject] }.filter { seen.add(it.cosObject) }
         val undrawn = identitySet<COSDictionary>()
-        if (form != null && fields.isNotEmpty()) redrawFields(form, fields, check).mapTo(undrawn) { it.cosObject }
+        if (form != null && fields.isNotEmpty()) redrawFields(doc, form, fields, check).mapTo(undrawn) { it.cosObject }
         val baked = identitySet<COSDictionary>()
         under.filter { annotation -> owners[annotation.cosObject]?.let { it.cosObject in undrawn } != true }.mapTo(baked) { it.cosObject }
         if (baked.isEmpty()) return

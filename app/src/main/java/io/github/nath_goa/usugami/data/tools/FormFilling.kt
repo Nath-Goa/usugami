@@ -241,7 +241,7 @@ private fun drawValues(
     val refresh = if (all) fields.filter {
         it is PDButton || it is PDTextField && !it.privateText() || it is PDChoice && it.isDropDown()
     } else edited
-    val fallback = Flattening.redrawFields(form, refresh, check).toMutableList()
+    val fallback = Flattening.redrawFields(doc, form, refresh, check).toMutableList()
     for (field in edited) {
         if (field !in fallback && field.widgets.any { PageAnnotations.rectangleOf(it) != null && PageAnnotations.lookOf(it) == null }) {
             fallback += field

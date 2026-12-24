@@ -128,6 +128,25 @@ class FormFillingDeviceTest {
         assertEquals(words("Jane Doe"), engine.formDetails(input, marks).fields.single { it.label == "name" }.original)
     }
 
+    /** A form that asks viewers to draw it may hold a ticked box with no look: saving must keep the tick. */
+    @Test fun aTickedBoxWithNoLookStaysTickedWhenAnotherFieldIsFilled() {
+        val input = withForm { doc ->
+            val form = doc.documentCatalog.getAcroForm(null)
+            form.needAppearances = true
+            val box = form.getField("agree") as PDCheckBox
+            box.cosObject.setName(COSName.V, "Yes")
+            box.widgets.single().cosObject.setName(COSName.AS, "Yes")
+            box.widgets.single().cosObject.removeItem(COSName.AP)
+        }
+        val name = engine.formDetails(input, marks).fields.single { it.label == "name" }
+        val saved = engine.fillForm(input, mapOf(name.id to words("Ann")), "ticked")
+        PDDocument.load(saved.file).use { doc ->
+            val widget = (doc.documentCatalog.getAcroForm(null).getField("agree") as PDCheckBox).widgets.single()
+            assertEquals("Yes", widget.appearanceState.name)
+            assertTrue(widget.appearance.normalAppearance.subDictionary.containsKey(COSName.getPDFName("Yes")))
+        }
+    }
+
     @Test fun aCheckBoxWithExportTextStillUsesTheStateInItsAppearance() {
         val input = withForm { doc ->
             val field = doc.documentCatalog.getAcroForm(null).getField("agree")

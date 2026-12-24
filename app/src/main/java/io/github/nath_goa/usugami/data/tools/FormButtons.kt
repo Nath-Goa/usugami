@@ -68,12 +68,19 @@ internal object FormButtons {
 
     /**
      * Makes each widget of [field] show what the field's value says, for a form that asks viewers to
-     * draw its fields. Only a state the widget has a look for goes on; /V and the looks stay as they are.
+     * draw its fields. Only a state the widget has a look for goes on; /V and the looks stay as they
+     * are, but for a ticked widget with no normal look at all, which gets one: viewers drew it because
+     * the form asked them to, and the form no longer does.
      */
-    fun settle(field: PDButton) {
+    fun settle(doc: PDDocument, field: PDButton) {
         val group = groupOf(field) ?: return
         val shown = group.shown(group.original)
+        val radio = field.flags() and FieldRules.RADIO != 0
         field.widgets.forEachIndexed { i, widget ->
+            val appearance = widget.cosObject.getDictionaryObject(COSName.AP) as? COSDictionary
+            if (shown[i] != OFF && appearance?.getDictionaryObject(COSName.N) == null) {
+                addMissingLooks(doc, widget.cosObject, shown[i], radio)
+            }
             val state = shown[i].takeIf { it in statesOf(widget.cosObject) } ?: OFF
             widget.cosObject.setName(COSName.AS, state)
         }

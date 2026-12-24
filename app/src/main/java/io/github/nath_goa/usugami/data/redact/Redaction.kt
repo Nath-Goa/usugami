@@ -139,7 +139,7 @@ internal object Redactor {
     fun drawAnnotationsIntoPages(doc: PDDocument, check: () -> Unit): Boolean {
         // As Flatten does: fields whose values viewers draw themselves (NeedAppearances) are drawn
         // first. Those PDFBox can't draw are drawn by Android instead, so they don't look empty.
-        val undrawn = doc.documentCatalog.getAcroForm(null)?.let { form -> Flattening.redrawFields(form, PageAnnotations.fieldsOf(form), check) }.orEmpty()
+        val undrawn = doc.documentCatalog.getAcroForm(null)?.let { form -> Flattening.redrawFields(doc, form, PageAnnotations.fieldsOf(form), check) }.orEmpty()
         val values = FieldValues.drawn(doc, undrawn, check)
         var any = false
         for (page in doc.pages) {
