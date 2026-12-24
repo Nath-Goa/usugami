@@ -38,6 +38,9 @@ For releases before 4.2.0, see the [full notes in the 4.4.0 changelog](https://g
   are off.
 - A password with characters no PDF password can have is now said to be wrong when you open a
   protected PDF. Before, some PDFs were put away instead.
+- **Flatten PDF** and **Redact PDF** now draw a ticked check box or a chosen radio button that
+  has no drawing of its own, in a form that asks viewers to draw its fields. Before, it came
+  out empty.
 
 ## [4.4.1] - 2026-12-17
 
