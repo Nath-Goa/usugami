@@ -247,8 +247,8 @@
     <string name="redact_too_many" tools:ignore="PluralsCandidate">Usugami garde jusqu\'à %1$d cadres.</string>
     <string name="redact_find_failed">Impossible de rechercher dans ce PDF.</string>
     <string name="redact_name_changed">Le nom du fichier contenait le texte recherché : le PDF caviardé s\'appelle donc %1$s.</string>
-    <string name="redact_font_order">Une police de ce PDF garde encore des traces des pages caviardées : l\'ordre dans lequel le document a utilisé ses lettres pour la première fois, le texte que donne une lettre quand on la copie, ou la taille de sa plus grande lettre. Cela peut révéler certaines lettres de ces pages. Un nouveau caviardage avec chaque page enregistrée comme une image l\'exclut. Les copies que vous avez déjà enregistrées ou partagées restent telles quelles.</string>
-    <string name="redact_redo_pictures">Refaire avec « Enregistrer chaque page comme une image »</string>
+    <string name="redact_font_order">Une police de ce PDF garde encore des traces des pages caviardées : l\'ordre dans lequel le document a utilisé ses lettres pour la première fois, le texte que donne une lettre quand on la copie, ou la taille de sa plus grande lettre. Cela peut révéler certaines lettres de ces pages. Un nouveau caviardage où chaque page est enregistrée comme une image écarte ce risque. Les copies que vous avez déjà enregistrées ou partagées restent telles quelles.</string>
+    <string name="redact_redo_pictures">Refaire avec « Enregistrer chaque page comme une image »</string>
     <plurals name="redact_find_unread" tools:ignore="ImpliedQuantity">
         <item quantity="one">La recherche ne peut pas lire une partie du texte de la page %1$s. Vérifiez cette page vous-même et dessinez des cadres là où il le faut.</item>
         <item quantity="many">La recherche ne peut pas lire une partie du texte des pages %1$s. Vérifiez ces pages vous-même et dessinez des cadres là où il le faut.</item>

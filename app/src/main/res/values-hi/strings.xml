@@ -1066,8 +1066,8 @@
     <string name="form_no_answer">कोई जवाब नहीं</string>
     <string name="form_option">विकल्प %1$d</string>
     <plurals name="form_left_out">
-        <item quantity="one">%d फ़ील्ड Usugami से नहीं भरा जा सकता। यह सिर्फ़ पढ़ने वाला फ़ील्ड, पासवर्ड फ़ील्ड, हस्ताक्षर या बटन हो सकता है।</item>
-        <item quantity="other">%d फ़ील्ड Usugami से नहीं भरे जा सकते। ये सिर्फ़ पढ़ने वाले फ़ील्ड, पासवर्ड फ़ील्ड, हस्ताक्षर या बटन हो सकते हैं।</item>
+        <item quantity="one">%d फ़ील्ड Usugami से नहीं भरा जा सकता। यह सिर्फ़ पढ़ने के लिए बना फ़ील्ड, पासवर्ड फ़ील्ड, हस्ताक्षर या बटन हो सकता है।</item>
+        <item quantity="other">%d फ़ील्ड Usugami से नहीं भरे जा सकते। ये सिर्फ़ पढ़ने के लिए बने फ़ील्ड, पासवर्ड फ़ील्ड, हस्ताक्षर या बटन हो सकते हैं।</item>
     </plurals>
 
     <string name="size_target">तय आकार</string>

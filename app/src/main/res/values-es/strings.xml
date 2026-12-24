@@ -223,7 +223,7 @@
     <string name="sign_note">Tu firma se añade a la página como una imagen. No es una firma digital certificada.</string>
     <string name="sign_keep">Conservar mi firma en este teléfono</string>
     <string name="sign_keep_detail">Se guarda solo en el almacenamiento privado de Usugami en este teléfono y no se incluye en las copias de seguridad. Cualquiera que pueda abrir Usugami en este teléfono puede usarla. Si desactivas esta opción, se elimina.</string>
-    <string name="sign_keep_failed">No se pudo conservar tu firma en este teléfono. Aún puedes usarla ahora.</string>
+    <string name="sign_keep_failed">No se pudo conservar tu firma en este teléfono. Aun así, puedes usarla ahora.</string>
     <string name="sign_pad">Área de firma</string>
     <string name="sign_pad_hint">Firma con el dedo encima de la línea.</string>
     <string name="sign_ink">Tinta</string>
@@ -247,7 +247,7 @@
     <string name="redact_too_many" tools:ignore="PluralsCandidate">Usugami guarda hasta %1$d recuadros.</string>
     <string name="redact_find_failed">No se pudo buscar en este PDF.</string>
     <string name="redact_name_changed">El nombre del archivo contenía lo que buscaste, así que el PDF censurado se llama %1$s.</string>
-    <string name="redact_font_order">Una fuente de este PDF aún conserva rastros de las páginas censuradas: el orden en que el documento usó sus letras por primera vez, el texto que da una letra al copiarla o el tamaño de su letra más grande. Eso puede revelar algunas de las letras de esas páginas. Volver a censurarlo guardando cada página como imagen lo descarta. Las copias que ya hayas guardado o compartido se quedan como están.</string>
+    <string name="redact_font_order">Una fuente de este PDF aún conserva rastros de las páginas censuradas: el orden en que el documento usó sus letras por primera vez, el texto que da una letra al copiarla o el tamaño de su letra más grande. Eso puede revelar algunas de las letras de esas páginas. Volver a censurar el PDF guardando cada página como imagen lo descarta. Las copias que ya hayas guardado o compartido se quedan como están.</string>
     <string name="redact_redo_pictures">Rehacer con \"Guardar cada página como imagen\"</string>
     <plurals name="redact_find_unread">
         <item quantity="one">Buscar texto no puede leer parte del texto de la página %1$s. Revisa esa página por tu cuenta y dibuja recuadros donde haga falta.</item>
