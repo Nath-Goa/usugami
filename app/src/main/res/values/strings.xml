@@ -408,6 +408,8 @@
     <string name="tool_reorganize_detail">Move, turn, delete and add pages</string>
     <string name="tool_flatten">Flatten PDF</string>
     <string name="tool_flatten_detail">Make forms and comments part of the page</string>
+    <string name="tool_protect">Protect PDF</string>
+    <string name="tool_protect_detail">Add or remove a password</string>
     <string name="reorganize_pages_hint" tools:ignore="TypographyDashes">For example: 2,5-7. Or tap the pages below.</string>
     <string name="reorganize_add">Add pages</string>
     <string name="reorganize_add_pdf">Pages from a PDF</string>
@@ -458,6 +460,29 @@
         <item quantity="other">%d form fields have text that Usugami can\'t draw with their font, so they were left fillable to keep that text.</item>
     </plurals>
     <string name="flatten_fields_kept_many">Some form fields have text that Usugami can\'t draw with their font, so they were left fillable to keep that text.</string>
+    <string name="protect_add">Add password</string>
+    <string name="protect_remove">Remove password</string>
+    <plurals name="protect_add_many">
+        <item quantity="one">Add password to %d PDF</item>
+        <item quantity="other">Add password to %d PDFs</item>
+    </plurals>
+    <plurals name="protect_remove_many">
+        <item quantity="one">Remove password from %d PDF</item>
+        <item quantity="other">Remove password from %d PDFs</item>
+    </plurals>
+    <string name="protect_again">Type it again</string>
+    <string name="protect_show">Show password</string>
+    <string name="protect_hide">Hide password</string>
+    <string name="protect_advice">A short password can be guessed. Usugami can\'t recover a forgotten one. Your original file stays as it was.</string>
+    <string name="protect_note">Anyone with the password can open, print and change the PDF, and can take the password off again. Send the password separately from the file.</string>
+    <string name="protect_mismatch">The passwords don\'t match.</string>
+    <string name="protect_too_long">This password is too long. Use fewer characters.</string>
+    <string name="protect_character">This password has a character that can\'t be used. Try letters, numbers and common symbols.</string>
+    <string name="protect_direction">A password with Arabic or Hebrew letters must begin and end with one, and can\'t have Latin letters.</string>
+    <string name="protect_remove_note">Saves a copy that opens without a password. Your original file stays as it was.</string>
+    <string name="protect_none">This PDF has no password.</string>
+    <string name="protect_none_many">These PDFs have no password.</string>
+    <string name="protect_result_note">Opening it needs the password. Usugami hasn\'t kept the password and can\'t recover it.</string>
     <!-- Page layout -->
     <!-- A tool's name on Home and at the top of its screen. -->
     <string name="tool_page_layout">Page layout</string>
@@ -1392,6 +1417,7 @@
     <string name="search_keywords_watermark">stamp, confidential, draft, copyright, overlay</string>
     <string name="search_keywords_compress">shrink, reduce size, smaller, optimize, file size, email, black and white, grayscale, gray, grey, monochrome, make a PDF smaller to email, attachment, upload, target size, file limit, under 1 MB</string>
     <string name="search_keywords_flatten">form, fields, annotations, comments, lock, fillable</string>
+    <string name="search_keywords_protect">password, protect, lock, encrypt, encryption, unlock, decrypt, add password, remove password, passcode</string>
     <string name="search_keywords_redact">redact, black out, hide, censor, conceal, private, sensitive</string>
     <!-- Hidden words that also find Read and annotate when searched for on Home, separated by commas.
          They are never shown: use the words people would type in this language for what the tool

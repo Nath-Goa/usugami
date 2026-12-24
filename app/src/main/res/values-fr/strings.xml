@@ -353,6 +353,8 @@
     <string name="tool_reorganize_detail">Déplacer, faire pivoter, supprimer et ajouter des pages</string>
     <string name="tool_flatten">Aplatir un PDF</string>
     <string name="tool_flatten_detail">Intégrer formulaires et commentaires à la page</string>
+    <string name="tool_protect">Protéger un PDF</string>
+    <string name="tool_protect_detail">Ajouter ou retirer un mot de passe</string>
     <string name="reorganize_pages_hint" tools:ignore="TypographyDashes">Par exemple : 2,5-7. Ou touchez les pages ci-dessous.</string>
     <string name="reorganize_add">Ajouter des pages</string>
     <string name="reorganize_add_pdf">Pages d\'un PDF</string>
@@ -393,6 +395,31 @@
         <item quantity="other">%d champs de formulaire contiennent du texte qu\'Usugami ne peut pas dessiner avec leur police : ils sont restés remplissables pour garder ce texte.</item>
     </plurals>
     <string name="flatten_fields_kept_many">Des champs de formulaire contiennent du texte qu\'Usugami ne peut pas dessiner avec leur police : ils sont restés remplissables pour garder ce texte.</string>
+    <string name="protect_add">Ajouter un mot de passe</string>
+    <string name="protect_remove">Retirer le mot de passe</string>
+    <plurals name="protect_add_many">
+        <item quantity="one">Ajouter un mot de passe à %d PDF</item>
+        <item quantity="many">Ajouter un mot de passe à %d PDF</item>
+        <item quantity="other">Ajouter un mot de passe à %d PDF</item>
+    </plurals>
+    <plurals name="protect_remove_many">
+        <item quantity="one">Retirer le mot de passe de %d PDF</item>
+        <item quantity="many">Retirer le mot de passe de %d PDF</item>
+        <item quantity="other">Retirer le mot de passe de %d PDF</item>
+    </plurals>
+    <string name="protect_again">Saisissez-le à nouveau</string>
+    <string name="protect_show">Afficher le mot de passe</string>
+    <string name="protect_hide">Masquer le mot de passe</string>
+    <string name="protect_advice">Un mot de passe court peut être deviné. Usugami ne peut pas retrouver un mot de passe oublié. Votre fichier d\'origine reste tel qu\'il était.</string>
+    <string name="protect_note">Toute personne qui a le mot de passe peut ouvrir, imprimer et modifier le PDF, et peut aussi en retirer le mot de passe. Envoyez le mot de passe séparément du fichier.</string>
+    <string name="protect_mismatch">Les mots de passe ne correspondent pas.</string>
+    <string name="protect_too_long">Ce mot de passe est trop long. Utilisez moins de caractères.</string>
+    <string name="protect_character">Ce mot de passe contient un caractère qui ne peut pas être utilisé. Essayez des lettres, des chiffres et des symboles courants.</string>
+    <string name="protect_direction">Un mot de passe contenant des lettres arabes ou hébraïques doit commencer et se terminer par l\'une de ces lettres, et ne peut pas contenir de lettres latines.</string>
+    <string name="protect_remove_note">Enregistre une copie qui s\'ouvre sans mot de passe. Votre fichier d\'origine reste tel qu\'il était.</string>
+    <string name="protect_none">Ce PDF n\'a pas de mot de passe.</string>
+    <string name="protect_none_many">Ces PDF n\'ont pas de mot de passe.</string>
+    <string name="protect_result_note">Le mot de passe est nécessaire pour l\'ouvrir. Usugami n\'a pas conservé le mot de passe et ne peut pas le retrouver.</string>
     <string name="tool_page_layout">Mise en page</string>
     <string name="tool_page_layout_detail">Recadrer les pages, ou en mettre deux ou plus sur une feuille</string>
     <string name="layout_mode_crop">Recadrage</string>
@@ -1102,6 +1129,7 @@
     <string name="search_keywords_watermark">tampon, cachet, confidentiel, brouillon, copyright</string>
     <string name="search_keywords_compress">réduire, alléger, taille, plus petit, optimiser, poids, e-mail, noir et blanc, niveaux de gris, nuances de gris, gris, monochrome, réduire pour envoyer par mail, pièce jointe, taille cible, limite, moins de 1 Mo</string>
     <string name="search_keywords_flatten">formulaire, champs, annotations, commentaires, verrouiller, figer</string>
+    <string name="search_keywords_protect">mot de passe, protéger, protection, verrouiller, chiffrer, chiffrement, crypter, cryptage, déverrouiller, déchiffrer, ajouter mot de passe, retirer mot de passe, enlever mot de passe, code secret, password, protect, lock, encrypt, unlock, remove password</string>
     <string name="search_keywords_redact">caviarder, noircir, masquer, cacher, censurer, anonymiser, confidentiel</string>
     <string name="search_keywords_reader">ouvrir, afficher, voir, visionneuse, lecteur, lecture, consulter, regarder, modifier, éditer, annotation, annoter, note, commentaire, écrire, taper, saisir, texte, stylo, dessiner, surligner, forme, flèche, image, sélectionner, rechercher, chercher, trouver, zoom, agrandir, Modifier un PDF, Ajouter texte, dessins, formes et images, annoter, écrire, texte, stylo, dessiner, surligner, surligneur, flèche, photo</string>
     <string name="search_keywords_page_layout">recadrer, rogner, couper, marges, bords, bordure, n-up, 2-up, 4-up, pages par feuille, deux pages par feuille, côte à côte, polycopié, imprimer, impression, papier, feuille</string>

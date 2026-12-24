@@ -319,6 +319,8 @@
     <string name="tool_reorganize_detail">Pindahkan, putar, hapus, dan tambahkan halaman</string>
     <string name="tool_flatten">Ratakan PDF</string>
     <string name="tool_flatten_detail">Jadikan formulir dan komentar bagian dari halaman</string>
+    <string name="tool_protect">Lindungi PDF</string>
+    <string name="tool_protect_detail">Tambahkan atau hapus sandi</string>
     <string name="reorganize_pages_hint" tools:ignore="TypographyDashes">Contoh: 2,5-7. Atau ketuk halaman di bawah.</string>
     <string name="reorganize_add">Tambahkan halaman</string>
     <string name="reorganize_add_pdf">Halaman dari PDF</string>
@@ -353,6 +355,27 @@
         <item quantity="other">%d kolom formulir berisi teks yang tidak dapat digambar Usugami dengan font formulirnya, sehingga dibiarkan tetap dapat diisi agar teks itu tidak hilang.</item>
     </plurals>
     <string name="flatten_fields_kept_many">Beberapa kolom formulir berisi teks yang tidak dapat digambar Usugami dengan font formulirnya, sehingga dibiarkan tetap dapat diisi agar teks itu tidak hilang.</string>
+    <string name="protect_add">Tambahkan sandi</string>
+    <string name="protect_remove">Hapus sandi</string>
+    <plurals name="protect_add_many">
+        <item quantity="other">Tambahkan sandi ke %d PDF</item>
+    </plurals>
+    <plurals name="protect_remove_many">
+        <item quantity="other">Hapus sandi dari %d PDF</item>
+    </plurals>
+    <string name="protect_again">Ketik sekali lagi</string>
+    <string name="protect_show">Tampilkan sandi</string>
+    <string name="protect_hide">Sembunyikan sandi</string>
+    <string name="protect_advice">Sandi yang pendek bisa ditebak. Usugami tidak dapat memulihkan sandi yang terlupa. File asli Anda tetap seperti semula.</string>
+    <string name="protect_note">Siapa pun yang memiliki sandi dapat membuka, mencetak, dan mengubah PDF, serta dapat menghapus sandinya lagi. Kirim sandi secara terpisah dari file.</string>
+    <string name="protect_mismatch">Sandi tidak cocok.</string>
+    <string name="protect_too_long">Sandi ini terlalu panjang. Gunakan lebih sedikit karakter.</string>
+    <string name="protect_character">Sandi ini berisi karakter yang tidak dapat digunakan. Coba huruf, angka, dan simbol umum.</string>
+    <string name="protect_direction">Sandi dengan huruf Arab atau Ibrani harus diawali dan diakhiri dengan salah satu huruf tersebut, dan tidak boleh berisi huruf Latin.</string>
+    <string name="protect_remove_note">Menyimpan salinan yang dapat dibuka tanpa sandi. File asli Anda tetap seperti semula.</string>
+    <string name="protect_none">PDF ini tidak memiliki sandi.</string>
+    <string name="protect_none_many">Semua PDF ini tidak memiliki sandi.</string>
+    <string name="protect_result_note">Untuk membukanya diperlukan sandi. Usugami tidak menyimpan sandi tersebut dan tidak dapat memulihkannya.</string>
     <string name="tool_page_layout">Tata letak halaman</string>
     <string name="tool_page_layout_detail">Pangkas halaman, atau letakkan dua atau lebih di satu lembar</string>
     <string name="layout_mode_crop">Pangkas</string>
@@ -986,6 +1009,7 @@
     <string name="search_keywords_watermark">watermark, stempel, cap, rahasia, konfidensial, draf, draft, contoh, salinan, hak cipta, copyright</string>
     <string name="search_keywords_compress">perkecil, kecilkan, kurangi ukuran, ukuran file, optimalkan, ringankan, email, compress, hitam putih, skala abu-abu, abu-abu, grayscale, monokrom, perkecil untuk kirim email, lampiran, ukuran target, batas, di bawah 1 MB</string>
     <string name="search_keywords_flatten">formulir, kolom, isian, anotasi, komentar, kunci, flatten</string>
+    <string name="search_keywords_protect">sandi, kata sandi, password, lindungi, perlindungan, proteksi, kunci, enkripsi, buka kunci, dekripsi, tambah sandi, hapus sandi, hapus kata sandi, protect, lock, encrypt, unlock, remove password</string>
     <string name="search_keywords_redact">sensor, hitamkan, tutupi, sembunyikan, samarkan, rahasia, pribadi, sensitif, redaksi</string>
     <string name="search_keywords_reader">buka, lihat, tampilkan, penampil, viewer, pembaca, reader, edit, anotasi, catatan, tulis, ketik, pena, markup, bentuk, panah, gambar, pilih, cari, temukan, zoom, perbesar, Edit PDF, Tambahkan teks, coretan, bentuk, dan gambar, anotasi, tulis, ketik, pena, pulpen, gambar, coret, sorot, highlight, stabilo, tandai, markup, panah, foto</string>
     <string name="search_keywords_page_layout">layout, pangkas, crop, potong, margin, tepi, pinggir, border, n-up, 2-up, 4-up, halaman per lembar, berdampingan, bersebelahan, handout, cetak, print, kertas</string>

@@ -65,6 +65,7 @@ import io.github.nath_goa.usugami.data.office.OfficeTooLarge
 import io.github.nath_goa.usugami.data.office.SheetOptions
 import io.github.nath_goa.usugami.data.redact.Redactor
 import io.github.nath_goa.usugami.data.tools.CompressJob
+import io.github.nath_goa.usugami.data.tools.NoPasswordToRemove
 import io.github.nath_goa.usugami.data.tools.NothingToFlatten
 import io.github.nath_goa.usugami.data.tools.NothingToNumber
 import io.github.nath_goa.usugami.data.tools.NumberingJob
@@ -94,6 +95,7 @@ import io.github.nath_goa.usugami.ui.tools.EditHistory
 import io.github.nath_goa.usugami.ui.tools.ExportNotes
 import io.github.nath_goa.usugami.ui.tools.ExportState
 import io.github.nath_goa.usugami.ui.tools.FormState
+import io.github.nath_goa.usugami.ui.tools.ProtectState
 import io.github.nath_goa.usugami.ui.tools.ToolMessage
 import io.github.nath_goa.usugami.ui.tools.ToolProgress
 import io.github.nath_goa.usugami.ui.tools.ToolState
@@ -121,7 +123,7 @@ import java.util.concurrent.ConcurrentHashMap
 enum class PdfTool {
     SPLIT, MERGE, COMPRESS, PAGE_NUMBERS, WATERMARK, FILL_FORM, SIGN, WORD, POWERPOINT, EPUB,
     REORGANIZE, FLATTEN, REDACT, EXCEL,
-    PDF_TO_IMAGES_OR_TEXT, PDF_TO_EPUB, PDF_TO_WORD, PAGE_LAYOUT, DOCUMENT_INFO,
+    PDF_TO_IMAGES_OR_TEXT, PDF_TO_EPUB, PDF_TO_WORD, PAGE_LAYOUT, DOCUMENT_INFO, PROTECT,
     READER,
     TRANSLATE,
 }
@@ -133,7 +135,7 @@ enum class PdfTool {
  */
 val PdfTool.isBatch: Boolean
     get() = when (this) {
-        PdfTool.COMPRESS, PdfTool.PAGE_NUMBERS, PdfTool.WATERMARK, PdfTool.FLATTEN, PdfTool.WORD, PdfTool.POWERPOINT, PdfTool.EXCEL, PdfTool.EPUB -> true
+        PdfTool.COMPRESS, PdfTool.PAGE_NUMBERS, PdfTool.WATERMARK, PdfTool.FLATTEN, PdfTool.PROTECT, PdfTool.WORD, PdfTool.POWERPOINT, PdfTool.EXCEL, PdfTool.EPUB -> true
         else -> false
     }
 
@@ -176,12 +178,13 @@ class PdfToolsViewModel(private val app: Application, private val handle: SavedS
     /** PDF to EPUB's and PDF to Word's, one for both. */
     internal val document = ExportState<DocumentNotes>(handle, "pdf_to_document_notes", "pdf_to_document_ran")
     internal val documentInfo = DocumentInfoState(handle)
+    internal val protect = ProtectState(handle)
     internal val form = FormState(handle)
     /** The reader's PDF as it shows (see ReaderState): given the view model too, which it uses only once it is built. */
     internal val reader = ReaderState(this, handle)
     /** Translate PDF's, in every edition: only the standard edition's screens use it. */
     internal val translate = TranslateState(handle)
-    private val ownStates: List<ToolState> = listOf(fromPdf, document, documentInfo, form, reader, translate)
+    private val ownStates: List<ToolState> = listOf(fromPdf, document, documentInfo, protect, form, reader, translate)
 
     private val pictures = PagePictures(app)
     private val history = EditHistory(handle)
@@ -2019,7 +2022,7 @@ class PdfToolsViewModel(private val app: Application, private val handle: SavedS
      * (see [reportFailures]); with none made, there is no result. [name] is what the PDFs are called
      * together, as a ZIP file of them is. [afterResult] runs once they are shown.
      */
-    private fun processEach(
+    internal fun processEach(
         name: String,
         names: List<String>,
         sources: List<PdfInput>,
@@ -2072,6 +2075,7 @@ class PdfToolsViewModel(private val app: Application, private val handle: SavedS
     private fun failureReason(e: Throwable): Said? = when (e) {
         is OfficeFileProblem -> officeReason(e, documents.value.firstOrNull()?.kind ?: OfficeKind.WORD)
         is NothingToFlatten -> said(R.string.flatten_xfa_only, R.string.flatten_xfa_only_many)
+        is NoPasswordToRemove -> said(R.string.protect_none, R.string.protect_none_many)
         is PdfCertificateEncrypted -> said(R.string.pdf_certificate_unsupported, R.string.pdf_certificate_unsupported_many)
         // About the text typed, whichever PDFs it was for.
         is WatermarkFontMissing -> said(R.string.watermark_no_font, R.string.watermark_no_font)
@@ -2080,8 +2084,8 @@ class PdfToolsViewModel(private val app: Application, private val handle: SavedS
 
     /**
      * Runs [block], which reads [sources] (or the Word, PowerPoint, Excel or EPUB files [documents]) and
-     * makes files, PDFs unless the tool says otherwise, named after [name]. Every tool writes PDFs
-     * without a password. [block] runs on the file-work thread and may suspend (text recognition
+     * makes files, PDFs unless the tool says otherwise, named after [name]. Every tool but Protect PDF
+     * writes PDFs without a password. [block] runs on the file-work thread and may suspend (text recognition
      * does); the check it is given throws once the run is cancelled. A block that makes no file shows
      * no result: [afterResult] then says what it did. A [ToolMessage] it throws is said as it is.
      */
@@ -2134,7 +2138,7 @@ class PdfToolsViewModel(private val app: Application, private val handle: SavedS
                 setSavedFiles(emptySet())
                 handle[KEY_SAVE_AS] = null
                 // Said of PDFs only: an image or a text file never had a password.
-                _passwordRemoved.value = sources.any { it.password.isNotEmpty() } && files.all { it.isPdf }
+                _passwordRemoved.value = sources.any { it.password.isNotEmpty() } && files.all { it.isPdf } && files.none { it.hasPassword }
                 resultName = name
                 resultType = files.first().type
                 forgetFontWarning()
@@ -2404,7 +2408,7 @@ class PdfToolsViewModel(private val app: Application, private val handle: SavedS
             // Saved there already (a second tap, say, or each on its own), it only says so again. Each
             // copy is kept as it is made, so that saving again after a failure doesn't copy it twice.
             val copies = downloadsCopies(files)
-            saver.saveToDownloads(files.map { it.file }, earlier = files.map { copies[it.file.path] }) { i, copy ->
+            saver.saveToDownloads(files.map { it.file }, earlier = files.map { copies[it.file.path] }, locked = locked(files)) { i, copy ->
                 copies[files[i].file.path] = copy
                 savedCopies += copy.uri.toString()
                 done += files[i]
@@ -2421,11 +2425,14 @@ class PdfToolsViewModel(private val app: Application, private val handle: SavedS
         save(listOf(one)) {
             // Saved there already, with the others or on its own, it only says so again.
             val copies = downloadsCopies(files)
-            val copy = saver.saveToDownloads(listOf(one.file), earlier = listOf(copies[one.file.path])).single()
+            val copy = saver.saveToDownloads(listOf(one.file), earlier = listOf(copies[one.file.path]), locked = locked(listOf(one))).single()
             copies[one.file.path] = copy
             strings.getString(R.string.msg_saved_downloads, copy.name)
         }
     }
+
+    /** Those of [files] that need a password to open, for the Recent files list (see [PdfSaver.saveToDownloads]). */
+    private fun locked(files: List<PdfFile>): Set<File> = files.filter { it.hasPassword }.mapTo(HashSet()) { it.file }
 
     /** The copies in Downloads of [files], the result, by path (see [inDownloads]); in file work only. */
     private fun downloadsCopies(files: List<PdfFile>): MutableMap<String, DownloadsCopy> =
@@ -2481,7 +2488,7 @@ class PdfToolsViewModel(private val app: Application, private val handle: SavedS
             return
         }
         save(listOf(file)) {
-            saver.saveTo(file.file, uri)
+            saver.saveTo(file.file, uri, file.hasPassword)
             savedCopies += uri.toString()
             strings.getString(R.string.msg_saved)
         }
@@ -2494,7 +2501,7 @@ class PdfToolsViewModel(private val app: Application, private val handle: SavedS
             // As in saveToDownloads: saving again into that folder copies only what isn't there.
             val copies = inFolder?.takeIf { it.first === files && it.second == tree }?.third
                 ?: ConcurrentHashMap<String, Uri>().also { inFolder = Triple(files, tree, it) }
-            saver.saveToFolder(files.map { it.file }, tree, earlier = files.map { copies[it.file.path] }) { i, copy ->
+            saver.saveToFolder(files.map { it.file }, tree, earlier = files.map { copies[it.file.path] }, locked = locked(files)) { i, copy ->
                 copies[files[i].file.path] = copy
             }
             strings.getString(R.string.msg_saved)
@@ -2655,6 +2662,7 @@ class PdfToolsViewModel(private val app: Application, private val handle: SavedS
             PdfTool.PDF_TO_EPUB, PdfTool.PDF_TO_WORD -> FileNames.sanitize(base, "Usugami")
             PdfTool.PAGE_LAYOUT -> named("_layout")
             PdfTool.DOCUMENT_INFO -> named("_info")
+            PdfTool.PROTECT -> named(if (protect.removing) "_unlocked" else "_protected")
             PdfTool.READER -> named("_annotated")
             PdfTool.TRANSLATE -> named("_translated")
         }

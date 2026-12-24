@@ -223,6 +223,8 @@ fun PdfToolScreen(
         PdfTool.COMPRESS, PdfTool.PAGE_NUMBERS, PdfTool.FLATTEN -> inputs.isNotEmpty()
         PdfTool.MERGE -> inputs.size >= 2 && (!pageMode || pages.isNotEmpty())
         PdfTool.WATERMARK -> inputs.isNotEmpty() && watermarkText.isNotBlank()
+        // Removing needs nothing typed.
+        PdfTool.PROTECT -> inputs.isNotEmpty() && (vm.protect.removing || vm.protect.ready)
         PdfTool.SIGN -> inputs.size == 1 && signature != null
         PdfTool.WORD, PdfTool.POWERPOINT, PdfTool.EXCEL, PdfTool.EPUB -> documents.isNotEmpty() && documents.all { it.kind == officeKind }
         PdfTool.REORGANIZE -> reorganized
@@ -241,6 +243,7 @@ fun PdfToolScreen(
         PdfTool.SIGN -> R.string.pdf_sign_action
         PdfTool.WORD, PdfTool.POWERPOINT, PdfTool.EXCEL, PdfTool.EPUB -> R.string.convert
         PdfTool.FLATTEN -> R.string.pdf_flatten_action
+        PdfTool.PROTECT -> if (vm.protect.removing) R.string.protect_remove else R.string.protect_add
         PdfTool.REDACT -> R.string.pdf_redact_action
         PdfTool.PDF_TO_IMAGES_OR_TEXT, PdfTool.PDF_TO_EPUB, PdfTool.PDF_TO_WORD -> R.string.pdf_to_images_or_text_action
         PdfTool.REORGANIZE, PdfTool.PAGE_LAYOUT, PdfTool.DOCUMENT_INFO, PdfTool.FILL_FORM, PdfTool.READER -> R.string.pdf_edit_action
@@ -285,6 +288,7 @@ fun PdfToolScreen(
                                 PdfTool.WORD, PdfTool.POWERPOINT -> vm.runConvertAll()
                                 PdfTool.REORGANIZE -> vm.runReorganize(fileName)
                                 PdfTool.FLATTEN -> vm.runFlattenAll()
+                                PdfTool.PROTECT -> vm.runProtectAll()
                                 PdfTool.EPUB -> vm.runConvertAll(bookPage)
                                 PdfTool.EXCEL -> vm.runConvertAll(sheets = sheetOptions)
                                 PdfTool.REDACT -> vm.runRedact(fileName)
@@ -298,7 +302,7 @@ fun PdfToolScreen(
                         modifier = Modifier.fillMaxWidth(),
                     ) {
                         val count = if (officeKind != null) documents.size else inputs.size
-                        Text(if (many) pluralStringResource(manyAction(tool), count, count) else toolAction.label ?: stringResource(action))
+                        Text(if (many) pluralStringResource(manyAction(tool, vm.protect.removing), count, count) else toolAction.label ?: stringResource(action))
                     }
                 }
             },
@@ -470,6 +474,7 @@ fun PdfToolScreen(
                                 },
                             )
                             PdfTool.FLATTEN -> FlattenOptions()
+                            PdfTool.PROTECT -> ProtectOptions(inputs, vm)
                             PdfTool.REDACT -> RedactOptions(inputs[0], vm)
                             PdfTool.PDF_TO_IMAGES_OR_TEXT -> FromPdfOptions(inputs[0], drawn(inputs[0]), vm, toolAction)
                             PdfTool.PDF_TO_EPUB -> PdfToDocumentOptions(inputs[0], drawn(inputs[0]), DocumentKind.EPUB, vm, toolAction)
@@ -481,14 +486,17 @@ fun PdfToolScreen(
                             // In the standard edition's files (see TranslateFeature); the other editions never show it.
                             PdfTool.TRANSLATE -> translateFeature?.options?.invoke(inputs[0], drawn(inputs[0]), vm, toolAction)
                         }
+                        // Protect PDF's two modes end their names differently, and a name field holds its
+                        // own text: it starts over when the mode changes (a name typed is kept in the batch).
+                        val names = tool == PdfTool.PROTECT && vm.protect.removing
                         if (many && tool != PdfTool.COMPRESS) {
                             if (tool == PdfTool.PAGE_NUMBERS) Note(R.string.page_numbers_for_all_hint)
                             if (tool == PdfTool.WATERMARK) Note(R.string.watermark_for_all_hint)
-                            PdfBatchList(tool, inputs, vm, drawn, importing, pickMultiple)
+                            key(names) { PdfBatchList(tool, inputs, vm, drawn, importing, pickMultiple) }
                         }
                         // A tool for several PDFs keeps each one's name, also while there is only one.
                         if (tool.isBatch) {
-                            if (!many) OutputNameField(inputs[0].id, vm.outputName(tool, inputs[0]), onChange = { vm.setBatchName(inputs[0].id, it) })
+                            if (!many) key(names) { OutputNameField(inputs[0].id, vm.outputName(tool, inputs[0]), onChange = { vm.setBatchName(inputs[0].id, it) }) }
                         } else {
                             toolAction.suffix?.let { FileNameField(fileName, onChange = { fileName = it }, suffix = it) }
                         }
@@ -690,7 +698,8 @@ private fun PdfBatchList(
 
 /** The run button's words when a tool works on several PDFs or documents: "Compress 3 PDFs", say. */
 @PluralsRes
-private fun manyAction(tool: PdfTool): Int = when (tool) {
+private fun manyAction(tool: PdfTool, removing: Boolean): Int = when (tool) {
+    PdfTool.PROTECT -> if (removing) R.plurals.protect_remove_many else R.plurals.protect_add_many
     PdfTool.PAGE_NUMBERS -> R.plurals.pdf_page_numbers_action_many
     PdfTool.WATERMARK -> R.plurals.pdf_watermark_action_many
     PdfTool.FLATTEN -> R.plurals.pdf_flatten_action_many

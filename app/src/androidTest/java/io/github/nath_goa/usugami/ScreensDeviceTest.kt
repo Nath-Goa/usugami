@@ -24,6 +24,7 @@ import android.view.InputDevice
 import android.view.KeyEvent
 import android.view.MotionEvent
 import android.view.View
+import android.view.WindowManager
 import android.view.ViewConfiguration
 import android.view.accessibility.AccessibilityNodeInfo
 import android.view.accessibility.AccessibilityNodeInfo.AccessibilityAction
@@ -478,6 +479,7 @@ class ScreensDeviceTest : ScanFilterSteps() {
         ),
         listOf(
             R.string.tool_compress,
+            R.string.tool_protect,
             R.string.tool_redact,
             R.string.tool_flatten,
             R.string.tool_document_info,
@@ -2699,6 +2701,7 @@ class ScreensDeviceTest : ScanFilterSteps() {
             R.string.tool_page_numbers,
             R.string.tool_watermark,
             R.string.tool_compress,
+            R.string.tool_protect,
             R.string.tool_flatten,
         )
         for (tool in forSeveral) {
@@ -3604,17 +3607,100 @@ class ScreensDeviceTest : ScanFilterSteps() {
             R.string.tool_page_numbers,
             R.string.tool_watermark,
             R.string.tool_compress,
+            R.string.tool_protect,
             R.string.tool_flatten,
         ).map(english::getString)
         val count = english.getQuantityString(R.plurals.home_search_results, several.size, several.size)
         for (words in listOf("several", "Batch", "many")) {
             type(searchField(), words)
-            // All five, in Home's order (on a small screen, the first of them).
+            // All six, in Home's order (on a small screen, the first of them).
             waitUntil("the tools found by \"$words\"") {
                 val shown = shownTools(english)
                 nodes().any { it.says(count) } && shown.isNotEmpty() && shown == several.take(shown.size)
             }
         }
+    }
+
+    /** Protect PDF's password field labelled [label]. */
+    private fun passwordField(label: Int): AccessibilityNodeInfo {
+        val named = findBelow("the \"${app.getString(label)}\" field") { it.says(app.getString(label)) && ancestor(it) { node -> node.isEditable } != null }
+        return ancestor(named) { it.isEditable }!!
+    }
+
+    /** Protect PDF's Add password button, in the bar, not the choice of the same words above it; read afresh. */
+    private fun addPasswordButton(): AccessibilityNodeInfo = clickable(
+        find("the Add password button") {
+            it.refresh() && it.says(app.getString(R.string.protect_add)) && ancestor(it) { node -> node.isCheckable } == null && clickableAncestor(it) != null
+        },
+    ).also { it.refresh() }
+
+    /** The first of the two buttons that show the password, or [label] that hide it. */
+    private fun eye(label: Int) = findBelow("the \"${app.getString(label)}\" button") { it.says(app.getString(label)) }
+
+    /** Whether the window is kept out of screenshots and the recent apps' pictures. */
+    private fun secure(activity: MainActivity) =
+        onMain { activity.window.attributes.flags and WindowManager.LayoutParams.FLAG_SECURE != 0 }
+
+    @Test fun protectNeedsTheSamePasswordTwice() {
+        val activity = launch()
+        val pdfVm = openToolWithAlpha(R.string.tool_protect, activity)
+        waitUntil("the button to be off") { !addPasswordButton().isEnabled }
+        type(passwordField(R.string.pdf_password_hint), "correct horse")
+        assertFalse(addPasswordButton().isEnabled)
+        type(passwordField(R.string.protect_again), "correct hors")
+        val mismatch = findBelow("the mismatch") { it.says(app.getString(R.string.protect_mismatch)) }
+        assertEquals(View.ACCESSIBILITY_LIVE_REGION_POLITE, mismatch.liveRegion)
+        assertFalse(addPasswordButton().isEnabled)
+        type(passwordField(R.string.protect_again), "correct horse")
+        waitUntil("the button to be on") { addPasswordButton().isEnabled }
+        waitUntil("the mismatch to go") { nodes().none { it.says(app.getString(R.string.protect_mismatch)) } }
+
+        click(addPasswordButton())
+        find("the result screen") { it.says(app.getString(R.string.result_heading_one)) }
+        val noExtras = { nodes().none { it.says(app.getString(R.string.mark_title)) || it.says(app.getString(R.string.print)) } }
+        assertTrue("No watermark switch and no Print", noExtras())
+        findBelow("the result's note") { it.says(app.getString(R.string.protect_result_note)) }
+        assertTrue("No watermark switch and no Print", noExtras())
+        onMain {
+            assertEquals("", pdfVm.protect.password)
+            assertEquals("", pdfVm.protect.again)
+            assertTrue(pdfVm.result.value!!.single().hasPassword)
+        }
+    }
+
+    @Test fun aShownPasswordKeepsTheScreenOutOfPictures() {
+        val first = launch()
+        openToolWithAlpha(R.string.tool_protect, first)
+        type(passwordField(R.string.pdf_password_hint), "correct horse")
+        assertFalse(secure(first))
+        click(eye(R.string.protect_show))
+        waitUntil("the window to be secure") { secure(first) }
+        click(eye(R.string.protect_hide))
+        waitUntil("the window to be as before") { !secure(first) }
+
+        // The fields leave the screen, for the other mode, while the password shows.
+        click(eye(R.string.protect_show))
+        waitUntil("the window to be secure") { secure(first) }
+        click(radio(app.getString(R.string.protect_remove)))
+        waitUntil("the window to be as before") { !secure(first) }
+        click(radio(app.getString(R.string.protect_add)))
+        eye(R.string.protect_show)
+        assertFalse("Masked again", secure(first))
+
+        // Turning the phone masks it again.
+        click(eye(R.string.protect_show))
+        waitUntil("the window to be secure") { secure(first) }
+        onMain { first.recreate() }
+        val activity = recreatedFrom(first)
+        eye(R.string.protect_show)
+        assertFalse(secure(activity))
+
+        // Leaving the tool with it shown.
+        click(eye(R.string.protect_show))
+        waitUntil("the window to be secure") { secure(activity) }
+        backKey()
+        find("Home") { it.says(app.getString(R.string.settings)) }
+        waitUntil("the window to be as before") { !secure(activity) }
     }
 
     /**

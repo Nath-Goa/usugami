@@ -45,6 +45,7 @@ import androidx.compose.material.icons.rounded.Image
 import androidx.compose.material.icons.rounded.ImportContacts
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Layers
+import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.PhotoCamera
 import androidx.compose.material.icons.rounded.PhotoLibrary
 import androidx.compose.material.icons.rounded.PictureAsPdf
@@ -149,6 +150,7 @@ internal val PdfToolSections = listOf(
     ),
     R.string.home_section_optimize to listOf(
         PdfTool.COMPRESS,
+        PdfTool.PROTECT,
         PdfTool.REDACT,
         PdfTool.FLATTEN,
         PdfTool.DOCUMENT_INFO,
@@ -189,6 +191,7 @@ private val PdfTool.info: ToolInfo
         PdfTool.PDF_TO_EPUB -> ToolInfo(Icons.Rounded.ImportContacts, R.string.tool_pdf_to_epub, R.string.tool_pdf_to_epub_detail, R.string.search_keywords_pdf_to_epub)
         PdfTool.PDF_TO_WORD -> ToolInfo(Icons.Rounded.EditNote, R.string.tool_pdf_to_word, R.string.tool_pdf_to_word_detail, R.string.search_keywords_pdf_to_word)
         PdfTool.PAGE_LAYOUT -> ToolInfo(Icons.AutoMirrored.Rounded.ViewQuilt, R.string.tool_page_layout, R.string.tool_page_layout_detail, R.string.search_keywords_page_layout)
+        PdfTool.PROTECT -> ToolInfo(Icons.Rounded.Lock, R.string.tool_protect, R.string.tool_protect_detail, R.string.search_keywords_protect)
         PdfTool.DOCUMENT_INFO -> ToolInfo(Icons.Rounded.Info, R.string.tool_document_info, R.string.tool_document_info_detail, R.string.search_keywords_document_info)
         PdfTool.READER -> ToolInfo(Icons.AutoMirrored.Rounded.MenuBook, R.string.tool_reader, R.string.tool_reader_detail, R.string.search_keywords_reader)
         PdfTool.TRANSLATE -> ToolInfo(

@@ -31,12 +31,15 @@ internal class KeptResult(private val handle: SavedStateHandle) {
         val marks = kept.getIntArray("marks")?.takeIf { it.size == pages.size }
         // Kept by Compress PDF with Black and white.
         val grays = kept.getByteArray("gray")?.decodeToString()?.split(SEPARATOR)?.takeIf { it.size == pages.size }
+        // Kept by Protect PDF, only when one of the PDFs has a password.
+        val passwords = kept.getBooleanArray("passwords")?.takeIf { it.size == pages.size }
         return files.indices.map { i ->
             val file = if ('/' in files[i]) File(files[i]) else File(folder, files[i])
             PdfFile(
                 file, pages[i], originals[i], keptOriginal = keptOriginals?.get(i) == true, mark = marks?.get(i)?.let(::unpackMark),
                 gray = grays?.get(i)?.let { unpackGray(it, pages[i]) },
                 sizeTarget = targets?.get(i)?.let(SizeTarget::fromChoice),
+                hasPassword = passwords?.get(i) == true,
             )
         }
     }
@@ -73,6 +76,8 @@ internal class KeptResult(private val handle: SavedStateHandle) {
                 putIntArray("marks", IntArray(files.size) { i -> files[i].mark?.let { it.size shl 8 or it.opacity } ?: NO_MARK })
                 putByteArray("gray", files.joinToString(SEPARATOR.toString()) { file -> file.gray?.let(::packGray).orEmpty() }.encodeToByteArray())
                 if (files.any { it.sizeTarget != null }) putIntArray("size_targets", IntArray(files.size) { files[it].sizeTarget?.choice ?: 0 })
+                // Whether each needs a password, never the password itself.
+                if (files.any { it.hasPassword }) putBooleanArray("passwords", BooleanArray(files.size) { files[it].hasPassword })
             }
         }
 

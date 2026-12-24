@@ -146,6 +146,21 @@ class RecentFilesDeviceTest {
         waitUntil("Home to leave out the list") { nodes().none { it.says(app.getString(R.string.recent_title)) } }
     }
 
+    @Test fun aCopyThatNeedsAPasswordIsNotOfferedForPrinting() {
+        assumeTrue("Android 10 and newer save into Downloads", Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q)
+        assumeTrue("A phone that prints", PdfPrinting.available(app))
+        val pdfs = listOf("Recent open.pdf", "Recent locked.pdf").map { File(dir, it).apply { writeText("%PDF-1.4 $it") } }
+        val copies = PdfSaver(app).saveToDownloads(pdfs, locked = setOf(pdfs[1]))
+        made += copies.map { it.uri }
+
+        launch()
+        val print = app.getString(R.string.print)
+        assertTrue("A PDF can be printed", row(copies[0].name).actionList.any { it.label == print })
+        val locked = row(copies[1].name)
+        assertTrue("Not one that needs a password", locked.actionList.none { it.label == print })
+        assertTrue("It can still be shared", locked.actionList.any { it.label == app.getString(R.string.share) })
+    }
+
     @Test fun removingAFileAndClearingTheListLeaveTheFilesInDownloads() {
         assumeTrue("Android 10 and newer save into Downloads", Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q)
         val pdfs = listOf("Recent A.pdf", "Recent B.pdf").map { File(dir, it).apply { writeText("%PDF-1.4 $it") } }

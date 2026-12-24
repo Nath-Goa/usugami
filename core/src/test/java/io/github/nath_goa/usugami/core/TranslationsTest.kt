@@ -219,6 +219,32 @@ class TranslationsTest {
         assertNone("Untranslatable strings in translations", offenders)
     }
 
+    /** Home's search finds Protect PDF, with both its modes, by these words, in the language's own and in English. */
+    @Test fun protectIsFoundByItsWordsInEveryLanguage() {
+        val english = listOf("password", "protect", "lock", "encrypt", "unlock", "remove password")
+        val own = mapOf(
+            "fr" to listOf("mot de passe", "protéger", "verrouiller", "chiffrer", "déverrouiller", "retirer mot de passe"),
+            "es" to listOf("contraseña", "proteger", "bloquear", "cifrar", "desbloquear", "quitar contraseña"),
+            "de" to listOf("Passwort", "schützen", "sperren", "verschlüsseln", "entsperren", "Passwort entfernen"),
+            "pt" to listOf("senha", "proteger", "bloquear", "criptografar", "desbloquear", "remover senha"),
+            "it" to listOf("password", "proteggere", "bloccare", "crittografare", "sbloccare", "rimuovere password"),
+            "in" to listOf("sandi", "kata sandi", "lindungi", "kunci", "enkripsi", "buka kunci", "hapus kata sandi"),
+            "hi" to listOf("पासवर्ड", "सुरक्षित", "लॉक", "एन्क्रिप्ट", "अनलॉक", "पासवर्ड हटाएं"),
+            "ar" to listOf("كلمة المرور", "حماية", "قفل", "تشفير", "فتح القفل", "إزالة كلمة المرور"),
+        )
+        assertTrue("Words for every language", own.keys == languages)
+        val main = sourceSets.single { it.name == "main" }
+        val offenders = mutableListOf<String>()
+        for ((language, strings) in main.translations + ("en" to main.english)) {
+            val text = listOf("tool_protect", "tool_protect_detail", "search_keywords_protect")
+                .joinToString(" ") { (strings.entries.getValue(it) as Text).text }
+            for (word in english + own[language].orEmpty()) {
+                if (!ToolSearch.matches(word, text)) offenders += "$language: \"$word\""
+            }
+        }
+        assertNone("Words that don't find Protect PDF", offenders)
+    }
+
     /** The text of a store file as the stores count it: in characters, without the final newline. */
     private fun storeText(file: File) = file.readText().trimEnd('\n', '\r')
 

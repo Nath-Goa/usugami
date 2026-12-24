@@ -329,7 +329,7 @@ class ShareDeviceTest : SharedFilesTest() {
         val pdfTools = PdfTool.entries.filter { it.officeKind == null }
         assertEquals("One PDF goes to any PDF tool", pdfTools, PdfTool.entries.filter { it.takesShared(1) })
         assertEquals(
-            listOf(PdfTool.MERGE, PdfTool.COMPRESS, PdfTool.PAGE_NUMBERS, PdfTool.WATERMARK, PdfTool.FLATTEN),
+            listOf(PdfTool.MERGE, PdfTool.COMPRESS, PdfTool.PAGE_NUMBERS, PdfTool.WATERMARK, PdfTool.FLATTEN, PdfTool.PROTECT),
             PdfTool.entries.filter { it.takesShared(3) },
         )
     }

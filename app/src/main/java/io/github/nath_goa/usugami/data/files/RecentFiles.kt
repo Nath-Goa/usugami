@@ -30,7 +30,7 @@ import java.io.InputStream
  * reachable (see [RecentFile.grant]). [name] and [size] are what Usugami wrote, for when the place it
  * went doesn't say; a file whose name isn't known either way isn't listed.
  */
-class SavedFile(val uri: Uri, val type: String, val grant: Uri?, val name: String?, val size: Long?)
+class SavedFile(val uri: Uri, val type: String, val grant: Uri?, val name: String?, val size: Long?, val hasPassword: Boolean = false)
 
 /**
  * The files Usugami has saved, newest first, for Recent files on Home and on its own screen. The list
@@ -89,7 +89,7 @@ class RecentFiles @VisibleForTesting internal constructor(context: Context) {
             // Where it went says what it is named there: "Report (1).pdf" when "Report.pdf" was taken.
             val found = look(file.uri) as? Look.Found
             val name = found?.name ?: file.name ?: return@mapNotNull null
-            RecentFile(file.uri.toString(), name, file.type, found?.size ?: file.size ?: -1, now, file.grant?.toString())
+            RecentFile(file.uri.toString(), name, file.type, found?.size ?: file.size ?: -1, now, file.grant?.toString(), file.hasPassword)
         }
         if (files.isEmpty()) return
         synchronized(lock) {

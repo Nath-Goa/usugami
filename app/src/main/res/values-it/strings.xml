@@ -353,6 +353,8 @@
     <string name="tool_reorganize_detail">Sposta, ruota, elimina e aggiungi pagine</string>
     <string name="tool_flatten">Appiattisci PDF</string>
     <string name="tool_flatten_detail">Rendi moduli e commenti parte della pagina</string>
+    <string name="tool_protect">Proteggi PDF</string>
+    <string name="tool_protect_detail">Aggiungi o rimuovi una password</string>
     <string name="reorganize_pages_hint" tools:ignore="TypographyDashes">Ad esempio: 2,5-7. Oppure tocca le pagine qui sotto.</string>
     <string name="reorganize_add">Aggiungi pagine</string>
     <string name="reorganize_add_pdf">Pagine da un PDF</string>
@@ -393,6 +395,31 @@
         <item quantity="other">%d campi modulo hanno un testo che Usugami non riesce a disegnare con il loro font, quindi sono rimasti compilabili per conservare quel testo.</item>
     </plurals>
     <string name="flatten_fields_kept_many">Alcuni campi modulo hanno un testo che Usugami non riesce a disegnare con il loro font, quindi sono rimasti compilabili per conservare quel testo.</string>
+    <string name="protect_add">Aggiungi password</string>
+    <string name="protect_remove">Rimuovi password</string>
+    <plurals name="protect_add_many">
+        <item quantity="one">Aggiungi password a %d PDF</item>
+        <item quantity="many">Aggiungi password a %d PDF</item>
+        <item quantity="other">Aggiungi password a %d PDF</item>
+    </plurals>
+    <plurals name="protect_remove_many">
+        <item quantity="one">Rimuovi password da %d PDF</item>
+        <item quantity="many">Rimuovi password da %d PDF</item>
+        <item quantity="other">Rimuovi password da %d PDF</item>
+    </plurals>
+    <string name="protect_again">Digitala di nuovo</string>
+    <string name="protect_show">Mostra password</string>
+    <string name="protect_hide">Nascondi password</string>
+    <string name="protect_advice">Una password breve può essere indovinata. Usugami non può recuperare una password dimenticata. Il file originale resta com\'era.</string>
+    <string name="protect_note">Chiunque abbia la password può aprire, stampare e modificare il PDF, e può anche rimuovere la password. Invia la password separatamente dal file.</string>
+    <string name="protect_mismatch">Le password non corrispondono.</string>
+    <string name="protect_too_long">Questa password è troppo lunga. Usa meno caratteri.</string>
+    <string name="protect_character">Questa password contiene un carattere che non può essere usato. Prova con lettere, numeri e simboli comuni.</string>
+    <string name="protect_direction">Una password con lettere arabe o ebraiche deve iniziare e finire con una di queste lettere e non può contenere lettere latine.</string>
+    <string name="protect_remove_note">Salva una copia che si apre senza password. Il file originale resta com\'era.</string>
+    <string name="protect_none">Questo PDF non ha password.</string>
+    <string name="protect_none_many">Questi PDF non hanno password.</string>
+    <string name="protect_result_note">Per aprirlo serve la password. Usugami non ha conservato la password e non può recuperarla.</string>
     <string name="tool_page_layout">Layout di pagina</string>
     <string name="tool_page_layout_detail">Ritaglia le pagine o mettine due o più su un foglio</string>
     <string name="layout_mode_crop">Ritaglia</string>
@@ -1104,6 +1131,7 @@
     <string name="search_keywords_watermark">timbro, confidenziale, bozza, copyright, sovrapposizione, marchio</string>
     <string name="search_keywords_compress">riduci, riduci dimensioni, rimpicciolisci, ottimizza, dimensione file, email, bianco e nero, scala di grigi, grigio, monocromatico, ridurre per inviare via email, allegato, dimensione desiderata, limite, meno di 1 MB</string>
     <string name="search_keywords_flatten">modulo, campi, annotazioni, commenti, blocca, compilabile</string>
+    <string name="search_keywords_protect">password, parola d\'ordine, proteggere, proteggi, protezione, bloccare, blocca, crittografare, cifrare, crittografia, sbloccare, decifrare, aggiungere password, rimuovere password, protect, lock, encrypt, unlock, remove password</string>
     <string name="search_keywords_redact">redigi, oscura, annerisci, censura, nascondi, privato, riservato, sensibile</string>
     <string name="search_keywords_reader">apri, visualizza, visualizzatore, lettore, leggi, guarda, modifica, annotazione, nota, scrivi, digita, penna, evidenzia, forma, freccia, immagine, seleziona, trova, cerca, zoom, Modifica PDF, Aggiungi testo, disegni, forme e immagini, commenta, annota, scrivi, testo, penna, disegna, evidenzia, freccia, foto</string>
     <string name="search_keywords_page_layout">ritaglia, taglia, margini, bordi, bordo, n-up, 2-up, 4-up, pagine per foglio, affiancate, dispensa, stampa, carta</string>

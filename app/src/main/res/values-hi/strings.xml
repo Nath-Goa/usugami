@@ -336,6 +336,8 @@
     <string name="tool_reorganize_detail">पेज खिसकाएं, घुमाएं, हटाएं और जोड़ें</string>
     <string name="tool_flatten">PDF फ़्लैटन करें</string>
     <string name="tool_flatten_detail">फ़ॉर्म और टिप्पणियों को पेज का हिस्सा बनाएं</string>
+    <string name="tool_protect">PDF सुरक्षित करें</string>
+    <string name="tool_protect_detail">पासवर्ड जोड़ें या हटाएं</string>
     <string name="reorganize_pages_hint" tools:ignore="TypographyDashes">उदाहरण के लिए: 2,5-7। या नीचे दिए पेजों पर टैप करें।</string>
     <string name="reorganize_add">पेज जोड़ें</string>
     <string name="reorganize_add_pdf">किसी PDF से पेज</string>
@@ -373,6 +375,29 @@
         <item quantity="other">%d फ़ॉर्म फ़ील्ड में ऐसा टेक्स्ट है जिसे Usugami उनके फ़ॉन्ट से नहीं बना सकता, इसलिए वह टेक्स्ट बचाने के लिए उन्हें भरने लायक ही छोड़ दिया गया।</item>
     </plurals>
     <string name="flatten_fields_kept_many">कुछ फ़ॉर्म फ़ील्ड में ऐसा टेक्स्ट है जिसे Usugami उनके फ़ॉन्ट से नहीं बना सकता, इसलिए वह टेक्स्ट बचाने के लिए उन्हें भरने लायक ही छोड़ दिया गया।</string>
+    <string name="protect_add">पासवर्ड जोड़ें</string>
+    <string name="protect_remove">पासवर्ड हटाएं</string>
+    <plurals name="protect_add_many">
+        <item quantity="one">%d PDF में पासवर्ड जोड़ें</item>
+        <item quantity="other">%d PDF फ़ाइलों में पासवर्ड जोड़ें</item>
+    </plurals>
+    <plurals name="protect_remove_many">
+        <item quantity="one">%d PDF से पासवर्ड हटाएं</item>
+        <item quantity="other">%d PDF फ़ाइलों से पासवर्ड हटाएं</item>
+    </plurals>
+    <string name="protect_again">दोबारा डालें</string>
+    <string name="protect_show">पासवर्ड दिखाएं</string>
+    <string name="protect_hide">पासवर्ड छिपाएं</string>
+    <string name="protect_advice">छोटे पासवर्ड का अनुमान लगाया जा सकता है। भूला हुआ पासवर्ड Usugami वापस नहीं ला सकता। आपकी मूल फ़ाइल जैसी थी, वैसी ही रहती है।</string>
+    <string name="protect_note">जिसके पास भी पासवर्ड है, वह PDF को खोल सकता है, प्रिंट कर सकता है और उसमें बदलाव कर सकता है, और पासवर्ड हटा भी सकता है। पासवर्ड को फ़ाइल से अलग भेजें।</string>
+    <string name="protect_mismatch">पासवर्ड मेल नहीं खाते।</string>
+    <string name="protect_too_long">यह पासवर्ड बहुत लंबा है। कम अक्षर इस्तेमाल करें।</string>
+    <string name="protect_character">इस पासवर्ड में ऐसा अक्षर या चिह्न है जिसे इस्तेमाल नहीं किया जा सकता। अक्षर, अंक और आम चिह्न आज़माएं।</string>
+    <string name="protect_direction">अरबी या हिब्रू अक्षरों वाला पासवर्ड इन्हीं में से किसी अक्षर से शुरू और ख़त्म होना चाहिए, और उसमें लैटिन अक्षर नहीं हो सकते।</string>
+    <string name="protect_remove_note">ऐसी कॉपी सेव करता है जो बिना पासवर्ड के खुलती है। आपकी मूल फ़ाइल जैसी थी, वैसी ही रहती है।</string>
+    <string name="protect_none">इस PDF में कोई पासवर्ड नहीं है।</string>
+    <string name="protect_none_many">इन PDF फ़ाइलों में कोई पासवर्ड नहीं है।</string>
+    <string name="protect_result_note">इसे खोलने के लिए पासवर्ड चाहिए। Usugami ने पासवर्ड अपने पास नहीं रखा है और वह इसे वापस नहीं ला सकता।</string>
     <string name="tool_page_layout">पेज लेआउट</string>
     <string name="tool_page_layout_detail">पेज क्रॉप करें, या हर शीट पर दो या ज़्यादा पेज लगाएं</string>
     <string name="layout_mode_crop">क्रॉप करें</string>
@@ -1044,6 +1069,7 @@
     <string name="search_keywords_watermark">मुहर, स्टैम्प, गोपनीय, watermark, stamp</string>
     <string name="search_keywords_compress">छोटा करें, साइज़ घटाएं, कम करें, ब्लैक एंड व्हाइट, श्वेत-श्याम, ग्रेस्केल, ग्रे, स्लेटी, मोनोक्रोम, compress, shrink, reduce size, black and white, grayscale, gray, grey, monochrome, ईमेल के लिए छोटा, अटैचमेंट, email, attachment, upload, आकार सीमा, 1 MB से कम</string>
     <string name="search_keywords_flatten">फ़ॉर्म, फ़ील्ड, टिप्पणी, लॉक, flatten, form</string>
+    <string name="search_keywords_protect">पासवर्ड, सुरक्षित, सुरक्षा, लॉक, एन्क्रिप्ट, एन्क्रिप्शन, अनलॉक, डिक्रिप्ट, पासवर्ड जोड़ें, पासवर्ड हटाएं, password, protect, lock, encrypt, unlock, remove password</string>
     <string name="search_keywords_redact">छिपाएं, काला करें, गोपनीय, सेंसर, redact, hide, censor</string>
     <string name="search_keywords_reader">खोलें, खोलना, देखें, देखना, व्यूअर, रीडर, पढ़ना, एडिट, संपादित, एनोटेशन, टिप्पणी, नोट, लिखें, टाइप, पेन, मार्कअप, निशान, शेप, तीर, ऐरो, तस्वीर, सिलेक्ट, ढूंढें, ज़ूम, open, view, viewer, reader, look at, edit, annotation, note, write, type, pen, markup, shape, arrow, picture, select, find, zoom, PDF एडिट करें, टेक्स्ट, ड्रॉइंग, आकृतियां और तस्वीरें जोड़ें, लिखें, टेक्स्ट, ड्रॉ, हाइलाइट, तीर, edit, annotate, highlight, draw</string>
     <string name="search_keywords_page_layout">क्रॉप, ट्रिम, काटें, मार्जिन, हाशिया, किनारा, किनारे, बॉर्डर, शीट, हर शीट पर पेज, प्रति शीट पेज, दो पेज, चार पेज, अगल-बगल, हैंडआउट, प्रिंट, छपाई, कागज़, पेपर, crop, trim, cut off, margins, edges, border, n-up, 2-up, 4-up, pages per sheet, side by side, handout, print, paper</string>

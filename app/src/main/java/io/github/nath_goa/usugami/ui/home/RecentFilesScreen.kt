@@ -206,8 +206,8 @@ internal fun RecentFileRow(
     val share = stringResource(R.string.share)
     val print = stringResource(R.string.print)
     val remove = stringResource(R.string.recent_remove)
-    // Only a PDF is printed: not a ZIP file, an image or a text file.
-    val onPrint = actions.print?.takeIf { file.type == PdfSaver.PDF_MIME }
+    // Only a PDF is printed: not a ZIP file, an image or a text file, nor a PDF that needs a password.
+    val onPrint = actions.print?.takeIf { file.type == PdfSaver.PDF_MIME && !file.hasPassword }
 
     // Read when tapped, not when drawn: a second tap before the screen is drawn again finds it closed.
     fun menuOpen() = menu.value == file.uri

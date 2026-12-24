@@ -404,6 +404,8 @@
     <string name="tool_reorganize_detail">نقل الصفحات وتدويرها وحذفها وإضافتها</string>
     <string name="tool_flatten">تسطيح ملف PDF</string>
     <string name="tool_flatten_detail">جعل النماذج والتعليقات جزءًا من الصفحة</string>
+    <string name="tool_protect">حماية ملف PDF</string>
+    <string name="tool_protect_detail">إضافة كلمة مرور أو إزالتها</string>
     <string name="reorganize_pages_hint" tools:ignore="TypographyDashes">مثال: \u200E2,5-7. أو اضغط على الصفحات أدناه.</string>
     <string name="reorganize_add">إضافة صفحات</string>
     <string name="reorganize_add_pdf">صفحات من ملف PDF</string>
@@ -453,6 +455,37 @@
         <item quantity="other">تُركت %d من حقول النماذج قابلة للتعبئة، لأن Usugami لا يستطيع رسم نصها بخطها، وبذلك بقي النص.</item>
     </plurals>
     <string name="flatten_fields_kept_many">تُركت بعض حقول النماذج قابلة للتعبئة، لأن Usugami لا يستطيع رسم نصها بخطها، وبذلك بقي النص.</string>
+    <string name="protect_add">إضافة كلمة مرور</string>
+    <string name="protect_remove">إزالة كلمة المرور</string>
+    <plurals name="protect_add_many">
+        <item quantity="zero">إضافة كلمة مرور إلى ملفات PDF (%d)</item>
+        <item quantity="one">إضافة كلمة مرور إلى ملفات PDF (%d)</item>
+        <item quantity="two">إضافة كلمة مرور إلى ملفات PDF (%d)</item>
+        <item quantity="few">إضافة كلمة مرور إلى ملفات PDF (%d)</item>
+        <item quantity="many">إضافة كلمة مرور إلى ملفات PDF (%d)</item>
+        <item quantity="other">إضافة كلمة مرور إلى ملفات PDF (%d)</item>
+    </plurals>
+    <plurals name="protect_remove_many">
+        <item quantity="zero">إزالة كلمة المرور من ملفات PDF (%d)</item>
+        <item quantity="one">إزالة كلمة المرور من ملفات PDF (%d)</item>
+        <item quantity="two">إزالة كلمة المرور من ملفات PDF (%d)</item>
+        <item quantity="few">إزالة كلمة المرور من ملفات PDF (%d)</item>
+        <item quantity="many">إزالة كلمة المرور من ملفات PDF (%d)</item>
+        <item quantity="other">إزالة كلمة المرور من ملفات PDF (%d)</item>
+    </plurals>
+    <string name="protect_again">أدخلها مرة أخرى</string>
+    <string name="protect_show">إظهار كلمة المرور</string>
+    <string name="protect_hide">إخفاء كلمة المرور</string>
+    <string name="protect_advice">يمكن تخمين كلمة المرور القصيرة. لا يستطيع Usugami استعادة كلمة مرور منسية. يبقى ملفك الأصلي كما كان.</string>
+    <string name="protect_note">يستطيع كل من لديه كلمة المرور أن يفتح ملف PDF ويطبعه ويغيّره، ويستطيع أيضًا إزالة كلمة المرور منه. أرسل كلمة المرور منفصلةً عن الملف.</string>
+    <string name="protect_mismatch">كلمتا المرور غير متطابقتين.</string>
+    <string name="protect_too_long">كلمة المرور هذه طويلة جدًا. استخدم عددًا أقل من الأحرف.</string>
+    <string name="protect_character">تحتوي كلمة المرور هذه على حرف أو رمز لا يمكن استخدامه. جرّب الحروف والأرقام والرموز الشائعة.</string>
+    <string name="protect_direction">إذا احتوت كلمة المرور على أحرف عربية أو عبرية، فيجب أن تبدأ بأحد هذه الأحرف وتنتهي بأحدها، ولا يمكن أن تتضمن أحرفًا لاتينية.</string>
+    <string name="protect_remove_note">يحفظ نسخة تُفتح دون كلمة مرور. يبقى ملفك الأصلي كما كان.</string>
+    <string name="protect_none">ملف PDF هذا بلا كلمة مرور.</string>
+    <string name="protect_none_many">ملفات PDF هذه بلا كلمة مرور.</string>
+    <string name="protect_result_note">يلزم إدخال كلمة المرور لفتحه. لم يحتفظ Usugami بكلمة المرور ولا يستطيع استعادتها.</string>
     <string name="tool_page_layout">تخطيط الصفحة</string>
     <string name="tool_page_layout_detail">اقتصاص الصفحات، أو وضع صفحتين أو أكثر على ورقة واحدة</string>
     <string name="layout_mode_crop">اقتصاص</string>
@@ -1278,6 +1311,7 @@
     <string name="search_keywords_watermark">ختم, علامة مائية, سري, مسودة, حقوق النشر, طبقة, watermark, stamp, confidential, draft</string>
     <string name="search_keywords_compress">ضغط, تصغير, تقليل الحجم, أصغر, تحسين, حجم الملف, بريد إلكتروني, أبيض وأسود, رمادي, تدرج رمادي, compress, shrink, email, grayscale, تصغير للإرسال بالبريد, مرفق، الحجم المطلوب، حد، أقل من 1 ميغابايت</string>
     <string name="search_keywords_flatten">تسطيح, نموذج, حقول, تعليقات توضيحية, تعليقات, قفل, قابل للتعبئة, flatten, form, fields</string>
+    <string name="search_keywords_protect">كلمة المرور, كلمة السر, حماية, قفل, تشفير, فتح القفل, فك التشفير, إضافة كلمة المرور, إزالة كلمة المرور, password, protect, lock, encrypt, unlock, remove password</string>
     <string name="search_keywords_redact">تنقيح, تعتيم, إخفاء, حجب, طمس, خاص, حساس, سري, redact, black out, hide, censor</string>
     <string name="search_keywords_reader">فتح, عرض, قارئ, قراءة, عارض, اطلع, تحرير, تعليق, ملاحظة, كتابة, قلم, تمييز, شكل, سهم, صورة, تحديد, بحث, تكبير, open, view, reader, edit, annotate, search, zoom, تحرير ملف PDF, إضافة نص ورسومات وأشكال وصور, تحرير, تعديل, تعليق, تعليق توضيحي, كتابة, نص, قلم, رسم, تمييز, تظليل, ملاحظة, سهم, صورة, edit, annotate, draw, highlight, markup, arrow</string>
     <string name="search_keywords_page_layout">اقتصاص, قص, تقليم, هوامش, حواف, إطار, صفحات في كل ورقة, جنبا إلى جنب, طباعة, ورق, كتيب, crop, trim, margins, n-up, print, paper</string>

@@ -18,6 +18,7 @@ import java.io.File
  * [mark]: the Usugami mark [PageMark] put on its pages, which tells the file apart from itself before.
  * [gray]: what Compress PDF's Black and white did to it (whether colour was turned gray, and the
  * pages still partly in colour); null when it wasn't asked for.
+ * [hasPassword]: Protect PDF made it, and it needs a password to open, which Usugami doesn't keep.
  */
 data class PdfFile(
     val file: File,
@@ -28,6 +29,7 @@ data class PdfFile(
     val mark: MarkStyle? = null,
     val gray: GrayOutcome? = null,
     val sizeTarget: SizeTarget? = null,
+    val hasPassword: Boolean = false,
 ) {
     val name: String get() = file.name
     val sizeBytes: Long get() = file.length()
@@ -35,4 +37,10 @@ data class PdfFile(
     /** What the file is, by its name's ending: a PDF, or an image or text file made from one (PDF to images or text). */
     val type: OutputType get() = OutputType.ofName(file.name)
     val isPdf: Boolean get() = type == OutputType.PDF
+
+    /**
+     * A PDF without a password, whose pages Usugami can read: only these are drawn, marked or printed.
+     * On Android 8, once Android's renderer refuses a PDF, it draws none until Usugami is closed.
+     */
+    val isPlainPdf: Boolean get() = isPdf && !hasPassword
 }

@@ -41,11 +41,13 @@ class PdfSaver(private val context: Context) {
      * copy as soon as it is there, by the file's place: when a later file fails (the storage is full,
      * say), those copied before it stay in Downloads, and saving again mustn't copy them twice. Each
      * copy goes on the Recent files list, also those made before a failure.
+     * Those of [files] that are in [locked] need a password to open, which the list keeps with them.
      */
     @RequiresApi(Build.VERSION_CODES.Q)
     fun saveToDownloads(
         files: List<File>,
         earlier: List<DownloadsCopy?>? = null,
+        locked: Set<File> = emptySet(),
         onCopied: (Int, DownloadsCopy) -> Unit = { _, _ -> },
     ): List<DownloadsCopy> {
         val saved = ArrayList<SavedFile>()
@@ -53,7 +55,7 @@ class PdfSaver(private val context: Context) {
             return files.mapIndexed { i, file ->
                 (earlier?.getOrNull(i)?.let(::stillInDownloads) ?: saveToDownloads(file)).also {
                     // Usugami can always read what it put into Downloads: there is no access to keep.
-                    saved += SavedFile(it.uri, typeOf(file), grant = null, it.name, file.length())
+                    saved += SavedFile(it.uri, typeOf(file), grant = null, it.name, file.length(), file in locked)
                     onCopied(i, it)
                 }
             }
@@ -96,8 +98,8 @@ class PdfSaver(private val context: Context) {
         null
     }
 
-    /** Writes [file] into a document the user created with the system "Save as" screen. */
-    fun saveTo(file: File, target: Uri) {
+    /** Writes [file] into a document the user created with the system "Save as" screen; [hasPassword] as for [saveToDownloads]'s. */
+    fun saveTo(file: File, target: Uri, hasPassword: Boolean = false) {
         // The picker makes a new, empty document; one the user chose to overwrite isn't empty and
         // is never deleted.
         val created = sizeOf(target) == 0L
@@ -113,7 +115,7 @@ class PdfSaver(private val context: Context) {
             if (created) delete(target)
             throw e
         }
-        recent.add(listOf(SavedFile(target, typeOf(file), grant = target, file.name, file.length())))
+        recent.add(listOf(SavedFile(target, typeOf(file), grant = target, file.name, file.length(), hasPassword)))
     }
 
     /**
@@ -179,6 +181,7 @@ class PdfSaver(private val context: Context) {
         files: List<File>,
         tree: Uri,
         earlier: List<Uri?>? = null,
+        locked: Set<File> = emptySet(),
         onCopied: (Int, Uri) -> Unit = { _, _ -> },
     ) {
         requireExists(files)
@@ -188,7 +191,7 @@ class PdfSaver(private val context: Context) {
         try {
             files.forEachIndexed { i, file ->
                 val target = earlier?.getOrNull(i)?.takeIf(::stillThere) ?: copyInto(parent, file)
-                saved += SavedFile(target, typeOf(file), grant = tree, file.name, file.length())
+                saved += SavedFile(target, typeOf(file), grant = tree, file.name, file.length(), file in locked)
                 onCopied(i, target)
             }
         } finally {

@@ -226,7 +226,7 @@ fun ResultScreen(
         val wide = Modifier.widthIn(max = 480.dp).fillMaxWidth()
         // It changes the PDFs, so it comes with them. Only with a PDF to put it on (an empty list is a
         // screen sliding away before it had files: it keeps the card).
-        val withMark = files.isEmpty() || files.any { it.isPdf }
+        val withMark = files.isEmpty() || files.any { it.isPlainPdf }
         val markCard: @Composable (Modifier) -> Unit = { modifier ->
             MarkCard(
                 setting = mark,
@@ -270,7 +270,7 @@ fun ResultScreen(
             itemsIndexed(files, key = { _, file -> file.file.path }) { index, file ->
                 val saveAs = actions.saveOneAs
                 val first = index == 0
-                val onPrint = actions.print?.takeIf { file.isPdf }?.let { print -> { print(file) } }
+                val onPrint = actions.print?.takeIf { file.isPlainPdf }?.let { print -> { print(file) } }
                 // The first file arrives with its pages and its seal. Its box is no node, and its layer
                 // makes none.
                 Box(if (first) wide.layered(arrival.sheet) else wide) {
@@ -381,7 +381,7 @@ fun ResultScreen(
                             )
                             // A row of its own: a third button beside Open and Share wouldn't fit longer languages.
                             if (single) {
-                                actions.print?.takeIf { files[0].isPdf }?.let { print ->
+                                actions.print?.takeIf { files[0].isPlainPdf }?.let { print ->
                                     ActionRow(Icons.Rounded.Print, stringResource(R.string.print), enabled = !marking) { print(files[0]) }
                                 }
                             }

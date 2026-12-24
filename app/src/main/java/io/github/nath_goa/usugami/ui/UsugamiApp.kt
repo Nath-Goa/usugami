@@ -539,6 +539,8 @@ fun UsugamiApp(
 
     /** Prints a listed file; one Usugami can no longer read gets the dialog that says so, as Open does. */
     fun printRecent(file: RecentFile) {
+        // Not offered for a PDF that needs a password, which the print screen couldn't read.
+        if (file.hasPassword) return
         if (file.uri in recent.unreachable.value) {
             lostFile = file.uri
             return
@@ -927,7 +929,7 @@ fun UsugamiApp(
     // Android restarted Usugami it opens again; it is opened once however often this runs.
     LaunchedEffect(base, previewing, result, pdfResult) {
         val path = previewing ?: return@LaunchedEffect
-        val file = if (base.endsWith("/result")) (if (route == "images") result else pdfResult)?.firstOrNull { it.file.path == path } else null
+        val file = if (base.endsWith("/result")) (if (route == "images") result else pdfResult)?.firstOrNull { it.file.path == path && !it.hasPassword } else null
         if (file != null) {
             preview(file)
         } else {
@@ -1381,7 +1383,12 @@ fun UsugamiApp(
                             // documents open in another app (never Usugami: see PdfSaver.viewIntent).
                             open = { file ->
                                 if (pdfVm.checkResult()) {
-                                    if (file.isPdf) preview(file) else launch(noAppToOpen(file.type.mime)) { context.startActivity(pdfVm.viewIntent(file)) }
+                                    when {
+                                        file.isPlainPdf -> preview(file)
+                                        // A PDF with a password opens in another app: in Usugami it would take the result's place.
+                                        file.hasPassword -> launch(R.string.msg_no_pdf_app) { context.startActivity(pdfVm.viewElsewhereIntent(file)) }
+                                        else -> launch(noAppToOpen(file.type.mime)) { context.startActivity(pdfVm.viewIntent(file)) }
+                                    }
                                 }
                             },
                             share = { if (pdfVm.checkResult()) shareResult(noAppToShare(files), ResultKind.PDF_TOOL) { pdfVm.shareIntent(files) } },
@@ -1427,8 +1434,13 @@ fun UsugamiApp(
                         // Said of PDFs only, and the notes of PDF to images or text's images or text only: never both.
                         // Translate PDF's notes are of a PDF, which may have had a password too: both, one after the other.
                         // PDF to EPUB's and PDF to Word's are of their file, which never has a password.
+                        // Protect PDF's copies with a password say so instead.
                         note = listOfNotNull(
-                            if (pdfPasswordRemoved) pluralStringResource(R.plurals.pdf_password_removed, files.size) else exportNotesText(notes),
+                            when {
+                                files.any { it.hasPassword } -> stringResource(R.string.protect_result_note)
+                                pdfPasswordRemoved -> pluralStringResource(R.plurals.pdf_password_removed, files.size)
+                                else -> exportNotesText(notes)
+                            },
                             documentNotesText(documented),
                             translateFeature?.notes?.invoke(translated),
                         ).joinToString("\n\n").ifEmpty { null },

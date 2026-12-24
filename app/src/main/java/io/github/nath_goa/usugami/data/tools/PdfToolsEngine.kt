@@ -7,6 +7,7 @@ import android.net.Uri
 import io.github.nath_goa.usugami.core.FileNames
 import io.github.nath_goa.usugami.core.OpenedFiles
 import io.github.nath_goa.usugami.core.OutputType
+import io.github.nath_goa.usugami.core.PdfPassword
 import io.github.nath_goa.usugami.core.SizeTarget
 import io.github.nath_goa.usugami.core.image.Compressor
 import io.github.nath_goa.usugami.core.office.OfficeFileType
@@ -210,6 +211,11 @@ class PdfToolsEngine(private val context: Context) {
         inspect(input, password)
     } catch (_: InvalidPasswordException) {
         throw PdfWrongPassword()
+    } catch (e: IOException) {
+        // With AES-256, PDFBox refuses to prepare a password with characters no PDF password can have,
+        // and wraps that refusal.
+        if (e.cause is IllegalArgumentException && PdfPassword.problem(password) != null) throw PdfWrongPassword()
+        throw e
     }
 
     /**
