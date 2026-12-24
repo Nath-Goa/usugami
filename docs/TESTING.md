@@ -65,6 +65,8 @@ The tests live in `core/src/test`. To rebuild the PaddleOCR reference data in
 - `PageLayoutTest` calculates page dimensions, margins and orientation for Images to PDF.
 - `PageOutlineTest` finds page edges in shadows, on pale desks and off frame without following printed tables.
 - `PageStampsTest` positions numbers and watermarks on rotated pages and checks pages to skip.
+- `PdfPasswordTest` accepts only passwords that password preparation leaves unchanged and that fit in
+  127 bytes.
 - `PdfPageSelectionTest` parses page lists and ranges, preserving order and separate split groups.
 - `PdfSyntaxTest` writes PDF numbers and strings independently of the phone’s locale.
 - `PictureTilesTest` covers every pixel once and converts YUV and Display P3 tiles to RGB.
@@ -193,10 +195,14 @@ grayscale fixtures with `tools/make_gray_fixtures.py` (Pillow 12.3.0, without `-
   Run `printingStartsFromTheActivity` at least once below Android 13, where choosing an app
   language changes the activity's context.
   Devices without printing skip this check.
+- `ProtectDeviceTest` encrypts copies with AES-256 and removes passwords, keeps what is typed out of
+  the saved state, lists saved protected copies as needing a password and leaves protected results
+  unmarked and unread.
 - `RatePromptDeviceTest` asks once per run after saving or opening the share screen and remembers a refusal.
 - `ReaderDeviceTest` opens a private copy, detects its type and waits for the reader.
 - `ReaderTextDeviceTest` selects and copies text at its displayed position, including on rotated pages.
-- `RecentFilesDeviceTest` opens and shares saved files and clears the list without deleting files.
+- `RecentFilesDeviceTest` opens and shares saved files, offers no Print for a copy that needs a
+  password and clears the list without deleting files.
 - `RedactQuickTapsDeviceTest` deletes only the chosen box when taps arrive together, and keeps
   the font warning on the result until it is redone as pictures.
 - `RedactionDeviceTest` finds text, removes covered content and checks the whole file for hidden copies.
@@ -206,8 +212,10 @@ grayscale fixtures with `tools/make_gray_fixtures.py` (Pillow 12.3.0, without `-
 - `ScanDeviceTest` keeps photos in order through Done, crop, discard and Back.
 - `ScanFlowDeviceTest` exercises the camera, crops, filters, saving and cancellation on screen.
 - `ScanPhotosAndFiltersDeviceTest` checks when Done is available, discard confirmation and when slider changes take effect.
-- `ScreensDeviceTest` exercises Home, tools, settings, results and restored screens through Compose, including radio buttons, drop-down lists and list boxes in Fill PDF form.
-  It also keeps a signature from Sign PDF, finds it after a fresh start and deletes it in Settings.
+- `ScreensDeviceTest` exercises Home, tools, settings, results and restored screens through Compose,
+  including radio buttons, drop-down lists and list boxes in Fill PDF form, and Protect PDF's two
+  password fields with the block on screenshots while the password shows. It also keeps a signature
+  from Sign PDF, finds it after a fresh start and deletes it in Settings.
 - `ShareDeviceTest` routes incoming files to tools and keeps abandoned work out of the new job.
 - `ThumbnailsDeviceTest` keeps white page edges free of gray borders.
 - `TranslateAbsentDeviceTest` keeps Translate PDF out of Home and search in Lite and OCR.
@@ -252,6 +260,22 @@ python -m venv .venv
 It checks that qpdf finds no syntax problems and pypdf parses each file in strict mode, that
 JPEGs keep exactly the same pixels and lose their EXIF data, that PNGs stay lossless, that page
 sizes are right, and that MuPDF renders every page like the expected layout.
+
+### Protect PDF proofs outside the device tests
+
+Run these again when pdfbox-android, the password rule or the R8 set-up changes. Their scripts are
+not in the repository.
+
+- Other readers: on a computer, use desktop PDFBox 2.0.27 (what pdfbox-android 2.0.27.0 is ported
+  from) to protect a sample PDF with a title, XMP metadata, a bookmark and an attachment, making
+  the same calls as `data/tools/Protecting.kt`, with passwords in several scripts and one of 127
+  bytes. qpdf (through pikepdf) and pdf.js must open each with its password and refuse a wrong one
+  and none. The file must be V 5, R 6, AESV3, and hold none of those four in clear.
+- Password rule: check every code point, and many random strings, against PDFBox's own SASLprep:
+  whatever `PdfPassword` accepts must come out of preparation unchanged.
+- Release build: run `./gradlew :app:assembleLiteRelease`, find the obfuscated name of
+  `StandardSecurityHandler` in `mapping.txt`, and check with `apkanalyzer dex code --class` that
+  the APK's class still has its constructor taking the protection policy.
 
 ## 4. Manual checks before a release
 
@@ -339,6 +363,19 @@ On a phone or emulator, with the release APKs:
   button, on a gallery photo and on a page turned in the editor, goes through both steps (Crop page,
   then Filters, with Done); crop a page again and use Whole image; with TalkBack, move a corner and
   a side with their actions, and the sliders.
+- Protect PDF, with the release APK of each edition: protect a PDF, then open the copy in two or
+  three other PDF apps with the right password, a wrong one and none, and in Usugami. Remove the
+  password again. Also use a password in Arabic or Hebrew, one in Devanagari, one with an emoji and
+  one of 127 bytes. On Android 8, protect one PDF and then compress another: its preview still
+  shows.
+- Protect PDF's fields: with the password shown, a screenshot, a screen recording and the
+  recent-apps picture show nothing of it; with it hidden they work as before. The keyboard offers
+  no suggestions in either field, also while shown, and doesn't suggest what was typed elsewhere
+  afterwards. No autofill and no "save password?" prompt appears, with Google's password manager
+  and with another one; if one does, note which. TalkBack reads both fields, the show and hide
+  buttons and the error lines. In Arabic the screen reads from the right. Turn the phone while
+  typing: both fields keep what was typed and the password is hidden again. Stop Usugami with
+  `adb shell am kill` in the background: both fields come back empty.
 - Split, merge in page mode, and compress, including a password-protected PDF. Compress a
   password-protected PDF that is already as small as it gets: Usugami says it couldn't be made any
   smaller, alone and with another PDF.

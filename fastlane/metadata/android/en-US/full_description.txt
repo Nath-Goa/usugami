@@ -24,6 +24,7 @@ Scan a document, sign a form or make a PDF smaller to email. <i>Usugami</i> work
 <li>Sign, and add page numbers or a watermark</li>
 <li>Fill in forms (text, tick boxes, radio buttons, drop-down lists) and save an editable copy, or flatten forms and comments</li>
 <li>Redact for real: what is under the black boxes is removed, not just covered</li>
+<li>Protect PDF: add or remove a password</li>
 <li>Document info: see, change or remove the title, author and more</li>
 <li>PDF to images or text: pages as JPG or PNG, or their text, also of scans</li>
 <li>PDF to EPUB and PDF to Word: an e-book or a document you can edit, with its text, headings, tables and pictures</li>

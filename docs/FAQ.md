@@ -7,6 +7,7 @@ start with [Questions and troubleshooting](../README.md#questions-and-troublesho
 - [Scans](#scans)
 - [Documents to PDF](#documents-to-pdf)
 - [Forms and signatures](#forms-and-signatures)
+- [Passwords](#passwords)
 - [Redact PDF](#redact-pdf)
 - [PDF to EPUB and Word](#pdf-to-epub-and-word)
 - [Translate PDF](#translate-pdf)
@@ -145,8 +146,9 @@ For an XFA-only form it makes no file. Check the visible answers against the ori
 
 ### What happens to a digital signature?
 
-Keep the signed original. If you edit fields, flatten the PDF, change document info or redact
-it, the certificate signature won't be valid in the copy. Redaction also removes signer details.
+Keep the signed original. If you edit fields, flatten the PDF, change document info, add or
+remove a password or redact it, the certificate signature won't be valid in the copy. Redaction
+also removes signer details.
 A signature drawn with Sign PDF doesn't provide certificate verification.
 
 ### Can Usugami remember my signature?
@@ -163,6 +165,77 @@ you want a copy without the mark.
 
 The logo and name are drawn as shapes. They don't appear in searches, copied text or screen
 reader output. **Add watermark** is separate and writes the words you choose as text.
+
+## Passwords
+
+### What kind of protection does Protect PDF add?
+
+The copy is encrypted with AES-256, the kind defined by PDF 2.0, and a PDF reader asks for the
+password before it shows the pages. In tests, files made on a computer with the desktop version of
+Usugami's PDF library opened with their password in qpdf and pdf.js, and not with a wrong one or
+none.
+Very old readers may not be able to open such a file at all. Try it in the app the other person
+will use.
+
+### What does the password do, and what doesn't it do?
+
+It is needed to open the file. Anyone who has it can do everything with the PDF: read, copy, print
+and change it, and save a copy without the password. Send the password separately from the file.
+
+Usugami sets no separate “permissions” password and no limits on printing or copying. Readers
+don't have to obey such limits, so Usugami doesn't offer them.
+
+### I forgot the password of a PDF I protected
+
+Usugami doesn't keep it. Neither Usugami nor anyone else can recover or reset it for you. Use the
+original file, which Protect PDF left as it was.
+
+### Is any password good enough?
+
+No. The protection is only as strong as the password. A program can try very many passwords, so a
+short or common one can be guessed. A long one that you don't use anywhere else is harder to guess.
+Usugami sets no minimum length.
+
+### Why was my password refused?
+
+Protect PDF takes only passwords that PDF readers should all read the same way, so that you aren't
+locked out of your own copy. It refuses:
+
+- More than 127 bytes in UTF-8. That is 127 plain Latin letters or digits, 63 Arabic or Hebrew
+  letters, 42 Hindi letters and signs, or 31 emoji.
+- Characters that readers can treat differently. These include tabs, invisible characters such as
+  the joiners used in some Hindi and Persian text, spaces other than the ordinary one, ligatures
+  and full-width letters, an accent typed as a separate character where one accented letter exists,
+  some emoji that carry an invisible style mark, and characters your Android version doesn't know.
+- Mixed writing directions. A password with Arabic or Hebrew letters must begin and end with one,
+  and can't have left-to-right letters such as Latin or Hindi ones.
+
+Ordinary letters and accented letters, Hindi, Arabic, Hebrew, emoji and ordinary spaces can
+otherwise be used.
+
+### How do I remove a password?
+
+Open **Protect PDF**, choose **Remove password** and add the PDF. Usugami first asks for its
+current password, then saves a copy that opens without one. The protected original stays as it was.
+
+### What can someone see without the password?
+
+The file's name and size, and that it is a PDF that needs a password. Someone with PDF tools may
+also see the number of pages, how the file is put together and names such as those of fonts. The
+text, pictures, document details such as the title and author, metadata and attachments are
+encrypted.
+
+### What happens to the original file?
+
+Protect PDF never changes it. It stays without the new password wherever you kept it, and so does
+any other copy. Delete or move those yourself if they shouldn't be read.
+
+### Why can't I preview or print the protected copy?
+
+Usugami doesn't keep the password, so the result screen can't show or print the pages. **Open**
+hands the copy to another PDF app, and the Usugami watermark switch isn't shown. Recent files
+doesn't offer **Print** for it either. To print it from Usugami, open it, enter the password and
+print from the reader.
 
 ## Redact PDF
 

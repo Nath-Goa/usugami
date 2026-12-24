@@ -24,6 +24,7 @@ Escanea un documento, firma un formulario o reduce un PDF para enviarlo por corr
 <li>Firmar, numerar páginas o añadir una marca de agua</li>
 <li>Rellenar formularios (texto, casillas, botones de opción, listas desplegables) y guardar una copia editable, o acoplar formularios y comentarios</li>
 <li>Censurar de verdad: lo que queda bajo los recuadros negros se elimina, no solo se tapa</li>
+<li>Proteger PDF: añade o quita una contraseña</li>
 <li>Información del documento: consultar, cambiar o quitar el título, el autor y más</li>
 <li>PDF a imágenes o texto: páginas como JPG o PNG, o su texto, también de escaneos</li>
 <li>PDF a EPUB y PDF a Word: un libro electrónico o un documento que puedes editar, con su texto, títulos, tablas e imágenes</li>

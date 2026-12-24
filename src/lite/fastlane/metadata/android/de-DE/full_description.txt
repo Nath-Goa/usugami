@@ -23,6 +23,7 @@ Scanne ein Dokument, unterschreibe ein Formular oder verkleinere ein PDF für de
 <li>Unterschreiben und Seitenzahlen oder ein Wasserzeichen hinzufügen</li>
 <li>Formulare ausfüllen (Text, Kästchen, Optionsfelder, Dropdown-Listen) und eine bearbeitbare Kopie speichern oder Formulare und Kommentare glätten</li>
 <li>Wirklich schwärzen: Was unter den schwarzen Kästen liegt, wird entfernt, nicht nur verdeckt</li>
+<li>PDF schützen: ein Passwort hinzufügen oder entfernen</li>
 <li>Dokumentinfo: Titel, Autor und mehr ansehen, ändern oder entfernen</li>
 <li>PDF in Bilder oder Text: Seiten als JPG oder PNG oder als Text</li>
 <li>PDF in EPUB und PDF in Word: ein E-Book oder ein bearbeitbares Dokument, mit Text, Überschriften, Tabellen und Bildern</li>

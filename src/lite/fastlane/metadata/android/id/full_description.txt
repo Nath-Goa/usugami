@@ -23,6 +23,7 @@ Pindai dokumen, tanda tangani formulir, atau perkecil PDF untuk dikirim lewat em
 <li>Tanda tangani, dan tambahkan nomor halaman atau tanda air</li>
 <li>Isi formulir (teks, kotak centang, tombol radio, menu tarik-turun) dan simpan salinan yang bisa diedit, atau ratakan formulir dan komentar</li>
 <li>Sensor sungguhan: isi di bawah kotak hitam dihapus, bukan sekadar ditutupi</li>
+<li>Lindungi PDF: tambahkan atau hapus sandi</li>
 <li>Info dokumen: lihat, ubah, atau hapus judul, penulis, dan lainnya</li>
 <li>PDF ke gambar atau teks: halaman sebagai JPG atau PNG, atau teksnya</li>
 <li>PDF ke EPUB dan PDF ke Word: e-book atau dokumen yang dapat diedit, dengan teks, judul, tabel, dan gambarnya</li>

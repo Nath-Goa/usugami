@@ -24,6 +24,7 @@ Scannez un document, signez un formulaire ou réduisez un PDF pour l’envoyer p
 <li>Signer, numéroter les pages ou ajouter un filigrane</li>
 <li>Remplir les formulaires (texte, cases, boutons radio, listes déroulantes) et enregistrer une copie modifiable, ou les aplatir avec les commentaires</li>
 <li>Caviarder pour de vrai : ce qui est sous les cadres noirs est retiré, pas seulement masqué</li>
+<li>Protéger un PDF : ajouter ou retirer un mot de passe</li>
 <li>Infos du document : voir, modifier ou effacer le titre, l'auteur, etc.</li>
 <li>PDF en images ou texte : les pages en JPG ou PNG, ou leur texte, même des scans</li>
 <li>PDF en EPUB et PDF en Word : livre numérique ou document modifiable, avec texte, titres, tableaux et images</li>

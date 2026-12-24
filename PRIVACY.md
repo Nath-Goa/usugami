@@ -4,12 +4,12 @@ Effective date: 13 December 2026
 
 Usugami is an Android app that turns images, Word documents, PowerPoint presentations, Excel
 workbooks and EPUB e-books into PDFs; opens, annotates, prints, splits, merges, reorganizes,
-compresses, signs, redacts and translates PDFs, fills in PDF forms, and turns PDFs into images,
-text, EPUB e-books or Word documents. It works on your phone. It has no ads, no analytics of
-its own, no tracking, no accounts and no in-app purchases, and it does not collect, share or sell any
-data about you. In Usugami (the main edition, which is not the one on Google Play), Google's
-libraries inside the app hand records of their use to Google Play services on your phone, which may
-send them to Google (see below).
+compresses, signs, password-protects, redacts and translates PDFs, fills in PDF forms, and turns
+PDFs into images, text, EPUB e-books or Word documents. It works on your phone. It has no ads, no
+analytics of its own, no tracking, no accounts and no in-app purchases, and it does not collect,
+share or sell any data about you. In Usugami (the main edition, which is not the one on Google
+Play), Google's libraries inside the app hand records of their use to Google Play services on your
+phone, which may send them to Google (see below).
 
 This policy covers all three editions of Usugami: "Usugami" (the main edition, Usugami.apk, from
 GitHub and Obtainium only), "Usugami Lite" and "Usugami OCR". The app called "Usugami" on Google
@@ -87,6 +87,20 @@ public, so please don't include personal details. To report a security problem p
 - In **Fill PDF form**, your answers stay on your device, in memory and in the screen state
   Android keeps for Usugami while you work. The PDF you save includes those answers. The
   original stays as it was.
+- Passwords you type to open a PDF: from when you type it, and while that PDF is open in a tool or
+  the reader, the password is kept in Usugami's memory and in the screen state Android keeps for
+  Usugami, which Android may hold on your phone while Usugami is in the background. To show the
+  pages, Usugami may also keep a working copy without the password in its private cache. It forgets
+  the password when you put the PDF away (for example, by starting over or going back to Home), and
+  Android discards the screen state when you close Usugami from the recent apps. It is not saved in
+  Recent files.
+- **Protect PDF**: the password you type for the new copy is held only in Usugami's memory, until
+  the copy is made or you leave the tool. Usugami does not write it to storage, to the screen state
+  Android keeps, to a log or to Recent files, and empties both fields when the copy starts. While
+  you choose to show the password, Usugami tells Android not to allow screenshots or screen
+  recording of Usugami, and only then. A password you show can be selected and copied, which puts
+  it on the clipboard. If you later open the protected copy in Usugami, the password you type then
+  is kept as described above.
 - Settings: your last choices (such as page size, margins and compression level), stored
   privately on your phone.
 - The request to rate Usugami: whether you answered it for good, by opening the page to rate or
@@ -95,11 +109,13 @@ public, so please don't include personal details. To report a security problem p
   or starred, which Usugami can't see.
 - Recent files: the name, type, size and place of the last 50 files you saved with Usugami, and
   when you saved them, stored privately on your phone so you can open and share them again from
-  Home. Usugami can read the files it saved to Downloads without any permission. For a file saved
-  with "Save as", Usugami keeps Android's permission to read that file while it is on the list.
-  For files saved into a folder you picked, it keeps Android's permission to read that folder, and
-  what is in it, while one of them is on the list, and uses it only to open, share and check on
-  those files. Usugami gives each permission back once no file on the list needs it.
+  Home. For a copy made with Protect PDF it also remembers that the file has a password, never the
+  password, so that Print is not offered. Usugami can read the files it saved to Downloads without
+  any permission. For a file saved with "Save as", Usugami keeps Android's permission to read that
+  file while it is on the list. For files saved into a folder you picked, it keeps Android's
+  permission to read that folder, and what is in it, while one of them is on the list, and uses it
+  only to open, share and check on those files. Usugami gives each permission back once no file on
+  the list needs it.
 - Language packs (Usugami, the main edition): the packs Translate PDF has downloaded, about 45 MB
   each once unpacked, in Usugami's private storage. Beside them, Google's libraries keep a random
   identifier ML Kit makes for this installation, the packs' checksums and a database of usage

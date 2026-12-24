@@ -163,7 +163,7 @@ Use **More** to choose a tool. For a PDF, **Share** (the original), **Print** an
 **Annotate** adds text, drawings, highlights, shapes and pictures on top. Move or resize them
 with handles or buttons, then use **Undo** or **Redo** as needed. **Save PDF** makes a copy
 you can share. The original text stays searchable under a filled shape. Use
-[Redact PDF](#redact-pdf-and-document-info) to remove it.
+[Redact PDF](#redact-pdf-protect-pdf-and-document-info) to remove it.
 
 ### Organize pages
 
@@ -217,7 +217,7 @@ next time. Anyone who can open Usugami on your phone can then use it. Turn the s
 **Delete saved signature** in Settings to delete it. Sign PDF adds a picture of your handwriting.
 It doesn't certify the PDF. An existing certificate signature won't be valid in an edited or flattened copy.
 
-### Redact PDF and Document info
+### Redact PDF, Protect PDF and Document info
 
 **Redact PDF** removes the contents under boxes by saving affected pages as pictures with
 the boxes painted black. Draw boxes or use **Find text** to box matches throughout the PDF.
@@ -238,6 +238,13 @@ again for the next PDF. When a font still holds traces, the result says so above
 Save, and can redo the redaction with every page as a picture. Check the
 [redaction limits](docs/FAQ.md#redact-pdf) before sharing.
 **Share the new PDF. The original stays intact.**
+
+**Protect PDF** saves a copy that needs a password to open, encrypted with AES-256. One password
+covers every PDF you add. Anyone with it can open, print and change the PDF and take the password
+off again, so send it separately from the file. A short password can be guessed, and Usugami can't
+recover a forgotten one. The original stays as it was. **Remove password** saves a copy without
+one, once you have opened the PDF with its password. Read [what the password does and doesn't
+do](docs/FAQ.md#passwords).
 
 **Document info** shows file size, pages, version, dates and apps used. Edit the title, author,
 subject or keywords. **Remove all info** also clears dates, app names and hidden metadata.
@@ -291,11 +298,12 @@ Check names, numbers and skipped passages against the original. Read the
 - Search Home by task, such as “sign a form”. **Share** files to Usugami to open Images to PDF,
   a document converter or **Choose a tool** for PDFs. In a mixed share, the most common type
   wins, with PDFs first in a tie. Usugami names skipped files and asks before dropping unsaved work.
-- **Batch jobs** work in Compress PDF, Add page numbers, Add watermark, Flatten PDF and the four
-  document converters. Set shared options and name each PDF. If one file fails, the others continue.
-  The screen stays on during progress.
+- **Batch jobs** work in Compress PDF, Add page numbers, Add watermark, Flatten PDF, Protect PDF
+  and the four document converters. Set shared options and name each PDF. If one file fails, the
+  others continue. The screen stays on during progress.
 - **Password-protected PDFs** open with their password. New files made from them have no
-  password. Usugami can't unlock PDFs protected by a certificate.
+  password unless you add one with Protect PDF. Usugami can't unlock PDFs protected by a
+  certificate.
 - **Open** previews a new PDF or offers apps for other formats. Share or save one result at
   a time or use **Save to folder…** or **Share or save as ZIP** for several PDFs or images.
   **Print** sends a PDF to Android's print screen from results, Recent files or the reader.

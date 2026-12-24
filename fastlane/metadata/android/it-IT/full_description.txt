@@ -24,6 +24,7 @@ Scansiona un documento, firma un modulo o riduci un PDF per inviarlo via email. 
 <li>Firma e aggiungi numeri di pagina o una filigrana</li>
 <li>Compila moduli (testo, caselle, pulsanti di opzione, menu a discesa) e salva una copia modificabile, oppure appiattisci moduli e commenti</li>
 <li>Redigi PDF: ciò che sta sotto i riquadri neri viene rimosso davvero, non solo coperto</li>
+<li>Proteggi PDF: aggiungi o rimuovi una password</li>
 <li>Informazioni sul documento: vedi, cambia o rimuovi titolo, autore e altro</li>
 <li>Da PDF a immagini o testo: pagine come JPG o PNG, oppure il loro testo, anche delle scansioni</li>
 <li>Da PDF a EPUB e da PDF a Word: un e-book o un documento modificabile, con testo, titoli, tabelle e immagini</li>

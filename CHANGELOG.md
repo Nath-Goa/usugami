@@ -10,6 +10,8 @@ For releases before 4.2.0, see the [full notes in the 4.4.0 changelog](https://g
 
 ### Added
 
+- **Protect PDF** saves a copy of a PDF that needs a password to open (AES-256), or a copy without
+  its password. One password covers several PDFs at once.
 - **Fill PDF form** fills in radio buttons, drop-down lists, including those you can type in, list
   boxes and check boxes with several choices. It tells you how many fields it can't fill in.
 - **Sign PDF** can keep your signature on the phone for next time. It is off until you turn it on,
@@ -34,6 +36,8 @@ For releases before 4.2.0, see the [full notes in the 4.4.0 changelog](https://g
   background, and turns with a turned field.
 - **Fill PDF form** no longer adds a square to check boxes that the form leaves empty when they
   are off.
+- A password with characters no PDF password can have is now said to be wrong when you open a
+  protected PDF. Before, some PDFs were put away instead.
 
 ## [4.4.1] - 2026-12-17
 
