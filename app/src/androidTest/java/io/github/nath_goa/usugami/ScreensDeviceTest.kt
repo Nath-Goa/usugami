@@ -318,7 +318,8 @@ class ScreensDeviceTest : ScanFilterSteps() {
     /** Taps the point ([x], [y]), in PDF points, of the A4 page shown above the form's fields. */
     private fun tapFormPage(x: Float, y: Float) {
         val shown = app.getString(R.string.form_page, 1)
-        findBelow("the form page") { it.says(shown) }
+        // Not scrolled to: it is drawn after the rows, and scrolling meanwhile would cut its top off.
+        find("the form page") { it.says(shown) }
         var bounds = Rect()
         waitUntil("the form page to stay put") {
             val now = Rect()
@@ -389,6 +390,8 @@ class ScreensDeviceTest : ScanFilterSteps() {
         // And the answers stay when it is turned again.
         onMain { second.recreate() }
         recreatedFrom(second)
+        // The page is drawn anew, and until it shows there is nothing to scroll down past.
+        findAbove("the form page again") { it.says(app.getString(R.string.form_page, 1)) }
         formRow("days", "Tuesday\nThursday")
         savedForm(vm) { doc ->
             val form = doc.documentCatalog.getAcroForm(null)
