@@ -43,6 +43,20 @@ class RecentFileListTest {
     }
 
     @Test
+    fun whetherAFileNeedsAPasswordIsKept() {
+        val protected = file(1).copy(hasPassword = true)
+        val list = listOf(protected, file(2))
+        assertEquals(list, RecentFileList.decode(RecentFileList.encode(list)))
+        // A list an earlier version wrote, six fields a line: none of its files needs one.
+        val earlier = "usugami-recent-files 1\ncontent://media/external/downloads/1\tFile 1.pdf\tapplication/pdf\t1001\t1700000000001\t"
+        assertEquals(listOf(file(1)), RecentFileList.decode(earlier))
+        // Files without a password are written as they always were.
+        assertEquals(earlier, RecentFileList.encode(listOf(file(1))))
+        // Any other seventh field is damage.
+        assertEquals(emptyList<RecentFile>(), RecentFileList.decode("$earlier\tmaybe"))
+    }
+
+    @Test
     fun damagedTextGivesTheFilesThatCanBeRead() {
         val good = RecentFileList.encode(listOf(file(1), file(2))).split('\n')
         val text = listOf(

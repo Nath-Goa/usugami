@@ -6,6 +6,7 @@ package io.github.nath_goa.usugami.core
  * saved ([savedAt], in milliseconds since 1970). [grant] is the address whose access Usugami keeps to
  * reach the file again: the document itself for one made with the "Save as" screen, the folder picked
  * for a copy saved into one, or null for a copy in Downloads, which Usugami can always read.
+ * [hasPassword]: it needs a password to open (Protect PDF made it), so Usugami can't print it.
  */
 data class RecentFile(
     val uri: String,
@@ -14,6 +15,7 @@ data class RecentFile(
     val size: Long,
     val savedAt: Long,
     val grant: String? = null,
+    val hasPassword: Boolean = false,
 )
 
 /**
@@ -27,6 +29,9 @@ object RecentFileList {
 
     /** Starts the text, so that anything else (an old or damaged file) reads as an empty list. */
     private const val HEADER = "usugami-recent-files 1"
+
+    /** A seventh field, only on the line of a file that needs a password; the others stay as they were. */
+    private const val PASSWORD_FIELD = "password"
 
     /**
      * [list] with the files [saved] on top, in the order they were saved, so the last is first. A file
@@ -44,7 +49,10 @@ object RecentFileList {
         append(HEADER)
         for (file in list) {
             append('\n')
-            listOf(file.uri, file.name, file.type, file.size.toString(), file.savedAt.toString(), file.grant.orEmpty())
+            listOfNotNull(
+                file.uri, file.name, file.type, file.size.toString(), file.savedAt.toString(), file.grant.orEmpty(),
+                PASSWORD_FIELD.takeIf { file.hasPassword },
+            )
                 .joinTo(this, "\t") { escape(it) }
         }
     }
@@ -59,13 +67,14 @@ object RecentFileList {
     /** The file on [line], or null when it isn't one. */
     private fun file(line: String): RecentFile? {
         val fields = line.split('\t').map { unescape(it) ?: return null }
-        if (fields.size != 6) return null
+        val hasPassword = fields.size == 7 && fields[6] == PASSWORD_FIELD
+        if (fields.size != 6 && !hasPassword) return null
         val (uri, name, type) = fields
         // Only a content:// address is ever listed: Usugami must not be led to open its own files.
         if (!uri.startsWith("content://") || name.isBlank() || type.isBlank()) return null
         val size = fields[3].toLongOrNull() ?: return null
         val savedAt = fields[4].toLongOrNull() ?: return null
-        return RecentFile(uri, name, type, size, savedAt, fields[5].ifEmpty { null })
+        return RecentFile(uri, name, type, size, savedAt, fields[5].ifEmpty { null }, hasPassword)
     }
 
     /** A name can hold any character: the tab and line break that separate fields and files are written as \t and \n. */
