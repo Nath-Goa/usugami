@@ -1,0 +1,4 @@
+• PDF schützen: Eine Kopie mit Passwort zum Öffnen (AES-256) oder ohne Passwort speichern.
+• PDF-Formular ausfüllen unterstützt jetzt Optionsfelder, Dropdown-Listen und Listenfelder und zeigt die Zahl der nicht ausfüllbaren Felder.
+• PDF signieren kann die Unterschrift für später auf dem Gerät speichern. Das ist zunächst ausgeschaltet.
+• PDF abflachen und schwärzen zeichnen nun angekreuzte Kästchen ohne eigene Darstellung.

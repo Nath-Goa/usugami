@@ -1,6 +1,6 @@
 # Usugami Privacy Policy
 
-Effective date: 13 December 2026
+Effective date: 25 December 2026
 
 Usugami is an Android app that turns images, Word documents, PowerPoint presentations, Excel
 workbooks and EPUB e-books into PDFs; opens, annotates, prints, splits, merges, reorganizes,

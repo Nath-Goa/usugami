@@ -8,6 +8,8 @@ For releases before 4.2.0, see the [full notes in the 4.4.0 changelog](https://g
 
 ## [Unreleased]
 
+## [4.5.0] - 2026-12-25
+
 ### Added
 
 - **Protect PDF** saves a copy of a PDF that needs a password to open (AES-256), or a copy without
@@ -445,8 +447,9 @@ Added Home, splitting, merging, compression, password support and searchable PDF
 Made PDFs from JPG and PNG images with page previews, reordering, rotation, compression, metadata
 removal, saving and sharing.
 
-[Unreleased]: https://github.com/Nath-Goa/usugami/compare/v4.4.1...HEAD
-[4.4.1]: https://github.com/Nath-Goa/usugami/compare/v4.4.0...v4.4.1
+[Unreleased]: https://github.com/Nath-Goa/usugami/compare/v4.5.0...HEAD
+[4.5.0]: https://github.com/Nath-Goa/usugami/compare/v4.4.1...v4.5.0
+][4.4.1]: https://github.com/Nath-Goa/usugami/compare/v4.4.0...v4.4.1
 [4.4.0]: https://github.com/Nath-Goa/usugami/compare/v4.3.0...v4.4.0
 [4.3.0]: https://github.com/Nath-Goa/usugami/compare/v4.2.0...v4.3.0
 [4.2.0]: https://github.com/Nath-Goa/usugami/compare/v4.1.0...v4.2.0

@@ -1,0 +1,4 @@
+• Proteger PDF: guarda una copia que necesita contraseña para abrirse (AES-256), o una copia sin contraseña.
+• Rellenar formulario PDF admite botones de opción, listas desplegables y cuadros de lista, e indica cuántos campos no puede rellenar.
+• Firmar PDF puede guardar tu firma en el teléfono para la próxima vez. Está desactivado hasta que lo actives.
+• Aplanar PDF y Censurar PDF dibujan las casillas marcadas sin dibujo propio.

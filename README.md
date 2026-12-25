@@ -52,11 +52,11 @@ These are the same signed APKs as on GitHub and [Obtainium](#automatic-updates-w
 The builds are [reproducible](https://f-droid.org/docs/Reproducible_Builds/). A listing in the
 main F-Droid repository is planned.
 
-## What's new in 4.4.1
+## What's new in 4.5.0
 
-A clean-up release: the code is tidier, and every tool from 4.4.0 is still here. Version 4.4.0 added
-PDF forms you can fill in and keep editable, a size limit for each PDF and pictures at full
-resolution. See the [changelog](CHANGELOG.md).
+Protect PDF saves a copy with an AES-256 password, or a copy without its password.
+Fill PDF form now supports radio buttons, drop-down lists and list boxes, and reports fields it cannot fill.
+Sign PDF can keep your signature on your phone (off by default); Flatten PDF and Redact PDF draw ticked boxes without their own appearance. See the [changelog](CHANGELOG.md).
 
 ## Screenshots
 

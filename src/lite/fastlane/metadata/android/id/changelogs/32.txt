@@ -1,0 +1,4 @@
+• Lindungi PDF: simpan salinan yang memerlukan kata sandi untuk dibuka (AES-256), atau salinan tanpa kata sandi.
+• Isi formulir PDF kini mengisi tombol radio, daftar tarik-turun, dan kotak daftar, serta memberi tahu jumlah bidang yang tidak dapat diisi.
+• Tanda tangan PDF dapat menyimpan tanda tangan di ponsel untuk lain kali. Fitur ini mati sampai diaktifkan.
+• Ratakan PDF dan Sensor PDF kini menggambar kotak dicentang tanpa gambar sendiri.

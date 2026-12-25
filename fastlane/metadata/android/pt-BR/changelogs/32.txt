@@ -1,0 +1,4 @@
+• Proteger PDF: salve uma cópia que exige senha para abrir (AES-256) ou uma cópia sem senha.
+• Preencher formulário PDF agora preenche botões de opção, listas suspensas e caixas de lista e informa quantos campos não consegue preencher.
+• Assinar PDF pode guardar sua assinatura no celular para a próxima vez. O recurso fica desativado até você ativá-lo.
+• Achatar PDF e Tarjar PDF desenham caixas marcadas sem desenho próprio.

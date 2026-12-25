@@ -1,0 +1,4 @@
+• Protect PDF: save a copy that needs a password to open (AES-256), or a copy without its password.
+• Fill PDF form now fills in radio buttons, drop-down lists and list boxes, and says how many fields it can't fill in.
+• Sign PDF can keep your signature on the phone for next time. It is off until you turn it on.
+• Flatten PDF and Redact PDF now draw ticked boxes that have no drawing of their own.

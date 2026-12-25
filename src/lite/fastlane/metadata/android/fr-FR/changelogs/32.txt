@@ -1,0 +1,4 @@
+• Protéger PDF : enregistrez une copie qui exige un mot de passe à l'ouverture (AES-256), ou une copie sans mot de passe.
+• Remplir un formulaire PDF prend en charge les boutons radio, les listes déroulantes et les zones de liste, et indique le nombre de champs impossibles à remplir.
+• Signer PDF peut garder votre signature sur le téléphone pour la prochaine fois. C'est désactivé tant que vous ne l'activez pas.
+• Aplatir et caviarder PDF dessinent les cases cochées sans apparence propre.

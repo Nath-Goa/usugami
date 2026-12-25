@@ -1,0 +1,4 @@
+• Proteggi PDF: salva una copia che richiede una password per aprirsi (AES-256), oppure una copia senza password.
+• Compila modulo PDF ora compila pulsanti di scelta, elenchi a discesa e caselle di elenco e indica quanti campi non può compilare.
+• Firma PDF può conservare la firma sul telefono per la prossima volta. È disattivato finché non lo attivi.
+• Appiattisci PDF e Oscura PDF disegnano le caselle spuntate prive di un proprio aspetto.
