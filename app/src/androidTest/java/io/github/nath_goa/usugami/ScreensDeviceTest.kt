@@ -1388,7 +1388,8 @@ class ScreensDeviceTest : ScanFilterSteps() {
         // The preview tells a screen reader how many boxes the page has and which is chosen, and
         // lets it step through them.
         val description = app.resources.getQuantityString(R.plurals.redact_preview_description, 2, 1, 2)
-        val preview = findBelow("the preview") { it.says(description) }
+        // Scrolling to the move and resize controls can take the preview above the screen.
+        val preview = findAbove("the preview") { it.says(description) }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) assertEquals(app.getString(R.string.redact_box_chosen, 2, 2), preview.stateDescription)
         assertTrue(preview.performAction(preview.action(app.getString(R.string.redact_next_box))!!.id))
         waitUntil("the other box to be chosen") { onMain { firstVm.redactSelected.value } == 0 }
