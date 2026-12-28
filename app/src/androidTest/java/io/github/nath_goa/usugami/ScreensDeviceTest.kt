@@ -265,20 +265,11 @@ class ScreensDeviceTest : ScanFilterSteps() {
 
     @Test fun fillFromThePageThenSaveTheActualFields() {
         val first = launch()
-        val vm = openTool(R.string.tool_fill_form, first)
         val form = formPdf(File(app.cacheDir, "signup.pdf"))
         val input = picked("Signup.pdf", form.readBytes())
         form.delete()
-        onMain { vm.addPdfs(listOf(input), replace = true) }
-        val preview = findBelow("the form page") { it.says(app.getString(R.string.form_page, 1)) }
-        Thread.sleep(400)
-        val bounds = Rect().also(preview::getBoundsInScreen)
-        // The centre of the name widget on an A4 page, in the upper part of the preview.
-        val x = bounds.left + bounds.width() * 197f / 595f
-        val y = bounds.top + bounds.height() * (1 - 612f / 842f)
-        val down = SystemClock.uptimeMillis()
-        touch(down, MotionEvent.ACTION_DOWN, x, y)
-        touch(down, MotionEvent.ACTION_UP, x, y)
+        val vm = openForm(first, input)
+        tapFormPage(197f, 612f)
         type(find("the existing value") { it.isEditable && it.text?.contains("Jane Doe") == true }, "Ana Lima")
         click(button(R.string.ok))
         val agree = findBelow("the check box in the list") { it.says("agree") && ancestor(it) { node -> node.isCheckable } != null }
@@ -312,14 +303,14 @@ class ScreensDeviceTest : ScanFilterSteps() {
     private fun openForm(activity: MainActivity, form: Uri): PdfToolsViewModel {
         val vm = openTool(R.string.tool_fill_form, activity)
         onMain { vm.addPdfs(listOf(form), replace = true) }
+        // The preview appears above the rows after they load. Wait for it before scrolling to a row.
+        find("the form page") { it.says(app.getString(R.string.form_page, 1)) }
         return vm
     }
 
     /** Taps the point ([x], [y]), in PDF points, of the A4 page shown above the form's fields. */
     private fun tapFormPage(x: Float, y: Float) {
         val shown = app.getString(R.string.form_page, 1)
-        // Not scrolled to: it is drawn after the rows, and scrolling meanwhile would cut its top off.
-        find("the form page") { it.says(shown) }
         var bounds = Rect()
         waitUntil("the form page to stay put") {
             val now = Rect()
