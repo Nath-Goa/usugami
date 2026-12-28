@@ -13,15 +13,20 @@ import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.autofill.ContentDataType
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.takeOrElse
+import androidx.compose.ui.platform.LocalAutofillManager
+import androidx.compose.ui.semantics.contentDataType
 import androidx.compose.ui.semantics.error
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 
@@ -102,12 +107,22 @@ fun WellField(
         ringed -> scheme.primary
         else -> wellEdge
     }
+    // Compose treats a password keyboard as a sign-in field. PDF passwords are for the file.
+    // Cancel as soon as a field gets focus. Waiting until disposal is too late on rotation.
+    val pdfPassword = keyboardOptions.keyboardType == KeyboardType.Password
+    if (pdfPassword && focused) {
+        val autofill = LocalAutofillManager.current
+        LaunchedEffect(autofill) { autofill?.cancel() }
+    }
     BasicTextField(
         value = value,
         onValueChange = onValueChange,
         modifier = modifier
-            // Heard as the message the field shows, not Material's generic "Invalid input".
-            .semantics { if (isError) error(errorMessage ?: "") }
+            .semantics {
+                if (pdfPassword) contentDataType = ContentDataType.None
+                // Heard as the message the field shows, not Material's generic "Invalid input".
+                if (isError) error(errorMessage ?: "")
+            }
             .defaultMinSize(minWidth = TextFieldDefaults.MinWidth, minHeight = if (compact) 44.dp else 56.dp),
         textStyle = style,
         keyboardOptions = keyboardOptions,

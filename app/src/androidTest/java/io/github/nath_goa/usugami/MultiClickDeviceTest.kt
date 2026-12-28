@@ -13,6 +13,7 @@ import android.provider.MediaStore
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.ui.autofill.ContentDataType
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.assertIsSelected
@@ -648,6 +649,23 @@ class MultiClickDeviceTest {
         sort.performClick()
         onMain(button(R.string.sort_reverse).tap())
         assertEquals(listOf("a.jpg", "b.jpg", "c.jpg"), vm.items.value.map { it.name })
+    }
+
+    @Test fun pdfPasswordsStayOutOfAutofillEvenWhenShown() {
+        launch()
+        addPdf(openTool(R.string.tool_protect_detail))
+        waitForText(text(R.string.protect_again))
+        fun dataType(label: Int) = compose.onNode(hasSetTextAction() and hasText(text(label)))
+            .fetchSemanticsNode().config.getOrNull(SemanticsProperties.ContentDataType)
+        fun checkFields() {
+            assertEquals(ContentDataType.None, dataType(R.string.pdf_password_hint))
+            assertEquals(ContentDataType.None, dataType(R.string.protect_again))
+            assertEquals(ContentDataType.Text, dataType(R.string.file_name))
+        }
+        checkFields()
+        compose.onAllNodes(hasContentDescription(text(R.string.protect_show)))[0].performScrollTo().performClick()
+        assertEquals(2, compose.onAllNodes(hasContentDescription(text(R.string.protect_hide))).fetchSemanticsNodes().size)
+        checkFields()
     }
 
     /** Opening a tool again while it is still sliding away starts it afresh, and its choices are kept after that. */
