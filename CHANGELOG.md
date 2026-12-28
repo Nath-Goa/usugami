@@ -8,7 +8,7 @@ For releases before 4.2.0, see the [full notes in the 4.4.0 changelog](https://g
 
 ## [Unreleased]
 
-## [4.5.0] - 2026-12-25
+## [4.5.0] - 2026-12-28
 
 ### Added
 
@@ -449,7 +449,7 @@ removal, saving and sharing.
 
 [Unreleased]: https://github.com/Nath-Goa/usugami/compare/v4.5.0...HEAD
 [4.5.0]: https://github.com/Nath-Goa/usugami/compare/v4.4.1...v4.5.0
-][4.4.1]: https://github.com/Nath-Goa/usugami/compare/v4.4.0...v4.4.1
+[4.4.1]: https://github.com/Nath-Goa/usugami/compare/v4.4.0...v4.4.1
 [4.4.0]: https://github.com/Nath-Goa/usugami/compare/v4.3.0...v4.4.0
 [4.3.0]: https://github.com/Nath-Goa/usugami/compare/v4.2.0...v4.3.0
 [4.2.0]: https://github.com/Nath-Goa/usugami/compare/v4.1.0...v4.2.0
