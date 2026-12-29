@@ -1,0 +1,1 @@
+• Ein geöffnetes PDF hat jetzt oben in der Leiste eine kleine Schaltfläche „In Downloads speichern“. Sie speichert das PDF unter seinem eigenen Namen im Downloads-Ordner des Geräts und führt es unter „Zuletzt verwendet“ auf (ab Android 10).

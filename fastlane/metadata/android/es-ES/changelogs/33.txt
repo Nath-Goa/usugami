@@ -1,0 +1,1 @@
+• Al abrir un PDF, un pequeño botón nuevo en la barra superior lo guarda en la carpeta Descargas del teléfono con su propio nombre. El archivo aparece también en Archivos recientes (Android 10 o posterior).

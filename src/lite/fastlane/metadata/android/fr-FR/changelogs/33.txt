@@ -1,0 +1,1 @@
+• Lorsque vous ouvrez un PDF, un petit bouton de la barre supérieure permet désormais de l'enregistrer dans le dossier Téléchargements du téléphone, sous son propre nom. Le fichier apparaît aussi dans Fichiers récents (Android 10 ou version ultérieure).

@@ -8,6 +8,8 @@ For releases before 4.2.0, see the [full notes in the 4.4.0 changelog](https://g
 
 ## [Unreleased]
 
+## [4.5.1] - 2026-12-29
+
 ### Added
 
 - **Save to Downloads in the reader.** A PDF you open has a small button in the top bar that saves
@@ -455,7 +457,8 @@ Added Home, splitting, merging, compression, password support and searchable PDF
 Made PDFs from JPG and PNG images with page previews, reordering, rotation, compression, metadata
 removal, saving and sharing.
 
-[Unreleased]: https://github.com/Nath-Goa/usugami/compare/v4.5.0...HEAD
+[Unreleased]: https://github.com/Nath-Goa/usugami/compare/v4.5.1...HEAD
+[4.5.1]: https://github.com/Nath-Goa/usugami/compare/v4.5.0...v4.5.1
 [4.5.0]: https://github.com/Nath-Goa/usugami/compare/v4.4.1...v4.5.0
 [4.4.1]: https://github.com/Nath-Goa/usugami/compare/v4.4.0...v4.4.1
 [4.4.0]: https://github.com/Nath-Goa/usugami/compare/v4.3.0...v4.4.0

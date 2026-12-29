@@ -1,0 +1,1 @@
+• Quando apri un PDF, un nuovo piccolo pulsante nella barra in alto lo salva nella cartella Download del telefono con il suo nome. Il file compare anche in File recenti (Android 10 e versioni successive).

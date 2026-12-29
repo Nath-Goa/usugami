@@ -1,0 +1,1 @@
+• Ao abrir um PDF, um pequeno botão novo na barra superior salva o arquivo na pasta Downloads do celular com o mesmo nome. Ele também aparece em Arquivos recentes (Android 10 ou mais recente).

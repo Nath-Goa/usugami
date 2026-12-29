@@ -1,0 +1,1 @@
+• A PDF you open now has a small Save to Downloads button in the top bar. It saves the PDF to your phone's Downloads folder under its own name and lists it in Recent files (Android 10 and newer).
