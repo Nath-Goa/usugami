@@ -157,8 +157,10 @@ and, after a full search, tells you how many pages had text it couldn't read. Lo
 word, drag the handles across pages and tap **Copy** (up to 200,000 characters). For scans,
 use PDF to images or text.
 
-Use **More** to choose a tool. For a PDF, **Share** (the original), **Print** and
-**Open with another app** disappear from this menu while you have unsaved changes.
+For a PDF, the download button in the top bar saves the original to Downloads (Android 10 or
+newer) and lists it in Recent files. Use **More** to choose a tool. The download button and, in
+**More**, **Share** (the original), **Print** and **Open with another app** disappear while you
+have unsaved changes.
 
 **Annotate** adds text, drawings, highlights, shapes and pictures on top. Move or resize them
 with handles or buttons, then use **Undo** or **Redo** as needed. **Save PDF** makes a copy

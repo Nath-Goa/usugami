@@ -199,7 +199,8 @@ grayscale fixtures with `tools/make_gray_fixtures.py` (Pillow 12.3.0, without `-
   the saved state, lists saved protected copies as needing a password and leaves protected results
   unmarked and unread.
 - `RatePromptDeviceTest` asks once per run after saving or opening the share screen and remembers a refusal.
-- `ReaderDeviceTest` opens a private copy, detects its type and waits for the reader.
+- `ReaderDeviceTest` opens a private copy, detects its type and waits for the reader, and saves an
+  opened PDF to Downloads once, under its own name and with its password.
 - `ReaderTextDeviceTest` selects and copies text at its displayed position, including on rotated pages.
 - `RecentFilesDeviceTest` opens and shares saved files, offers no Print for a copy that needs a
   password and clears the list without deleting files.
@@ -215,7 +216,8 @@ grayscale fixtures with `tools/make_gray_fixtures.py` (Pillow 12.3.0, without `-
 - `ScreensDeviceTest` exercises Home, tools, settings, results and restored screens through Compose,
   including radio buttons, drop-down lists and list boxes in Fill PDF form, and Protect PDF's two
   password fields with the block on screenshots while the password shows. It also keeps a signature
-  from Sign PDF, finds it after a fresh start and deletes it in Settings.
+  from Sign PDF, finds it after a fresh start and deletes it in Settings, and saves an opened PDF to
+  Downloads from the reader's bar.
 - `ShareDeviceTest` routes incoming files to tools and keeps abandoned work out of the new job.
 - `ThumbnailsDeviceTest` keeps white page edges free of gray borders.
 - `TranslateAbsentDeviceTest` keeps Translate PDF out of Home and search in Lite and OCR.
@@ -654,6 +656,11 @@ On a phone or emulator, with the release APKs:
 - Share and Open with another app from the reader: the receiving app sees the file's own name, a
   password PDF asks for its password there, Share then Open with another app copy it once, and only
   the last PDF's copy is kept. A 150 MB PDF: the share sheet comes after the copy, once for two taps.
+- Save to Downloads from the reader's top bar (Android 10 and newer): the message names the file,
+  which is in Downloads and first in Recent files; a second tap adds no copy; a PDF opened from
+  Downloads is saved as "Name (1).pdf"; a password PDF asks for its password in another viewer and
+  has no Print in Recent files; a 150 MB PDF shows the moving bar and is saved after Back. No
+  button on a Word file, in a result's preview, with additions not saved, or on Android 9.
 - Annotate, from the reader: on a password PDF and on a Word file (Save PDF; Save as PDF hidden
   meanwhile); a picture from the photo picker lands mid-page, on a PDF opened from Home and on one
   opened with "Open with", and again after Android closed Usugami while the picker was open; Keep over

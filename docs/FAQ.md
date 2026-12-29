@@ -402,7 +402,8 @@ manages its own recognition models.
 
 ### Why is a file missing from Recent files?
 
-Only saved results appear there. Deleting a file elsewhere removes it from the list.
+Only saved results appear there, and PDFs you saved to Downloads from the reader. Deleting a
+file elsewhere removes it from the list.
 A file renamed in Downloads shows its new name. If Android stopped an import or share before
 it finished, pick the missing files again or share them again.
 

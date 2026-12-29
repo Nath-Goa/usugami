@@ -109,13 +109,14 @@ public, so please don't include personal details. To report a security problem p
   or starred, which Usugami can't see.
 - Recent files: the name, type, size and place of the last 50 files you saved with Usugami, and
   when you saved them, stored privately on your phone so you can open and share them again from
-  Home. For a copy made with Protect PDF it also remembers that the file has a password, never the
-  password, so that Print is not offered. Usugami can read the files it saved to Downloads without
-  any permission. For a file saved with "Save as", Usugami keeps Android's permission to read that
-  file while it is on the list. For files saved into a folder you picked, it keeps Android's
-  permission to read that folder, and what is in it, while one of them is on the list, and uses it
-  only to open, share and check on those files. Usugami gives each permission back once no file on
-  the list needs it.
+  Home. For a copy made with Protect PDF, and for a PDF with a password that you save to Downloads
+  from the reader, it also remembers that the file has a password, never the password, so that
+  Print is not offered. Usugami can read the files it saved to Downloads without any permission.
+  For a file saved with "Save as", Usugami keeps Android's permission to read that file while it
+  is on the list. For files saved into a folder you picked, it keeps Android's permission to read
+  that folder, and what is in it, while one of them is on the list, and uses it only to open,
+  share and check on those files. Usugami gives each permission back once no file on the list
+  needs it.
 - Language packs (Usugami, the main edition): the packs Translate PDF has downloaded, about 45 MB
   each once unpacked, in Usugami's private storage. Beside them, Google's libraries keep a random
   identifier ML Kit makes for this installation, the packs' checksums and a database of usage

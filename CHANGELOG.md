@@ -8,6 +8,14 @@ For releases before 4.2.0, see the [full notes in the 4.4.0 changelog](https://g
 
 ## [Unreleased]
 
+### Added
+
+- **Save to Downloads in the reader.** A PDF you open has a small button in the top bar that saves
+  it, as it was opened, to your phone's Downloads folder under its own name and lists it in Recent
+  files. A PDF with a password keeps its password. Tapping the button again doesn't make a second
+  copy. The button isn't shown while Annotate's additions are unsaved (**Save PDF** saves those),
+  for a Word, PowerPoint, Excel or EPUB file (use **Save as PDF**), or before Android 10.
+
 ## [4.5.0] - 2026-12-28
 
 ### Added
