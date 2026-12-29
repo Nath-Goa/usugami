@@ -1490,6 +1490,8 @@ fun UsugamiApp(
                                     snackbar = screenSnackbar,
                                     actions = ReaderActions(
                                         back = leaveTool,
+                                        // The file as it was opened, as Share gives it; not before Android 10, which has no Downloads to save to.
+                                        saveToDownloads = plain?.takeIf { pdfVm.canSaveToDownloads }?.let { pdf -> { pdfVm.reader.saveToDownloads(pdf) } },
                                         share = plain?.let { pdf -> { handOver(pdf) { pdfVm.shareIntent(listOf(it)) to R.string.msg_no_share_app } } },
                                         // What the reader draws (its view: no password, comments drawn in), so the paper shows what the screen does.
                                         print = plain?.takeIf { canPrint }?.let { pdf ->

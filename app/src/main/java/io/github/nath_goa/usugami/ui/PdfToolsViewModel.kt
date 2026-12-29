@@ -171,7 +171,7 @@ class PdfToolsViewModel(private val app: Application, private val handle: SavedS
         settings.documentPictures = value
     }
 
-    private val saver = PdfSaver(app)
+    internal val saver = PdfSaver(app)
 
     /** What the tools kept in files of their own keep here, beside the PDFs (see ToolState). */
     internal val fromPdf = ExportState<ExportNotes>(handle, "from_pdf_notes", "from_pdf_ran")

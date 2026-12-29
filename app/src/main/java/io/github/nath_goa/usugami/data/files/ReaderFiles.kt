@@ -21,12 +21,19 @@ internal fun PdfToolsEngine.saveCopy(input: PdfInput, fileName: String, check: (
 /**
  * The reader's file under its own name where other apps can be handed it (Share, Open with another
  * app): cache/output/ is what the FileProvider shares, and it shares a file under the name it has there.
+ * Save to Downloads gives its copy there the same name.
  */
 internal object ReaderFiles {
     private fun folder(context: Context) = File(context.cacheDir, "output/reader")
 
     /**
-     * A copy of [input] under its own name in a folder of its own, cache/output/reader/<its number>/.
+     * The name [input] has as a file of its own: the one it was opened with, made safe and ending in
+     * ".pdf" ("Report.pdf"; a PDF opened as "notes.txt" is "notes.txt.pdf").
+     */
+    fun nameOf(input: PdfInput): String = "${FileNames.sanitize(input.name, "Document")}.pdf"
+
+    /**
+     * A copy of [input] under its own name ([nameOf]) in a folder of its own, cache/output/reader/<its number>/.
      * The name ends in ".pdf", which is what other apps are told it is ("Report.pdf"; a PDF opened
      * as "notes.txt" is handed over as "notes.txt.pdf"). The copy made before for the same PDF is
      * used again; the copies of other PDFs go first, and the access other apps were given to them
@@ -37,7 +44,7 @@ internal object ReaderFiles {
         val root = folder(context)
         val own = File(root, input.id.toString())
         root.deleteAllBut(listOf(own), context)
-        val target = File(own, "${FileNames.sanitize(input.name, "Document")}.pdf")
+        val target = File(own, nameOf(input))
         if (target.isFile) return target
         own.mkdirs()
         val partial = File(own, "copy.tmp")

@@ -1,12 +1,15 @@
 package io.github.nath_goa.usugami.ui.reader
 
 import android.app.Application
+import android.os.Build
+import androidx.core.net.toUri
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.viewModelScope
 import io.github.nath_goa.usugami.R
 import io.github.nath_goa.usugami.core.isOutOfSpace
 import io.github.nath_goa.usugami.core.page.RedactBox
 import io.github.nath_goa.usugami.core.text.PageGlyphs
+import io.github.nath_goa.usugami.data.files.DownloadsCopy
 import io.github.nath_goa.usugami.data.files.PdfFile
 import io.github.nath_goa.usugami.data.files.ReaderFiles
 import io.github.nath_goa.usugami.data.read.ReaderDocument
@@ -305,6 +308,15 @@ internal class ReaderState(
     /** The copy being made for another app; putting the PDF away (clear()) stops it. */
     private var copyJob: Job? = null
 
+    private val _saving = MutableStateFlow(false)
+
+    /**
+     * The reader's PDF is being copied into Downloads (see [saveToDownloads]): the reader shows the
+     * thin moving bar meanwhile, as for a copy made for another app, and a second Save to Downloads
+     * does nothing until it is saved.
+     */
+    val saving: StateFlow<Boolean> = _saving.asStateFlow()
+
     /**
      * Gets [input] ready to draw: its view with the watermark kept (previewView(unmark = false)), its
      * pages' sizes, the document. Once per PDF: called again for the same PDF, it does nothing.
@@ -444,8 +456,47 @@ internal class ReaderState(
     }
 
     /**
+     * Saves the reader's file [input] into Downloads as it was opened (a PDF with a password keeps
+     * it), under its own name (ReaderFiles.nameOf), with the other file work, and says the name it got
+     * there ("Report (1).pdf" when "Report.pdf" was taken). Saved there already, and still there, it
+     * isn't copied again and only says so again: the copy is kept in the saved state, so that holds
+     * after Android stopped Usugami too. Once asked for, it is saved even when the PDF is put away
+     * meanwhile: the file work that deletes the PDF comes after it. Where Android has no Downloads to
+     * save to (before Android 10), it does nothing.
+     */
+    fun saveToDownloads(input: PdfInput) {
+        // One at a time: a second tap, also one in the same frame, finds the save under way.
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q || _saving.value) return
+        _saving.value = true
+        vm.viewModelScope.launch {
+            try {
+                val earlier = handle.get<Triple<Long, String, String>>(KEY_DOWNLOADS)?.takeIf { it.first == input.id }
+                val copy = withContext(vm.fileOps) {
+                    vm.saver.saveToDownloads(
+                        input.file,
+                        ReaderFiles.nameOf(input),
+                        earlier = earlier?.let { DownloadsCopy(it.second.toUri(), it.third) },
+                        hasPassword = input.password.isNotEmpty(),
+                    )
+                }
+                handle[KEY_DOWNLOADS] = Triple(input.id, copy.uri.toString(), copy.name)
+                vm.message(vm.strings.getString(R.string.msg_saved_downloads, copy.name))
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                // The storage may be full, or the system cleared the PDF's copy while Usugami was in the background.
+                vm.message(vm.strings.getString(R.string.msg_save_failed))
+            } finally {
+                _saving.value = false
+            }
+        }
+    }
+
+    /**
      * The PDF was put away, or handed to Choose a tool (ToolState.clear): the session is closed, and a
-     * copy being made for another app stopped. A preview stays: it is not the tool's PDF.
+     * copy being made for another app stopped. A save into Downloads goes on (see [saveToDownloads]),
+     * and where the PDF was saved there isn't forgotten: handed to Choose a tool and chosen there again
+     * for the reader, it is still that PDF. A preview stays: it is not the tool's PDF.
      */
     override fun clear() {
         showJob?.cancel()
@@ -460,6 +511,9 @@ internal class ReaderState(
 
     private companion object {
         const val KEY_SOURCE = "reader_source"
+
+        /** The PDF saved into Downloads last (its number), and its copy there: its address and its name. */
+        const val KEY_DOWNLOADS = "reader_downloads"
 
         /** The number a preview's PDF goes by: no PDF taken in has a negative number. */
         const val PREVIEW_ID = -2L

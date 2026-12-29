@@ -29,6 +29,7 @@ import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.OpenInNew
 import androidx.compose.material.icons.rounded.Apps
 import androidx.compose.material.icons.rounded.ContentCopy
+import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.EditNote
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.icons.rounded.KeyboardArrowUp
@@ -113,12 +114,15 @@ import kotlinx.coroutines.launch
 
 /**
  * What the reader's buttons do outside the screen. Null: not offered (in a preview, for a PDF made of
- * a document opened, on a phone that can't print). Share, Print and Open with another app are not
- * offered either while Annotate's additions can be saved: the pages show them and the file doesn't.
+ * a document opened, on a phone that can't print, where Android has no Downloads to save to). Save to
+ * Downloads, Share, Print and Open with another app are not offered either while Annotate's additions
+ * can be saved: the pages show them and the file doesn't.
  */
 internal class ReaderActions(
     /** Leaves the reader, as Back does. */
     val back: () -> Unit,
+    /** Saves the file as it was opened into the Downloads folder, under its own name. */
+    val saveToDownloads: (() -> Unit)? = null,
     /** Android's share sheet, with the file as it was opened. */
     val share: (() -> Unit)? = null,
     /** Android's print screen, with the PDF as the reader shows it. */
@@ -137,17 +141,20 @@ internal class ReaderActions(
  * show); tapping the count opens Go to page.
  * Find text turns the top bar into a search bar, which searches from the page showing when the
  * keyboard's search key is pressed and moves between the matches; closing it (its arrow, or Back)
- * takes the matches away. More has Share, Print, Tools, Go to page and Open with another app, those of
- * [actions] that are given. A Word, Excel, PowerPoint or EPUB file opened is first made into a PDF
- * (a dialog with Cancel), which shows with a note saying so and Save as PDF. [receiving]: a file opened
- * is being copied in, or waits to be shown. While the file comes in, "Opening…" shows with Cancel,
- * which leaves as Back does; a PDF with a password asks for it, and Cancel there leaves too.
+ * takes the matches away. Save to Downloads, a button in the bar when [actions] has it, saves the file
+ * as it was opened and says the name it got. More has Share, Print, Tools, Go to page and Open with
+ * another app, those of [actions] that are given. A Word, Excel, PowerPoint or EPUB file opened is
+ * first made into a PDF (a dialog with Cancel), which shows with a note saying so and Save as PDF.
+ * [receiving]: a file opened is being copied in, or waits to be shown. While the file comes in,
+ * "Opening…" shows with Cancel, which leaves as Back does; a PDF with a password asks for it, and
+ * Cancel there leaves too.
  *
  * Annotate shows the current page with editing tools. Back to reading (its arrow, or Back)
  * returns to that page with the additions drawn on it. Once something is added, Save PDF shows at
  * the bottom while reading and in Annotate. It makes a new PDF named as File name says and shows the
- * result, which has Share and Print for it; meanwhile More hides Share, Print and Open with another
- * app, which would give the file without them, and a PDF made of a document hides its Save as PDF.
+ * result, which has Save, Share and Print for it; meanwhile the bar hides Save to Downloads and More
+ * hides Share, Print and Open with another app, which would give the file without them, and a PDF
+ * made of a document hides its Save as PDF.
  *
  * A long-press on a word selects it (ReaderSelection), with a handle at each end to drag; while text
  * is selected, a bar under the pages has Copy, and a tap elsewhere, Back or Annotate lets go of it. A
@@ -174,6 +181,7 @@ internal fun ReaderScreen(vm: PdfToolsViewModel, preview: Boolean, active: Boole
     val processing by vm.processing.collectAsStateWithLifecycle()
     val markProgress by vm.markProgress.collectAsStateWithLifecycle()
     val handingOver by vm.reader.handingOver.collectAsStateWithLifecycle()
+    val savingCopy by vm.reader.saving.collectAsStateWithLifecycle()
     val editItems by vm.editItems.collectAsStateWithLifecycle()
     // Kept while the result shows and through recreation (the screen's state sits with the tool's).
     val list = rememberLazyListState()
@@ -311,6 +319,11 @@ internal fun ReaderScreen(vm: PdfToolsViewModel, preview: Boolean, active: Boole
                                 }) { Icon(Icons.Rounded.Search, contentDescription = stringResource(R.string.redact_find)) }
                                 if (!preview) {
                                     GlyphButton(onClick = ::startAnnotating) { Icon(Icons.Rounded.EditNote, contentDescription = stringResource(R.string.reader_annotate)) }
+                                }
+                                // Hidden while the additions can be saved, as Share is: it saves the file without them,
+                                // and Save PDF's result has Save to Downloads for the PDF with them.
+                                if (!canSave) actions.saveToDownloads?.let { save ->
+                                    GlyphButton(onClick = save) { Icon(Icons.Rounded.Download, contentDescription = stringResource(R.string.save_to_downloads)) }
                                 }
                                 MoreMenu(
                                     open = menu,
@@ -475,8 +488,9 @@ internal fun ReaderScreen(vm: PdfToolsViewModel, preview: Boolean, active: Boole
                     }
                     opening -> Opening(onCancel = actions.back, modifier = Modifier.align(Alignment.Center))
                 }
-                // The file is being copied for another app (Share, Open with another app): a thin moving bar under the top bar.
-                if (!preview && handingOver) {
+                // The file is being copied for another app (Share, Open with another app) or into Downloads
+                // (Save to Downloads): a thin moving bar under the top bar.
+                if (!preview && (handingOver || savingCopy)) {
                     LinearProgress(
                         Modifier
                             .fillMaxWidth()

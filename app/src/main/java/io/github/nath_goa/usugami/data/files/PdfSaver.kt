@@ -53,7 +53,7 @@ class PdfSaver(private val context: Context) {
         val saved = ArrayList<SavedFile>()
         try {
             return files.mapIndexed { i, file ->
-                (earlier?.getOrNull(i)?.let(::stillInDownloads) ?: saveToDownloads(file)).also {
+                (earlier?.getOrNull(i)?.let(::stillInDownloads) ?: copyToDownloads(file)).also {
                     // Usugami can always read what it put into Downloads: there is no access to keep.
                     saved += SavedFile(it.uri, typeOf(file), grant = null, it.name, file.length(), file in locked)
                     onCopied(i, it)
@@ -64,15 +64,29 @@ class PdfSaver(private val context: Context) {
         }
     }
 
-    /** Copies [file] into the public Downloads folder. */
+    /**
+     * Copies [file], a PDF as the reader opened it, into the public Downloads folder under [name], the
+     * name it was opened with ("Report.pdf"), and returns the copy. The copy [earlier] says was made of
+     * it already, and still is there, isn't made again, as in the other [saveToDownloads]. The copy
+     * goes on the Recent files list, which keeps with it that it needs a password to open when
+     * [hasPassword].
+     */
     @RequiresApi(Build.VERSION_CODES.Q)
-    private fun saveToDownloads(file: File): DownloadsCopy {
+    fun saveToDownloads(file: File, name: String, earlier: DownloadsCopy? = null, hasPassword: Boolean = false): DownloadsCopy {
+        val copy = earlier?.let(::stillInDownloads) ?: copyToDownloads(file, name)
+        recent.add(listOf(SavedFile(copy.uri, typeOf(name), grant = null, copy.name, file.length(), hasPassword)))
+        return copy
+    }
+
+    /** Copies [file] into the public Downloads folder, as [name]. */
+    @RequiresApi(Build.VERSION_CODES.Q)
+    private fun copyToDownloads(file: File, name: String = file.name): DownloadsCopy {
         requireExists(listOf(file))
         val collection = MediaStore.Downloads.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY)
         val values = ContentValues().apply {
-            put(MediaStore.Downloads.DISPLAY_NAME, file.name)
+            put(MediaStore.Downloads.DISPLAY_NAME, name)
             // Its own type: an image is listed by galleries, and gets no ".pdf" added to its name.
-            put(MediaStore.Downloads.MIME_TYPE, typeOf(file))
+            put(MediaStore.Downloads.MIME_TYPE, typeOf(name))
             put(MediaStore.Downloads.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS)
             put(MediaStore.Downloads.IS_PENDING, 1)
         }
@@ -85,7 +99,7 @@ class PdfSaver(private val context: Context) {
             throw e
         }
         // MediaStore adds " (1)" etc. when the name is taken; report the real one.
-        return stillInDownloads(DownloadsCopy(uri, file.name)) ?: DownloadsCopy(uri, file.name)
+        return stillInDownloads(DownloadsCopy(uri, name)) ?: DownloadsCopy(uri, name)
     }
 
     /** [copy] with the name it has now, or null once it has gone from Downloads (the user deleted it, say). */
@@ -278,7 +292,10 @@ class PdfSaver(private val context: Context) {
     private fun contentUri(file: File): Uri = FileProvider.getUriForFile(context, "${context.packageName}.files", file)
 
     /** The type of [file], a PDF, image or text file Usugami made, by its name's ending. */
-    private fun typeOf(file: File): String = OutputType.ofName(file.name).mime
+    private fun typeOf(file: File): String = typeOf(file.name)
+
+    /** The type of a file named [name], by the name's ending. */
+    private fun typeOf(name: String): String = OutputType.ofName(name).mime
 
     /** The one type all of [files] have, or any type when they differ. */
     private fun commonType(files: List<File>): String = files.map(::typeOf).distinct().singleOrNull() ?: "*/*"

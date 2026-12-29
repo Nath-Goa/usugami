@@ -1156,7 +1156,10 @@ class ScreensDeviceTest : ScanFilterSteps() {
     @Test fun annotateAddsWithButtonsUndoesAndKeepsItThroughRecreation() {
         val first = launch()
         val firstVm = alphaInTheReader(first)
-        // With nothing added, More offers Share (the file as it was opened, which the pages show).
+        // With nothing added, the bar offers Save to Downloads (where Android has Downloads to save to) and
+        // More offers Share: the file as it was opened, which the pages show.
+        val canSaveToDownloads = Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q
+        if (canSaveToDownloads) find("Save to Downloads in the bar") { it.says(app.getString(R.string.save_to_downloads)) }
         click(find("More") { it.says(app.getString(R.string.reader_more)) })
         find("Share in More") { it.says(app.getString(R.string.share)) }
         instrumentation.sendKeyDownUpSync(KeyEvent.KEYCODE_BACK)
@@ -1252,8 +1255,10 @@ class ScreensDeviceTest : ScanFilterSteps() {
         assertEquals(4, onMain { pdfVm.editItems.value.size })
         assertTrue(clickable(actionButton(R.string.pdf_edit_action)).isEnabled)
         assertTrue("Annotate is still offered", nodes().any { it.says(app.getString(R.string.reader_annotate)) })
-        // The file as it was opened hasn't the additions the pages show: More doesn't offer to share,
-        // print or hand it over meanwhile. Save PDF's result does, with them.
+        // The file as it was opened hasn't the additions the pages show: the bar doesn't offer to save it
+        // to Downloads, and More doesn't offer to share, print or hand it over meanwhile. Save PDF's
+        // result does, with them.
+        assertTrue("No Save to Downloads while additions aren't saved", nodes().none { it.says(app.getString(R.string.save_to_downloads)) })
         click(find("More") { it.says(app.getString(R.string.reader_more)) })
         find("Tools in More") { it.says(app.getString(R.string.reader_tools)) }
         val offered = texts()
@@ -2848,6 +2853,35 @@ class ScreensDeviceTest : ScanFilterSteps() {
         assertSame(made, onMain { pdfVm.result.value })
         assertFalse("Not saved", onMain { pdfVm.saved.value })
         assertNull("The preview is closed", onMain { pdfVm.reader.preview.value })
+    }
+
+    /**
+     * The reader's bar has Save to Downloads for a PDF opened: tapped, the file is in Downloads under its
+     * own name, the screen says so, and Home lists it with Recent files.
+     */
+    @Test fun aPdfOpenedIsSavedToDownloadsFromTheReadersBar() {
+        Assume.assumeTrue(Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q)
+        val activity = launch()
+        val name = "Kept ${System.currentTimeMillis()}"
+        val mainVm = onMain { ViewModelProvider(activity)[MainViewModel::class.java] }
+        try {
+            // As the file picked with Read and annotate is opened: the picker itself can't be driven.
+            onMain { mainVm.open(pdf("alpha.pdf", "$name.pdf"), null, ReadFrom.HOME) }
+            find("the page showing, of three") { it.says(app.getString(R.string.reader_page_of, 1, 3)) }
+            click(find("Save to Downloads in the bar") { it.says(app.getString(R.string.save_to_downloads)) })
+            find("the message naming the copy") { it.says(app.getString(R.string.msg_saved_downloads, "$name.pdf")) }
+            val copy = downloads(app, name).single()
+            assertEquals("$name.pdf", copy.second)
+            assertTrue(app.contentResolver.openInputStream(copy.first)!!.use { it.readBytes() }.contentEquals(asset("alpha.pdf")))
+            // The reader stays as it was, and Back returns to Home, where the copy is listed.
+            find("the page still showing") { it.says(app.getString(R.string.reader_page_of, 1, 3)) }
+            backKey()
+            find("Home") { it.says(app.getString(R.string.settings)) }
+            // Its row is heard as its name, when it was saved and its size.
+            find("the copy among the recent files") { it.contentDescription?.startsWith("$name.pdf, ") == true }
+        } finally {
+            downloads(app, name).forEach { app.contentResolver.delete(it.first, null, null) }
+        }
     }
 
     /** A PDF shared over a PDF not saved yet asks first; kept, the shared PDF opens once the tool is left. */

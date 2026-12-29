@@ -2,6 +2,7 @@ package io.github.nath_goa.usugami
 
 import android.graphics.Rect
 import android.net.Uri
+import android.os.Build
 import androidx.lifecycle.SavedStateHandle
 import com.tom_roush.pdfbox.android.PDFBoxResourceLoader
 import com.tom_roush.pdfbox.pdmodel.PDDocument
@@ -11,11 +12,13 @@ import com.tom_roush.pdfbox.pdmodel.common.PDRectangle
 import io.github.nath_goa.usugami.core.ReadFrom
 import io.github.nath_goa.usugami.core.SharedKind
 import io.github.nath_goa.usugami.data.files.ReaderFiles
+import io.github.nath_goa.usugami.data.files.RecentFiles
 import io.github.nath_goa.usugami.data.read.ReaderDocument
 import io.github.nath_goa.usugami.data.redact.Redactor
 import io.github.nath_goa.usugami.data.tools.PdfInput
 import io.github.nath_goa.usugami.ui.MainViewModel
 import io.github.nath_goa.usugami.ui.PdfTool
+import io.github.nath_goa.usugami.ui.PdfToolsViewModel
 import io.github.nath_goa.usugami.ui.reader.Found
 import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.flow.first
@@ -24,8 +27,10 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeoutOrNull
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
+import org.junit.Assume.assumeTrue
 import org.junit.Test
 import java.io.File
 import java.io.IOException
@@ -37,7 +42,8 @@ import kotlin.math.floor
  * a file is is told by its content, then by its type and name; it is copied in at once and waits for
  * the reader, also when Android restarts Usugami; the file opened last is the one wanted; a Word file
  * is made into the PDF the reader shows, which Save as PDF makes a result of; the copy handed to
- * another app (Share, Open with another app) is whole, named as a PDF, and one PDF's at a time. And the
+ * another app (Share, Open with another app) is whole, named as a PDF, and one PDF's at a time; Save to
+ * Downloads puts the file there once, under its own name. And the
  * reader's drawing: the sharp part of a page drawn when zoomed lines up with the whole page's picture,
  * as does what Find text finds; a long PDF is searched a few pages at a time from the page showing.
  */
@@ -195,6 +201,84 @@ class ReaderDeviceTest : SharedFilesTest() {
             ReaderFiles.clear(app)
         }
         assertFalse(folder.exists())
+    }
+
+    /**
+     * Save to Downloads: the file as it was opened, under its own name. Asked for twice in one frame, or
+     * again later, it is there once, also after Android restarted Usugami, and again once the copy has
+     * gone. A PDF opened as "notes.txt" is saved as a PDF, and one with a password keeps it, which
+     * Recent files lists it with.
+     */
+    @Test fun aPdfSavedFromTheReaderIsInDownloadsOnceUnderItsOwnName() {
+        assumeTrue("Android 10 and newer save into Downloads", Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q)
+        val name = "Kept_${System.currentTimeMillis()}"
+        val recent = RecentFiles.of(app)
+        fun bytesOf(copy: Uri) = app.contentResolver.openInputStream(copy)!!.use { it.readBytes() }
+
+        /** Asks for [input] to be saved, and returns once it has been, and said so with [message]. */
+        fun save(tools: PdfToolsViewModel, input: PdfInput, message: String, twice: Boolean = false) {
+            onMain {
+                tools.reader.saveToDownloads(input)
+                if (twice) tools.reader.saveToDownloads(input)
+            }
+            assertEquals(message, next(tools.messages))
+            waitUntil("the save to be over") { !tools.reader.saving.value }
+        }
+        try {
+            val handle = SavedStateHandle()
+            val tools = tools(handle)
+            onMain { tools.addPdfs(listOf(shared("$name.pdf", "alpha.pdf")), replace = true) }
+            waitUntil("the PDF to be taken in") { tools.inputs.value.size == 1 && !tools.importing.value }
+            val input = onMain { tools.inputs.value.single() }
+            val saved = strings.getString(R.string.msg_saved_downloads, "$name.pdf")
+
+            // Twice in one frame, as a double tap asks: one copy, with the file's own bytes, on the Recent files list.
+            save(tools, input, saved, twice = true)
+            val copy = downloads(app, name).single()
+            assertEquals("$name.pdf", copy.second)
+            assertTrue(bytesOf(copy.first).contentEquals(input.file.readBytes()))
+            val listed = recent.files.value.first()
+            assertEquals(copy.first.toString(), listed.uri)
+            assertFalse(listed.hasPassword)
+
+            // Asked for again later, it is found there and only said again.
+            save(tools, input, saved)
+            assertEquals(listOf(copy), downloads(app, name))
+
+            // Android restarts Usugami: where the PDF was saved is remembered with it.
+            val kept = handle.get<Any>("reader_downloads")
+            val restored = tools(SavedStateHandle(mapOf("pdf_inputs" to arrayListOf(input), "reader_downloads" to kept)))
+            save(restored, input, saved)
+            assertEquals(listOf(copy), downloads(app, name))
+
+            // Once the copy has gone from Downloads, it is saved again.
+            app.contentResolver.delete(copy.first, null, null)
+            save(restored, input, saved)
+            assertNotEquals(copy.first, downloads(app, name).single().first)
+
+            // A PDF opened as a text file is saved as a PDF.
+            val other = tools()
+            onMain { other.addPdfs(listOf(shared("$name.txt", "alpha.pdf")), replace = true) }
+            waitUntil("the PDF called a text file to be taken in") { other.inputs.value.size == 1 && !other.importing.value }
+            save(other, onMain { other.inputs.value.single() }, strings.getString(R.string.msg_saved_downloads, "$name.txt.pdf"))
+            assertEquals(listOf("$name.txt.pdf"), downloads(app, "$name.txt").map { it.second })
+
+            // A PDF with a password is saved as it is, password and all, and listed as needing it.
+            onMain { other.addPdfs(listOf(shared("${name}_locked.pdf", "protected.pdf")), replace = true) }
+            waitUntil("the password to be asked") { other.locked.value.size == 1 && !other.importing.value }
+            onMain { other.unlock(other.locked.value.single(), "test123") }
+            waitUntil("the PDF to be opened") { other.inputs.value.size == 1 }
+            val locked = onMain { other.inputs.value.single() }
+            save(other, locked, strings.getString(R.string.msg_saved_downloads, "${name}_locked.pdf"))
+            val lockedCopy = downloads(app, "${name}_locked").single()
+            assertTrue(bytesOf(lockedCopy.first).contentEquals(picked.resolve("${name}_locked.pdf").readBytes()))
+            val lockedListed = recent.files.value.first()
+            assertEquals(lockedCopy.first.toString(), lockedListed.uri)
+            assertTrue(lockedListed.hasPassword)
+        } finally {
+            downloads(app, name).forEach { app.contentResolver.delete(it.first, null, null) }
+            recent.files.value.filter { it.name.startsWith(name) }.forEach(recent::remove)
+        }
     }
 
     @Test fun partsOfAPageAreDrawnWhereTheWholePageHasThem() {
