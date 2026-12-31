@@ -636,30 +636,34 @@ class PageText private constructor(val text: String, private val owners: IntArra
      * The ID and phone numbers on the page (see [IdNumbers]), each with the glyphs it covers, in
      * reading order. As in [find], a number may cross a gap between two lone glyphs (a form with a
      * box for each digit). A line break is kept, and a hyphen before it too; the two halves of a
-     * number that one of them cuts are put together break by break (see [IdNumbers.across]).
+     * number that one of them cuts are put together break by break (see [IdNumbers.across]). In a
+     * narrow column such halves can pair in two ways: each is given, and neither is sure.
      */
     fun idNumbers(): List<Pair<IdMatch, List<Int>>> {
         // Without the breaks that are none: what is left, and where each character of it was.
         val kept = text.indices.filterNot { k -> inWord[k] && !(isHyphenBreak(k) && !insideWord(k)) }.toIntArray()
         val plain = String(CharArray(kept.size) { if (breaks[kept[it]] != Builder.SPACE) '\n' else text[kept[it]] })
-        val found = ArrayList(IdNumbers.find(plain))
-        // For each character, the number in found it is in, plus one.
+        val (onPage, aside) = IdNumbers.findOnPage(plain)
+        val found = ArrayList(onPage)
+        val known = found.mapTo(HashSet()) { Triple(it.kind, it.start, it.end) }
+        // The numbers that stand on one line, and for each character the one of them it is in, plus one.
+        val whole = found.filter { match -> match !in aside && (match.start until match.end).none { plain[it] == '\n' } }
         val taken = IntArray(plain.length)
-        for ((i, match) in found.withIndex()) taken.fill(i + 1, match.start, match.end)
+        for ((i, match) in whole.withIndex()) taken.fill(i + 1, match.start, match.end)
         for (k in 1 until plain.length - 1) {
             if (plain[k] != '\n') continue
             for (match in runningOver(plain, k) { isHyphenBreak(kept[it]) }) {
                 if (IdNumbers.ofTwoLines(plain, match.start, match.end)) continue
                 // Ten digits of a longer number can look like a mobile number: both are given then.
-                val inside = (match.start until match.end).mapNotNullTo(LinkedHashSet()) { found.getOrNull(taken[it] - 1) }
+                val inside = (match.start until match.end).mapNotNullTo(LinkedHashSet()) { whole.getOrNull(taken[it] - 1) }
                 val hidden = inside.all { !it.sure && it.kind != match.kind && it.start >= match.start && it.end <= match.end }
                 if (inside.isEmpty() || hidden && !IdNumbers.digitsBeside(plain, match.start, match.end)) {
-                    found += match
-                    taken.fill(found.size, match.start, match.end)
+                    // Found in several ways, a number is as sure as the first of them says.
+                    if (known.add(Triple(match.kind, match.start, match.end))) found += match
                 }
             }
         }
-        return found.sortedBy { it.start }.map { match ->
+        return IdNumbers.settled(plain, found).map { match ->
             match to (kept[match.start]..kept[match.end - 1]).map { owners[it] }.filter { it >= 0 }.distinct()
         }
     }
@@ -677,8 +681,8 @@ class PageText private constructor(val text: String, private val owners: IntArra
 
     /**
      * The numbers in [plain] that go on over the line break at [k]: without that break and a hyphen
-     * before it, or else without the other hyphen breaks near it too, or without the next break
-     * where the line between them is one piece. [hyphen] says which of its characters are a hyphen break.
+     * before it, without the other hyphen breaks near it too, and without the next break where the
+     * line between them is one piece. [hyphen] says which of its characters are a hyphen break.
      */
     private fun runningOver(plain: String, k: Int, hyphen: (Int) -> Boolean): List<IdMatch> {
         val from = maxOf(0, k - RUN_ON_BEFORE)
@@ -690,12 +694,12 @@ class PageText private constructor(val text: String, private val owners: IntArra
             // The breaks are back in their place.
             return IdNumbers.across(String(CharArray(left.size) { plain[left[it]] }), at, hyphen(k)).map { it.copy(start = left[it.start], end = left[it.end - 1] + 1) }
         }
-        joined { false }.let { if (it.isNotEmpty()) return it }
-        if (hyphen(k) && (from until to).any { it != k && plain[it] == '\n' && hyphen(it) }) joined(hyphen).let { if (it.isNotEmpty()) return it }
+        val numbers = ArrayList(joined { false })
+        if (hyphen(k) && (from until to).any { it != k && plain[it] == '\n' && hyphen(it) }) numbers += joined(hyphen)
         var next = k + 1
         while (next < to && plain[next].isLetterOrDigit()) next++
-        if (next == k + 1 || next >= to || plain[next] != '\n') return emptyList()
-        return joined { it == next }.filter { it.kind != IdKind.MOBILE }
+        if (next > k + 1 && next < to && plain[next] == '\n') joined { it == next }.filterTo(numbers) { it.kind != IdKind.MOBILE }
+        return numbers
     }
 
     /**

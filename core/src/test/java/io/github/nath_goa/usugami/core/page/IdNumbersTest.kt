@@ -66,17 +66,45 @@ class IdNumbersTest {
 
     @Test fun noAadhaarNumberStartsWithZeroOrOne() = assertFindsNothing("0345 6789 0124", "1345 6789 0124", "Aadhaar 1345 6789 0124")
 
-    @Test fun aCardNumberOrVirtualIdIsNoAadhaarNumber() {
+    @Test fun partOfACardNumberOrVirtualIdIsNeverSure() {
         // Twelve of the digits pass Verhoeff's check by themselves in each, and all sixteen Luhn's or Verhoeff's.
-        val sixteens = (0..9999).map { "%04d".format(it) }
-            .filter { (luhn("234567890124$it") || IdNumbers.verhoeff("234567890124$it")) && it.take(2) !in listOf("19", "20") }
+        val sixteens = (0..9999).map { "%04d".format(it) }.filter { luhn("234567890124$it") || IdNumbers.verhoeff("234567890124$it") }
         assertTrue("${sixteens.size}", sixteens.size > 1500)
-        for (last in sixteens) assertFindsNothing("Card 2345 6789 0124 $last")
+        for (last in sixteens) {
+            val all = found("Card 2345 6789 0124 $last")
+            assertTrue(last, unsure(aadhaar) in all)
+            assertTrue(last, all.all { !it.third && IdNumbers.verhoeff(it.second) })
+        }
         val first = (3000..3999).filter { luhn("${it}234567890124") }
         assertEquals(100, first.size)
-        for (four in first) assertFindsNothing("$four 2345 6789 0124")
-        // In one piece it isn't written as a card's number is.
+        for (four in first) assertTrue("$four", found("$four 2345 6789 0124").run { unsure(aadhaar) in this && none { it.third } })
+        // Where no twelve of the sixteen pass there is nothing to list.
+        assertFindsNothing("Card 2345 6789 0125 0000")
         assertFinds("Card 234567890124 ${sixteens.first()}", unsure(aadhaar))
+    }
+
+    @Test fun anAadhaarNumberBesideAnyAmountIsListed() {
+        for (amount in 100..9900 step 100) for (written in listOf("$amount", "%04d".format(amount), "$amount.00")) {
+            val values = numbers("Name Aadhaar Amount\nRavi 3456 7890 1238 1000\nAsha 2345 6789 0124 $written")
+            assertTrue("$written: $values", values.containsAll(listOf("345678901238", "234567890124")))
+        }
+        for (roll in 1000..9999) assertTrue("$roll", "234567890124" in found("$roll 2345 6789 0124 Asha").map { it.second })
+    }
+
+    @Test fun aSecondReadingOfTheSameDigitsIsNeverSure() {
+        assertFinds("Aadhaar: 6889 2156 8157 8062", Triple(IdKind.AADHAAR, "688921568157", true), Triple(IdKind.AADHAAR, "215681578062", false))
+        assertFinds("Mobile: 75000 98765 43210", Triple(IdKind.MOBILE, "7500098765", true), unsure(mobile))
+    }
+
+    /** Only digits that go on without a break make a number part of a longer one. */
+    @Test fun whatStandsBesideANumberOnlyMakesItUnsure() {
+        for (text in listOf("INV2345 6789 0124", "2345 6789 0124th", "+234567890124", "Aadhaar: +2345 6789 0124")) assertFinds(text, unsure(aadhaar))
+        for (text in listOf("Mob9876543210", "9876543210Email", "TXN98765 43210", "+44 98765 43210", "Fax: +1-9876543210")) assertFinds(text, unsure(mobile))
+        // A date gives its year to no number.
+        assertFinds("Aadhaar No. issued 15.03.2004 2345 6789 0124", aadhaar)
+        assertFindsNothing("INV12345678901249", "98765432101", "2345678901245")
+        // A number listed though something speaks against it takes no word from the next one.
+        assertFinds("Mobile +44 98765 43210 912 3456780", unsure(mobile), Triple(IdKind.MOBILE, "9123456780", true))
     }
 
     private fun luhn(digits: String) = digits.reversed().mapIndexed { i, c -> (c - '0').let { if (i % 2 == 1) it * 2 else it }.let { it / 10 + it % 10 } }.sum() % 10 == 0
@@ -153,7 +181,12 @@ class IdNumbersTest {
             "Mobile No 9876543210", "MobileNo: 9876543210", "Phone No. 9876543210", "PhoneNo.9876543210", "मोबाईल नंबर: 9876543210", "सम्पर्क: 9876543210", "मो. 9876543210", "मो. नं. 9876543210",
         )) assertFinds(text, mobile)
         assertFinds("Order 9876543210", unsure(mobile))
-        assertFindsNothing("5876543210", "Invoice 98765432101234", "+44 9876543210", "+1 987 654 3210", "+44 (0) 9876543210", "+44 (0)98765 43210", "Mobile 98765")
+        for (text in listOf("Mobile: +9876543210", "Mobile + 9876543210", "Mobile 0919876543210", "Mobile 091 98765 43210", "Mobile 091-9876543210")) assertFinds(text, mobile)
+        for (text in listOf("0919876543210", "+9876543210", "009876543210", "Mobile 009876543210")) assertFinds(text, unsure(mobile))
+        // With another country's code it isn't an Indian number, though it may be one all the same.
+        for (text in listOf("+44 9876543210", "+1 987 654 3210", "+44 (0) 9876543210", "+44 (0)98765 43210", "Mobile: +44 9876543210")) assertFinds(text, unsure(mobile))
+        assertFinds("Mobile: +98 76543210", unsure(mobile))
+        assertFindsNothing("5876543210", "Invoice 98765432101234", "Mobile 98765", "+98 76543210")
         // मो. before a name is Mohammad.
         assertFinds("मो. रफीक 9876543210", unsure(mobile))
     }
@@ -174,11 +207,17 @@ class IdNumbersTest {
     @Test fun oneWordIsEnoughForAList() =
         assertFinds("Mobile: 98765 43210 / 91234 56780", mobile, Triple(IdKind.MOBILE, "9123456780", true))
 
-    @Test fun figuresInTheMiddleOfARowAreNoMobileNumber() {
-        assertFindsNothing("12345 98765 43210 11111")
-        // At the end of a row it may be one, and beside its word or with +91 it is.
+    @Test fun aMobileNumberBetweenOtherFiguresIsListed() {
+        assertFinds("12345 98765 43210 11111", unsure(mobile))
         assertFinds("Asha 98765 43210 500", unsure(mobile))
         assertFinds("1 +91 98765 43210 500", mobile)
+        val second = Triple(IdKind.MOBILE, "9123456780", false)
+        assertEquals(listOf(mobile, second), coversIn("S.No Mobile Age\n1 98765 43210 45\n2 91234 56780 30"))
+        for (written in listOf("98765 43210", "987 654 3210", "9876 543 210", "9876 543210")) {
+            assertEquals(List(10) { "9876543210" }, numbers("S.No Mobile Age\n" + (1..10).joinToString("\n") { "$it $written ${20 + it}" }))
+        }
+        assertFinds("1 98765 43210 2345 6789 0124", unsure(mobile), aadhaar)
+        assertFinds("560001 98765 43210 2345 6789 0124", unsure(mobile), aadhaar)
     }
 
     @Test fun numbersInARowAreEachFound() =
@@ -195,9 +234,10 @@ class IdNumbersTest {
     @Test fun aTextHoldsANumberHoweverItIsWritten() {
         for (text in listOf(
             "mailto:asha9876543210@example.com", "https://wa.me/919876543210", "tel:+91-98765-43210", "Flat 12 98765 43210", "00919876543210", "+91 (0) 98765 43210",
-            "09876543210", "98765 - 43210", "९८७६५४३२१०", "MOB9876543210",
+            "09876543210", "98765 - 43210", "९८७६५४३२१०", "MOB9876543210", "009876543210", "00 98765 43210", "+9876543210", "+ 98765 43210", "0919876543210", "091 98765 43210",
+            "919876543210", "91-9876543210", "0091 9876543210", "+91 9876543210",
         )) assertTrue(text, IdNumbers.holds(PageText.fold(text), IdKind.MOBILE, "9876543210"))
-        for (text in listOf("1239876543210", "98765432101", "98765 or 43210", "98765      43210", "9876543211", "5919876543210", "")) {
+        for (text in listOf("1239876543210", "98765432101", "98765 or 43210", "98765      43210", "9876543211", "5919876543210", "50919876543210", "")) {
             assertFalse(text, IdNumbers.holds(text, IdKind.MOBILE, "9876543210"))
         }
         for (text in listOf("aadhaar234567890124.pdf", "२३४५ ६७८९ ०१२४", "2345-6789-0124")) assertTrue(text, IdNumbers.holds(text, IdKind.AADHAAR, "234567890124"))
@@ -252,6 +292,8 @@ class IdNumbersTest {
         val twelve = (1..rounds).map { found(digits(12)) }
         assertTrue(twelve.flatten().none { it.third })
         assertEquals(0.08, twelve.count { all -> all.any { it.first == IdKind.AADHAAR } } / rounds.toDouble(), 0.005)
+        // Any ten digits that start with 6 to 9 are listed, unsure.
+        repeat(rounds) { digits(9).let { nine -> for (first in 6..9) assertFinds("$first$nine", Triple(IdKind.MOBILE, "$first$nine", false)) } }
         val ten = (1..rounds).map { found(digits(10)) }
         assertTrue(ten.flatten().none { it.third })
         assertEquals(0.4, ten.count { it.isNotEmpty() } / rounds.toDouble(), 0.01)
@@ -368,6 +410,36 @@ class IdNumbersTest {
         assertEquals(listOf("ZZZPZ1234Z"), numbers("PAN ZZZP\nZ123\n4Z"))
         assertEquals(listOf(gstin), coversIn("GSTIN 27ZZZC\nZ4321Z\n1ZL"))
         assertEquals(listOf(unsure(aadhaar)), coversIn("Aadhaar 23456\n78901\n24"))
+    }
+
+    @Test fun aColumnTooNarrowForItsNumbersGivesEveryPairOfPieces() {
+        val right = listOf("9812345670", "8765432109")
+        val all = coversIn("Mobile\n98123456\n70\n87654321\n09")
+        assertEquals((right + "7087654321").map { Triple(IdKind.MOBILE, it, false) }.toSet(), all.toSet())
+        val random = Random(300)
+        for (cut in 1..9) for (heading in listOf("Mobile\n", "Names\n")) repeat(50) {
+            val mobiles = List(10) { "${random.nextInt(6, 10)}" + String(CharArray(9) { '0' + random.nextInt(10) }) }
+            val text = heading + mobiles.joinToString("\n") { it.take(cut) + "\n" + it.drop(cut) }
+            val found = coversIn(text)
+            assertTrue(text, found.map { it.second }.containsAll(mobiles))
+            assertTrue(text, found.none { it.third && it.second !in mobiles })
+        }
+        // One way to pair them is as sure as its word makes it.
+        assertEquals(listOf(mobile, Triple(IdKind.MOBILE, "9123456780", true)), coversIn("Mobile\n98765\n43210\n91234\n56780"))
+        for (text in listOf("Mobile 098765\n43210", "Mobile 9198765\n43210")) assertEquals(text, listOf(mobile), coversIn(text).map { it.copy(second = it.second.takeLast(10)) })
+        // In a comment the lines are read as one text.
+        assertEquals(right.toSet(), IdNumbers.find("Mobile\n98123456\n70\n87654321\n09").map { it.value }.toSet() - "7087654321")
+        assertTrue(IdNumbers.find("Mobile\n98123456\n70\n87654321\n09").none { it.sure })
+    }
+
+    @Test fun shortLinesOfFiguresAreReadQuickly() {
+        val random = Random(4)
+        val parts = (1..40_000).flatMap { listOf(random.nextInt(1000, 10_000).toString(), "\n") }.toTypedArray()
+        val page = page(*parts)
+        val began = System.nanoTime()
+        page.idNumbers()
+        val took = (System.nanoTime() - began) / 1_000_000
+        assertTrue("Read in $took ms", took < 5_000)
     }
 
     @Test fun aLongPageIsReadQuickly() {

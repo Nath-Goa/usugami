@@ -31,8 +31,15 @@ data class IdMatch(val kind: IdKind, val start: Int, val end: Int, val shown: St
  * - **Mobile**: ten digits, the first 6 to 9, with or without the country code. Nothing in it can
  *   be checked. Sure with +91 or beside a word such as "mobile".
  *
+ * What stands beside a number never takes it off the list, it only makes it unsure: more figures in
+ * its row, four more digits as a card's number has, another country's code, letters that touch it. A
+ * number listed for nothing costs a glance, and one left out stays in a PDF thought to be redacted.
+ * Only digits that go on without a break are a longer number. Where two readings share digits, the
+ * second is unsure.
+ *
  * A text's lines may be parted by '\n' (see [PageText.idNumbers]): figures on another line say
  * nothing about a number, and one is put together from two lines only where neither has its own.
+ * Every way to do that is listed, and is sure only when there is no other (see [settled]).
  */
 object IdNumbers {
     /** How far before a number the word for it is looked for, and how far after. */
@@ -85,9 +92,13 @@ object IdNumbers {
 
     // A text's end is \z here: $ would also match before a line break that ends it.
 
-    // No letter or digit may touch a number: it would be part of something longer.
+    // No letter or digit may touch a number with letters: it would be part of something longer.
     private const val START = "(?<![0-9A-Za-z])"
     private const val END = "(?![0-9A-Za-z])"
+
+    // Digits alone may have letters touching them, which only make them unsure.
+    private const val DIGITS_START = "(?<![0-9])"
+    private const val DIGITS_END = "(?![0-9])"
     private const val HOLDER = "[ABCFGHJLPTabcfghjlpt]"
 
     /** Between two groups of digits: a space or a hyphen, with or without spaces round it. */
@@ -102,33 +113,48 @@ object IdNumbers {
     private val AADHAAR_LINE = aadhaarShape(GAP)
     private val AADHAAR_WRAPPED = aadhaarShape(WRAP)
     private val MOBILE_LINE = mobileShape(GAP)
-    private val MOBILE_WRAPPED = mobileShape(WRAP)
+    private val MOBILE_WRAPPED = mobileShape(WRAP, "|" + listOf(1, 6, 7, 8, 9).joinToString("|") { "[6-9][0-9]{${it - 1}}\\n[0-9]{${10 - it}}" })
 
-    private fun aadhaarShape(gap: String) = Regex("$START[2-9][0-9]{3}$gap?[0-9]{4}$gap?[0-9]{4}$END")
+    private fun aadhaarShape(gap: String) = Regex("$DIGITS_START[2-9][0-9]{3}$gap?[0-9]{4}$gap?[0-9]{4}$DIGITS_END")
 
     /**
-     * +91, 0091 or 91, a 0 or both, then ten digits: in one piece, or in groups of 5-5, 3-3-4, 4-3-3
-     * or 4-6. Its group 1 is ten digits in groups of 3-7, 2-8 or 2-4-4, which other figures have too.
+     * +91, 0091, 091 or 91, a 0 or both, or a + or 00 alone, then ten digits: in one piece, or in
+     * groups of 5-5, 3-3-4, 4-3-3 or 4-6. Its group 1 is ten digits in groups of 3-7, 2-8 or 2-4-4,
+     * which other figures have too. [more] is what else it may be: in a text of several lines, ten
+     * digits that a line's end cuts where nobody parts them.
      */
-    private fun mobileShape(gap: String) = Regex(
-        "$START(?:\\(?(?:\\+ ?\\(?|00)?91\\)?$gap?(?:\\(?0\\)?$gap?)?|\\(?0\\)?$gap?)?" +
+    private fun mobileShape(gap: String, more: String = "") = Regex(
+        "$DIGITS_START(?:(?:\\(?(?:\\+ ?\\(?|00?)?91\\)?$gap?(?:\\(?0\\)?$gap?)?|\\(?[+0]\\)?$gap?|00)?" +
             "(?:[6-9][0-9]{4}$gap?[0-9]{5}|[6-9][0-9]{2}$gap[0-9]{3}$gap[0-9]{4}|[6-9][0-9]{3}$gap[0-9]{3}$gap[0-9]{3}|[6-9][0-9]{3}$gap[0-9]{6}" +
-            "|([6-9][0-9]{2}$gap[0-9]{7}|[6-9][0-9]$gap[0-9]{8}|[6-9][0-9]$gap[0-9]{4}$gap[0-9]{4}))$END",
+            "|([6-9][0-9]{2}$gap[0-9]{7}|[6-9][0-9]$gap[0-9]{8}|[6-9][0-9]$gap[0-9]{4}$gap[0-9]{4}))$more)$DIGITS_END",
     )
 
+    /** Ten digits that a line's end cuts where nobody parts them, and no hyphen says that they go on. */
+    private val CUT_ANYWHERE = Regex("^(?:[0-9]|[0-9]{6,9})\\n[0-9]+\\z")
+
+    /** A mobile number that starts with India's code as only a phone number does. */
+    private val INDIAN = Regex("^\\(?(?:\\+ ?\\(?|00)91\\)?[^0-9]*0?[^0-9]*[6-9](?:[^0-9]*[0-9]){9}\\z")
+
     /** The end of a text that leads up to a number with another country's code: a + and one to three digits, and a 0 perhaps. */
-    private val ABROAD = Regex("\\+ ?\\(?(?!91)[0-9]{0,3}\\)?[ \\n-]?(?:\\(?0?\\)?[ \\n-]?)?\\z")
+    private val ABROAD = Regex("\\+ ?\\(?(?!91)[1-9][0-9]{0,2}\\)?[ \\n-]?(?:\\(?0?\\)?[ \\n-]?)?\\z")
+
+    /** A + with no more than three digits right after it, which can be another country's code. */
+    private val PLUS_FEW = Regex("^\\(?\\+\\)?[^0-9]*[0-9]{1,3}(?![0-9])")
 
     /** India's code at the end of the line above a mobile number. */
     private val CODE_ABOVE = Regex("(?<![0-9A-Za-z])\\(?(?:\\+ ?\\(?|00)91\\)?(?: ?- ?)?\\n\\z")
 
-    /** One or two groups of four digits right after, or right before, a number on its line. */
-    private val FOURS_AFTER = Regex("^$GAP([0-9]{4})(?![0-9])($GAP[0-9]{4}(?![0-9]))?")
-    private val FOURS_BEFORE = Regex("((?<![0-9])[0-9]{4}$GAP)?(?<![0-9])([0-9]{4})$GAP\\z")
+    /** A group of four digits right after, or right before, a number on its line. */
+    private val FOUR_AFTER = Regex("^$GAP([0-9]{4})(?![0-9])")
+    private val FOUR_BEFORE = Regex("(?<![0-9])([0-9]{4})$GAP\\z")
 
     /** Where digits go on into a date, an amount or a time, before them and after them. */
     private val INTO_BEFORE = Regex("(?:[0-9][/.,:]|(?<![0-9])[0-9]{1,2}-)\\z")
     private val INTO_AFTER = Regex("^(?:[/.,:][0-9]|-[0-9]{1,2}(?![0-9]))")
+
+    /** The day and month of a date, before its year and after it. */
+    private val DATE_BEFORE = Regex("(?<![0-9])[0-9]{1,2}([/.-])[0-9]{1,2}\\1\\z")
+    private val DATE_AFTER = Regex("^([/.-])[0-9]{1,2}\\1[0-9]{1,2}(?![0-9])")
     private val YEAR = Regex("(?:19|20)[0-9]{2}")
 
     /**
@@ -165,7 +191,37 @@ object IdNumbers {
      * hyphens. Digits of other scripts (Devanagari ones, say) count as digits. Two may overlap where
      * the text doesn't say which of its groups of digits belong together ("75000 98765 43210").
      */
-    fun find(text: String): List<IdMatch> = Reading(text).read()
+    fun find(text: String): List<IdMatch> = settled(text, Reading(text).read())
+
+    /** What [find] gives, and those of them that may share digits with a number put together from two lines (see [Reading.aside]). */
+    internal fun findOnPage(text: String): Pair<List<IdMatch>, Set<IdMatch>> = Reading(text).run { settled(text, read()) to aside }
+
+    /**
+     * [matches] in [text] in order, those over a line's end settled: each once, also when it was
+     * found with its country's code and without, and unsure when another reading shares its digits.
+     * In a column of cells too narrow for a number, the end of one and the start of the next look
+     * like a number as well, and nothing tells which two pieces belong together.
+     */
+    internal fun settled(text: String, matches: List<IdMatch>): List<IdMatch> {
+        val all = matches.sortedWith(compareBy({ it.start }, { -it.end })).toTypedArray<IdMatch?>()
+        val overLines = BooleanArray(all.size) { i -> all[i]!!.let { match -> (match.start until match.end).any { text[it] == '\n' } } }
+        for (i in all.indices) for (j in i + 1 until all.size) {
+            val one = all[i] ?: break
+            val other = all[j] ?: continue
+            if (other.start >= one.end) break
+            if (!overLines[i] && !overLines[j]) continue
+            if (one.kind == other.kind && one.value == other.value) {
+                if (other.end <= one.end) {
+                    all[i] = one.copy(sure = one.sure || other.sure)
+                    all[j] = null
+                }
+                continue
+            }
+            if (overLines[i]) all[i] = one.copy(sure = false)
+            if (overLines[j]) all[j] = other.copy(sure = false)
+        }
+        return all.filterNotNull()
+    }
 
     /**
      * The numbers in [text] that a line break at [at] cuts in two, as in a table's narrow column: the
@@ -174,7 +230,7 @@ object IdNumbers {
      * number is sure only when a check character says so.
      */
     internal fun across(text: String, at: Int, hyphen: Boolean): List<IdMatch> {
-        if (!mayRunOn(text, at)) return emptyList()
+        if (!mayRunOn(text, at) || !hasShapeAt(asciiDigits(text), at)) return emptyList()
         return find(text).filter { it.start < at && at < it.end }.map { it.copy(sure = it.sure && (hyphen || it.kind == IdKind.GSTIN)) }
     }
 
@@ -186,6 +242,27 @@ object IdNumbers {
         while (to < text.length && latinOrDigit(text[to])) to++
         if (from == at || to == at) return false
         return to - from == 10 || to - from == 15 || (from until to).all { text[it].isDigit() }
+    }
+
+    /** The most characters of a number there may be before a line break inside it: "(+ (91) - (0) - 98765 - 4321". */
+    private const val LONGEST = 32
+
+    /**
+     * Whether something shaped like a number has [at] inside it. Reading the text takes far longer,
+     * and a page can have thousands of short lines of figures that make none.
+     */
+    private fun hasShapeAt(plain: String, at: Int): Boolean {
+        fun reaches(shape: Regex, start: Int) = shape.matchAt(plain, start)?.takeIf { it.range.last >= at }
+        // Twelve digits whose check fails are only looked at beside a word.
+        val words = plain.any { it.isLetter() }
+        for (start in maxOf(0, at - LONGEST) until at) {
+            val c = plain[start]
+            if (start > 0 && plain[start - 1] in '0'..'9' || !latinOrDigit(c) && c != '+' && c != '(') continue
+            if (words && (reaches(GSTIN_SHAPE, start) ?: reaches(PAN_SHAPE, start)) != null) return true
+            if (reaches(MOBILE_WRAPPED, start) != null) return true
+            if (reaches(AADHAAR_WRAPPED, start)?.let { words || verhoeff(it.value.filter(Char::isDigit)) } == true) return true
+        }
+        return false
     }
 
     private fun latinOrDigit(c: Char) = c in 'A'..'Z' || c in 'a'..'z' || c.isDigit()
@@ -222,13 +299,13 @@ object IdNumbers {
     /** The most characters there may be between two of a number's (see [holds]): " - ". */
     private const val PARTED = 3
 
-    /** Before a mobile number's ten digits: nothing, or 91, 0091 or 0, and no other digit. */
-    private val CODE_BEFORE = Regex("(?<![0-9])(?:(?:00)?91[^\\p{L}0-9]{0,5})?(?:0[^\\p{L}0-9]{0,3})?\\z")
+    /** Before a mobile number's ten digits: nothing, or 91, 091, 0091, 0 or 00, with a + or not, and no other digit. */
+    private val CODE_BEFORE = Regex("(?<![0-9])(?:0{0,2}91[^\\p{L}0-9]{0,5})?(?:00?[^\\p{L}0-9]{0,3})?\\z")
 
     /**
      * Whether [text], folded as [PageText.fold] does it, holds the number [value] of [kind] (see
-     * [IdMatch.value]). It is for a number already found elsewhere, so unlike in [find] letters may
-     * touch it, as in a link or a file's name ("mailto:asha9876543210@example.com"), and a PAN is
+     * [IdMatch.value]). It is for a number already found elsewhere, so letters may touch
+     * it, as in a link or a file's name ("mailto:asha9876543210@example.com"), and a PAN is
      * also held by a GSTIN with it inside. A longer row of digits doesn't hold a number.
      */
     fun holds(text: String, kind: IdKind, value: String): Boolean {
@@ -263,6 +340,13 @@ object IdNumbers {
         private val plain = asciiDigits(text)
         private val found = ArrayList<IdMatch>()
 
+        /**
+         * The numbers in [found] that what stands beside them speaks against. They are listed, but
+         * take nothing from the others: a word before one is still for the number after it, and a
+         * number may be put together from two lines with a part of one.
+         */
+        val aside = HashSet<IdMatch>()
+
         /** For each character, the number in [found] it is in, plus one; 0 for none. */
         private val taken = IntArray(text.length)
 
@@ -271,15 +355,18 @@ object IdNumbers {
         fun read(): List<IdMatch> {
             for (match in GSTIN_SHAPE.findAll(plain)) readGstin(match)
             for (match in PAN_SHAPE.findAll(plain)) readPan(match)
-            readAadhaar(everyMatch(AADHAAR_LINE))
-            readMobiles(everyMatch(MOBILE_LINE))
+            val twelves = everyMatch(AADHAAR_LINE)
+            readAadhaar(twelves, false)
+            readMobiles(everyMatch(MOBILE_LINE), false)
+            readAfterPlus(twelves)
             if ('\n' in plain) {
                 val before = found.size
-                readAadhaar(everyMatch(AADHAAR_WRAPPED).filter { whollyFree(it, before) && wraps(it) })
-                val after = found.size
-                readMobiles(everyMatch(MOBILE_WRAPPED).filter { whollyFree(it, after) && wraps(it) })
+                val wrapped = everyMatch(AADHAAR_WRAPPED).filter { whollyFree(it, before) && wraps(it) }
+                readAadhaar(wrapped, true)
+                readMobiles(everyMatch(MOBILE_WRAPPED).filter { whollyFree(it, before) && wraps(it) }, true)
+                readAfterPlus(wrapped)
             }
-            return found.sortedBy { it.start }
+            return found
         }
 
         /** Every match of [shape], also one that starts inside another. */
@@ -288,17 +375,28 @@ object IdNumbers {
 
         private fun wraps(match: MatchResult) = '\n' in match.value && !ofTwoLines(plain, match.range.first, match.range.last + 1)
 
-        /** Whether [match] has no character of the first [count] numbers found. */
-        private fun whollyFree(match: MatchResult, count: Int) = match.range.none { taken[it] in 1..count }
+        /** Whether [match] has no character of the first [count] numbers found, but for those [aside]. */
+        private fun whollyFree(match: MatchResult, count: Int) = match.range.none { taken[it] in 1..count && found[taken[it] - 1] !in aside }
 
         private fun isFree(match: MatchResult) = match.range.all { taken[it] == 0 }
 
         /** Whether [match] has a digit no number found so far covers. */
         private fun reachesFurther(match: MatchResult) = match.range.any { taken[it] == 0 && plain[it].isDigit() }
 
-        private fun add(kind: IdKind, match: MatchResult, value: String, sure: Boolean, start: Int = match.range.first) {
+        /**
+         * Whether [match], which shares digits with numbers found so far, says something they don't:
+         * it isn't one of them written otherwise, nor made of digits that sure ones have already.
+         */
+        private fun saysMore(match: MatchResult, kind: IdKind): Boolean {
+            val others = match.range.mapTo(HashSet()) { taken[it] }.filter { it > 0 }.map { found[it - 1] }
+            if (others.any { it.value == valueOf(match, kind) }) return false
+            return reachesFurther(match) || others.any { !it.sure }
+        }
+
+        private fun add(kind: IdKind, match: MatchResult, value: String, sure: Boolean, start: Int = match.range.first, aside: Boolean = false) {
             val end = match.range.last + 1
             found += IdMatch(kind, start, end, text.substring(start, end).replace('\n', ' '), value, sure)
+            if (aside) this.aside += found.last()
             for (k in start until end) if (taken[k] == 0) taken[k] = found.size
         }
 
@@ -316,46 +414,67 @@ object IdNumbers {
 
         /**
          * Adds what [judge] makes of [matches], first those beside one another and then those that
-         * overlap one of them and have digits it hasn't: which of the two is the number isn't known.
+         * overlap one of them and have something to add ([more]): which of the two is the number
+         * isn't known. [judge] is told whether it is such a second reading.
          */
-        private fun addAll(matches: List<MatchResult>, judge: (MatchResult) -> Unit) {
-            val rest = matches.filter { match -> !isFree(match).also { if (it) judge(match) } }
-            for (match in rest) if (reachesFurther(match)) judge(match)
+        private fun addAll(matches: List<MatchResult>, more: (MatchResult) -> Boolean, judge: (MatchResult, Boolean) -> Unit) {
+            val rest = matches.filter { match -> !isFree(match).also { if (it) judge(match, false) } }
+            for (match in rest) if (more(match)) judge(match, true)
         }
 
-        /** Adds the Aadhaar numbers among [matches]. */
-        private fun readAadhaar(matches: List<MatchResult>) {
-            val (passing, failing) = matches.filter { plain.getOrNull(it.range.first - 1) != '+' }.partition { verhoeff(digits(it)) }
+        /** What [addAll] asks of a second reading: of one [overLines] nothing, as the pieces may pair either way. */
+        private fun more(kind: IdKind, overLines: Boolean = false): (MatchResult) -> Boolean = { overLines || saysMore(it, kind) }
+
+        /** Adds the Aadhaar numbers among [matches], all of them [overLines] or none. */
+        private fun readAadhaar(matches: List<MatchResult>, overLines: Boolean) {
+            val (passing, failing) = matches.filterNot(::afterPlus).partition { verhoeff(digits(it)) }
             val (parts, whole) = passing.partition { intoBefore(it.range.first) || intoAfter(it.range.last + 1) }
             // One that starts or ends with a year, or with a part of a date, may have taken it from
             // beside the number: it comes after those without that it shares digits with.
             val sound = BooleanArray(plain.length)
             for (match in whole) if (!hasYearAtAnEnd(match)) sound.fill(true, match.range.first, match.range.last + 1)
             val (doubtful, others) = whole.partition { match -> hasYearAtAnEnd(match) && match.range.any { sound[it] } }
-            addAll(others) { judgeAadhaar(it, false) }
-            addAll(doubtful) { judgeAadhaar(it, !isFree(it)) }
-            for (match in parts) if (isFree(match)) judgeAadhaar(match, false)
+            val more = more(IdKind.AADHAAR, overLines)
+            addAll(others, more, ::judgeAadhaar)
+            addAll(doubtful, more, ::judgeAadhaar)
+            addAll(parts, { (whollyFree(it, found.size) || !takesFromDate(it)) && more(it) }, ::judgeAadhaar)
             // A digit may be mistyped, right after the word.
-            val named = { match: MatchResult -> if (lastNamed(match.range) == IdKind.AADHAAR && !isMobileWithCode(match)) add(IdKind.AADHAAR, match, digits(match), false) }
+            val named = { match: MatchResult, _: Boolean -> if (!touchesLetter(match) && lastNamed(match.range) == IdKind.AADHAAR && !isMobileWithCode(match)) add(IdKind.AADHAAR, match, digits(match), false) }
             val (years, mistyped) = failing.filter { whollyFree(it, found.size) }.partition(::hasYearAtAnEnd)
-            addAll(mistyped, named)
-            for (match in years) if (isFree(match)) named(match)
+            addAll(mistyped, ::reachesFurther, named)
+            addAll(years, { false }, named)
         }
 
-        /** Adds [match], whose check digit passes, unless it is part of a longer number or a mobile number. */
+        /** Right after a + twelve digits are rather a phone number with its country's code: they are read after those, and never sure. */
+        private fun readAfterPlus(matches: List<MatchResult>) =
+            addAll(matches.filter { afterPlus(it) && verhoeff(digits(it)) }, more(IdKind.AADHAAR)) { match, _ -> judgeAadhaar(match, true) }
+
+        private fun afterPlus(match: MatchResult) = plain.getOrNull(match.range.first - 1) == '+'
+
+        /** Whether a Latin letter touches the digits of [match]. */
+        private fun touchesLetter(match: MatchResult): Boolean {
+            fun letter(at: Int) = plain.getOrNull(at)?.let { latinOrDigit(it) && !it.isDigit() } == true
+            return match.value[0].isDigit() && letter(match.range.first - 1) || letter(match.range.last + 1)
+        }
+
+        /** Adds [match], whose check digit passes, unless it is a mobile number; unsure when it is [doubtful]. */
         private fun judgeAadhaar(match: MatchResult, doubtful: Boolean) {
             if (isMobileWithCode(match)) return
             val value = digits(match)
-            val named = beside(IdKind.AADHAAR, match.range)
             val groups = match.value.split(' ', '-', '\n').filter { it.isNotEmpty() }
-            val sixteen = sixteen(match.range, value)
-            if (sixteen == Sixteen.WHOLE && !named && groups.size == 3) return
-            val sure = when {
-                doubtful || sixteen == Sixteen.WHOLE || sixteen == Sixteen.PERHAPS -> false
-                named -> true
-                else -> groups.size > 1 && sixteen == Sixteen.NO && !groups.all(YEAR::matches)
-            }
-            add(IdKind.AADHAAR, match, value, sure)
+            val fours = fours(match.range, value)
+            val named = beside(IdKind.AADHAAR, match.range)
+            val touched = touchesLetter(match)
+            val sure = !doubtful && !touched && fours != Fours.PASS && (named || groups.size > 1 && fours == Fours.NONE && !groups.all(YEAR::matches))
+            add(IdKind.AADHAAR, match, value, sure, aside = touched || afterPlus(match) || !named && groups.size == 3 && fours == Fours.PASS)
+        }
+
+        /** Whether the year at an end of [match] is the year of a whole date beside it ("15/03/2004 2345 6789"). */
+        private fun takesFromDate(match: MatchResult): Boolean {
+            val value = digits(match)
+            val end = match.range.last + 1
+            return YEAR.matches(value.take(4)) && DATE_BEFORE.containsMatchIn(plain.substring(maxOf(0, match.range.first - 6), match.range.first)) ||
+                YEAR.matches(value.takeLast(4)) && DATE_AFTER.containsMatchIn(plain.substring(end, minOf(plain.length, end + 7)))
         }
 
         private fun hasYearAtAnEnd(match: MatchResult) = digits(match).let { YEAR.matches(it.take(4)) || YEAR.matches(it.takeLast(4)) }
@@ -364,26 +483,29 @@ object IdNumbers {
         private fun isMobileWithCode(match: MatchResult) = match.value.length == 12 && match.value.startsWith("91") && match.value[2] in '6'..'9' &&
             !(lastNamed(match.range) == IdKind.AADHAAR && beside(IdKind.AADHAAR, match.range))
 
-        private fun readMobiles(matches: List<MatchResult>) {
-            val starts = matches.mapTo(HashSet()) { it.range.first }
-            addAll(matches) { match -> judgeMobile(match, starts) }
+        private fun readMobiles(matches: List<MatchResult>, overLines: Boolean) = addAll(matches, more(IdKind.MOBILE, overLines), ::judgeMobile)
+
+        /** Adds [match], unsure when it is a [second] reading; not in groups that say nothing without a word or a code. */
+        private fun judgeMobile(match: MatchResult, second: Boolean) {
+            val start = match.range.first
+            val lead = plain.substring(maxOf(0, start - 12), start)
+            val above = CODE_ABOVE.find(lead)
+            val named = above != null || INDIAN.containsMatchIn(match.value) || beside(IdKind.MOBILE, match.range)
+            // Two pieces of ten digits with a line's end between them may be cut anywhere.
+            val cut = match.groups[1]?.value?.let { it.count(::isSeparator) == 1 && '\n' in it } == true
+            if (match.groups[1] != null && !named && !cut) return
+            // After another country's code it is that country's number, or so it looks.
+            val abroad = ABROAD.containsMatchIn(lead) || !INDIAN.containsMatchIn(match.value) && (match.value.startsWith("00") || PLUS_FEW.containsMatchIn(match.value))
+            val touched = touchesLetter(match)
+            val sure = named && !second && !abroad && !touched && !(CUT_ANYWHERE.matches(match.value) && digits(match).length == 10)
+            val inRow = !named && match.value.any(::isGap) && digitBefore(plain, start) && digitAfter(plain, match.range.last + 1)
+            add(IdKind.MOBILE, match, valueOf(match, IdKind.MOBILE), sure, start - (above?.value?.length ?: 0), abroad || touched || inRow)
         }
 
-        private fun judgeMobile(match: MatchResult, starts: Set<Int>) {
-            val start = match.range.first
-            val end = match.range.last + 1
-            // After another country's code it is that country's number.
-            if (ABROAD.containsMatchIn(plain.substring(maxOf(0, start - 12), start))) return
-            val above = CODE_ABOVE.find(plain.substring(maxOf(0, start - 12), start))
-            val sure = above != null || '+' in match.value || match.value.trimStart('(').startsWith("0091") || beside(IdKind.MOBILE, match.range)
-            if (!sure) {
-                if (match.groups[1] != null) return
-                // Groups of digits with more on both sides are a longer number, or a row of figures; not when those are numbers of their own.
-                val inRow = match.value.any(::isGap) && digitBefore(plain, start) && taken[start - 2] == 0 && digitAfter(plain, end) && end + 1 !in starts
-                if (inRow) return
-            }
-            add(IdKind.MOBILE, match, digits(match).takeLast(10), sure, start - (above?.value?.length ?: 0))
-        }
+        private fun isSeparator(c: Char) = c == ' ' || c == '\n'
+
+        /** The digits of [match] that are the number itself: a mobile number's last ten, without its country's code. */
+        private fun valueOf(match: MatchResult, kind: IdKind) = if (kind == IdKind.MOBILE) digits(match).takeLast(10) else digits(match)
 
         private fun digits(match: MatchResult) = match.value.filter { it.isDigit() }
 
@@ -393,7 +515,7 @@ object IdNumbers {
         /** The number found last before [start], if it ends no more than [BEFORE] characters before it. */
         private fun previous(start: Int): IdMatch? {
             for (k in start - 1 downTo maxOf(0, start - BEFORE - 1)) {
-                if (taken[k] > 0) found[taken[k] - 1].let { if (it.end <= start) return it }
+                if (taken[k] > 0) found[taken[k] - 1].let { if (it.end <= start && it !in aside) return it }
             }
             return null
         }
@@ -437,33 +559,25 @@ object IdNumbers {
         }
 
         /**
-         * Whether the twelve digits [value] at [range] are part of sixteen: a payment card's number
-         * or an Aadhaar Virtual ID, in groups of four on one line. Sixteen that pass neither's check
-         * are a number with another beside it, as in a table's row.
+         * What the four digits beside the twelve [value] at [range] make of them: a payment card's
+         * number and an Aadhaar Virtual ID have sixteen, in groups of four on one line.
          */
-        private fun sixteen(range: IntRange, value: String): Sixteen {
+        private fun fours(range: IntRange, value: String): Fours {
             val end = range.last + 1
-            val from = maxOf(0, range.first - 16)
-            val after = FOURS_AFTER.find(plain.substring(end, minOf(plain.length, end + 16)))
-            val before = FOURS_BEFORE.find(plain.substring(from, range.first))
+            val next = FOUR_AFTER.find(plain.substring(end, minOf(plain.length, end + 8)))?.groupValues?.get(1)
+            val previous = FOUR_BEFORE.find(plain.substring(maxOf(0, range.first - 8), range.first))?.groupValues?.get(1)
             fun passes(digits: String) = verhoeff(digits) || luhn(digits, 10)
-            val next = after?.groups?.get(1)
-            val previous = before?.groups?.get(2)
-            // A fifth group, a year or a part of a date is no part of a card's number.
             return when {
-                next == null && previous == null -> Sixteen.NO
-                (next == null || !passes(value + next.value)) && (previous == null || !passes(previous.value + value)) -> Sixteen.BESIDE
-                next != null && previous != null || after?.groups?.get(2) != null || before?.groups?.get(1) != null -> Sixteen.PERHAPS
-                YEAR.matches((next ?: previous)!!.value) -> Sixteen.PERHAPS
-                next != null && intoAfter(end + next.range.last + 1) || previous != null && intoBefore(from + previous.range.first) -> Sixteen.PERHAPS
-                else -> Sixteen.WHOLE
+                next == null && previous == null -> Fours.NONE
+                next != null && passes(value + next) || previous != null && passes(previous + value) -> Fours.PASS
+                else -> Fours.BESIDE
             }
         }
     }
 
     /**
-     * What the four digits beside an Aadhaar number make of it: [NO] there are none, [BESIDE] the
-     * sixteen pass no check, [PERHAPS] they pass one, by chance as it seems, [WHOLE] they are one number.
+     * The four digits beside an Aadhaar number: there are [NONE], they are merely [BESIDE] it, or the
+     * sixteen [PASS] a check, as a card's number does and one in five by chance.
      */
-    private enum class Sixteen { NO, BESIDE, PERHAPS, WHOLE }
+    private enum class Fours { NONE, BESIDE, PASS }
 }
