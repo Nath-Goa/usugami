@@ -1,8 +1,6 @@
 package io.github.nath_goa.usugami.core
 
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
-import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class OutputTypeTest {
@@ -42,7 +40,5 @@ class OutputTypeTest {
             "application/vnd.openxmlformats-officedocument.wordprocessingml.document" to "docx",
             OutputType.DOCX.mime to OutputType.DOCX.extension,
         )
-        assertTrue(OutputType.JPEG.isImage && OutputType.PNG.isImage)
-        assertFalse(OutputType.PDF.isImage || OutputType.TEXT.isImage || OutputType.EPUB.isImage || OutputType.DOCX.isImage)
     }
 }

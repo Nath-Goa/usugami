@@ -185,15 +185,14 @@ fun SheetDivider(inset: Dp = 0.dp) {
  * from the start: for lists of like rows inside a [Sheet]. The lines are drawn over the top of each
  * row after the first; they add no nodes, no height and no semantics.
  */
-@Suppress("ModifierParameter") // The order is the design's: the inset is what callers set most.
 @Composable
-fun DividedColumn(inset: Dp = Space.dividerInset, modifier: Modifier = Modifier, content: @Composable () -> Unit) {
+fun DividedColumn(inset: Dp = Space.dividerInset, content: @Composable () -> Unit) {
     val line = Usugami.colors.hairline
     val rows = remember { DividedRows() }
     val measurePolicy = remember(rows) { dividedMeasurePolicy(rows) }
     Layout(
         content = content,
-        modifier = modifier.drawWithContent {
+        modifier = Modifier.drawWithContent {
             drawContent()
             rows.follow()
             val tops = rows.tops
@@ -394,12 +393,12 @@ fun BlankSheet(
 /** The dashed outline of a blank sheet alone, inside the bounds: the picture of an empty state. */
 @Suppress("ComposableModifierFactory")
 @Composable
-fun Modifier.dashedOutline(shape: Shape = SheetShape): Modifier {
+fun Modifier.dashedOutline(): Modifier {
     val color = Usugami.colors.hairlineStrong
-    val outline = remember(shape, color) {
+    val outline = remember(color) {
         Modifier.drawWithCache {
             val width = 1.5.dp.toPx()
-            val inner = shape.concentric(size, layoutDirection, this, width / 2)
+            val inner = SheetShape.concentric(size, layoutDirection, this, width / 2)
             val stroke = Stroke(width, pathEffect = PathEffect.dashPathEffect(floatArrayOf(6.dp.toPx(), 4.dp.toPx())))
             onDrawBehind { drawOutline(inner, color, style = stroke) }
         }
@@ -410,9 +409,9 @@ fun Modifier.dashedOutline(shape: Shape = SheetShape): Modifier {
 /** A well cut into the paper: the `well` fill with its 1 dp `wellEdge` (seen in the dark theme only). */
 @Suppress("ComposableModifierFactory")
 @Composable
-fun Modifier.well(shape: Shape = WellShape): Modifier {
+fun Modifier.well(): Modifier {
     val colors = Usugami.colors
-    return this.background(colors.well, shape).border(1.dp, colors.wellEdge, shape)
+    return this.background(colors.well, WellShape).border(1.dp, colors.wellEdge, WellShape)
 }
 
 /**
@@ -630,7 +629,7 @@ private class LayeredNode(private var block: GraphicsLayerScope.() -> Unit) : Mo
 }
 
 /**
- * For a row that scrolls sideways: fades it to nothing over [edge] or 15 % of its width, whichever is
+ * For a row that scrolls sideways: fades it to nothing over 48 dp or 15 % of its width, whichever is
  * less, at a side where there is more of it beyond what shows ([state] can scroll that way; the start
  * is the right-hand side in a right-to-left layout), each side fading in and out with [Motion.appear]. At
  * rest at its start, or when it does not scroll, it is drawn exactly as without this. Set it on the
@@ -641,12 +640,12 @@ private class LayeredNode(private var block: GraphicsLayerScope.() -> Unit) : Mo
  */
 @Suppress("ComposableModifierFactory") // It animates (see the note above dashedOutline).
 @Composable
-fun Modifier.fadingEdges(state: ScrollableState, edge: Dp = 48.dp): Modifier {
+fun Modifier.fadingEdges(state: ScrollableState): Modifier {
     // A ScrollState not measured yet says it can scroll forward; until it is, there is nothing more to show.
     val measured by remember(state) { derivedStateOf { state !is ScrollState || state.maxValue != Int.MAX_VALUE } }
     val start = animateFloatAsState(if (measured && state.canScrollBackward) 1f else 0f, Motion.appear(), label = "fade at start")
     val end = animateFloatAsState(if (measured && state.canScrollForward) 1f else 0f, Motion.appear(), label = "fade at end")
-    val fading = remember(start, end, edge) { Modifier.fadingDrawing(start, end, edge) }
+    val fading = remember(start, end) { Modifier.fadingDrawing(start, end, 48.dp) }
     return this.then(fading)
 }
 

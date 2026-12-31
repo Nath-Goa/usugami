@@ -5,7 +5,6 @@ import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Canvas
 import android.graphics.Color
-import android.graphics.ColorSpace
 import android.graphics.Paint
 import android.graphics.Point
 import android.graphics.PointF
@@ -27,6 +26,7 @@ import io.github.nath_goa.usugami.data.files.PdfFile
 import io.github.nath_goa.usugami.data.image.ImageItem
 import io.github.nath_goa.usugami.data.image.ImageUnreadableException
 import io.github.nath_goa.usugami.data.image.PlacedImage
+import io.github.nath_goa.usugami.data.image.srgbOptions
 import io.github.nath_goa.usugami.data.tools.pdfScratch
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
@@ -145,11 +145,7 @@ class PdfOcr(private val context: Context) {
             // Decoded at the largest power-of-two reduction that keeps the pixels needed.
             var sample = 1
             while (sample * 2 * scale <= 1) sample *= 2
-            val options = BitmapFactory.Options().apply {
-                inSampleSize = sample
-                inPreferredConfig = Bitmap.Config.ARGB_8888
-                inPreferredColorSpace = ColorSpace.get(ColorSpace.Named.SRGB)
-            }
+            val options = srgbOptions(sample)
             var decoded: Bitmap? = null
             try {
                 decoded = BitmapFactory.decodeFile(item.path, options) ?: throw ImageUnreadableException(item.name)

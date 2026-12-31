@@ -28,6 +28,7 @@ import com.tom_roush.pdfbox.pdmodel.font.encoding.WinAnsiEncoding
 import io.github.nath_goa.usugami.core.font.CffForgetting
 import io.github.nath_goa.usugami.core.font.FontForgetting
 import io.github.nath_goa.usugami.core.font.Type1Forgetting
+import io.github.nath_goa.usugami.core.image.PdfSyntax
 import io.github.nath_goa.usugami.core.page.ContentTokens
 import io.github.nath_goa.usugami.data.tools.codes
 import io.github.nath_goa.usugami.data.tools.identitySet
@@ -166,7 +167,7 @@ internal object FontCleanup {
         /** A new stream of [doc] holding [bytes] compressed. */
         internal fun stream(doc: PDDocument, bytes: ByteArray): COSStream {
             if (!keeps) return flateStream(doc, bytes)
-            val key = hex(MessageDigest.getInstance("SHA-256").digest(bytes))
+            val key = PdfSyntax.hex(MessageDigest.getInstance("SHA-256").digest(bytes))
             packed[key]?.let { known ->
                 return doc.document.createCOSStream().apply {
                     setItem(COSName.FILTER, COSName.FLATE_DECODE)
@@ -202,7 +203,7 @@ internal object FontCleanup {
                 val buffer = ByteArray(1 shl 16)
                 while (true) digest.update(buffer, 0, input.read(buffer).takeIf { it >= 0 } ?: break)
             }
-            val out = StringBuilder(hex(digest.digest()))
+            val out = StringBuilder(PdfSyntax.hex(digest.digest()))
             val dictionary = COSDictionary().apply { for ((key, value) in stream.entrySet()) if (key != COSName.LENGTH) setItem(key, value) }
             val key = if (describe(dictionary, out, IdentityHashMap()) == null) "#${unique++}" else out.toString()
             keys[stream] = key
@@ -226,7 +227,7 @@ internal object FontCleanup {
                 is COSInteger -> out.append('i').append(value.longValue()).append(';')
                 is COSNumber -> out.append('r').append(value.floatValue().toRawBits()).append(';')
                 is COSName -> out.append('/').append(value.name.length).append(':').append(value.name)
-                is COSString -> out.append('(').append(value.bytes.size).append(':').append(hex(value.bytes))
+                is COSString -> out.append('(').append(value.bytes.size).append(':').append(PdfSyntax.hex(value.bytes))
                 is COSArray, is COSDictionary -> {
                     seen[value]?.let {
                         out.append('@').append(it).append(';')
@@ -2270,17 +2271,6 @@ internal object FontCleanup {
         }
         if (size == bytes.size) bytes else bytes.copyOf(size)
     }
-
-    private fun hex(bytes: ByteArray): String {
-        val out = CharArray(2 * bytes.size)
-        for (i in bytes.indices) {
-            out[2 * i] = HEX_DIGITS[(bytes[i].toInt() shr 4) and 0xF]
-            out[2 * i + 1] = HEX_DIGITS[bytes[i].toInt() and 0xF]
-        }
-        return String(out)
-    }
-
-    private const val HEX_DIGITS = "0123456789abcdef"
 
     private fun flateStream(doc: PDDocument, bytes: ByteArray): COSStream =
         doc.document.createCOSStream().apply { createOutputStream(COSName.FLATE_DECODE).use { it.write(bytes) } }

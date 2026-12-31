@@ -871,10 +871,6 @@ class PdfToolsEngine(private val context: Context) {
         return input.copy(path = file.path, password = "")
     }
 
-    /** The matches of [searchText]. */
-    fun findText(input: PdfInput, query: String, view: PdfInput? = null, check: () -> Unit = {}): List<List<RedactBox>> =
-        searchText(input, query, view, check).matches
-
     /**
      * Every place [query] is found in [input]'s text, as boxes over each line of it (see [Redactor.find]),
      * and in its comments, as a box over each comment (see [Redactor.findInComments]), and the pages

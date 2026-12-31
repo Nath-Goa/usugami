@@ -5,7 +5,6 @@ import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Canvas
 import android.graphics.Color
-import android.graphics.ColorSpace
 import android.graphics.Paint
 import android.net.Uri
 import androidx.core.graphics.createBitmap
@@ -24,6 +23,7 @@ import io.github.nath_goa.usugami.data.files.copy
 import io.github.nath_goa.usugami.data.files.readAtMost
 import io.github.nath_goa.usugami.data.image.HeifTiles
 import io.github.nath_goa.usugami.data.image.ImageOrientation
+import io.github.nath_goa.usugami.data.image.srgbOptions
 import io.github.nath_goa.usugami.data.image.toMatrix
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
@@ -115,11 +115,7 @@ class PagePictures(private val context: Context) {
             if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return null
             var sample = 1
             while (max(bounds.outWidth, bounds.outHeight) / (sample * 2) >= longSide) sample *= 2
-            val options = BitmapFactory.Options().apply {
-                inSampleSize = sample
-                inPreferredConfig = Bitmap.Config.ARGB_8888
-                inPreferredColorSpace = ColorSpace.get(ColorSpace.Named.SRGB)
-            }
+            val options = srgbOptions(sample)
             val decoded = HeifTiles.decode(path, sample) ?: BitmapFactory.decodeFile(path, options) ?: return null
             val scale = min(1f, longSide.toFloat() / max(decoded.width, decoded.height))
             val matrix = ImageTransform.fromExif(orientation).toMatrix(decoded.width, decoded.height, scale)

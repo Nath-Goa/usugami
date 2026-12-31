@@ -15,18 +15,12 @@ object AppearancePlacement {
      */
     fun matrix(rect: FloatArray, bbox: FloatArray, formMatrix: FloatArray = IDENTITY): FloatArray {
         require(rect.size == 4 && bbox.size == 4 && formMatrix.size == 6)
-        val (a, b, c, d, e, f) = formMatrix
         // The box's corners, through the form's matrix; their bounds are what is fitted.
-        val xs = FloatArray(4)
-        val ys = FloatArray(4)
-        for ((i, corner) in listOf(bbox[0] to bbox[1], bbox[2] to bbox[1], bbox[0] to bbox[3], bbox[2] to bbox[3]).withIndex()) {
-            xs[i] = a * corner.first + c * corner.second + e
-            ys[i] = b * corner.first + d * corner.second + f
-        }
-        val left = xs.min()
-        val bottom = ys.min()
-        val width = xs.max() - left
-        val height = ys.max() - bottom
+        val box = Areas.mapped(formMatrix, bbox)
+        val left = box[0]
+        val bottom = box[1]
+        val width = box[2] - left
+        val height = box[3] - bottom
         val rectLeft = minOf(rect[0], rect[2])
         val rectBottom = minOf(rect[1], rect[3])
         // A box with no width or height is drawn at its size rather than stretched to infinity.
@@ -36,6 +30,4 @@ object AppearancePlacement {
     }
 
     private val IDENTITY = floatArrayOf(1f, 0f, 0f, 1f, 0f, 0f)
-
-    private operator fun FloatArray.component6() = this[5]
 }

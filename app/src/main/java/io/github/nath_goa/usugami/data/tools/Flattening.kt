@@ -27,6 +27,7 @@ import com.tom_roush.pdfbox.pdmodel.interactive.form.PDTextField
 import com.tom_roush.pdfbox.util.Matrix
 import io.github.nath_goa.usugami.core.form.ChoiceList
 import io.github.nath_goa.usugami.core.page.AppearancePlacement
+import io.github.nath_goa.usugami.core.page.Areas
 import java.io.IOException
 import java.util.IdentityHashMap
 
@@ -364,12 +365,7 @@ internal object Flattening {
      * The page's own coordinates (left, bottom, right, top) of what the rectangle at ([x], [y]),
      * [width] by [height], covers once [m] (a, b, c, d, e, f, as for a PDF `cm` operator) takes it there.
      */
-    fun pageArea(m: FloatArray, x: Float, y: Float, width: Float, height: Float): FloatArray {
-        val corners = listOf(x to y, x + width to y, x to y + height, x + width to y + height)
-        val xs = corners.map { (cx, cy) -> m[0] * cx + m[2] * cy + m[4] }
-        val ys = corners.map { (cx, cy) -> m[1] * cx + m[3] * cy + m[5] }
-        return floatArrayOf(xs.min(), ys.min(), xs.max(), ys.max())
-    }
+    fun pageArea(m: FloatArray, x: Float, y: Float, width: Float, height: Float): FloatArray = Areas.mapped(m, floatArrayOf(x, y, x + width, y + height))
 
     /**
      * What [annotation] looks like; made by PDFBox for the kinds it can draw when the PDF has none.

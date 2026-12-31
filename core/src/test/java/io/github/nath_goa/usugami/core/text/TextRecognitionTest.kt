@@ -1,5 +1,6 @@
 package io.github.nath_goa.usugami.core.text
 
+import java.io.File
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
@@ -18,7 +19,7 @@ class TextRecognitionTest {
     @Test fun decodesLikePaddleOcr() {
         // Real outputs of the latin model (its most likely class and probability at each step) for
         // four lines, with what PaddleOCR made of them (tools/make_ocr_test_fixtures.py).
-        val characters = javaClass.getResourceAsStream("/ocr/latin_dictionary.txt")!!.bufferedReader().readLines()
+        val characters = File("../app/src/ocr/assets/ocr/latin_PP-OCRv5_mobile_rec.dict.txt").readLines()
         val lines = javaClass.getResourceAsStream("/ocr/recognition.txt")!!.bufferedReader().readLines().filter { !it.startsWith("#") }
         assertEquals(4, lines.size)
         for (line in lines) {
@@ -35,7 +36,7 @@ class TextRecognitionTest {
      * is one the model can give (this dictionary is the one in the OCR edition's assets).
      */
     @Test fun theLatinDictionaryHasGermanPortugueseAndItalianLetters() {
-        val characters = javaClass.getResourceAsStream("/ocr/latin_dictionary.txt")!!.bufferedReader().readLines().toSet()
+        val characters = File("../app/src/ocr/assets/ocr/latin_PP-OCRv5_mobile_rec.dict.txt").readLines().toSet()
         val missing = "äöüßÄÖÜãõçáàâéêíóôúÃÕÇÁÀÂÉÊÍÓÔÚèìòùÈÌÒÙ".map(Char::toString).filter { it !in characters }
         assertEquals(emptyList<String>(), missing)
     }

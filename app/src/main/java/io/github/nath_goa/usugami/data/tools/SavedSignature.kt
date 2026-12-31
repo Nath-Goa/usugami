@@ -4,6 +4,7 @@ import android.content.Context
 import io.github.nath_goa.usugami.core.page.SignatureFile
 import io.github.nath_goa.usugami.core.page.SignatureStrokes
 import io.github.nath_goa.usugami.data.SettingsStore
+import io.github.nath_goa.usugami.data.files.readAtMost
 import java.io.File
 import java.io.FileOutputStream
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -92,17 +93,10 @@ internal class SavedSignature(context: Context) {
 
     private fun decode(): Signature? {
         // One byte more than the largest file, to tell a longer one without reading it all.
-        val bytes = ByteArray(SignatureFile.maxBytes(Signature.MAX_POINTS) + 1)
-        var length = 0
-        file.inputStream().use { input ->
-            while (length < bytes.size) {
-                val read = input.read(bytes, length, bytes.size - length)
-                if (read < 0) break
-                length += read
-            }
-        }
-        if (length == bytes.size) return null
-        val saved = SignatureFile.decode(bytes.copyOf(length), SignatureInk.entries.size, Signature.MAX_POINTS) ?: return null
+        val max = SignatureFile.maxBytes(Signature.MAX_POINTS) + 1
+        val bytes = file.inputStream().use { readAtMost(it, max) }
+        if (bytes.size == max) return null
+        val saved = SignatureFile.decode(bytes, SignatureInk.entries.size, Signature.MAX_POINTS) ?: return null
         return Signature(saved.strokes, SignatureInk.entries[saved.ink]).takeUnless { it.isEmpty }
     }
 

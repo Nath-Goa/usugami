@@ -183,7 +183,6 @@ internal fun ReaderPages(
     panX: () -> Float,
     onView: (zoom: Float, panX: Float) -> Unit,
     found: Found,
-    modifier: Modifier = Modifier,
     items: List<PageItem> = emptyList(),
     barBelow: Boolean = false,
     selection: ReaderSelection,
@@ -225,7 +224,7 @@ internal fun ReaderPages(
 
     val bottom = if (barBelow) 0.dp else WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
     BoxWithConstraints(
-        modifier
+        Modifier
             .fillMaxSize()
             .clipToBounds()
             .background(Usugami.colors.desk)

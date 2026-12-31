@@ -11,8 +11,6 @@ enum class OutputType(val mime: String, val extension: String) {
     EPUB("application/epub+zip", "epub"),
     DOCX("application/vnd.openxmlformats-officedocument.wordprocessingml.document", "docx");
 
-    val isImage: Boolean get() = this == JPEG || this == PNG
-
     companion object {
         /** What a file named [name] is, by its ending, whatever its case; a PDF when the ending says nothing else. */
         fun ofName(name: String): OutputType = when (name.substringAfterLast('.', "").lowercase(Locale.ROOT)) {

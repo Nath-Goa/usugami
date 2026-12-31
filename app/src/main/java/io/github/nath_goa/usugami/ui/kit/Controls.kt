@@ -267,16 +267,16 @@ internal fun RadioRow(text: AnnotatedString, selected: Boolean, onClick: () -> U
 
 /**
  * A chip that opens a menu of values: a `paper` pill with a hairline edge, its [label] and a drop-down
- * arrow. 40 dp tall in a 48 dp box. The box is the button, with the caller's [modifier] on it (one
- * node, as Material's chip is); the pill shows the press, its tint and focus outline inside its shape.
+ * arrow. 40 dp tall in a 48 dp box. The box is the button (one node, as Material's chip is); the pill
+ * shows the press, its tint and focus outline inside its shape.
  */
 @Composable
-fun DropdownChip(label: String, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true) {
+fun DropdownChip(label: String, onClick: () -> Unit, enabled: Boolean = true) {
     val colors = Usugami.colors
     val ink = MaterialTheme.colorScheme.onSurface.let { if (enabled) it else it.copy(alpha = 0.38f) }
     val source = remember { MutableInteractionSource() }
     Box(
-        modifier
+        Modifier
             .heightIn(min = 48.dp)
             .clickable(interactionSource = source, indication = null, enabled = enabled, role = Role.Button, onClick = onClick),
         contentAlignment = Alignment.Center,

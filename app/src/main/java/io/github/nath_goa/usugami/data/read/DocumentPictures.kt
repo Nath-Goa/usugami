@@ -191,7 +191,7 @@ internal class DocumentPictures(private val media: File, private val drawer: () 
         } else {
             val name = "p%04d-%d".format(Locale.ROOT, index + 1, ++made)
             val taken = try {
-                (if (decodedWay != null && image != null) decoded(image, shown, decodedWay, crop, name) else null) ?: drawn(shown, id, index, frame, name)
+                (if (decodedWay != null && image != null) decoded(image, decodedWay, crop, name) else null) ?: drawn(shown, id, index, frame, name)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -293,8 +293,8 @@ internal class DocumentPictures(private val media: File, private val drawer: () 
         else -> null
     }
 
-    /** [shown], [image], read from the PDF and written as [name] (see [DocumentPictures]); null when PDFBox couldn't, or it is a JPEG BitmapFactory mightn't read right. */
-    private fun decoded(image: COSStream, shown: Shown, way: Way, crop: FloatArray?, name: String): String? {
+    /** [image], read from the PDF and written as [name] (see [DocumentPictures]); null when PDFBox couldn't, or it is a JPEG BitmapFactory mightn't read right. */
+    private fun decoded(image: COSStream, way: Way, crop: FloatArray?, name: String): String? {
         val width = image.getInt(COSName.WIDTH, -1)
         val height = image.getInt(COSName.HEIGHT, -1)
         if (width <= 0 || height <= 0) return null

@@ -1,5 +1,6 @@
 package io.github.nath_goa.usugami.core.font
 
+import io.github.nath_goa.usugami.core.image.PdfSyntax
 import java.security.MessageDigest
 
 /**
@@ -281,7 +282,7 @@ object FontReordering {
         val byCode = IntArray(newCodes)
         for (code in 1 until newCodes) {
             val old = glyphOfNew[code]
-            val key = hex(glyphs.digest(old))
+            val key = PdfSyntax.hex(glyphs.digest(old))
             val at = if (identity) null else first[key]
             if (at != null) {
                 byCode[code] = at
@@ -338,12 +339,12 @@ object FontReordering {
         val first = HashMap<String, Int>()
         val all = withParts(glyphs, live.filter { it != 0 })
         val byDigest = java.util.TreeMap<String, Int>()
-        for (glyph in all) byDigest.putIfAbsent(hex(glyphs.digest(glyph)), glyph)
+        for (glyph in all) byDigest.putIfAbsent(PdfSyntax.hex(glyphs.digest(glyph)), glyph)
         for ((key, glyph) in byDigest) {
             first[key] = order.size
             order += glyph
         }
-        for (glyph in all) newGlyph[glyph] = first.getValue(hex(glyphs.digest(glyph)))
+        for (glyph in all) newGlyph[glyph] = first.getValue(PdfSyntax.hex(glyphs.digest(glyph)))
         return Plan(IntArray(0), order.toIntArray(), newGlyph, null)
     }
 
@@ -364,14 +365,14 @@ object FontReordering {
         val parts = withParts(glyphs, order.drop(1).flatMap { glyphs.parts(it).asIterable() })
         val fresh = java.util.TreeMap<String, Int>()
         for (part in parts) {
-            val key = hex(glyphs.digest(part))
+            val key = PdfSyntax.hex(glyphs.digest(part))
             if (key !in first) fresh.putIfAbsent(key, part)
         }
         for ((key, part) in fresh) {
             first[key] = order.size
             order += part
         }
-        for (part in parts) if (newGlyph[part] < 0) newGlyph[part] = first.getValue(hex(glyphs.digest(part)))
+        for (part in parts) if (newGlyph[part] < 0) newGlyph[part] = first.getValue(PdfSyntax.hex(glyphs.digest(part)))
     }
 
     /**
@@ -406,7 +407,7 @@ object FontReordering {
         val count = order.size
         if (count > 0xFFFF) return null
         val firstOf = HashMap<String, Int>()
-        for ((at, glyph) in order.withIndex()) if (at > 0) firstOf.putIfAbsent(hex(glyphs.digest(glyph)), at)
+        for ((at, glyph) in order.withIndex()) if (at > 0) firstOf.putIfAbsent(PdfSyntax.hex(glyphs.digest(glyph)), at)
 
         // glyf and loca, and what is found of each glyph on the way.
         val written = java.io.ByteArrayOutputStream()
@@ -426,7 +427,7 @@ object FontReordering {
             val glyph = glyphs.bytes(old)
             for ((k, place) in glyphs.partPlaces[old].withIndex()) {
                 val part = glyphs.parts(old)[k]
-                val to = if (part == 0) 0 else firstOf[hex(glyphs.digest(part))] ?: return null
+                val to = if (part == 0) 0 else firstOf[PdfSyntax.hex(glyphs.digest(part))] ?: return null
                 glyph[place] = (to shr 8).toByte()
                 glyph[place + 1] = to.toByte()
             }
@@ -719,17 +720,6 @@ object FontReordering {
 
     /** Whether a viewer that goes by [dynaLab] draws a font named [after] as it drew one named [before]: both DynaLab or neither. */
     fun namesAlike(before: String, after: String): Boolean = dynaLab(before) == dynaLab(after)
-
-    private fun hex(bytes: ByteArray): String {
-        val out = CharArray(2 * bytes.size)
-        for (i in bytes.indices) {
-            out[2 * i] = HEX_DIGITS[(bytes[i].toInt() shr 4) and 0xF]
-            out[2 * i + 1] = HEX_DIGITS[bytes[i].toInt() and 0xF]
-        }
-        return String(out)
-    }
-
-    private const val HEX_DIGITS = "0123456789abcdef"
 
     private const val HAS_INSTRUCTIONS = 0x0100
 }

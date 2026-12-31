@@ -49,17 +49,10 @@ private fun kindOfZip(zip: ZipInputStream): SharedKind? {
     repeat(PROBE_ENTRIES) {
         val entry = zip.nextEntry ?: return null
         names += entry.name
-        if (entry.name == "mimetype" && mimetype == null) mimetype = readText(zip, PROBE_MIMETYPE_BYTES)
+        if (entry.name == "mimetype" && mimetype == null) mimetype = String(readAtMost(zip, PROBE_MIMETYPE_BYTES), Charsets.UTF_8).trim()
         DocumentPicks.kindOfEntries(names, mimetype)?.let { return it }
     }
     return null
-}
-
-/** At most [max] bytes of the entry [zip] is at, as text, trimmed. */
-private fun readText(zip: InputStream, max: Int): String {
-    val bytes = ByteArray(max)
-    val count = readFully(zip, bytes)
-    return String(bytes, 0, count, Charsets.UTF_8).trim()
 }
 
 /** [input], ending after [limit] bytes: a file is looked into, never read through. */
