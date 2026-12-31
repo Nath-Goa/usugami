@@ -11,6 +11,7 @@ import android.provider.MediaStore
 import android.view.accessibility.AccessibilityNodeInfo
 import android.view.accessibility.AccessibilityNodeInfo.AccessibilityAction
 import androidx.core.content.IntentCompat
+import androidx.core.view.accessibility.AccessibilityNodeInfoCompat
 import androidx.lifecycle.ViewModelProvider
 import io.github.nath_goa.usugami.core.ShortcutTarget
 import io.github.nath_goa.usugami.core.image.Compression
@@ -661,7 +662,8 @@ class ScanFlowDeviceTest : ScanFilterSteps() {
      */
     @Test fun aScreenReaderHearsAndWorksAScansScreens() {
         val vm = launch()
-        fun pane(title: String) = waitUntil("the pane \"$title\"") { nodes().any { it.paneTitle?.toString() == title } }
+        // Read as Usugami writes it: before Android 9 a pane's title is among the node's extras.
+        fun pane(title: String) = waitUntil("the pane \"$title\"") { nodes().any { AccessibilityNodeInfoCompat.wrap(it).paneTitle?.toString() == title } }
         takePhotos(3)
         pane(app.getString(R.string.add_from_photos))
         for (number in 1..3) find("photo $number's number") { it.says(app.getString(R.string.pdf_page_number, number)) }
