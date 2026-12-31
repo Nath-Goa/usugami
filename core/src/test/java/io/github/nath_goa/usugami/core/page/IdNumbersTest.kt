@@ -432,6 +432,24 @@ class IdNumbersTest {
         assertTrue(IdNumbers.find("Mobile\n98123456\n70\n87654321\n09").none { it.sure })
     }
 
+    @Test fun aPairingWhoseCheckDigitFailsTakesNoTickOffANumber() {
+        fun check(text: String, ticked: List<String>, listed: List<String>) {
+            val all = coversIn(text)
+            assertEquals(text, ticked, all.filter { it.third }.map { it.second })
+            assertEquals(text, listed.toSet(), all.filterNot { it.third }.map { it.second }.toSet())
+        }
+        // The end of one number and the start of the next, or a year below it: listed, as a digit may be mistyped.
+        check("Aadhaar No. 2345 6789\n0124\n2024", listOf("234567890124"), listOf("678901242024"))
+        // The third of this column has a mistyped digit itself: listed, and never ticked.
+        check(
+            "Aadhaar\n2345 6789\n0124\n3456 7890\n1238\n4567 8901\n2349",
+            listOf("234567890124", "345678901238"),
+            listOf("456789012349", "678901243456", "789012384567"),
+        )
+        // In a comment the lines are read as one text.
+        assertEquals(listOf("234567890124"), IdNumbers.find("Aadhaar No. 2345 6789\n0124\n2024").filter { it.sure }.map { it.value })
+    }
+
     @Test fun shortLinesOfFiguresAreReadQuickly() {
         val random = Random(4)
         val parts = (1..40_000).flatMap { listOf(random.nextInt(1000, 10_000).toString(), "\n") }.toTypedArray()

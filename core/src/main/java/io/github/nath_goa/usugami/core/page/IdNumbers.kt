@@ -39,7 +39,7 @@ data class IdMatch(val kind: IdKind, val start: Int, val end: Int, val shown: St
  *
  * A text's lines may be parted by '\n' (see [PageText.idNumbers]): figures on another line say
  * nothing about a number, and one is put together from two lines only where neither has its own.
- * Every way to do that is listed, and is sure only when there is no other (see [settled]).
+ * Every way to do that is listed, and is sure only when no other is as likely (see [settled]).
  */
 object IdNumbers {
     /** How far before a number the word for it is looked for, and how far after. */
@@ -200,7 +200,9 @@ object IdNumbers {
      * [matches] in [text] in order, those over a line's end settled: each once, also when it was
      * found with its country's code and without, and unsure when another reading shares its digits.
      * In a column of cells too narrow for a number, the end of one and the start of the next look
-     * like a number as well, and nothing tells which two pieces belong together.
+     * like a number as well, and nothing tells which two pieces belong together. Only a reading
+     * whose check digit fails ([mistyped]) leaves the others as sure as they were: it is listed
+     * because a digit may be mistyped, which is less likely than a check that passes.
      */
     internal fun settled(text: String, matches: List<IdMatch>): List<IdMatch> {
         val all = matches.sortedWith(compareBy({ it.start }, { -it.end })).toTypedArray<IdMatch?>()
@@ -217,11 +219,14 @@ object IdNumbers {
                 }
                 continue
             }
-            if (overLines[i]) all[i] = one.copy(sure = false)
-            if (overLines[j]) all[j] = other.copy(sure = false)
+            if (overLines[i] && !mistyped(other)) all[i] = one.copy(sure = false)
+            if (overLines[j] && !mistyped(one)) all[j] = other.copy(sure = false)
         }
         return all.filterNotNull()
     }
+
+    /** Whether [match] is an Aadhaar number whose check digit fails, listed for the word before it alone. */
+    private fun mistyped(match: IdMatch) = match.kind == IdKind.AADHAAR && !verhoeff(match.value)
 
     /**
      * The numbers in [text] that a line break at [at] cuts in two, as in a table's narrow column: the
