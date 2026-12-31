@@ -12,6 +12,7 @@ import com.tom_roush.pdfbox.cos.COSDictionary
 import com.tom_roush.pdfbox.cos.COSInteger
 import com.tom_roush.pdfbox.cos.COSName
 import com.tom_roush.pdfbox.cos.COSStream
+import com.tom_roush.pdfbox.io.MemoryUsageSetting
 import com.tom_roush.pdfbox.pdmodel.PDDocument
 import com.tom_roush.pdfbox.pdmodel.PDPage
 import com.tom_roush.pdfbox.pdmodel.common.PDRectangle
@@ -23,21 +24,33 @@ import java.io.File
  * A PDF as Android's renderer can draw all of it. Android 8's has no reader for Type 1 fonts, which
  * LaTeX and LibreOffice among others put into their PDFs. It draws their text in another typeface and
  * leaves out what that one lacks (joined letters such as fi, some accented letters, the signs of
- * formulas), or all of it when the font has codes of its own. So it is on the screen and in all that is
- * made of the page as drawn: a redacted page, an image, text read by OCR. There the renderer is given a copy whose Type 1 fonts are written
- * as CFF ones (see [Type1ToCff]), which look the same. Whether that is needed is found once, by trying
- * such a font; elsewhere the PDF is drawn as it is.
+ * formulas), or all of it when the font has codes of its own. So it is on the screen and in all
+ * that is made of the page as drawn: a redacted page, an image, text read by OCR. There the renderer is
+ * given a copy whose Type 1 fonts are written as CFF ones (see [Type1ToCff]), which look the same.
+ * Whether that is needed is found once, by trying such a font; elsewhere the PDF is drawn as it is.
  */
 internal object DrawnPdf {
     /** Whether Android's renderer draws Type 1 fonts itself. */
     private val drawsType1: Boolean by lazy { probe() }
 
     /**
-     * The PDFs opened lately, the one used last at the end: a copy to draw, or null for a PDF drawn as
-     * it is. A copy's file is deleted as soon as it is open, so nothing of the user's is left behind,
-     * and its room is given back when it is closed.
+     * What was made of a PDF [length] bytes long and last written at [written], read at [read]: a [copy]
+     * to draw, or null for a PDF drawn as it is.
      */
-    private val opened = LinkedHashMap<String, ParcelFileDescriptor?>(8, 0.75f, true)
+    private class Opened(val length: Long, val written: Long, val read: Long, val copy: ParcelFileDescriptor?) {
+        /**
+         * Whether [file] is still what was read. Android 8 tells the time a file was written in whole
+         * seconds, so one read within the same second may have been written again since: not relied on.
+         */
+        fun isOf(file: File) = file.length() == length && file.lastModified() == written && read / 1000 > written / 1000
+    }
+
+    /**
+     * The PDFs opened lately by their paths, the one used last at the end. A copy's file is deleted as
+     * soon as it is open, so it has no name to be found by, but it keeps its room on the phone until it
+     * is closed: when [KEPT] others were opened after it, or Usugami is closed.
+     */
+    private val opened = LinkedHashMap<String, Opened>(KEPT, 0.75f, true)
 
     /**
      * Opens [file], which needs no password, for a [PdfRenderer]. It is read whole the first time where
@@ -45,9 +58,8 @@ internal object DrawnPdf {
      */
     fun open(file: File): ParcelFileDescriptor {
         val asItIs = ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_ONLY)
-        if (drawsType1) return asItIs
         val copy = try {
-            copyOf(file)
+            if (drawsType1) null else copyOf(file)
         } catch (t: Throwable) {
             asItIs.close()
             throw t
@@ -56,44 +68,65 @@ internal object DrawnPdf {
     }
 
     @Synchronized private fun copyOf(file: File): ParcelFileDescriptor? {
-        val key = "${file.path}|${file.length()}|${file.lastModified()}"
-        if (key !in opened) {
-            opened[key] = try {
-                converted(file)
-            } catch (e: Exception) {
-                // Drawn as it is, but for the storage running full: letters would then be missing without a word.
-                if (e.isOutOfSpace()) throw e
-                null
-            } catch (_: LinkageError) {
-                null
-            } catch (_: StackOverflowError) {
-                null
-            } catch (_: OutOfMemoryError) {
-                null
-            }
-            while (opened.size > KEPT) {
-                val oldest = opened.entries.iterator()
-                oldest.next().value?.close()
-                oldest.remove()
-            }
+        val known = opened[file.path]
+        if (known != null && known.isOf(file)) return known.copy?.dup()
+        opened.remove(file.path)?.copy?.close()
+        val length = file.length()
+        val written = file.lastModified()
+        val read = System.currentTimeMillis()
+        val copy = convertedOrNull { PDDocument.load(file, it) }
+        opened[file.path] = Opened(length, written, read, copy)
+        while (opened.size > KEPT) {
+            val oldest = opened.entries.iterator()
+            oldest.next().value.copy?.close()
+            oldest.remove()
         }
-        return opened[key]?.dup()
+        return copy?.dup()
     }
 
-    /** A copy of [file] with its Type 1 fonts as CFF ones, open and without a name; null when it has none that can be read. */
+    /** As [converted]; null too when it fails, for the PDF to be drawn as it is. */
+    private fun convertedOrNull(load: (MemoryUsageSetting) -> PDDocument): ParcelFileDescriptor? = try {
+        converted(load)
+    } catch (e: Exception) {
+        // But for the storage running full: letters would then be missing without a word.
+        if (e.isOutOfSpace()) throw e
+        null
+    } catch (_: LinkageError) {
+        null
+    } catch (_: StackOverflowError) {
+        null
+    } catch (_: OutOfMemoryError) {
+        null
+    }
+
+    /**
+     * A copy of the PDF [load] opens, given its room to work, with its Type 1 fonts as CFF ones, open and
+     * without a name; null when it has none that can be read.
+     */
     @VisibleForTesting
-    internal fun converted(file: File): ParcelFileDescriptor? {
-        // In the app's cache: java.io.tmpdir is set to it.
-        val copy = File.createTempFile("drawn", ".pdf")
-        try {
-            PDDocument.load(file, pdfScratch(copy.parentFile!!)).use { doc ->
-                if (!convertFonts(doc)) return null
-                doc.isAllSecurityToBeRemoved = true
-                doc.save(copy)
+    internal fun converted(load: (MemoryUsageSetting) -> PDDocument): ParcelFileDescriptor? {
+        // In the app's cache, where java.io.tmpdir is; what PDFBox leaves when Usugami is closed meanwhile is
+        // deleted with the rest of this folder (see PdfToolsEngine.clearScratch).
+        val scratch = File(System.getProperty("java.io.tmpdir")!!, "pdfbox").apply { mkdirs() }
+        load(pdfScratch(scratch)).use { doc ->
+            if (!convertFonts(doc)) return null
+            doc.isAllSecurityToBeRemoved = true
+            val file = File.createTempFile("drawn", ".pdf")
+            var copy: ParcelFileDescriptor? = null
+            try {
+                copy = ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_ONLY)
+                file.outputStream().use { out ->
+                    // Without its name before anything is in it, so nothing stays if Usugami is closed meanwhile.
+                    file.delete()
+                    doc.save(out)
+                }
+                return copy
+            } catch (t: Throwable) {
+                copy?.close()
+                throw t
+            } finally {
+                file.delete()
             }
-            return ParcelFileDescriptor.open(copy, ParcelFileDescriptor.MODE_READ_ONLY)
-        } finally {
-            copy.delete()
         }
     }
 
@@ -150,7 +183,9 @@ internal object DrawnPdf {
         } finally {
             file.delete()
         }
-    } catch (_: Exception) {
+    } catch (e: Exception) {
+        // Full storage says nothing of the renderer: it is tried again for the next PDF.
+        if (e.isOutOfSpace()) throw e
         // Not known: PDFs are drawn as they are.
         true
     }
@@ -192,6 +227,6 @@ internal object DrawnPdf {
 
     private const val PROBE_SIDE = 10
 
-    /** How many PDFs are remembered: a screen of several files goes from one to the next and back. */
-    private const val KEPT = 8
+    /** How many PDFs are remembered: the one shown and the one before it. Each copy takes about the PDF's own room. */
+    private const val KEPT = 2
 }

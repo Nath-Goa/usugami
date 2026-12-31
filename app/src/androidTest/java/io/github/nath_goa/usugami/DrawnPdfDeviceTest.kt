@@ -5,6 +5,8 @@ import android.graphics.Color
 import android.graphics.pdf.PdfRenderer
 import android.os.ParcelFileDescriptor
 import androidx.test.platform.app.InstrumentationRegistry
+import com.tom_roush.pdfbox.pdmodel.PDDocument
+import com.tom_roush.pdfbox.pdmodel.common.PDRectangle
 import io.github.nath_goa.usugami.data.tools.DrawnPdf
 import io.github.nath_goa.usugami.data.tools.PdfInput
 import io.github.nath_goa.usugami.ui.tools.renderPdfPage
@@ -13,6 +15,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.io.ByteArrayOutputStream
 import java.io.File
 import kotlin.math.abs
 
@@ -60,7 +63,7 @@ class DrawnPdfDeviceTest {
     @Test fun theCopyForAndroid8LooksAsThePdfDoes() {
         for (name in listOf("inter-type1.pdf", "libreoffice-type1-v1.pdf")) {
             val file = asset(name)
-            val copy = drawn(checkNotNull(DrawnPdf.converted(file)) { "$name has a Type 1 font" })
+            val copy = drawn(checkNotNull(DrawnPdf.converted { PDDocument.load(file, it) }) { "$name has a Type 1 font" })
             val own = drawn(DrawnPdf.open(file))
             assertEquals(own.width to own.height, copy.width to copy.height)
             assertTrue("$name shows its letters", ink(copy) > 500)
@@ -78,8 +81,33 @@ class DrawnPdfDeviceTest {
         assertEquals(shown, DrawnPdf.open(file).use { it.statSize } == file.length())
     }
 
+    /** Not from the copy of what was there before, though the length is the same and so is the second. */
+    @Test fun aPdfWrittenAnewInItsPlaceIsDrawnAnew() {
+        fun wide(width: Float) = PDDocument.load(asset("inter-type1.pdf")).use { doc ->
+            doc.getPage(0).run {
+                mediaBox = PDRectangle(width, 300f)
+                cropBox = mediaBox
+            }
+            ByteArrayOutputStream().also(doc::save).toByteArray()
+        }
+        fun width(file: File) = DrawnPdf.open(file).use { PdfRenderer(it).use { renderer -> renderer.openPage(0).use { page -> page.width } } }
+        val first = wide(300f)
+        val second = wide(400f)
+        assertEquals(first.size, second.size)
+        val file = File(dir, "again.pdf")
+        // What is done once a run is done here, not between the two.
+        width(asset("inter-type1.pdf"))
+        // Both are written within one second, all that some of Android 8's calls tell of a file's time.
+        Thread.sleep(1_050 - System.currentTimeMillis() % 1_000)
+        file.writeBytes(first)
+        assertEquals(300, width(file))
+        file.writeBytes(second)
+        assertEquals(400, width(file))
+    }
+
     @Test fun aPdfWithoutType1FontsIsDrawnAsItIs() {
-        assertNull(DrawnPdf.converted(asset("alpha.pdf")))
+        val file = asset("alpha.pdf")
+        assertNull(DrawnPdf.converted { PDDocument.load(file, it) })
         assertTrue("No copy is left behind", instrumentation.targetContext.cacheDir.listFiles().orEmpty().none { it.name.startsWith("drawn") })
     }
 }
