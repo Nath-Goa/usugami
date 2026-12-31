@@ -68,8 +68,8 @@ import java.io.File
 import java.io.IOException
 import java.security.MessageDigest
 import java.text.Bidi
+import java.util.BitSet
 import java.util.IdentityHashMap
-import java.util.Locale
 import java.util.TreeSet
 import kotlin.math.IEEErem
 import kotlin.math.PI
@@ -281,54 +281,66 @@ internal object Redactor {
     fun findInComments(doc: PDDocument, query: String, inText: List<List<RedactBox>>, check: () -> Unit): List<List<RedactBox>> {
         val wanted = PageText.normalize(query)
         if (wanted.isEmpty()) return emptyList()
-        return findInComments(doc, inText, { text -> PageText.normalize(text).contains(wanted, ignoreCase = true) }, check)
+        val here = setOf(wanted)
+        val held = { text: String -> if (PageText.normalize(text).contains(wanted, ignoreCase = true)) here else emptySet() }
+        return findInComments(doc, mapOf(wanted to inText), held, check).getValue(wanted)
     }
 
-    /** As [findInComments] for a query, for the texts that [has] says hold what is looked for. */
-    private fun findInComments(doc: PDDocument, inText: List<List<RedactBox>>, has: (String) -> Boolean, check: () -> Unit): List<List<RedactBox>> {
-        val holding = fieldsHolding(doc, has, check)
-        val textBoxes = inText.flatten().groupBy { it.page }
-        val found = ArrayList<List<RedactBox>>()
+    /**
+     * As [findInComments] for a query, for many things looked for in one walk of the document, each
+     * with its own boxes: [inText] has each of them with its places in the pages' text, and [held]
+     * says which of them a text holds.
+     */
+    private fun <T> findInComments(doc: PDDocument, inText: Map<T, List<List<RedactBox>>>, held: (String) -> Set<T>, check: () -> Unit): Map<T, List<List<RedactBox>>> {
+        val holding = fieldsHolding(doc, held, check)
+        val textBoxes = inText.mapValues { (_, places) -> places.flatten().groupBy { it.page } }
+        val found = inText.mapValues { ArrayList<List<RedactBox>>() }
         doc.pages.forEachIndexed { index, page ->
             check()
             val annotations = page.cosObject.getCOSArray(COSName.ANNOTS) ?: return@forEachIndexed
             val frame = page.shownFrame()
-            val onText = textBoxes[index]
-            var marked = false
+            val marked = HashSet<T>()
             for (item in annotations) {
                 val annotation = item.resolve() as? COSDictionary ?: continue
                 val subtype = annotation.getCOSName(COSName.SUBTYPE)
                 val widget = subtype == COSName.WIDGET
-                val says = !widget && (listOf(COSName.CONTENTS, COSName.T, COSName.SUBJ).mapNotNull { annotation.getString(it) } + listOfNotNull(richText(annotation))).any(has)
-                val leads = addresses(annotation).any(has) || widget && captions(annotation).any(has)
-                val holds = widget && fieldOf(annotation).any { it in holding.fields }
-                val shows = widget && !holds && fieldOf(annotation).any { it in holding.valued }
-                if (!says && !leads && !holds && !shows) continue
+                val says = if (widget) emptySet() else heldBy(listOf(COSName.CONTENTS, COSName.T, COSName.SUBJ).mapNotNull { annotation.getString(it) } + listOfNotNull(richText(annotation)), held)
+                val leads = heldBy(addresses(annotation) + if (widget) captions(annotation) else emptyList(), held)
+                val holds = if (widget) fieldOf(annotation).flatMapTo(LinkedHashSet()) { holding.fields[it].orEmpty() } else emptySet()
+                val shows = if (widget) fieldOf(annotation).flatMapTo(LinkedHashSet()) { holding.valued[it].orEmpty() } - holds else emptySet()
+                val all = says + leads + holds + shows
+                if (all.isEmpty()) continue
                 // A pop-up's window may be anywhere: it is boxed where its comment is.
                 val placed = (annotation.getDictionaryObject(COSName.PARENT) as? COSDictionary)?.takeIf { subtype == COSName.getPDFName("Popup") } ?: annotation
                 val rect = placed.getCOSArray(COSName.RECT)?.toFloatArray()?.takeIf { it.size == 4 } ?: FloatArray(4)
                 val (x0, y0) = frame.toShown(rect[0], rect[1])
                 val (x1, y1) = frame.toShown(rect[2], rect[3])
                 val box = Redaction.between(index, x0 / frame.shownWidth, 1 - y0 / frame.shownHeight, x1 / frame.shownWidth, 1 - y1 / frame.shownHeight)
-                // The value a field shows is boxed whole, but where it was found as the page's text, and is boxed there.
-                val valued = shows && onText.orEmpty().none { it.left < box.right && box.left < it.right && it.top < box.bottom && box.top < it.bottom }
-                if (!says && !leads && !holds && !valued) continue
-                // What the page shows there needn't hold the text: it isn't blacked out.
-                val small = !valued && (!says || placed.getCOSName(COSName.SUBTYPE) in MARKUP)
-                if (onText != null && !valued) {
-                    // One for the page, which has its boxes over the text.
-                    if (marked) continue
-                    marked = true
-                    found += listOf(Redaction.clamp(box.copy(right = box.left, bottom = box.top)))
-                    continue
+                for (one in all) {
+                    val onText = textBoxes.getValue(one)[index]
+                    // The value a field shows is boxed whole, but where it was found as the page's text, and is boxed there.
+                    val valued = one in shows && onText.orEmpty().none { it.left < box.right && box.left < it.right && it.top < box.bottom && box.top < it.bottom }
+                    if (one !in says && one !in leads && one !in holds && !valued) continue
+                    // What the page shows there needn't hold the text: it isn't blacked out.
+                    val small = !valued && (one !in says || placed.getCOSName(COSName.SUBTYPE) in MARKUP)
+                    if (onText != null && !valued) {
+                        // One for the page, which has its boxes over the text.
+                        if (marked.add(one)) found.getValue(one) += listOf(Redaction.clamp(box.copy(right = box.left, bottom = box.top)))
+                        continue
+                    }
+                    // Off the page, it is boxed at the nearest edge, so the page is still redacted.
+                    found.getValue(one) += listOf(Redaction.clamp(if (small) box.copy(right = box.left, bottom = box.top) else box))
                 }
-                // Off the page, it is boxed at the nearest edge, so the page is still redacted.
-                found += listOf(Redaction.clamp(if (small) box.copy(right = box.left, bottom = box.top) else box))
             }
         }
-        if (found.isEmpty() && inText.isEmpty()) holding.elsewhere.firstOrNull()?.let { page -> found += listOf(Redaction.clamp(RedactBox(page, 0f, 0f, 0f, 0f))) }
+        for ((one, places) in found) {
+            if (places.isEmpty() && inText.getValue(one).isEmpty()) holding.elsewhere[one]?.let { page -> places += listOf(Redaction.clamp(RedactBox(page, 0f, 0f, 0f, 0f))) }
+        }
         return found
     }
+
+    /** What [held] says any of [texts] holds. */
+    private fun <T> heldBy(texts: List<String>, held: (String) -> Set<T>): Set<T> = texts.flatMapTo(LinkedHashSet(), held)
 
     // ---- Find ID numbers ----
 
@@ -374,9 +386,9 @@ internal object Redactor {
         fun readComments(doc: PDDocument) {
             val texts = LinkedHashSet<String>()
             // Nothing is said to hold what is looked for, so every text is asked about.
-            findInComments(doc, emptyList(), { text ->
+            findInComments(doc, emptyMap<Number, List<List<RedactBox>>>(), { text ->
                 texts += text
-                false
+                emptySet()
             }, check)
             for (text in texts) {
                 check()
@@ -391,19 +403,20 @@ internal object Redactor {
         /**
          * The numbers in the pages' text, read twice as Find text reads it (see [find]). One in the
          * text layer of a scan is boxed with its whole line: such text lies over the picture's only
-         * roughly, and a box a little off would leave a digit showing. The pages where text that
-         * isn't a number by itself holds one of those found are then read once more, for its boxes.
+         * roughly, and a box a little off would leave a digit showing. The pages that hold one of
+         * the numbers where it wasn't read as that number are then read once more, for its boxes:
+         * where letters touch it, or where its digits were read as another number's.
          */
         fun readText(view: PDDocument) {
-            val rest = listOf(false, true).associateWith { sorted ->
+            val texts = listOf(false, true).associateWith { sorted ->
                 val finder = Finder(null, check, ids = true).apply { sortByPosition = sorted }
                 finder.writeText(view, DiscardWriter)
                 take(finder)
                 textless += finder.textless
-                finder.rest
+                finder.texts
             }
-            for ((sorted, texts) in rest) {
-                val held = texts.mapValues { (_, text) -> check(); heldIn(text).map { it.kind to it.value } }.filterValues { it.isNotEmpty() }
+            for ((sorted, onPages) in texts) {
+                val held = onPages.mapValues { (_, text) -> check(); missedIn(text).map { it.kind to it.value } }.filterValues { it.isNotEmpty() }
                 if (held.isEmpty()) continue
                 take(Finder(null, check, held.keys, ids = true, known = held).apply {
                     sortByPosition = sorted
@@ -434,14 +447,27 @@ internal object Redactor {
         }
 
         /** The numbers found so far that [text] holds. */
-        private fun heldIn(text: String): List<Number> {
+        private fun heldIn(text: String): List<Number> = maybeIn(text) { _, _ -> true }.filter { IdNumbers.holds(text, it.kind, it.value) }
+
+        /** The numbers found so far that a page holds somewhere it has no place for that same number. */
+        private fun missedIn(page: Finder.IdText): List<Number> {
+            fun missed(number: Number, at: IntRange) = at.any { page.text[it].isLetterOrDigit() && page.placed[number.value]?.get(it) != true }
+            return maybeIn(page.text, ::missed).filter { number -> writtenIn(page.text, number.kind, number.value).any { missed(number, it) } }
+        }
+
+        /** The numbers found so far whose letters and digits [text] has in a row, whatever stands between them, where [counts] says that place counts. */
+        private fun maybeIn(text: String, counts: (Number, IntRange) -> Boolean): Set<Number> {
             // Each piece of the text as long as a number is looked up: a long list has thousands of both.
+            val at = text.indices.filter { text[it].isLetterOrDigit() }
             val bare = bare(text)
             val held = LinkedHashSet<Number>()
             for (length in numbers.keys.mapTo(HashSet()) { it.length }) {
-                for (from in 0..bare.length - length) numbers[bare.substring(from, from + length)]?.let(held::add)
+                for (from in 0..bare.length - length) {
+                    val number = numbers[bare.substring(from, from + length)] ?: continue
+                    if (number !in held && counts(number, at[from]..at[from + length - 1])) held += number
+                }
             }
-            return held.filter { IdNumbers.holds(text, it.kind, it.value) }
+            return held
         }
 
         /** Whether a comment, a link or a form field holds one of the numbers. */
@@ -449,9 +475,11 @@ internal object Redactor {
 
         /** Where the numbers are in comments, links and form fields, boxed as Find text's words there are (see [findInComments]). */
         fun boxComments(doc: PDDocument) {
-            for (number in numbers.values) {
-                if (number.texts.isNotEmpty()) number.places += findInComments(doc, number.places.toList(), { it in number.texts }, check)
-            }
+            // One walk for them all: a directory has hundreds of numbers in links, over thousands of pages.
+            val holders = HashMap<String, MutableSet<Number>>()
+            for (number in numbers.values) for (text in number.texts) holders.getOrPut(text) { LinkedHashSet() } += number
+            val inText = numbers.values.filter { it.texts.isNotEmpty() }.associateWith { it.places.toList() }
+            for ((number, places) in findInComments(doc, inText, { holders[it].orEmpty() }, check)) number.places += places
         }
 
         fun result(): IdSearch = IdSearch(
@@ -481,8 +509,10 @@ internal object Redactor {
     private fun covers(known: RedactBox, box: RedactBox): Boolean = known.page == box.page &&
         box.left >= known.left - SAME_PLACE && box.right <= known.right + SAME_PLACE && box.top >= known.top - SAME_PLACE && box.bottom <= known.bottom + SAME_PLACE
 
-    /** [text]'s letters and digits alone, in capitals and with every script's digits as 0 to 9. */
-    private fun bare(text: String): String = IdNumbers.asciiDigits(text).filter { it.isLetterOrDigit() }.uppercase(Locale.ROOT)
+    /** [text]'s letters and digits alone, each in capitals and every script's digits as 0 to 9, one character for each. */
+    private fun bare(text: String): String = buildString {
+        for (c in IdNumbers.asciiDigits(text)) if (c.isLetterOrDigit()) append(c.uppercaseChar())
+    }
 
     private fun mayHold(text: String): Boolean = MAY_HOLD.containsMatchIn(bare(text))
 
@@ -502,7 +532,7 @@ internal object Redactor {
     }
 
     /**
-     * The form fields whose own text has [has] where no page shows it, for their widgets on pages to
+     * The form fields whose own text holds something looked for, as [held] says, where no page shows it, for their widgets on pages to
      * be boxed ([Holding.fields]), and the pages to box for those none of whose widgets is on a page
      * ([Holding.elsewhere]: the one a widget names, or the first). A field's names (/T, /TM),
      * tooltip (/TU), default value (/DV) and choices (/Opt) never show; its value (/V, also of the
@@ -514,9 +544,13 @@ internal object Redactor {
      * [findInComments]). A value that is a name (a ticked box, a chosen button) isn't looked at
      * there: it is no text anyone typed.
      */
-    private fun fieldsHolding(doc: PDDocument, has: (String) -> Boolean, check: () -> Unit): Holding {
-        val holders = identitySet<COSDictionary>()
-        val valued = identitySet<COSDictionary>()
+    private fun <T> fieldsHolding(doc: PDDocument, held: (String) -> Set<T>, check: () -> Unit): Holding<T> {
+        val holders = IdentityHashMap<COSDictionary, MutableSet<T>>()
+        val valued = IdentityHashMap<COSDictionary, MutableSet<T>>()
+        fun note(field: COSDictionary, texts: List<String>, into: MutableMap<COSDictionary, MutableSet<T>>) {
+            val here = heldBy(texts, held)
+            if (here.isNotEmpty()) into.getOrPut(field) { LinkedHashSet() } += here
+        }
         val onPages = identitySet<COSDictionary>()
         val pageOf = IdentityHashMap<COSDictionary, Int>()
         doc.pages.forEachIndexed { index, page ->
@@ -529,24 +563,24 @@ internal object Redactor {
                 onPages += widget
                 val hidden = widget.getInt(COSName.F, 0) and (HIDDEN or NO_VIEW) != 0
                 for (field in fieldOf(widget)) {
-                    if (labels(field).any(has) || hidden && values(field).any(has)) holders += field
-                    else if (!hidden && typed(field).any(has)) valued += field
+                    note(field, if (hidden) fieldTexts(field) else labels(field), holders)
+                    if (!hidden) note(field, typed(field), valued)
                 }
             }
         }
-        val elsewhere = ArrayList<Int>()
+        val elsewhere = HashMap<T, Int>()
         val fields = doc.documentCatalog.cosObject.getCOSDictionary(COSName.ACRO_FORM)?.getCOSArray(COSName.FIELDS)
         val walked = identitySet<COSDictionary>()
         for (roots in listOfNotNull(fields, fieldRoots(doc, onPages))) {
             walkFields(roots, onPages, walked) { field, page ->
-                if (fieldTexts(field).any(has)) elsewhere += page?.let(pageOf::get) ?: 0
+                for (one in heldBy(fieldTexts(field), held)) if (one !in elsewhere) elsewhere[one] = page?.let(pageOf::get) ?: 0
             }
         }
         return Holding(holders, valued, elsewhere)
     }
 
-    /** What [fieldsHolding] found. */
-    private class Holding(val fields: Set<COSDictionary>, val valued: Set<COSDictionary>, val elsewhere: List<Int>)
+    /** What [fieldsHolding] found: for each field what it holds, and for each thing held the page to box for it. */
+    private class Holding<T>(val fields: Map<COSDictionary, Set<T>>, val valued: Map<COSDictionary, Set<T>>, val elsewhere: Map<T, Int>)
 
     /**
      * The top field above each of [widgets] that the form's own list (/AcroForm /Fields) doesn't
@@ -752,8 +786,11 @@ internal object Redactor {
         /** With [ids], the places ID numbers are in. */
         val places = ArrayList<Place>()
 
-        /** With [ids], for each page (zero-based) the text beside those places, where it may hold a number too. */
-        val rest = HashMap<Int, String>()
+        /** A page's [text], folded, and for each number read there, by its value, which characters of the text its places cover. */
+        class IdText(val text: String, val placed: Map<String, BitSet>)
+
+        /** With [ids], the text of each page (zero-based) that may hold a number. */
+        val texts = HashMap<Int, IdText>()
 
         /** With [ids], the page's text, folded, its lines parted by '\n', and for each character its place in [glyphs], or -1. */
         private val said = StringBuilder()
@@ -1134,13 +1171,19 @@ internal object Redactor {
                 }
                 return
             }
-            val found = HashSet<Int>()
+            // The places by number: where another number was read from its digits, a number known from elsewhere is still to be found.
+            val placed = HashMap<String, BitSet>()
             for ((match, at) in text.build().idNumbers()) {
                 add(match.kind, match.value, match.shown, match.sure, at)
-                found += at
+                at.forEach(placed.getOrPut(match.value) { BitSet() }::set)
+                // The PAN inside a GSTIN is given the GSTIN's places.
+                if (match.kind == IdKind.GSTIN) at.forEach(placed.getOrPut(match.value.substring(2, 12)) { BitSet() }::set)
             }
-            val beside = String(CharArray(said.length) { k -> if (saidBy[k] in found) ' ' else said[k] })
-            if (mayHold(beside)) rest[index] = beside
+            val whole = said.toString()
+            if (!mayHold(whole)) return
+            texts[index] = IdText(whole, placed.mapValues { (_, own) ->
+                BitSet().apply { for (k in whole.indices) if (saidBy[k] >= 0 && own[saidBy[k]]) set(k) }
+            })
         }
     }
 

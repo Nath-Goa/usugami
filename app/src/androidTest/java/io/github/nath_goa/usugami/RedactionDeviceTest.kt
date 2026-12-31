@@ -664,14 +664,16 @@ class RedactionDeviceTest {
      * Page 1 has a mobile number; pages 2 and 3 have it in a link, page 3 with letters touching it,
      * and page 6 as text that way. An Aadhaar number is in Devanagari digits alone: in a hidden field
      * (page 4), in a comment (page 5) and in the name of a field on no page. The comment's other lines
-     * are a numbered list, which read as one row would be a row of figures.
+     * are a numbered list, which read as one row would be a row of figures. A PAN is in that comment
+     * alone, and on page 6 with letters touching it; another field on no page is named after the
+     * mobile number, written as only a number already known is recognised.
      */
     @Test fun aNumberIsFoundWhereverThePdfHasItAndHoweverItIsWritten() {
         val file = File(context.cacheDir, "ids-everywhere.pdf")
         val aadhaar = "\u0968\u0969\u096A\u096B \u096C\u096D\u096E\u096F \u0966\u0967\u0968\u096A"
         PDDocument().use { doc ->
             val pages = (0 until 6).map { PDPage(PDRectangle.A4).also(doc::addPage) }
-            for ((page, text) in listOf(0 to "Mobile: 98765 43210", 1 to "Chat", 2 to "Email", 5 to "Write to asha9876543210@example.com today")) {
+            for ((page, text) in listOf(0 to "Mobile: 98765 43210", 1 to "Chat", 2 to "Email", 5 to "Write to asha9876543210@example.com today, see refZZZPZ1234Zcopy")) {
                 PDPageContentStream(doc, pages[page]).use { content -> write(content, text, 72f, 700f) }
             }
             for ((page, address) in listOf(1 to "https://wa.me/919876543210", 2 to "mailto:asha9876543210@example.com")) {
@@ -693,22 +695,60 @@ class RedactionDeviceTest {
                 }
             })
             form.fields.add(PDTextField(form).apply { partialName = "id $aadhaar" })
+            // A dot is for the full name, so PDFBox takes none in a part of it, but PDFs have them.
+            form.fields.add(PDTextField(form).apply { cosObject.setString(COSName.T, "asha987.654.3210") })
             pages[4].annotations.add(PDAnnotationText().apply {
                 rectangle = PDRectangle(72f, 600f, 20f, 20f)
-                contents = "$aadhaar\n1 91234 56780\n2 98765 43210"
+                contents = "$aadhaar\n1 91234 56780\n2 98765 43210\nPAN ZZZPZ1234Z"
             })
             doc.save(file)
         }
+        for (touched in listOf("asha987.654.3210", "refZZZPZ1234Zcopy")) assertEquals("$touched alone", 0, IdNumbers.find(touched).size)
         val source = import(file)
         val finds = engine.findIdNumbers(source).finds
         assertEquals(
-            setOf("234567890124 [3, 4]", "9876543210 [0, 1, 2, 4, 5]", "9123456780 [4]"),
+            setOf("234567890124 [3, 4]", "9876543210 [0, 1, 2, 4, 5]", "9123456780 [4]", "ZZZPZ1234Z [4, 5]"),
             finds.mapTo(HashSet()) { "${it.value} ${it.pages}" },
         )
         val values = finds.map { it.value }
         assertEquals(values, idNumbersIn(file, values))
         val redacted = redactIdNumbers(source, finds, "ids_everywhere_redacted")
         assertEquals("Still in the file", emptyList<String>(), idNumbersIn(redacted, values))
+    }
+
+    /**
+     * Page 1 has two mobile numbers. Page 2 has them where their digits read as other numbers too: one
+     * with 91 before it is an Aadhaar number by its check digit and the word beside it, the other
+     * stands between a serial number and a PIN code. Each is still boxed there, picked without the others.
+     */
+    @Test fun aNumberIsAlsoBoxedWhereItsDigitsWereReadAsAnother() {
+        val linked = "Mobile linked to Aadhaar: 91" to "9876543200"
+        val row = "1 " to "964 274 6840"
+        fun pdf(name: String, vararg pages: List<String>) = File(context.cacheDir, name).also { file ->
+            PDDocument().use { doc ->
+                for (lines in pages) PDPageContentStream(doc, PDPage(PDRectangle.A4).also(doc::addPage)).use { content ->
+                    lines.forEachIndexed { i, line -> write(content, line, 72f, 700f - 100f * i, 12f) }
+                }
+                doc.save(file)
+            }
+        }
+        val second = listOf(linked.first + linked.second, "${row.first}${row.second} 638300")
+        // What page 2 gives by itself: the first mobile number isn't among it, only the Aadhaar number over its digits.
+        val alone = engine.findIdNumbers(import(pdf("ids-other-alone.pdf", second))).finds.map { it.value }
+        assertTrue("$alone", "919876543200" in alone && "9876543200" !in alone)
+
+        val source = import(pdf("ids-other.pdf", listOf("Mobile: 98765 43200", "Mobile: 964 274 6840"), second))
+        val mobiles = engine.findIdNumbers(source).finds.filter { it.value in listOf("9876543200", "9642746840") }
+        assertEquals(setOf("9876543200 [0, 1]", "9642746840 [0, 1]"), mobiles.mapTo(HashSet()) { "${it.value} ${it.pages}" })
+        val redacted = redactIdNumbers(source, mobiles, "ids_other_redacted")
+        val page = render(redacted, 1, 3f)
+        for ((i, line) in listOf(linked, row).withIndex()) {
+            val left = 72f + PDType1Font.HELVETICA.getStringWidth(line.first) / 1000 * 12f
+            val right = left + PDType1Font.HELVETICA.getStringWidth(line.second) / 1000 * 12f
+            val y = 700f - 100f * i
+            assertTrue("$line on page 2", allBlack(page, Redaction.between(1, left / 595.28f, 1 - (y + 8.6f) / 841.89f, right / 595.28f, 1 - y / 841.89f)))
+        }
+        assertEquals("Still in the file", emptyList<String>(), idNumbersIn(redacted, mobiles.map { it.value }))
     }
 
     /** A PAN on page 1, and inside the GSTIN made from it on page 2 and in a link on page 3: picked alone, it is nowhere any more. */
