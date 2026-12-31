@@ -1,5 +1,6 @@
 package io.github.nath_goa.usugami
 
+import android.accessibilityservice.AccessibilityServiceInfo
 import android.os.Build
 import android.os.Bundle
 import android.view.accessibility.AccessibilityNodeInfo
@@ -37,10 +38,22 @@ internal fun clickInOneFrame(
  * now: the accessibility client keeps what it fetched until an event says the screen changed, and
  * that event may not come (a button that turned enabled, a page that now has boxes, while nothing
  * else moved), so a look at the screen starts with the kept nodes dropped, where Android has the call.
+ *
+ * Before that call, a client that doesn't ask for the list of windows, as a screen reader does, can lose
+ * the window that has focus: Android 8 then goes by events alone, and once a menu, a dialog or the old
+ * activity has gone it may give no window at all, though Usugami's has the focus. So it is asked for.
  */
 internal fun nodes(): List<AccessibilityNodeInfo> {
     val automation = InstrumentationRegistry.getInstrumentation().uiAutomation
-    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) automation.clearCache()
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+        automation.clearCache()
+    } else {
+        val service = automation.serviceInfo
+        if (service.flags and AccessibilityServiceInfo.FLAG_RETRIEVE_INTERACTIVE_WINDOWS == 0) {
+            service.flags = service.flags or AccessibilityServiceInfo.FLAG_RETRIEVE_INTERACTIVE_WINDOWS
+            automation.serviceInfo = service
+        }
+    }
     val all = ArrayList<AccessibilityNodeInfo>()
     fun walk(node: AccessibilityNodeInfo) {
         all += node
