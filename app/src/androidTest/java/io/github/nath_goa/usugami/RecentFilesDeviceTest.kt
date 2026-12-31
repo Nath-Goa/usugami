@@ -265,17 +265,24 @@ class RecentFilesDeviceTest {
         shell("rm -rf /sdcard/$folder")
         shell("mkdir -p /sdcard/$folder")
         val first = launch()
-        val picked = CompletableDeferred<Uri?>()
-        val pickFolder = onMain {
-            first.activityResultRegistry.register("recent-folder-test", ActivityResultContracts.OpenDocumentTree()) { picked.complete(it) }
-        }
-        onMain { pickFolder.launch(DocumentsContract.buildDocumentUri(EXTERNAL_STORAGE_DOCUMENTS, "primary:$folder")) }
-        try {
+        fun pickFolder(): Uri {
+            val picked = CompletableDeferred<Uri?>()
+            val screen = onMain {
+                first.activityResultRegistry.register("recent-folder-test", ActivityResultContracts.OpenDocumentTree()) { picked.complete(it) }
+            }
+            onMain { screen.launch(DocumentsContract.buildDocumentUri(EXTERNAL_STORAGE_DOCUMENTS, "primary:$folder")) }
             // The system's own screens, which open in the folder and ask whether to allow access to it.
-            click(find("Use this folder") { it.text?.toString().equals("use this folder", ignoreCase = true) && it.isEnabled })
-            click(find("Allow") { it.text?.toString().equals("allow", ignoreCase = true) })
+            // Android 8's names the button Select, and takes the folder without asking.
+            val android8 = Build.VERSION.SDK_INT < Build.VERSION_CODES.P
+            val use = if (android8) "select" else "use this folder"
+            click(find("the \"$use\" button") { it.text?.toString().equals(use, ignoreCase = true) && it.isClickable && it.isEnabled })
+            if (!android8) click(find("Allow") { it.text?.toString().equals("allow", ignoreCase = true) })
             val tree = checkNotNull(runBlocking { withTimeout(20_000) { picked.await() } }) { "No folder was picked" }
-            onMain { pickFolder.unregister() }
+            onMain { screen.unregister() }
+            return tree
+        }
+        try {
+            val tree = pickFolder()
             PdfSaver(app).saveToFolder(listOf(pdf), tree)
             assertEquals(tree.toString(), recent.files.value.single().grant)
             assertTrue(app.contentResolver.persistedUriPermissions.any { it.uri == tree })
@@ -288,6 +295,8 @@ class RecentFilesDeviceTest {
 
             // The folder itself deleted as the phone's Files app does it, which takes Usugami's access to
             // it away: a file saved into it goes too, rather than staying as one that can't be opened.
+            // Picked again first, as for every save into a folder: on Android 8 access given back can't be kept again.
+            assertEquals(tree, pickFolder())
             PdfSaver(app).saveToFolder(listOf(pdf), tree)
             assertEquals(tree.toString(), recent.files.value.single().grant)
             DocumentsContract.deleteDocument(
