@@ -1,0 +1,3 @@
+• Censurar PDF: el nuevo botón Buscar números de identificación muestra los números de Aadhaar, PAN, GSTIN y móvil de la India que encuentra en el PDF. Tú eliges cuáles tapar con un recuadro. Se le puede escapar alguno, así que revisa cada página.
+• Proteger PDF: el botón Abrir del resultado ahora pide la contraseña y muestra la copia dentro de la aplicación.
+• Desde la 4.5.1: al abrir un PDF, la barra superior tiene un botón Guardar en Descargas (Android 10 o posterior).

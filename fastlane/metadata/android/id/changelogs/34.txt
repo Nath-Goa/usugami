@@ -1,0 +1,3 @@
+• Sensor PDF: tombol baru Temukan nomor identitas menampilkan daftar nomor Aadhaar, PAN, GSTIN, dan nomor ponsel India dalam PDF. Anda memilih mana yang diberi kotak. Sebagian bisa terlewat, jadi periksa setiap halaman.
+• Lindungi PDF: tombol Buka di layar hasil kini meminta kata sandi dan menampilkan salinannya di dalam aplikasi.
+• Sejak 4.5.1: saat PDF terbuka, ada tombol Simpan ke Download di bilah atas (Android 10 dan yang lebih baru).

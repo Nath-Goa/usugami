@@ -52,10 +52,11 @@ These are the same signed APKs as on GitHub and [Obtainium](#automatic-updates-w
 The builds are [reproducible](https://f-droid.org/docs/Reproducible_Builds/). A listing in the
 main F-Droid repository is planned.
 
-## What's new in 4.5.1
+## What's new in 4.6.0
 
-A PDF open in the reader has a small button in the top bar that saves it to your phone's Downloads
-folder (Android 10 or newer). See the [changelog](CHANGELOG.md).
+Redact PDF has a **Find ID numbers** button that lists the Aadhaar, PAN, GSTIN and Indian mobile
+numbers in a PDF, for you to pick which ones get a box. **Open** on a protected copy now asks for
+its password and shows the copy in Usugami's own preview. See the [changelog](CHANGELOG.md).
 
 ## Screenshots
 

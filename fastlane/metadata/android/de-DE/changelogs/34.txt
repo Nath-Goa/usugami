@@ -1,0 +1,3 @@
+• PDF schwärzen: Die neue Schaltfläche „Ausweisnummern finden“ listet Aadhaar-, PAN- und GSTIN-Nummern sowie indische Handynummern in einem PDF auf. Du wählst aus, welche einen Kasten bekommen. Dabei können Nummern übersehen werden, also prüfe jede Seite.
+• PDF schützen: „Öffnen“ beim Ergebnis fragt jetzt nach dem Passwort und zeigt die Kopie direkt in der App.
+• Seit 4.5.1: Ein geöffnetes PDF hat oben in der Leiste die Schaltfläche „In Downloads speichern“ (ab Android 10).

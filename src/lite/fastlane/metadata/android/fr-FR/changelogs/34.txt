@@ -1,0 +1,3 @@
+• Caviarder un PDF : le nouveau bouton Trouver les numéros d'identité liste les numéros Aadhaar, PAN et GSTIN et les numéros de mobile indiens du PDF. Vous choisissez ceux à encadrer. Certains peuvent lui échapper : vérifiez chaque page.
+• Protéger un PDF : sur le résultat, Ouvrir demande désormais le mot de passe et affiche la copie dans l'application.
+• Depuis la 4.5.1 : la barre supérieure d'un PDF ouvert a un bouton Enregistrer dans Téléchargements (Android 10 et plus).

@@ -1,0 +1,3 @@
+• Redigi PDF: il nuovo pulsante Trova numeri di identificazione elenca i numeri Aadhaar, PAN e GSTIN e i numeri di cellulare indiani di un PDF. Scegli tu su quali mettere un riquadro. Può tralasciarne alcuni: controlla ogni pagina.
+• Proteggi PDF: ora il pulsante Apri del risultato chiede la password e mostra la copia dentro l'app.
+• Dalla versione 4.5.1: quando apri un PDF, nella barra in alto c'è il pulsante Salva in Download (Android 10 e versioni successive).

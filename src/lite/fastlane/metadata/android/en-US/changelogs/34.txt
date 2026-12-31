@@ -1,0 +1,3 @@
+• Redact PDF: a new Find ID numbers button lists the Aadhaar, PAN, GSTIN and Indian mobile numbers in a PDF. You pick which ones get a box. It can miss some, so check each page.
+• Protect PDF: Open on the result now asks for the password and shows the copy inside the app.
+• Since 4.5.1: an open PDF has a Save to Downloads button in the top bar (Android 10 and newer).
