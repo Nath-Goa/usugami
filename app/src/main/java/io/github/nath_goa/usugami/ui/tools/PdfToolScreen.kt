@@ -738,23 +738,53 @@ internal fun FileNameField(fileName: String, onChange: (String) -> Unit, suffix:
     )
 }
 
+/** Asks for the password of [input], the first of the tool's PDFs waiting for theirs (PdfToolsViewModel.locked). */
 @Composable
 internal fun PasswordDialog(vm: PdfToolsViewModel, input: PdfInput, afterDismiss: () -> Unit = {}) {
     val unlocking by vm.unlocking.collectAsStateWithLifecycle()
-    val wrongPassword = vm.wrongPassword.collectAsStateWithLifecycle().value
-    val onDismiss = {
-        vm.dismissPassword(input)
-        afterDismiss()
-    }
+    val wrongPassword by vm.wrongPassword.collectAsStateWithLifecycle()
     var password by rememberSaveable(input.id) { mutableStateOf("") }
-    val canUnlock = password.isNotEmpty() && !unlocking
+    PasswordDialog(
+        name = input.name,
+        password = password,
+        onPassword = {
+            password = it
+            vm.clearWrongPassword()
+        },
+        wrong = wrongPassword,
+        trying = unlocking,
+        onUnlock = { vm.unlock(input, password) },
+        onDismiss = {
+            vm.dismissPassword(input)
+            afterDismiss()
+        },
+    )
+}
+
+/**
+ * Asks for the password of the PDF named [name]: a tool's PDF, the reader's, or a result's looked at in
+ * a preview. [password] is what is typed, which the caller keeps (for a preview in memory only, see
+ * PreviewPassword); [wrong] says under the field that the one tried last didn't fit; while [trying],
+ * Open PDF waits.
+ */
+@Composable
+internal fun PasswordDialog(
+    name: String,
+    password: String,
+    onPassword: (String) -> Unit,
+    wrong: Boolean,
+    trying: Boolean,
+    onUnlock: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val canUnlock = password.isNotEmpty() && !trying
     // A wrong password is felt as well as seen, once as it turns wrong: not again as the dialog comes
     // back after a rotation still saying so.
     val haptics = rememberHaptics()
-    var feltWrong by remember { mutableStateOf(wrongPassword) }
-    LaunchedEffect(wrongPassword) {
-        if (wrongPassword && !feltWrong) haptics.reject()
-        feltWrong = wrongPassword
+    var feltWrong by remember { mutableStateOf(wrong) }
+    LaunchedEffect(wrong) {
+        if (wrong && !feltWrong) haptics.reject()
+        feltWrong = wrong
     }
     UsugamiDialog(
         onDismissRequest = onDismiss,
@@ -762,30 +792,27 @@ internal fun PasswordDialog(vm: PdfToolsViewModel, input: PdfInput, afterDismiss
         text = {
             // Scrolls: with large text in landscape, a long name would push the password field out of the dialog.
             Column(Modifier.verticalScroll(rememberScrollState())) {
-                Text(stringResource(R.string.pdf_password_body, input.name))
+                Text(stringResource(R.string.pdf_password_body, name))
                 WellField(
                     value = password,
-                    onValueChange = {
-                        password = it
-                        vm.clearWrongPassword()
-                    },
+                    onValueChange = onPassword,
                     label = { Text(stringResource(R.string.pdf_password_hint)) },
                     // Shown here: a message under the dialog would be hidden by it and by the keyboard.
-                    isError = wrongPassword,
+                    isError = wrong,
                     errorMessage = stringResource(R.string.pdf_wrong_password),
-                    supportingText = if (wrongPassword) {
+                    supportingText = if (wrong) {
                         { Text(stringResource(R.string.pdf_wrong_password), Modifier.semantics { liveRegion = LiveRegionMode.Polite }) }
                     } else null,
                     visualTransformation = PasswordVisualTransformation(),
                     // A password keyboard shows no suggestions and learns nothing typed here.
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, autoCorrectEnabled = false, imeAction = ImeAction.Done),
-                    keyboardActions = KeyboardActions(onDone = { if (canUnlock) vm.unlock(input, password) }),
+                    keyboardActions = KeyboardActions(onDone = { if (canUnlock) onUnlock() }),
                     singleLine = true,
                     modifier = Modifier.padding(top = 8.dp),
                 )
             }
         },
-        confirmButton = { QuietButton(onClick = { vm.unlock(input, password) }, enabled = canUnlock) { Text(stringResource(R.string.pdf_unlock)) } },
+        confirmButton = { QuietButton(onClick = onUnlock, enabled = canUnlock) { Text(stringResource(R.string.pdf_unlock)) } },
         dismissButton = { QuietButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
     )
 }

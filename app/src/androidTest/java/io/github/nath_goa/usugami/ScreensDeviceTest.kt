@@ -80,6 +80,7 @@ import io.github.nath_goa.usugami.ui.PdfToolsViewModel
 import io.github.nath_goa.usugami.ui.SplitMode
 import io.github.nath_goa.usugami.ui.settings.DONATE_URL
 import io.github.nath_goa.usugami.ui.settings.SOURCE_CODE_URL
+import io.github.nath_goa.usugami.ui.tools.runProtectAll
 import android.content.Context
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineDispatcher
@@ -114,8 +115,8 @@ import kotlin.math.sin
 /**
  * The real screens, read and driven through the accessibility tree TalkBack uses. Pages can be moved
  * without dragging, buttons repeated per file name their file, the password dialog names its PDF and
- * says when a password is wrong, messages and shared images don't get lost, and a long text keeps
- * its place.
+ * says when a password is wrong, a protected copy shows in its preview once its password is typed,
+ * messages and shared images don't get lost, and a long text keeps its place.
  */
 class ScreensDeviceTest : ScanFilterSteps() {
     private val automation = instrumentation.uiAutomation
@@ -2853,6 +2854,75 @@ class ScreensDeviceTest : ScanFilterSteps() {
         assertSame(made, onMain { pdfVm.result.value })
         assertFalse("Not saved", onMain { pdfVm.saved.value })
         assertNull("The preview is closed", onMain { pdfVm.reader.preview.value })
+    }
+
+    /**
+     * Open on a protected copy asks for its password over the preview, and Back from the pages returns
+     * to the result, not saved. What is typed comes back when the phone is turned, but isn't in what
+     * Android saves of the screen.
+     */
+    @Test fun aProtectedCopyOpensInThePreviewOnceItsPasswordIsTyped() {
+        val wrong = "Secret-wrong-0452"
+        val right = "Secret-right-8841"
+        val first = launch()
+        val pdfVm = openToolWithAlpha(R.string.tool_protect, first)
+        onMain {
+            pdfVm.protect.password = right
+            pdfVm.protect.again = right
+            pdfVm.runProtectAll()
+        }
+        val copy = resultFile(pdfVm)
+        val made = onMain { pdfVm.result.value }!!
+        val reader = pdfVm.reader
+        fun question() = find("the question, naming the copy") { it.says(app.getString(R.string.pdf_password_body, copy.name)) }
+        fun error() = find("the error in the question") { node ->
+            listOf(node.text, node.contentDescription, node.error).any { it?.contains(app.getString(R.string.pdf_wrong_password)) == true }
+        }
+
+        val chooser = Intercept(Intent.ACTION_CHOOSER)
+        instrumentation.addMonitor(chooser)
+        try {
+            click(button(R.string.open))
+            question()
+            assertNull("Open stays in Usugami", chooser.intent)
+        } finally {
+            instrumentation.removeMonitor(chooser)
+        }
+        type(find("the password field") { it.isEditable }, wrong)
+        click(actionButton(R.string.pdf_unlock))
+        error()
+        assertSame(made, onMain { pdfVm.result.value })
+        assertNull(onMain { reader.preview.value })
+
+        val (turned, saved) = recreateKeepingState(first)
+        activity = turned
+        question()
+        error()
+        assertEquals("What was typed is still there", wrong, onMain { reader.asking.value!!.password })
+        // The controls: the copy's whole path is only in what the screen keeps with rememberSaveable (the
+        // view model keeps its folder and its name apart), and the other only in the view model's handle.
+        assertTrue("The screen's saved values were read", saved.holdsText(copy.path, Charsets.UTF_16LE))
+        assertTrue("The view model's saved values were read", saved.holdsText("passwords"))
+        assertFalse("The password typed is not in the saved state", saved.holdsText(wrong))
+
+        type(find("the password field") { it.isEditable }, right)
+        click(actionButton(R.string.pdf_unlock))
+        find("the preview's pages") { it.says(app.getString(R.string.reader_page_of, 1, 3)) }
+        click(find("More") { it.says(app.getString(R.string.reader_more)) })
+        val sent = intercept(Intent.ACTION_CHOOSER) { click(button(R.string.reader_open_elsewhere)) }
+        val view = IntentCompat.getParcelableExtra(sent, Intent.EXTRA_INTENT, Intent::class.java)!!
+        val handedOver = app.contentResolver.openInputStream(view.data!!)!!.use { it.readBytes() }
+        assertTrue("The protected copy itself is handed over", copy.readBytes().contentEquals(handedOver))
+
+        backKey()
+        find("the result screen, as it was") { it.says(app.getString(R.string.result_heading_one)) }
+        onMain {
+            assertSame(made, pdfVm.result.value)
+            assertFalse("Not saved", pdfVm.saved.value)
+            assertNull("The preview is closed", reader.preview.value)
+            assertNull("Nothing is asked", reader.asking.value)
+        }
+        waitUntil("the copy without the password to go") { !File(app.cacheDir, "pdf-inputs/-2-read.pdf").exists() }
     }
 
     /**

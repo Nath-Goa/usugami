@@ -9,6 +9,8 @@ import android.content.Intent
 import android.graphics.Bitmap
 import android.net.Uri
 import android.os.Build
+import android.os.Bundle
+import android.os.Parcel
 import android.os.SystemClock
 import android.provider.MediaStore
 import androidx.core.content.FileProvider
@@ -20,6 +22,7 @@ import io.github.nath_goa.usugami.data.AppLanguages
 import io.github.nath_goa.usugami.ui.MainViewModel
 import io.github.nath_goa.usugami.ui.PdfToolsViewModel
 import java.io.File
+import java.nio.charset.Charset
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -56,6 +59,61 @@ internal fun awaitRecreation(old: MainActivity, details: () -> String = { "" }):
         found != null
     }
     return found!!
+}
+
+/** What Android would write out of [this] saved state, as bytes to search with [holdsText]. */
+internal fun Bundle.written(): String {
+    val parcel = Parcel.obtain()
+    return try {
+        parcel.writeBundle(this)
+        String(parcel.marshall(), Charsets.ISO_8859_1)
+    } finally {
+        parcel.recycle()
+    }
+}
+
+/**
+ * Whether [text] is anywhere in these bytes (see [written]), in one of [encodings]: a string in a
+ * Bundle is written in UTF-16, and what Usugami packs into bytes itself in UTF-8.
+ */
+internal fun String.holdsText(text: String, vararg encodings: Charset = arrayOf(Charsets.UTF_8, Charsets.UTF_16LE)): Boolean =
+    encodings.any { String(text.toByteArray(it), Charsets.ISO_8859_1) in this }
+
+/**
+ * Makes [old] again, as when the phone is turned, and returns the new activity with all that Android
+ * saved of the old one, as bytes to search with [holdsText]: what the screens keep with
+ * rememberSaveable as well as the view models' handles.
+ */
+internal fun recreateKeepingState(old: MainActivity): Pair<MainActivity, String> {
+    val app = old.application
+    var state: Bundle? = null
+    var bytes: Result<String>? = null
+    val callbacks = object : Application.ActivityLifecycleCallbacks {
+        override fun onActivitySaveInstanceState(activity: Activity, outState: Bundle) {
+            if (activity === old) state = outState
+        }
+
+        // Read here: the state isn't complete yet when the call above comes, and the new activity takes
+        // out of it what it restores.
+        override fun onActivityDestroyed(activity: Activity) {
+            if (activity === old) bytes = runCatching { checkNotNull(state) { "Nothing was saved" }.written() }
+        }
+
+        override fun onActivityCreated(activity: Activity, savedInstanceState: Bundle?) = Unit
+        override fun onActivityStarted(activity: Activity) = Unit
+        override fun onActivityResumed(activity: Activity) = Unit
+        override fun onActivityPaused(activity: Activity) = Unit
+        override fun onActivityStopped(activity: Activity) = Unit
+    }
+    app.registerActivityLifecycleCallbacks(callbacks)
+    try {
+        onMain { old.recreate() }
+        val new = awaitRecreation(old)
+        pollUntil("the old activity to be destroyed", 10_000, 50, true) { bytes != null }
+        return new to bytes!!.getOrThrow()
+    } finally {
+        app.unregisterActivityLifecycleCallbacks(callbacks)
+    }
 }
 
 /**

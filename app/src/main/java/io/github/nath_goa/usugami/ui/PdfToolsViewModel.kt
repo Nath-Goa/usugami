@@ -2802,6 +2802,9 @@ class PdfToolsViewModel(private val app: Application, private val handle: SavedS
     }
 
     override fun onCleared() {
+        // The preview goes in any case, with what was typed for it and its view, which of a PDF with a
+        // password is a copy without it: one opened again is made afresh.
+        reader.viewModelGone()
         // Not when the system merely destroyed the activity: the saved state still lists the copies.
         if (!finishing) return
         val old = inputs.value + locked.value

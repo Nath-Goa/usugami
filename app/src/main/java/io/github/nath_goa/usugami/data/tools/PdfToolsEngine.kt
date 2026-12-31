@@ -207,8 +207,29 @@ class PdfToolsEngine(private val context: Context) {
     }
 
     /** Opens a copy that [import] found locked; throws [PdfWrongPassword] if [password] doesn't fit. */
-    fun unlock(input: PdfInput, password: String): PdfInput = try {
-        inspect(input, password)
+    fun unlock(input: PdfInput, password: String): PdfInput = fitting(password) { inspect(input, password) }
+
+    /**
+     * The view of [input], a PDF that needs the password it carries (a copy Protect PDF made, looked at
+     * from its result): [previewView] with the mark kept, which for a PDF with a password is always a
+     * copy without it, so the PDF itself never reaches Android's renderer. A view made before is deleted
+     * first: [previewView] would return it whatever the password is. Unlike [unlock] it writes nothing
+     * to the PDF itself: a result stays as it was made. Throws [PdfWrongPassword] if the password
+     * doesn't fit.
+     */
+    fun unlockedView(input: PdfInput, check: () -> Unit = {}): PdfInput {
+        require(input.password.isNotEmpty())
+        deleteViews(input)
+        return fitting(input.password) { previewView(input, check, unmark = false) }
+    }
+
+    /**
+     * Runs [block], which opens a PDF with [password]: a password that doesn't fit becomes
+     * [PdfWrongPassword], which says nothing of it. PDFBox's own refusal is dropped, not kept as the
+     * cause: its message can name a character of the password.
+     */
+    private inline fun <T> fitting(password: String, block: () -> T): T = try {
+        block()
     } catch (_: InvalidPasswordException) {
         throw PdfWrongPassword()
     } catch (e: IOException) {

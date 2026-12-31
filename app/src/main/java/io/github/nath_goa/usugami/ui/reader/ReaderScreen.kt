@@ -162,7 +162,8 @@ internal class ReaderActions(
  *
  * Or a preview ([preview] true): a finished PDF looked at from a result screen (ReaderState.preview),
  * read-only, with its name in the bar, Find text, text to select and copy, and More with Go to page and
- * Open with another app.
+ * Open with another app. A PDF with a password is asked for it first (ReaderState.asking), over this
+ * screen, by the app screen: no page shows until it fits.
  *
  * [active]: the screen is the one showing, not one sliding away. Only then does it open the slot's PDF,
  * make a document into a PDF or ask anything: the slot may meanwhile hold another tool's file.
@@ -176,6 +177,7 @@ internal fun ReaderScreen(vm: PdfToolsViewModel, preview: Boolean, active: Boole
     val importing by vm.importing.collectAsStateWithLifecycle()
     val session by vm.reader.session.collectAsStateWithLifecycle()
     val previewSession by vm.reader.preview.collectAsStateWithLifecycle()
+    val asking by vm.reader.asking.collectAsStateWithLifecycle()
     val source by vm.reader.source.collectAsStateWithLifecycle()
     val convertProgress by vm.convertProgress.collectAsStateWithLifecycle()
     val processing by vm.processing.collectAsStateWithLifecycle()
@@ -227,8 +229,11 @@ internal fun ReaderScreen(vm: PdfToolsViewModel, preview: Boolean, active: Boole
     // preview opened again shows "Opening…" until it is ready (each opening is a screen of its own).
     val live = if (preview) previewSession else session?.takeIf { it.id == input?.id }
     val shown = if (preview) freezeWhen(!active, live) else freezeWhen(live == null && input != null, live)?.takeIf { it.id == input?.id }
+    // The password a preview asks for first, of a PDF that has one; as it was while the screen slides away.
+    val asked = if (preview) freezeWhen(!active, asking) else null
     val opening = if (preview) {
-        shown == null
+        // Not while the password is asked for and none is tried: nothing is being opened then.
+        shown == null && asked?.trying != false
     } else {
         (inputs.isEmpty() && locked.isEmpty() && documents.isEmpty() && (receiving || importing)) || (input != null && shown == null)
     }
@@ -307,7 +312,7 @@ internal fun ReaderScreen(vm: PdfToolsViewModel, preview: Boolean, active: Boole
                         takeFocus = typing,
                     )
                 } else {
-                    val title = if (preview) shown?.shown?.name else document ?: input?.name
+                    val title = if (preview) shown?.shown?.name ?: asked?.name else document ?: input?.name
                     UsugamiTopBar(
                         title = { BarTitle(title ?: stringResource(R.string.tool_reader)) },
                         navigationIcon = { GlyphButton(onClick = actions.back) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = stringResource(R.string.back)) } },

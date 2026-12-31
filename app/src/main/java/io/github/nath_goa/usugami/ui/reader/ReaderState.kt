@@ -2,6 +2,9 @@ package io.github.nath_goa.usugami.ui.reader
 
 import android.app.Application
 import android.os.Build
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.core.net.toUri
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.viewModelScope
@@ -14,9 +17,11 @@ import io.github.nath_goa.usugami.data.files.PdfFile
 import io.github.nath_goa.usugami.data.files.ReaderFiles
 import io.github.nath_goa.usugami.data.read.ReaderDocument
 import io.github.nath_goa.usugami.data.tools.PdfInput
+import io.github.nath_goa.usugami.data.tools.PdfWrongPassword
 import io.github.nath_goa.usugami.ui.PdfToolsViewModel
 import io.github.nath_goa.usugami.ui.tools.ToolState
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
@@ -26,6 +31,7 @@ import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -251,8 +257,25 @@ internal class ReaderSession(val id: Long, val shown: PdfInput, val document: Re
 }
 
 /**
+ * The password a preview asks for: the result's PDF at [path], named [name], of [pageCount] pages, has
+ * one (Protect PDF gave it), and Usugami hasn't kept it. What is typed is held here, in memory, as
+ * ProtectState holds Protect PDF's: never in the saved state, rememberSaveable, a Bundle or a PdfInput
+ * that is kept. After Android closed Usugami the question comes back empty. Used on the main thread.
+ */
+internal class PreviewPassword(val path: String, val name: String, val pageCount: Int) {
+    /** What is typed into the question. */
+    var password by mutableStateOf("")
+
+    /** What was typed is being tried: the PDF is being opened with it. */
+    var trying by mutableStateOf(false)
+
+    /** The password tried last didn't open the PDF. */
+    var wrong by mutableStateOf(false)
+}
+
+/**
  * The reader's own state in the view model (see ToolState): the PDF showing, a finished PDF being
- * looked at (a preview), and where the PDF came from. The PDF showing is the tool slot's PDF
+ * looked at (a preview), the password a preview asks for, and where the PDF came from. The PDF showing is the tool slot's PDF
  * (PdfToolsViewModel.inputs), drawn from its view; it goes when that PDF is put away.
  */
 internal class ReaderState(
@@ -282,6 +305,17 @@ internal class ReaderState(
     /** The job opening a preview, and the path of the file it is (or is being) opened for. */
     private var previewJob: Job? = null
     private var previewing: String? = null
+
+    private val _asking = MutableStateFlow<PreviewPassword?>(null)
+
+    /**
+     * The password a preview waits for, of a result's PDF that has one (see [PreviewPassword]); null
+     * when it waits for none.
+     */
+    val asking: StateFlow<PreviewPassword?> = _asking.asStateFlow()
+
+    /** What the screen wants run when the preview can't be shown: the newest it gave (see [openPreview]). */
+    private var onPreviewFailed: () -> Unit = {}
 
     /**
      * The PDF (by its number) that was made of a document opened in the reader, and that document's
@@ -352,23 +386,65 @@ internal class ReaderState(
 
     /**
      * Opens [file], a result's PDF, for a preview: its view with the watermark kept, as the reader's
-     * PDF is shown (when a view can't be made, the file itself). Called again for the same file while
-     * it is open or being opened, it does nothing, so it can be called again after a recreation. When
-     * it can't be shown, the user is told and [failed] runs.
+     * PDF is shown (when a view can't be made, the file itself). A PDF with a password (a copy Protect
+     * PDF made) is asked for it first (see [asking] and [unlockPreview]): nothing of it is read until
+     * then. Called again for the same file while it is open, being opened or asked about, it only takes
+     * [failed], so it can be called again after a recreation. When the PDF can't be shown, the user is
+     * told and the newest [failed] runs.
      */
     fun openPreview(file: PdfFile, failed: () -> Unit) {
         val path = file.file.path
-        if (previewing == path && (_preview.value != null || previewJob?.isActive == true)) return
-        stopPreview()
+        if (previewing == path && (_preview.value != null || previewJob?.isActive == true || _asking.value != null)) {
+            // The screen that asked first may have been made again since (the phone was turned).
+            onPreviewFailed = failed
+            return
+        }
+        // With the view of the PDF looked at before, if one still is: it may be a copy without its password.
+        closePreview()
+        onPreviewFailed = failed
         previewing = path
-        val input = PdfInput(PREVIEW_ID, path, file.name, file.pageCount)
+        if (file.hasPassword) {
+            _asking.value = PreviewPassword(path, file.name, file.pageCount)
+        } else {
+            startPreview(PdfInput(PREVIEW_ID, path, file.name, file.pageCount))
+        }
+    }
+
+    /**
+     * Tries what is typed on the PDF the preview asks about ([asking]): the right password shows its
+     * pages, from a view made without it, and the question goes; a wrong one is said in the question,
+     * which stays.
+     */
+    fun unlockPreview() {
+        val asked = _asking.value ?: return
+        // A second tap, also one in the same frame, finds the first try under way.
+        if (asked.trying || asked.password.isEmpty()) return
+        asked.trying = true
+        asked.wrong = false
+        // For this try alone, and never kept: in the saved state it would take the password there. Nor is
+        // it ever put in a message, as its toString has the password.
+        startPreview(PdfInput(PREVIEW_ID, asked.path, asked.name, asked.pageCount, asked.password))
+    }
+
+    /** Opens [input], the preview's PDF, with the password it carries, if any. */
+    private fun startPreview(input: PdfInput) {
+        val path = input.path
         previewJob = vm.viewModelScope.launch {
-            openDocument(input, _preview, valid = { previewing == path }, onFail = { previewFailed(path, failed) }) { check ->
+            // Nothing is said of a try that was cancelled: PDFBox can't be stopped as it opens a PDF, and
+            // what it throws then would be taken for the next question's, about the same PDF.
+            openDocument(input, _preview, valid = { previewing == path }, onFail = { if (isActive) failPreview(input, it) }) { check ->
                 // A view left from the last preview would show the wrong PDF.
-                vm.engine.deleteViews(input)
-                // A result has no password: when its view can't be made, it is drawn as it is.
-                guarded(onFail = { input }) { vm.engine.previewView(input, check, unmark = false) }
+                claimViews(input)
+                if (input.password.isEmpty()) {
+                    // Without a password, when its view can't be made, it is drawn as it is.
+                    guarded(onFail = { input }) { vm.engine.previewView(input, check, unmark = false) }
+                } else {
+                    // With one, never: on Android 8 the renderer would refuse every PDF after it.
+                    vm.engine.unlockedView(input, check)
+                }
             }
+            // Its pages show: the question goes, and what was typed with it.
+            if (isActive && previewing == path && _preview.value != null) forgetPassword()
         }
     }
 
@@ -405,27 +481,82 @@ internal class ReaderState(
         }
     }
 
-    /** The preview of [path] can't be shown: said, and [failed] runs. */
-    private fun previewFailed(path: String, failed: () -> Unit) {
-        if (previewing != path) return
-        previewing = null
-        previewJob = null
-        vm.message(vm.strings.getString(R.string.pdf_import_failed))
+    /**
+     * The preview of [input] can't be shown. A password that didn't fit is said in the question, which
+     * stays for another try. Anything else is said, the preview closes, and what the screen asked for
+     * runs. What was thrown is never logged or shown. Nothing may suspend after it: closing the preview
+     * cancels this job.
+     */
+    private fun failPreview(input: PdfInput, e: Throwable) {
+        if (previewing != input.path) return
+        val asked = _asking.value
+        if (e is PdfWrongPassword && asked != null) {
+            previewJob = null
+            asked.trying = false
+            // Not of what was typed since: that hasn't been tried, and may be right.
+            asked.wrong = asked.password == input.password
+            return
+        }
+        val failed = onPreviewFailed
+        // Its view too, which may have been made before this went wrong: not left to the screen, which
+        // may be just being made again.
+        closePreview()
+        vm.message(vm.strings.getString(if (e is Exception && e.isOutOfSpace()) R.string.open_no_space else R.string.pdf_import_failed))
         failed()
     }
 
-    /** Closes the preview, or stops it being opened, and deletes its views with the other file work. */
+    /**
+     * Closes the preview, or stops it being opened or asked about, and deletes its views with the other
+     * file work: of a PDF with a password, the view is a copy without it.
+     */
     fun closePreview() {
         stopPreview()
-        vm.viewModelScope.launch(vm.fileOps) { vm.engine.deleteViews(PdfInput(PREVIEW_ID, "", "", 0)) }
+        vm.viewModelScope.launch(vm.fileOps) { deletePreviewViews() }
+    }
+
+    /**
+     * The view model goes: the preview closes, what was typed goes, and the preview's views are deleted
+     * after any file work still writing one. Not in the view model's scope, which is cancelled by now;
+     * [PdfToolsViewModel.fileOps] still runs what it is given.
+     */
+    fun viewModelGone() {
+        stopPreview()
+        CoroutineScope(vm.fileOps).launch { deletePreviewViews() }
     }
 
     private fun stopPreview() {
         previewJob?.cancel()
         previewJob = null
         previewing = null
+        onPreviewFailed = {}
+        forgetPassword()
         _preview.value?.close()
         _preview.value = null
+    }
+
+    /** The question goes, and what was typed with it. */
+    private fun forgetPassword() {
+        _asking.value?.password = ""
+        _asking.value = null
+    }
+
+    /** Before a view of [input], the preview's PDF, is made: the views are this state's now, and one left from before goes. */
+    private fun claimViews(input: PdfInput) = synchronized(viewsLock) {
+        viewsOf = this
+        vm.engine.deleteViews(input)
+    }
+
+    /**
+     * Deletes the preview's views, unless another view model has made its own since. The views go by
+     * the same names in every view model, while [PdfToolsViewModel.fileOps] runs one thing at a time
+     * for its own view model only: what an old one deletes late, behind a long save, could be what the
+     * next one's preview shows (Usugami closed and opened again at once).
+     */
+    private fun deletePreviewViews() = synchronized(viewsLock) {
+        if (viewsOf == null || viewsOf === this) {
+            vm.engine.deleteViews(PdfInput(PREVIEW_ID, "", "", 0))
+            viewsOf = null
+        }
     }
 
     /**
@@ -517,5 +648,9 @@ internal class ReaderState(
 
         /** The number a preview's PDF goes by: no PDF taken in has a negative number. */
         const val PREVIEW_ID = -2L
+
+        /** The state whose preview's views are on disk, or were being made last; null once they are deleted (see [deletePreviewViews]). */
+        var viewsOf: ReaderState? = null
+        val viewsLock = Any()
     }
 }

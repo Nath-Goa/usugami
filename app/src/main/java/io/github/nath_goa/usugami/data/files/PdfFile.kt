@@ -39,8 +39,9 @@ data class PdfFile(
     val isPdf: Boolean get() = type == OutputType.PDF
 
     /**
-     * A PDF without a password, whose pages Usugami can read: only these are drawn, marked or printed.
-     * On Android 8, once Android's renderer refuses a PDF, it draws none until Usugami is closed.
+     * A PDF without a password, whose pages Usugami can read as it is: only these are marked or printed,
+     * and drawn without asking (a preview asks for the password of one that has it, and draws a copy made
+     * without it). On Android 8, once Android's renderer refuses a PDF, it draws none until Usugami is closed.
      */
     val isPlainPdf: Boolean get() = isPdf && !hasPassword
 }

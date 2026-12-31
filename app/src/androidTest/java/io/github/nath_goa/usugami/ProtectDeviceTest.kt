@@ -3,8 +3,10 @@ package io.github.nath_goa.usugami
 import android.app.Application
 import android.net.Uri
 import android.os.Build
-import android.os.Parcel
 import androidx.lifecycle.SavedStateHandle
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.ViewModelStore
 import androidx.test.platform.app.InstrumentationRegistry
 import com.tom_roush.pdfbox.cos.COSName
 import com.tom_roush.pdfbox.pdmodel.PDDocument
@@ -30,7 +32,9 @@ import io.github.nath_goa.usugami.ui.PdfToolsViewModel
 import io.github.nath_goa.usugami.ui.tools.findSigned
 import io.github.nath_goa.usugami.ui.tools.runProtectAll
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.withTimeoutOrNull
@@ -38,7 +42,9 @@ import org.junit.After
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertSame
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeTrue
@@ -46,11 +52,14 @@ import org.junit.Test
 import java.io.File
 import java.util.Calendar
 import java.util.Random
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 
 /**
  * Protect PDF's engine, view model and result: copies that need a password (AES-256, revision 6),
- * copies without one, a password that stays out of the saved state, and a protected result left
- * unread by the result screen's work.
+ * copies without one, a password that stays out of the saved state, a protected result left unread
+ * by the result screen's work, and its preview, which shows only with the password and keeps nothing
+ * of it.
  */
 class ProtectDeviceTest {
     private val app = InstrumentationRegistry.getInstrumentation().targetContext.applicationContext as Application
@@ -62,6 +71,8 @@ class ProtectDeviceTest {
     private var nextId = 9301L
 
     @After fun tearDown() {
+        // Starting over doesn't close a preview by itself: its renderer would stay open.
+        for (vm in viewModels) onMain { vm.reader.closePreview() }
         cleanUp(viewModels, dir, picked)
         imported.forEach(engine::delete)
         engine.clearOutput()
@@ -72,7 +83,7 @@ class ProtectDeviceTest {
         pollUntil(what, 20_000, 50, true, condition = condition)
 
     /** A view model, its own start-up clean-up done: it deletes copies it doesn't know of. */
-    private fun newViewModel(): PdfToolsViewModel = onMain { PdfToolsViewModel(app, SavedStateHandle()) }.also {
+    private fun newViewModel(handle: SavedStateHandle = SavedStateHandle()): PdfToolsViewModel = onMain { PdfToolsViewModel(app, handle) }.also {
         viewModels += it
         runBlocking { it.awaitFileWork() }
     }
@@ -300,16 +311,8 @@ class ProtectDeviceTest {
 
     /** Whether [text] is anywhere in what Android would write out of [handle], in either encoding. */
     @Suppress("RestrictedApi")
-    private fun savedStateHolds(handle: SavedStateHandle, text: String): Boolean = onMain {
-        val parcel = Parcel.obtain()
-        val bytes = try {
-            parcel.writeBundle(handle.savedStateProvider().saveState())
-            String(parcel.marshall(), Charsets.ISO_8859_1)
-        } finally {
-            parcel.recycle()
-        }
-        listOf(Charsets.UTF_8, Charsets.UTF_16LE).any { String(text.toByteArray(it), Charsets.ISO_8859_1) in bytes }
-    }
+    private fun savedStateHolds(handle: SavedStateHandle, text: String): Boolean =
+        onMain { handle.savedStateProvider().saveState().written() }.holdsText(text)
 
     @Test fun whatIsTypedIsNeverInTheSavedState() {
         val handle = SavedStateHandle()
@@ -518,6 +521,227 @@ class ProtectDeviceTest {
 
         onMain { vm.unlock(pending, PASSWORD) }
         waitUntil("the PDF to be opened") { vm.inputs.value.size == 1 }
+    }
+
+    /** A view model showing one protected copy of plain.pdf's five pages, not saved, and that copy. */
+    private fun protectedResult(handle: SavedStateHandle = SavedStateHandle(), password: String = PASSWORD): Pair<PdfToolsViewModel, PdfFile> {
+        val vm = newViewModel(handle)
+        add(vm, plainFile())
+        type(vm, password)
+        onMain { vm.runProtectAll() }
+        waitUntil("the copy to be made") { !vm.processing.value && vm.result.value != null }
+        return vm to onMain { vm.result.value!!.single() }
+    }
+
+    /** The copy without the password that a preview draws from. */
+    private val previewView = File(app.cacheDir, "pdf-inputs/-2-read.pdf")
+
+    /** Types [password] into the preview's question and waits for the try to end. */
+    private fun tryPassword(vm: PdfToolsViewModel, password: String) {
+        onMain {
+            vm.reader.asking.value!!.password = password
+            vm.reader.unlockPreview()
+        }
+        waitUntil("the password to be tried") { vm.reader.asking.value?.trying != true }
+    }
+
+    /** Runs [block] with [vm]'s file work held, as behind a long save: a try begun in it is still under way as it ends. */
+    private fun whileFileWorkWaits(vm: PdfToolsViewModel, block: () -> Unit) {
+        val held = CountDownLatch(1)
+        CoroutineScope(vm.fileOps).launch { held.await(30, TimeUnit.SECONDS) }
+        try {
+            block()
+        } finally {
+            held.countDown()
+        }
+    }
+
+    @Test fun aProtectedResultShowsInAPreviewOnlyWithItsPassword() {
+        val (vm, file) = protectedResult()
+        val reader = vm.reader
+        val result = onMain { vm.result.value }
+        val bytes = file.file.readBytes()
+        fun assertResultUntouched() {
+            assertSame(result, onMain { vm.result.value })
+            assertFalse("Not saved", onMain { vm.saved.value })
+            assertArrayEquals(bytes, file.file.readBytes())
+        }
+
+        var failed = 0
+        onMain { reader.openPreview(file) { failed++ } }
+        val asked = onMain { reader.asking.value }!!
+        assertEquals(file.name, asked.name)
+        assertNull(onMain { reader.preview.value })
+        assertFalse(previewView.exists())
+
+        for (wrong in listOf("wrong", "$PASSWORD ", "tab\there")) {
+            tryPassword(vm, wrong)
+            onMain {
+                assertSame("The question stays", asked, reader.asking.value)
+                assertTrue(asked.wrong)
+                assertEquals(wrong, asked.password)
+                assertNull(reader.preview.value)
+            }
+            runBlocking { vm.awaitFileWork() }
+            assertFalse(previewView.exists())
+            assertResultUntouched()
+        }
+        // Were the copy itself handed to Android's renderer, or the refusal taken for a damaged PDF,
+        // that would be said, and the preview closed.
+        assertNull("Nothing said", runBlocking { withTimeoutOrNull(500) { vm.messages.first() } })
+        assertEquals(0, failed)
+
+        // Asked for again, as the screen does when it is made again: still the same question.
+        onMain { reader.openPreview(file) { failed++ } }
+        assertSame(asked, onMain { reader.asking.value })
+
+        val job = reader.javaClass.getDeclaredField("previewJob").apply { isAccessible = true }
+        onMain {
+            asked.password = PASSWORD
+            reader.unlockPreview()
+            val first = checkNotNull(job.get(reader))
+            reader.unlockPreview()
+            assertSame("One try for a double tap", first, job.get(reader))
+        }
+        waitUntil("the pages to show") { reader.preview.value != null && reader.asking.value == null }
+        assertEquals("What was typed went", "", onMain { asked.password })
+        val session = onMain { reader.preview.value }!!
+        assertEquals(5, session.document.pageCount)
+        assertEquals("", session.shown.password)
+        assertEquals("Drawn from the copy without the password", previewView, session.document.file)
+        // Opens without one. It also has the comments and form fields drawn in, which the copy's text lacks.
+        val shown = text(previewView)
+        assertTrue(shown, text(file.file, PASSWORD).lines().all { it in shown })
+        assertNotNull(runBlocking { session.document.page(0, 100, 140) })
+        assertNeedsPassword(file.file)
+        assertResultUntouched()
+
+        onMain { reader.closePreview() }
+        runBlocking { vm.awaitFileWork() }
+        assertFalse("The copy without the password went", previewView.exists())
+        assertNull(onMain { reader.preview.value })
+        assertResultUntouched()
+
+        // Each preview asks, and what the last one showed doesn't let a wrong password in.
+        onMain { reader.openPreview(file) { failed++ } }
+        assertEquals("", onMain { reader.asking.value!!.password })
+        tryPassword(vm, "wrong")
+        assertTrue(onMain { reader.asking.value!!.wrong })
+        onMain { reader.closePreview() }
+        assertNull(onMain { reader.asking.value })
+        assertEquals(0, failed)
+        assertResultUntouched()
+    }
+
+    @Test fun thePreviewsPasswordIsNeverInTheSavedState() {
+        val handle = SavedStateHandle()
+        val right = "Secret-preview-7731"
+        val wrong = "Secret-wrong-2096"
+        val (vm, file) = protectedResult(handle, right)
+        // The control: what is kept of the result is there to be found this way.
+        assertTrue(savedStateHolds(handle, "passwords"))
+        onMain { vm.reader.openPreview(file) {} }
+        onMain { vm.reader.asking.value!!.password = wrong }
+        assertFalse("Typed", savedStateHolds(handle, wrong))
+        tryPassword(vm, wrong)
+        assertTrue(onMain { vm.reader.asking.value!!.wrong })
+        assertFalse("Refused", savedStateHolds(handle, wrong))
+
+        whileFileWorkWaits(vm) {
+            onMain {
+                vm.reader.asking.value!!.password = right
+                vm.reader.unlockPreview()
+            }
+            assertFalse("Being tried", savedStateHolds(handle, right))
+            assertTrue(onMain { vm.reader.asking.value!!.trying })
+        }
+        waitUntil("the pages to show") { vm.reader.preview.value != null && vm.reader.asking.value == null }
+        assertFalse("Showing", savedStateHolds(handle, right))
+        onMain { vm.reader.closePreview() }
+        runBlocking { vm.awaitFileWork() }
+
+        // As after Android closed Usugami with the preview open, or its copy half written: the copies
+        // without the password go as it starts, and the preview asks again, with nothing typed.
+        val half = File(previewView.path.replace(".pdf", ".tmp"))
+        for (left in listOf(previewView, half)) left.writeText("left behind")
+        val again = newViewModel(handle)
+        val restored = onMain { again.result.value!!.single() }
+        assertTrue(restored.hasPassword)
+        assertFalse(previewView.exists())
+        assertFalse(half.exists())
+        onMain {
+            assertNull(again.reader.preview.value)
+            assertNull(again.reader.asking.value)
+            again.reader.openPreview(restored) {}
+            assertEquals("", again.reader.asking.value!!.password)
+            assertFalse(again.reader.asking.value!!.wrong)
+        }
+    }
+
+    @Test fun whatIsTypedWhileAnotherPasswordIsTriedIsNotCalledWrong() {
+        val (vm, file) = protectedResult()
+        onMain { vm.reader.openPreview(file) {} }
+        val asked = onMain { vm.reader.asking.value }!!
+        whileFileWorkWaits(vm) {
+            onMain {
+                asked.password = "correct hrose"
+                vm.reader.unlockPreview()
+            }
+            // The slip is put right before the try ends.
+            onMain {
+                assertTrue(asked.trying)
+                asked.password = PASSWORD
+            }
+        }
+        waitUntil("the password to be tried") { !asked.trying }
+        onMain {
+            assertSame("The first one was refused", asked, vm.reader.asking.value)
+            assertNull(vm.reader.preview.value)
+            assertFalse("This one wasn't tried yet", asked.wrong)
+            assertEquals(PASSWORD, asked.password)
+            vm.reader.unlockPreview()
+        }
+        waitUntil("the pages to show") { vm.reader.preview.value != null && vm.reader.asking.value == null }
+    }
+
+    @Test fun aPreviewsCopyWithoutThePasswordGoesWithTheViewModel() {
+        val (vm, file) = protectedResult()
+        val store = ViewModelStore()
+        onMain {
+            // Put in a store as the activity's is, so that clearing the store clears it.
+            ViewModelProvider(store, object : ViewModelProvider.Factory {
+                @Suppress("UNCHECKED_CAST")
+                override fun <V : ViewModel> create(modelClass: Class<V>): V = vm as V
+            })[PdfToolsViewModel::class.java]
+            vm.reader.openPreview(file) {}
+        }
+        tryPassword(vm, PASSWORD)
+        waitUntil("the pages to show") { vm.reader.preview.value != null }
+        assertTrue(previewView.exists())
+
+        // Not finishing, as when Android only takes the activity away: no preview needs the copy then either.
+        onMain { store.clear() }
+        waitUntil("the copy without the password to be deleted") { !previewView.exists() }
+        assertNull(onMain { vm.reader.preview.value })
+    }
+
+    @Test fun aProtectedCopyThatCannotBeReadClosesItsPreviewAndSaysSo() {
+        val (vm, file) = protectedResult()
+        var first = 0
+        var newest = 0
+        // The second time as the screen does when it is made again: only what it asks for then runs.
+        onMain { vm.reader.openPreview(file) { first++ } }
+        onMain { vm.reader.openPreview(file) { newest++ } }
+        file.file.writeText("%PDF-1.7 damaged")
+        tryPassword(vm, PASSWORD)
+        assertEquals(onMain { vm.strings.getString(R.string.pdf_import_failed) }, message(vm))
+        onMain {
+            assertNull(vm.reader.asking.value)
+            assertNull(vm.reader.preview.value)
+            assertEquals(0, first)
+            assertEquals(1, newest)
+            assertNotNull(vm.result.value)
+        }
     }
 
     private companion object {

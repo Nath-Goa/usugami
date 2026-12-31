@@ -113,6 +113,7 @@ import io.github.nath_goa.usugami.ui.settings.RateDialog
 import io.github.nath_goa.usugami.ui.settings.SOURCE_CODE_URL
 import io.github.nath_goa.usugami.ui.settings.SettingsScreen
 import io.github.nath_goa.usugami.ui.settings.openRatePage
+import io.github.nath_goa.usugami.ui.tools.PasswordDialog
 import io.github.nath_goa.usugami.ui.tools.PdfToolScreen
 import io.github.nath_goa.usugami.ui.tools.RedoWorkingDialog
 import io.github.nath_goa.usugami.ui.tools.ToolAction
@@ -926,10 +927,11 @@ fun UsugamiApp(
     // A result's PDF looked at in a preview sits one level deeper than the result.
     val screen = if (previewing != null && base.endsWith("/result")) "$base/view" else base
     // The preview goes with the result (cleared, started over, files shared or opened over it). After
-    // Android restarted Usugami it opens again; it is opened once however often this runs.
+    // Android restarted Usugami it opens again (a PDF with a password asks for it again, as it was never
+    // kept); it is opened once however often this runs.
     LaunchedEffect(base, previewing, result, pdfResult) {
         val path = previewing ?: return@LaunchedEffect
-        val file = if (base.endsWith("/result")) (if (route == "images") result else pdfResult)?.firstOrNull { it.file.path == path && !it.hasPassword } else null
+        val file = if (base.endsWith("/result")) (if (route == "images") result else pdfResult)?.firstOrNull { it.file.path == path } else null
         if (file != null) {
             preview(file)
         } else {
@@ -1306,6 +1308,26 @@ fun UsugamiApp(
                             openElsewhere = file?.let { pdf -> { startScreen(R.string.msg_no_pdf_app, pdfVm.viewElsewhereIntent(pdf)) } },
                         ),
                     )
+                    // A PDF with a password (a copy Protect PDF made) is asked for it over its preview, which
+                    // shows the pages once it fits; Cancel, Back or a tap outside closes the preview. Not over
+                    // the next screen while this one slides away, nor with a question about the result (two
+                    // questions never lie over each other): what is typed waits in the view model meanwhile.
+                    val asking by pdfVm.reader.asking.collectAsStateWithLifecycle()
+                    if (active && !confirmShare && !confirmLeavePdf && confirmShortcut == null) asking?.let { asked ->
+                        PasswordDialog(
+                            name = asked.name,
+                            password = asked.password,
+                            onPassword = {
+                                asked.password = it
+                                asked.wrong = false
+                            },
+                            wrong = asked.wrong,
+                            trying = asked.trying,
+                            // The result is in the cache, which the system may have cleared while the password was looked up.
+                            onUnlock = { if (pdfVm.checkResult()) pdfVm.reader.unlockPreview() },
+                            onDismiss = close,
+                        )
+                    }
                 }
                 current == "images/result" -> {
                     val files = freezeWhen(!active, result) ?: emptyList()
@@ -1379,16 +1401,12 @@ fun UsugamiApp(
                         snackbar = screenSnackbar,
                         actions = ResultActions(
                             back = pdfVm::backToEditing,
-                            // A PDF shows in a preview inside Usugami; images, text files, e-books and Word
-                            // documents open in another app (never Usugami: see PdfSaver.viewIntent).
+                            // A PDF shows in a preview inside Usugami, one with a password once it is typed (see
+                            // ReaderState.openPreview); images, text files, e-books and Word documents open in
+                            // another app (never Usugami: see PdfSaver.viewIntent).
                             open = { file ->
                                 if (pdfVm.checkResult()) {
-                                    when {
-                                        file.isPlainPdf -> preview(file)
-                                        // A PDF with a password opens in another app: in Usugami it would take the result's place.
-                                        file.hasPassword -> launch(R.string.msg_no_pdf_app) { context.startActivity(pdfVm.viewElsewhereIntent(file)) }
-                                        else -> launch(noAppToOpen(file.type.mime)) { context.startActivity(pdfVm.viewIntent(file)) }
-                                    }
+                                    if (file.isPdf) preview(file) else launch(noAppToOpen(file.type.mime)) { context.startActivity(pdfVm.viewIntent(file)) }
                                 }
                             },
                             share = { if (pdfVm.checkResult()) shareResult(noAppToShare(files), ResultKind.PDF_TOOL) { pdfVm.shareIntent(files) } },
