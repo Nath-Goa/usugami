@@ -2885,6 +2885,8 @@ class ScreensDeviceTest : ScanFilterSteps() {
         val handedOver = app.contentResolver.openInputStream(view.data!!)!!.use { it.readBytes() }
         assertTrue("The protected copy itself is handed over", copy.readBytes().contentEquals(handedOver))
 
+        // Back would only close the menu while it is still going.
+        waitUntil("the menu to close") { nodes().none { it.says(app.getString(R.string.reader_open_elsewhere)) } }
         backKey()
         find("the result screen, as it was") { it.says(app.getString(R.string.result_heading_one)) }
         onMain {
