@@ -470,13 +470,16 @@ object Redaction {
  * match may cross a line break between two of its letters, not a space. Full-width and half-width
  * forms are the ordinary letters (see [fold]).
  */
-class PageText private constructor(val text: String, private val owners: IntArray, private val inWord: BooleanArray, private val lines: BooleanArray) {
+class PageText private constructor(val text: String, private val owners: IntArray, private val inWord: BooleanArray, private val lines: BooleanArray, private val breaks: ByteArray) {
     class Builder {
         private val text = StringBuilder()
         private var owners = IntArray(256)
 
         /** For each space, whether it is a [SPACE], a [GAP], a [HYPHEN_BREAK] or a [LINE] break. */
         private var kinds = ByteArray(256)
+
+        /** For each space, whether a line ends there, also where the PDF has a space there as well, which [kinds] has instead. */
+        private var ends = BooleanArray(256)
 
         /** Whether the last glyph read as nothing but a soft hyphen, the hyphen of a word broken at a line's end. */
         private var softHyphen = false
@@ -485,6 +488,7 @@ class PageText private constructor(val text: String, private val owners: IntArra
             if (text.length == owners.size) {
                 owners = owners.copyOf(owners.size * 2)
                 kinds = kinds.copyOf(owners.size)
+                ends = ends.copyOf(owners.size)
             }
             owners[text.length] = owner
             kinds[text.length] = kind
@@ -529,6 +533,7 @@ class PageText private constructor(val text: String, private val owners: IntArra
                 softHyphen || text[last] == '-' -> append(' ', -1, HYPHEN_BREAK)
                 else -> append(' ', -1, LINE)
             }
+            ends[text.length - 1] = true
         }
 
         /**
@@ -565,16 +570,17 @@ class PageText private constructor(val text: String, private val owners: IntArra
             }
             // A line break with no space before it and no hyphen: a long address or number may run on past it (see [find]).
             val lines = BooleanArray(length) { k -> text[k] == ' ' && kinds[k] == LINE }
-            return PageText(text.toString(), owners, inWord, lines)
+            val breaks = ByteArray(length) { k -> if (kinds[k] == HYPHEN_BREAK) HYPHEN_BREAK else if (ends[k]) LINE else SPACE }
+            return PageText(text.toString(), owners, inWord, lines, breaks)
         }
 
-        private companion object {
+        internal companion object {
             const val SPACE: Byte = 0
             const val GAP: Byte = 1
             const val HYPHEN_BREAK: Byte = 2
             /** A break between lines, not after a hyphen. */
             const val LINE: Byte = 3
-            const val SOFT_HYPHEN = '\u00AD'
+            private const val SOFT_HYPHEN = '\u00AD'
         }
     }
 
@@ -629,30 +635,68 @@ class PageText private constructor(val text: String, private val owners: IntArra
     /**
      * The ID and phone numbers on the page (see [IdNumbers]), each with the glyphs it covers, in
      * reading order. As in [find], a number may cross a gap between two lone glyphs (a form with a
-     * box for each digit) and a break after a hyphen, and one that runs on over a line break is
-     * found too, less surely (see [IdNumbers.across]).
+     * box for each digit). A line break is kept, and a hyphen before it too; the two halves of a
+     * number that one of them cuts are put together break by break (see [IdNumbers.across]).
      */
     fun idNumbers(): List<Pair<IdMatch, List<Int>>> {
         // Without the breaks that are none: what is left, and where each character of it was.
-        val kept = text.indices.filterNot { inWord[it] }.toIntArray()
-        val plain = String(CharArray(kept.size) { text[kept[it]] })
+        val kept = text.indices.filterNot { k -> inWord[k] && !(isHyphenBreak(k) && !insideWord(k)) }.toIntArray()
+        val plain = String(CharArray(kept.size) { if (breaks[kept[it]] != Builder.SPACE) '\n' else text[kept[it]] })
         val found = ArrayList(IdNumbers.find(plain))
-        for (k in plain.indices) {
-            if (!lines[kept[k]] || k == 0 || k + 1 == plain.length) continue
-            val from = maxOf(0, k - RUN_ON_BEFORE)
-            val to = minOf(plain.length, k + 1 + RUN_ON_AFTER)
-            if (!latinOrDigit(plain[k - 1]) || !latinOrDigit(plain[k + 1])) continue
-            val match = IdNumbers.across(plain.substring(from, k) + plain.substring(k + 1, to), k - from) ?: continue
-            // The break is back in its place.
-            val whole = match.copy(start = from + match.start, end = from + match.end + 1)
-            if (found.none { it.start < whole.end && whole.start < it.end }) found += whole
+        // For each character, the number in found it is in, plus one.
+        val taken = IntArray(plain.length)
+        for ((i, match) in found.withIndex()) taken.fill(i + 1, match.start, match.end)
+        for (k in 1 until plain.length - 1) {
+            if (plain[k] != '\n') continue
+            for (match in runningOver(plain, k) { isHyphenBreak(kept[it]) }) {
+                if (IdNumbers.ofTwoLines(plain, match.start, match.end)) continue
+                // Ten digits of a longer number can look like a mobile number: both are given then.
+                val inside = (match.start until match.end).mapNotNullTo(LinkedHashSet()) { found.getOrNull(taken[it] - 1) }
+                val hidden = inside.all { !it.sure && it.kind != match.kind && it.start >= match.start && it.end <= match.end }
+                if (inside.isEmpty() || hidden && !IdNumbers.digitsBeside(plain, match.start, match.end)) {
+                    found += match
+                    taken.fill(found.size, match.start, match.end)
+                }
+            }
         }
         return found.sortedBy { it.start }.map { match ->
             match to (kept[match.start]..kept[match.end - 1]).map { owners[it] }.filter { it >= 0 }.distinct()
         }
     }
 
-    private fun latinOrDigit(c: Char) = c in 'A'..'Z' || c in 'a'..'z' || c.isDigit()
+    /** Whether [k] is a line break after a hyphen, or that hyphen. */
+    private fun isHyphenBreak(k: Int): Boolean = breaks[k] == Builder.HYPHEN_BREAK || text[k] == '-' && k + 1 < text.length && breaks[k + 1] == Builder.HYPHEN_BREAK
+
+    /** Whether the hyphen break at [k] is inside a word, one with no digit that goes on in small letters ("Aad-" and "haar"), which may be the word for a number. */
+    private fun insideWord(k: Int): Boolean {
+        val space = if (text[k] == ' ') k else k + 1
+        val before = if (text[space - 1] == '-') space - 2 else space - 1
+        if (before < 0 || !text[before].isLetter() || space + 1 == text.length || !text[space + 1].isLetter() || text[space + 1].isUpperCase()) return false
+        return text.substring(space + 1, minOf(text.length, space + 1 + RUN_ON_AFTER)).takeWhile { it.isLetterOrDigit() }.none { it.isDigit() }
+    }
+
+    /**
+     * The numbers in [plain] that go on over the line break at [k]: without that break and a hyphen
+     * before it, or else without the other hyphen breaks near it too, or without the next break
+     * where the line between them is one piece. [hyphen] says which of its characters are a hyphen break.
+     */
+    private fun runningOver(plain: String, k: Int, hyphen: (Int) -> Boolean): List<IdMatch> {
+        val from = maxOf(0, k - RUN_ON_BEFORE)
+        val to = minOf(plain.length, k + 1 + RUN_ON_AFTER)
+        fun joined(isOut: (Int) -> Boolean): List<IdMatch> {
+            val left = (from until to).filterNot { it == k || it == k - 1 && hyphen(k) && hyphen(it) || isOut(it) }
+            val at = left.indexOfFirst { it > k }
+            if (at <= 0) return emptyList()
+            // The breaks are back in their place.
+            return IdNumbers.across(String(CharArray(left.size) { plain[left[it]] }), at, hyphen(k)).map { it.copy(start = left[it.start], end = left[it.end - 1] + 1) }
+        }
+        joined { false }.let { if (it.isNotEmpty()) return it }
+        if (hyphen(k) && (from until to).any { it != k && plain[it] == '\n' && hyphen(it) }) joined(hyphen).let { if (it.isNotEmpty()) return it }
+        var next = k + 1
+        while (next < to && plain[next].isLetterOrDigit()) next++
+        if (next == k + 1 || next >= to || plain[next] != '\n') return emptyList()
+        return joined { it == next }.filter { it.kind != IdKind.MOBILE }
+    }
 
     /**
      * Where a match of [wanted] that starts at [start] ends, exclusive, or -1 if there is none. A
@@ -714,7 +758,7 @@ class PageText private constructor(val text: String, private val owners: IntArra
 
         /** How much of the text before a line break and after it a number that runs on over it, and the word for it, can take. */
         private const val RUN_ON_BEFORE = 90
-        private const val RUN_ON_AFTER = 24
+        private const val RUN_ON_AFTER = 36
 
         /** What a word that isn't letters alone has besides digits (see [find]). */
         private const val RUNS_ON = "@._/:=&?#%+~"
