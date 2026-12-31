@@ -1588,7 +1588,8 @@ fun UsugamiApp(
             onDismiss = { showConvertSheet = false },
             onCreate = { mergeAll, name, ocr ->
                 showConvertSheet = false
-                vm.convert(mergeAll, name, pictures.level, ocr)
+                // The level as it is now: the screen may not show the last tap yet.
+                vm.convert(mergeAll, name, vm.pictureCompression.value.level, ocr)
             },
         )
     }

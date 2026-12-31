@@ -28,6 +28,11 @@ import android.view.WindowManager
 import android.view.ViewConfiguration
 import android.view.accessibility.AccessibilityNodeInfo
 import android.view.accessibility.AccessibilityNodeInfo.AccessibilityAction
+import androidx.compose.ui.platform.ViewRootForTest
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsNode
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
 import androidx.core.content.IntentCompat
 import androidx.core.view.WindowCompat
 import androidx.lifecycle.ViewModelProvider
@@ -66,6 +71,7 @@ import io.github.nath_goa.usugami.data.AppLanguages
 import io.github.nath_goa.usugami.data.AppShortcuts
 import io.github.nath_goa.usugami.data.Appearance
 import io.github.nath_goa.usugami.data.Appearances
+import io.github.nath_goa.usugami.data.PictureCompression
 import io.github.nath_goa.usugami.data.files.PdfFile
 import io.github.nath_goa.usugami.data.files.PdfPrinting
 import io.github.nath_goa.usugami.data.files.RecentFiles
@@ -105,6 +111,7 @@ import org.junit.Test
 import java.io.File
 import java.io.InputStream
 import java.util.Locale
+import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import java.util.zip.ZipEntry
@@ -1677,6 +1684,47 @@ class ScreensDeviceTest : ScanFilterSteps() {
         assertTrue(card.performAction(card.action(earlier)!!.id))
         waitUntil("page 2 to move first") { onMain { vm.items.value.map { it.id } } == listOf(ids[1], ids[0], ids[2]) }
         onMain { vm.clearAll() }
+    }
+
+    /**
+     * The PDF is made at the level tapped last, though both taps reach Usugami before the screen shows the
+     * first, and that level stays. Not with Compose's test rule, under which the screen follows at once.
+     */
+    @Test fun aPictureLevelTappedRightBeforeCreatePdfIsTheOneUsed() {
+        val activity = launch()
+        val vm = onMain { ViewModelProvider(activity)[MainViewModel::class.java] }
+        val before = vm.pictureCompression.value
+        // The sheet has a window of its own.
+        val windows = CopyOnWriteArrayList<ViewRootForTest>()
+        try {
+            onMain {
+                vm.changePictureCompression { PictureCompression(enabled = true, level = Compression.RECOMMENDED) }
+                vm.addImages(listOf(photo("a.jpg")))
+            }
+            waitUntil("the image to be added") { onMain { vm.items.value.size } == 1 }
+            onMain { ViewRootForTest.onViewCreatedCallback = { windows += it } }
+            click(actionButton(R.string.convert))
+            actionButton(R.string.create_pdf)
+            onMain {
+                fun all(node: SemanticsNode): List<SemanticsNode> = listOf(node) + node.children.flatMap(::all)
+                val shown = windows.flatMap { all(it.semanticsOwner.rootSemanticsNode) }
+                val taps = listOf(R.string.compression_less, R.string.create_pdf).map { label ->
+                    val button = shown.first { node ->
+                        SemanticsActions.OnClick in node.config && node.config.getOrNull(SemanticsProperties.Text)?.any { it.text == app.getString(label) } == true
+                    }
+                    checkNotNull(button.config[SemanticsActions.OnClick].action)
+                }
+                taps.forEach { it() }
+            }
+            waitUntil("the PDF") { onMain { vm.result.value } != null }
+            assertEquals(PictureCompression(enabled = true, level = Compression.LESS), vm.pictureCompression.value)
+        } finally {
+            onMain {
+                ViewRootForTest.onViewCreatedCallback = null
+                vm.changePictureCompression { before }
+                vm.clearAll()
+            }
+        }
     }
 
     /**
