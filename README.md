@@ -312,9 +312,9 @@ Check names, numbers and skipped passages against the original. Read the
 - **Password-protected PDFs** open with their password. New files made from them have no
   password unless you add one with Protect PDF. Usugami can't unlock PDFs protected by a
   certificate.
-- **Open** previews a new PDF or offers apps for other formats. Share or save one result at
-  a time or use **Save to folder…** or **Share or save as ZIP** for several PDFs or images.
-  **Print** sends a PDF to Android's print screen from results, Recent files or the reader.
+- **Open** previews a new PDF or offers apps for other formats. For a copy made with Protect PDF
+  it asks for the password first. Share or save one result at a time or use **Save to folder…** or
+  **Share or save as ZIP** for several PDFs or images. **Print** sends a PDF to Android's print screen from results, Recent files or the reader.
 - **Recent files** shows the last three saves on Home and up to 50 under **See all**. Removing
   entries leaves files alone. Opening or sharing alone doesn't add them.
 - Long-press the app icon after first use for Scan document, Images to PDF, Merge PDF and Compress PDF.

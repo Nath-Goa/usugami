@@ -230,12 +230,21 @@ encrypted.
 Protect PDF never changes it. It stays without the new password wherever you kept it, and so does
 any other copy. Delete or move those yourself if they shouldn't be read.
 
-### Why can't I preview or print the protected copy?
+### Can I preview or print the protected copy?
 
-Usugami doesn't keep the password, so the result screen can't show or print the pages. **Open**
-hands the copy to another PDF app, and the Usugami watermark switch isn't shown. Recent files
-doesn't offer **Print** for it either. To print it from Usugami, open it, enter the password and
-print from the reader.
+You can preview it. Tap **Open** on the result screen and enter the password you just set. Usugami
+then shows the pages in its own preview. A wrong password says so, and you can try again. **Back**
+returns to the result, which is still there to save or share. In the preview, **More** has **Open
+with another app**. It hands over the protected copy, so the other app asks for the password too.
+
+Usugami asks each time, because it doesn't keep the password. What you type stays in memory until
+the pages show or you cancel. It isn't saved or written to a log. The preview is drawn from a
+working copy without the password in Usugami's private cache. Usugami deletes that copy when you
+close the preview or, if Usugami was stopped first, the next time it starts.
+
+The result screen can't print the copy, and the Usugami watermark switch isn't shown. Recent files
+doesn't offer **Print** for it either. To print it from Usugami, save it, open the saved copy from
+Home, enter the password and print from the reader.
 
 ## Redact PDF
 

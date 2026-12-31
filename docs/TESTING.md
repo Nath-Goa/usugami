@@ -202,7 +202,10 @@ grayscale fixtures with `tools/make_gray_fixtures.py` (Pillow 12.3.0, without `-
   Devices without printing skip this check.
 - `ProtectDeviceTest` encrypts copies with AES-256 and removes passwords, keeps what is typed out of
   the saved state, lists saved protected copies as needing a password and leaves protected results
-  unmarked and unread.
+  unmarked. It previews one only with its password: a wrong one leaves the result and the question
+  as they were, what is typed there is never in the saved state or called wrong before it is tried,
+  the copy without the password goes with the view model, and a copy that can't be read closes its
+  preview.
 - `RatePromptDeviceTest` asks once per run after saving or opening the share screen and remembers a refusal.
 - `ReaderDeviceTest` opens a private copy, detects its type and waits for the reader, and saves an
   opened PDF to Downloads once, under its own name and with its password.
@@ -222,8 +225,10 @@ grayscale fixtures with `tools/make_gray_fixtures.py` (Pillow 12.3.0, without `-
 - `ScreensDeviceTest` exercises Home, tools, settings, results and restored screens through Compose,
   including radio buttons, drop-down lists and list boxes in Fill PDF form, and Protect PDF's two
   password fields with the block on screenshots while the password shows. It also keeps a signature
-  from Sign PDF, finds it after a fresh start and deletes it in Settings, and saves an opened PDF to
-  Downloads from the reader's bar.
+  from Sign PDF, finds it after a fresh start and deletes it in Settings, saves an opened PDF to
+  Downloads from the reader's bar, and takes a protected copy's preview from the question and a
+  wrong password to Back on the unsaved result, with nothing typed in what Android saves when the
+  phone is turned.
 - `ShareDeviceTest` routes incoming files to tools and keeps abandoned work out of the new job.
 - `ThumbnailsDeviceTest` keeps white page edges free of gray borders.
 - `TranslateAbsentDeviceTest` keeps Translate PDF out of Home and search in Lite and OCR.
@@ -374,8 +379,12 @@ On a phone or emulator, with the release APKs:
 - Protect PDF, with the release APK of each edition: protect a PDF, then open the copy in two or
   three other PDF apps with the right password, a wrong one and none, and in Usugami. Remove the
   password again. Also use a password in Arabic or Hebrew, one in Devanagari, one with an emoji and
-  one of 127 bytes. On Android 8, protect one PDF and then compress another: its preview still
-  shows.
+  one of 127 bytes. On the result, Open asks for the password: a wrong one says so and can be tried
+  again, the right one shows the pages, More has Open with another app (the other app asks for the
+  password), and Back returns to the result, not saved. Turn the phone at the question (what was
+  typed is still there, hidden) and in the preview (it stays open). No autofill and no "save
+  password?" prompt appears at the question. On Android 8, protect one PDF, type a wrong password at
+  its preview's question, cancel, and then compress another: its preview still shows.
 - Protect PDF's fields: with the password shown, a screenshot, a screen recording and the
   recent-apps picture show nothing of it; with it hidden they work as before. The keyboard offers
   no suggestions in either field, also while shown, and doesn't suggest what was typed elsewhere
@@ -383,7 +392,8 @@ On a phone or emulator, with the release APKs:
   and with another one; if one does, note which. TalkBack reads both fields, the show and hide
   buttons and the error lines. In Arabic the screen reads from the right. Turn the phone while
   typing: both fields keep what was typed and the password is hidden again. Stop Usugami with
-  `adb shell am kill` in the background: both fields come back empty.
+  `adb shell am kill` in the background: both fields come back empty. With TalkBack, the preview's
+  question reads its title, the file's name and the error.
 - Split, merge in page mode, and compress, including a password-protected PDF. Compress a
   password-protected PDF that is already as small as it gets: Usugami says it couldn't be made any
   smaller, alone and with another PDF.
@@ -649,8 +659,9 @@ On a phone or emulator, with the release APKs:
   predictive back (Android 14 and newer), no glitch.
 - Restarts ("Don't keep activities", and `adb shell am kill` with Usugami in the background):
   while reading (page, zoom and search come back), while a .docx is converted (it starts again), in
-  Annotate with items (they are there), in a preview (it reopens), and while a large file is copied
-  in ("Usugami was closed before it had opened your file").
+  Annotate with items (they are there), in a preview (it reopens; a protected copy's asks for its
+  password again, with an empty field, and Cancel returns to the result), and while a large file is
+  copied in ("Usugami was closed before it had opened your file").
 - A file opened with Usugami over an unsaved Compress result (the question; Keep, then leaving the
   tool opens it), over the reader with additions, over a running Images to PDF job (it waits), over
   each step of a scan (Back returns to it) and over the language screen of a fresh install.

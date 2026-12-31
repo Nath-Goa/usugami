@@ -16,6 +16,13 @@ For releases before 4.2.0, see the [full notes in the 4.4.0 changelog](https://g
   can miss numbers, can't read scans or pictures and doesn't look for names, and says so each time.
   It needs no AI model, no download and no permission, and is in all three editions.
 
+### Changed
+
+- **Open previews a protected copy.** On Protect PDF's result, **Open** now asks for the password
+  and shows the copy in Usugami's own preview, where **More** has **Open with another app**. Until
+  now it only offered other apps. A wrong password can be tried again, and Back returns to the
+  result as it was, saved or not. Usugami doesn't keep the password: it asks each time.
+
 ## [4.5.1] - 2026-12-29
 
 ### Added

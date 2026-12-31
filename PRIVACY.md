@@ -99,8 +99,13 @@ public, so please don't include personal details. To report a security problem p
   Android keeps, to a log or to Recent files, and empties both fields when the copy starts. While
   you choose to show the password, Usugami tells Android not to allow screenshots or screen
   recording of Usugami, and only then. A password you show can be selected and copied, which puts
-  it on the clipboard. If you later open the protected copy in Usugami, the password you type then
-  is kept as described above.
+  it on the clipboard. When you tap **Open** on the result to preview the protected copy, Usugami
+  asks for the password. What you type there is held only in Usugami's memory, until the pages show
+  or you cancel. Usugami does not write it to storage, to the screen state Android keeps or to a
+  log, and asks again each time. To show the pages, it keeps a working copy without the password in
+  its private cache while the preview is open, and deletes it when you close the preview or, if
+  Usugami was stopped first, the next time it starts. If you later open the saved copy in a tool or
+  the reader, the password you type then is kept as described above.
 - Settings: your last choices (such as page size, margins and compression level), stored
   privately on your phone.
 - The request to rate Usugami: whether you answered it for good, by opening the page to rate or
