@@ -3,6 +3,7 @@ package io.github.nath_goa.usugami
 import android.graphics.Bitmap
 import android.graphics.Color
 import android.graphics.pdf.PdfRenderer
+import android.os.Build
 import android.os.ParcelFileDescriptor
 import android.os.Process
 import androidx.test.platform.app.InstrumentationRegistry
@@ -19,6 +20,9 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.ByteArrayOutputStream
 import java.io.File
+import java.io.IOException
+import java.io.InputStream
+import java.io.SequenceInputStream
 import kotlin.math.abs
 
 /** PDFs with Type 1 fonts, which Android 8's renderer can't read, are drawn whole and in their own letters. */
@@ -129,6 +133,20 @@ class DrawnPdfDeviceTest {
         val size = checkNotNull(DrawnPdf.converted { PDDocument.load(file, it) }).use { it.statSize }
         val made = writes() - before
         assertTrue("$made writes for $size bytes", made in 1..size / 512)
+    }
+
+    /** As it is, and as before there were copies, rather than not at all. */
+    @Test fun aPdfThereIsNoRoomToCopyIsPrintedAsItIs() {
+        val file = asset("inter-type1.pdf")
+        val full = object : InputStream() {
+            override fun read(): Int = throw IOException("write failed: ENOSPC (No space left on device)")
+        }
+        var asked = 0
+        val printed = DrawnPdf.stream {
+            // From Android 9 on no copy is made, so what is asked for first is what is printed.
+            if (asked++ == 0 && Build.VERSION.SDK_INT < Build.VERSION_CODES.P) SequenceInputStream(file.inputStream(), full) else file.inputStream()
+        }
+        assertArrayEquals(file.readBytes(), printed.use { it.readBytes() })
     }
 
     @Test fun aPdfWithoutType1FontsIsDrawnAsItIs() {

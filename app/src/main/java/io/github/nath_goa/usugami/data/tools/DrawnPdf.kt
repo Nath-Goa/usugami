@@ -77,14 +77,25 @@ internal object DrawnPdf {
      */
     fun stream(file: File): InputStream {
         // A copy of its own: one that [open] keeps would be read on from where the last print of it stopped.
-        val copy = if (drawsType1) null else convertedOrNull { PDDocument.load(file, it) }
+        val copy = printCopy { PDDocument.load(file, it) }
         return if (copy == null) FileInputStream(file) else ParcelFileDescriptor.AutoCloseInputStream(copy)
     }
 
     /** As the other [stream], for a PDF that isn't Usugami's own file: [open] gives it, as often as it is asked. */
     fun stream(open: () -> InputStream): InputStream {
-        val copy = if (drawsType1) null else convertedOrNull { memory -> open().use { PDDocument.load(it, memory) } }
+        val copy = printCopy { memory -> open().use { PDDocument.load(it, memory) } }
         return if (copy == null) open() else ParcelFileDescriptor.AutoCloseInputStream(copy)
+    }
+
+    /**
+     * As [convertedOrNull], for paper. Null too when the storage is too full for a copy: most PDFs lack
+     * nothing without one, and the print screen shows how the others come out before they are printed.
+     */
+    private fun printCopy(load: (MemoryUsageSetting) -> PDDocument): ParcelFileDescriptor? = try {
+        if (drawsType1) null else convertedOrNull(load)
+    } catch (e: Exception) {
+        if (!e.isOutOfSpace()) throw e
+        null
     }
 
     @Synchronized private fun copyOf(file: File): ParcelFileDescriptor? {
