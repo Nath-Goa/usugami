@@ -225,6 +225,13 @@ the boxes painted black. Draw boxes or use **Find text** to box matches througho
 Tap a box to move, resize or delete it. Check every page, including those named as unreadable.
 Search can miss words and can't read photos or scans. A tall stroke may extend past a box.
 
+**Find ID numbers** lists the Aadhaar, PAN, GSTIN and Indian mobile numbers in the PDF's text,
+comments, links and form fields. The likelier ones start ticked and the rest are under
+**Might be**; the [FAQ's table](docs/FAQ.md#what-does-find-id-numbers-look-for) says which is
+which. Nothing gets a box until you tap **Add boxes**, and nothing is removed until you redact.
+It can miss numbers and doesn't look for names, so check every page. It uses fixed rules on your
+phone, with no AI model and no connection.
+
 Usugami asks the keyboard not to learn your search words. If the original filename contains
 what you searched for, the new file defaults to `Redacted_PDF.pdf` unless you type another name.
 

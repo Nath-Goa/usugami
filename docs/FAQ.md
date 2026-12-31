@@ -269,6 +269,41 @@ values, including hidden fields and barcodes. A small box at a corner of a highl
 page with a hidden match can be enough to make that page a picture. Check the visible content
 as well. A small box on a comment doesn't cover every word on the page.
 
+### What does Find ID numbers look for?
+
+| Number | Shape | Starts ticked when |
+| --- | --- | --- |
+| Aadhaar | 12 digits, the first 2 to 9 | Its check digit fits, and it is in groups of four or beside a word such as "Aadhaar" |
+| PAN | 5 letters, 4 digits, 1 letter | It is in capitals or beside the word "PAN" |
+| GSTIN | State code, PAN, 3 more characters | Its state code and check character fit |
+| Indian mobile number | 10 digits, the first 6 to 9 | It has +91 or 0091, or is beside a word such as "mobile" |
+
+Other numbers it lists are under **Might be**, unticked. Some that fit the table start there too,
+such as an Aadhaar number with another group of four digits beside it that could make it part of a
+card number. Labels are recognised in English and Hindi. Chance can pass for a number: about 8 in
+100 random 12-digit numbers pass for an Aadhaar number, and are ticked if written in groups of
+four, and 40 in 100 random 10-digit ones look like mobile numbers. Look before you tap **Add
+boxes**.
+
+Not everything close to these shapes is listed. An Aadhaar number whose check digit fails is listed
+only after a word such as "Aadhaar". A PAN is listed only with one of a few letters in fourth place
+and digits other than 0000, and one found only inside a GSTIN isn't listed by itself. Ten digits
+after another country's code are left out, and some unusual groupings need +91 or a word such as
+"mobile". A number with a misprinted digit can be missed, and so can one with letters touching it,
+unless the same number is found elsewhere in the PDF: then it is boxed there too. Ticking a PAN
+also boxes a GSTIN made from it, even if that GSTIN is unticked.
+
+It doesn't look for names, addresses, dates of birth, landlines, Aadhaar Virtual IDs, card numbers,
+passports or bank accounts, but digits from one of these can look like a number it does look for. A
+landline written like a mobile number is listed as one.
+
+It can't read scans, pictures or QR codes, and the QR code on an Aadhaar card holds personal
+details: draw a box over it. It names pages with no text to search and pages with text it couldn't
+read, but not a picture on a page that has text. Where a scan carries invisible text to make it
+searchable, the box covers the whole line, because that text lies only roughly over the picture. A
+scan whose text is merely hidden under the picture gets a box over the number's own letters, so
+check that it covers the number you see.
+
 ### What stays in the saved PDF?
 
 On pages with boxes, the black areas are part of the picture. The page is normally rendered

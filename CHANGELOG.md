@@ -8,6 +8,14 @@ For releases before 4.2.0, see the [full notes in the 4.4.0 changelog](https://g
 
 ## [Unreleased]
 
+### Added
+
+- **Find ID numbers in Redact PDF** lists the Aadhaar, PAN, GSTIN and Indian mobile numbers in the
+  PDF's text, comments, links and form fields. You pick which ones get a box; those it is less sure
+  of start unticked. It names pages with no text to search and pages with text it can't read. It
+  can miss numbers, can't read scans or pictures and doesn't look for names, and says so each time.
+  It needs no AI model, no download and no permission, and is in all three editions.
+
 ## [4.5.1] - 2026-12-29
 
 ### Added
