@@ -200,7 +200,9 @@ fun PdfToolScreen(
     var sheetFitWidth by rememberSaveable(tool) { mutableStateOf(true) }
     var sheetGridlines by rememberSaveable(tool) { mutableStateOf(false) }
     val sheetOptions = SheetOptions(sheetPaper, sheetLandscape, sheetFitWidth, sheetGridlines)
-    val onSheetOptions = { options: SheetOptions ->
+    val onSheetOptions = { change: (SheetOptions) -> SheetOptions ->
+        // Read again here: the screen may not show the last change yet.
+        val options = change(SheetOptions(sheetPaper, sheetLandscape, sheetFitWidth, sheetGridlines))
         sheetPaper = options.paper
         sheetLandscape = options.landscape
         sheetFitWidth = options.fitWidth

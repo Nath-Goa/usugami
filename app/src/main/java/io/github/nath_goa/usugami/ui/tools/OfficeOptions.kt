@@ -124,10 +124,12 @@ private val SheetOrientations = listOf(null, false, true)
 /**
  * How workbooks' sheets go onto pages, for all the workbooks converted: their paper and its
  * orientation (as each sheet was set to print, unless one is chosen), whether wide sheets shrink to
- * the page's width, and whether light gridlines show between the cells.
+ * the page's width, and whether light gridlines show between the cells. [onChange] gets what to change,
+ * not [options] changed: two switches tapped before the screen is drawn again would else both start from
+ * the [options] last shown, and the second undo the first.
  */
 @Composable
-internal fun SheetPageOptions(options: SheetOptions, onChange: (SheetOptions) -> Unit) {
+internal fun SheetPageOptions(options: SheetOptions, onChange: ((SheetOptions) -> SheetOptions) -> Unit) {
     val asFile = stringResource(R.string.sheet_as_file)
     @Composable
     fun orientation(landscape: Boolean?) = when (landscape) {
@@ -144,7 +146,7 @@ internal fun SheetPageOptions(options: SheetOptions, onChange: (SheetOptions) ->
                 options = SheetPapers,
                 selected = options.paper,
                 optionLabel = { paper -> paper?.let { label(it) } ?: asFile },
-                onSelect = { onChange(options.copy(paper = it)) },
+                onSelect = { paper -> onChange { it.copy(paper = paper) } },
             )
             OptionChip(
                 label = stringResource(R.string.option_orientation),
@@ -152,7 +154,7 @@ internal fun SheetPageOptions(options: SheetOptions, onChange: (SheetOptions) ->
                 options = SheetOrientations,
                 selected = options.landscape,
                 optionLabel = { orientation(it) },
-                onSelect = { onChange(options.copy(landscape = it)) },
+                onSelect = { landscape -> onChange { it.copy(landscape = landscape) } },
             )
         }
         // Drawn round the two switches without a node of its own.
@@ -160,14 +162,14 @@ internal fun SheetPageOptions(options: SheetOptions, onChange: (SheetOptions) ->
             SwitchRow(
                 stringResource(R.string.sheet_fit_width),
                 options.fitWidth,
-                { onChange(options.copy(fitWidth = it)) },
+                { on -> onChange { it.copy(fitWidth = on) } },
                 detail = stringResource(if (options.fitWidth) R.string.sheet_fit_width_on else R.string.sheet_fit_width_off),
             )
             SheetDivider()
             SwitchRow(
                 stringResource(R.string.sheet_gridlines),
                 options.gridlines,
-                { onChange(options.copy(gridlines = it)) },
+                { on -> onChange { it.copy(gridlines = on) } },
                 detail = stringResource(R.string.sheet_gridlines_detail),
             )
         }

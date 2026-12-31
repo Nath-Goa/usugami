@@ -17,6 +17,8 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.ui.autofill.ContentDataType
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.test.assertIsOff
+import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
@@ -674,6 +676,30 @@ class MultiClickDeviceTest {
         } finally {
             onMain { vm.changePictureCompression { before } }
         }
+    }
+
+    /** As above, for the two switches of Excel to PDF: neither undoes the other. */
+    @Test fun twoSheetSwitchesTappedBeforeTheScreenRedrawsBothHold() {
+        launch()
+        val workbook = zipOf(
+            work.apply { mkdirs() },
+            "Budget.xlsx",
+            mapOf(
+                "_rels/.rels" to """<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>""",
+                "xl/workbook.xml" to """<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheets/></workbook>""",
+            ),
+        )
+        val vm = mainVm()
+        onMain { vm.pickDocuments(listOf(providerUri(workbook))) }
+        val fitWidth = button(R.string.sheet_fit_width)
+        val gridlines = button(R.string.sheet_gridlines)
+        waitForText(text(R.string.sheet_gridlines))
+        fitWidth.assertIsOn()
+        gridlines.assertIsOff()
+        clickInOneFrame(fitWidth, gridlines)
+        compose.waitForIdle()
+        fitWidth.assertIsOff()
+        gridlines.assertIsOn()
     }
 
     @Test fun pdfPasswordsStayOutOfAutofillEvenWhenShown() {
