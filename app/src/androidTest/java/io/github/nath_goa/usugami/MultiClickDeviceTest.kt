@@ -9,6 +9,7 @@ import android.content.Intent
 import android.graphics.Bitmap
 import android.net.Uri
 import android.os.Build
+import android.os.SystemClock
 import android.provider.MediaStore
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
@@ -274,7 +275,14 @@ class MultiClickDeviceTest {
         // Let Android cover Usugami once. Intercept only the retry, so we can check what was saved.
         onMain(saveAs.tap())
         waitFor("the system picker to cover Usugami") { onMain { shown.lifecycle.currentState == Lifecycle.State.CREATED } }
-        assertTrue(instrumentation.uiAutomation.performGlobalAction(AccessibilityService.GLOBAL_ACTION_BACK))
+        // The picker's keyboard takes the first Back when it has come up already, as on Android 8.
+        val covered = { onMain { shown.lifecycle.currentState == Lifecycle.State.CREATED } }
+        repeat(2) {
+            if (!covered()) return@repeat
+            assertTrue(instrumentation.uiAutomation.performGlobalAction(AccessibilityService.GLOBAL_ACTION_BACK))
+            val until = SystemClock.uptimeMillis() + 3_000
+            while (covered() && SystemClock.uptimeMillis() < until) Thread.sleep(100)
+        }
         waitFor("Usugami to resume") { onMain { shown.lifecycle.currentState == Lifecycle.State.RESUMED && shown.hasWindowFocus() } }
         assertFalse(vm.saved.value)
 
