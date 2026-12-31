@@ -869,6 +869,18 @@ class PdfToolsEngine(private val context: Context) {
     }
 
     /**
+     * The ID and phone numbers in [input]'s text, comments, links and form fields (see
+     * [Redactor.IdNumberSearch]). [view] is its [previewView], if already made.
+     */
+    fun findIdNumbers(input: PdfInput, view: PdfInput? = null, check: () -> Unit = {}): IdSearch {
+        val view = view ?: previewView(input, check)
+        val search = Redactor.IdNumberSearch(check)
+        load(view.file, view.password).use(search::readText)
+        load(input.file, input.password).use(search::readComments)
+        return search.result()
+    }
+
+    /**
      * Redacts [input]: each page with [boxes] becomes a picture of itself with the boxes solid
      * black, and what else could leak the hidden content is removed (see [Redactor]). The boxes are
      * drawn as they are given: with "Black out the whole line" the screen has already stretched each

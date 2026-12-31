@@ -65,6 +65,7 @@ import io.github.nath_goa.usugami.data.office.OfficeTooLarge
 import io.github.nath_goa.usugami.data.office.SheetOptions
 import io.github.nath_goa.usugami.data.redact.Redactor
 import io.github.nath_goa.usugami.data.tools.CompressJob
+import io.github.nath_goa.usugami.data.tools.IdSearch
 import io.github.nath_goa.usugami.data.tools.NoPasswordToRemove
 import io.github.nath_goa.usugami.data.tools.NothingToFlatten
 import io.github.nath_goa.usugami.data.tools.NothingToNumber
@@ -302,7 +303,14 @@ class PdfToolsViewModel(private val app: Application, private val handle: SavedS
     /** The views being made, by id; one stops when its PDF is put away. */
     private val viewJobs = HashMap<Long, Job>()
 
-    /** Find text is looking through the PDF. */
+    /**
+     * What Find ID numbers found in the PDF being redacted, while the list to pick from is open;
+     * null otherwise. Not in the saved state: a search is quickly made again.
+     */
+    private val _idSearch = MutableStateFlow<IdSearch?>(null)
+    val idSearch = _idSearch.asStateFlow()
+
+    /** Find text or Find ID numbers is looking through the PDF. */
     private val _searching = MutableStateFlow(false)
 
     /**
@@ -1796,8 +1804,72 @@ class PdfToolsViewModel(private val app: Application, private val handle: SavedS
      * [redactUnread], whatever was found.
      */
     fun findText(query: String) {
+        if (query.isBlank()) return
+        search({ input, view, check -> engine.searchText(input, query, view, check) }) { search ->
+            addUnread(search.unread)
+            when {
+                search.matches.isEmpty() -> message(strings.getString(R.string.redact_find_none))
+                addFound(search.matches, R.string.redact_find_too_many) -> if (query !in redactSearched) redactSearched = redactSearched + query
+            }
+        }
+    }
+
+    /**
+     * Looks for ID and phone numbers in the PDF (see [PdfToolsEngine.findIdNumbers]) and opens the
+     * list of them ([idSearch]). Nothing is boxed before the user picks them there.
+     */
+    fun findIdNumbers() = search({ input, view, check -> engine.findIdNumbers(input, view, check) }) { search ->
+        addUnread(search.unread)
+        _idSearch.value = search
+    }
+
+    /**
+     * Boxes the numbers picked from the list, [picked] by their index in [IdSearch.finds], and closes
+     * it. As Find text's words are, they are kept in every way they are written: Redact takes out the
+     * form fields that hold them where no page shows them.
+     */
+    fun boxIdNumbers(picked: Set<Int>) {
+        val finds = _idSearch.value?.finds?.filterIndexed { i, _ -> i in picked } ?: return
+        _idSearch.value = null
+        if (finds.isEmpty() || _processing.value) return
+        if (addFound(finds.flatMap { it.places }, R.string.redact_too_many)) redactSearched = (redactSearched + finds.flatMap { it.written + it.value }).distinct()
+    }
+
+    fun closeIdNumbers() {
+        _idSearch.value = null
+    }
+
+    /** The pages belong to the PDF, not to one search: they add up. */
+    private fun addUnread(pages: List<Int>) {
+        if (pages.isNotEmpty()) handle[KEY_REDACT_UNREAD] = (redactUnread.value.toSet() + pages).sorted().toIntArray()
+    }
+
+    /** Adds the boxes of [matches] that aren't there yet and says how many matches there were, or that they are too many ([tooMany]): false then. */
+    private fun addFound(matches: List<List<RedactBox>>, @StringRes tooMany: Int): Boolean {
+        val found = matches.flatten()
+        val boxes = _redactBoxes.value
+        val new = ArrayList<RedactBox>()
+        for (box in found) if (boxes.none { Redaction.same(it, box) } && new.none { Redaction.same(it, box) }) new += box
+        if (boxes.size + new.size > Redaction.MAX_BOXES) {
+            message(strings.getString(tooMany, Redaction.MAX_BOXES))
+            return false
+        }
+        setRedactBoxes(boxes + new)
+        // Shows a page with matches, unless the one showing has some.
+        val pages = found.mapTo(HashSet()) { it.page }
+        if (redactPage.value !in pages) showRedactPage(found.minOf { it.page }) else handle[KEY_REDACT_SELECTED] = -1
+        pluralMessage(R.plurals.redact_found, matches.size)
+        return true
+    }
+
+    /**
+     * Looks through the PDF being redacted with [look], given the PDF, its view if ready and a check
+     * that stops it, off the main thread, and hands what it found to [found]; or says that it
+     * couldn't. One search at a time, and none while Redact runs.
+     */
+    private fun <T : Any> search(look: (PdfInput, PdfInput?, () -> Unit) -> T, found: (T) -> Unit) {
         val input = inputs.value.singleOrNull() ?: return
-        if (query.isBlank() || _finding.value || _processing.value) return
+        if (_finding.value || _processing.value) return
         val view = _previewView.value?.takeIf { it.id == input.id }
         _searching.value = true
         updateFinding()
@@ -1805,31 +1877,14 @@ class PdfToolsViewModel(private val app: Application, private val handle: SavedS
             val job = coroutineContext[Job]!!
             try {
                 val search = withContext(fileOps) {
-                    if (!input.file.isFile) null else engine.searchText(input, query, view) { job.ensureActive() }
+                    if (!input.file.isFile) null else look(input, view) { job.ensureActive() }
                 }
                 if (search == null) {
                     forgetInputs(listOf(input))
                     return@launch
                 }
                 if (inputs.value.singleOrNull()?.id != input.id) return@launch
-                // The pages belong to the PDF, not to this search: they add up.
-                if (search.unread.isNotEmpty()) handle[KEY_REDACT_UNREAD] = (redactUnread.value.toSet() + search.unread).sorted().toIntArray()
-                val found = search.matches.flatten()
-                val boxes = _redactBoxes.value
-                val new = ArrayList<RedactBox>()
-                for (box in found) if (boxes.none { Redaction.same(it, box) } && new.none { Redaction.same(it, box) }) new += box
-                when {
-                    found.isEmpty() -> message(strings.getString(R.string.redact_find_none))
-                    boxes.size + new.size > Redaction.MAX_BOXES -> message(strings.getString(R.string.redact_find_too_many, Redaction.MAX_BOXES))
-                    else -> {
-                        setRedactBoxes(boxes + new)
-                        if (query !in redactSearched) redactSearched = redactSearched + query
-                        // Shows a page with matches, unless the one showing has some.
-                        val pages = found.mapTo(HashSet()) { it.page }
-                        if (redactPage.value !in pages) showRedactPage(found.minOf { it.page }) else handle[KEY_REDACT_SELECTED] = -1
-                        pluralMessage(R.plurals.redact_found, search.matches.size)
-                    }
-                }
+                found(search)
             } catch (e: CancellationException) {
                 throw e
             } catch (_: Exception) {
@@ -1989,6 +2044,7 @@ class PdfToolsViewModel(private val app: Application, private val handle: SavedS
         findJob = null
         linesJob = null
         _searching.value = false
+        _idSearch.value = null
         _redactLines.value = emptyMap()
         _previewView.value = null
         setRedactBoxes(emptyList())

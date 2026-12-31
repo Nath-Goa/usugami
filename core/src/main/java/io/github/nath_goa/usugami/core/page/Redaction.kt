@@ -627,6 +627,34 @@ class PageText private constructor(val text: String, private val owners: IntArra
     }
 
     /**
+     * The ID and phone numbers on the page (see [IdNumbers]), each with the glyphs it covers, in
+     * reading order. As in [find], a number may cross a gap between two lone glyphs (a form with a
+     * box for each digit) and a break after a hyphen, and one that runs on over a line break is
+     * found too, less surely (see [IdNumbers.across]).
+     */
+    fun idNumbers(): List<Pair<IdMatch, List<Int>>> {
+        // Without the breaks that are none: what is left, and where each character of it was.
+        val kept = text.indices.filterNot { inWord[it] }.toIntArray()
+        val plain = String(CharArray(kept.size) { text[kept[it]] })
+        val found = ArrayList(IdNumbers.find(plain))
+        for (k in plain.indices) {
+            if (!lines[kept[k]] || k == 0 || k + 1 == plain.length) continue
+            val from = maxOf(0, k - RUN_ON_BEFORE)
+            val to = minOf(plain.length, k + 1 + RUN_ON_AFTER)
+            if (!latinOrDigit(plain[k - 1]) || !latinOrDigit(plain[k + 1])) continue
+            val match = IdNumbers.across(plain.substring(from, k) + plain.substring(k + 1, to), k - from) ?: continue
+            // The break is back in its place.
+            val whole = match.copy(start = from + match.start, end = from + match.end + 1)
+            if (found.none { it.start < whole.end && whole.start < it.end }) found += whole
+        }
+        return found.sortedBy { it.start }.map { match ->
+            match to (kept[match.start]..kept[match.end - 1]).map { owners[it] }.filter { it >= 0 }.distinct()
+        }
+    }
+
+    private fun latinOrDigit(c: Char) = c in 'A'..'Z' || c in 'a'..'z' || c.isDigit()
+
+    /**
      * Where a match of [wanted] that starts at [start] ends, exclusive, or -1 if there is none. A
      * gap between two lone letters, a line break after a hyphen and that hyphen, a break beside a
      * Chinese or Japanese character and a line break between two Korean letters (see
@@ -683,6 +711,10 @@ class PageText private constructor(val text: String, private val owners: IntArra
         }
 
         private const val TATWEEL = '\u0640'
+
+        /** How much of the text before a line break and after it a number that runs on over it, and the word for it, can take. */
+        private const val RUN_ON_BEFORE = 90
+        private const val RUN_ON_AFTER = 24
 
         /** What a word that isn't letters alone has besides digits (see [find]). */
         private const val RUNS_ON = "@._/:=&?#%+~"

@@ -246,6 +246,24 @@
         <item quantity="one">%1$d Treffer gefunden und mit einem Kasten markiert. Prüfe ihn vor dem Speichern.</item>
         <item quantity="other">%1$d Treffer gefunden und mit Kästen markiert. Prüfe sie vor dem Speichern.</item>
     </plurals>
+    <string name="id_find">Ausweisnummern finden</string>
+    <string name="id_find_hint">Sucht im Text des PDFs nach Aadhaar-, PAN- und GSTIN-Nummern und indischen Handynummern. Du wählst aus, welche einen Kasten bekommen.</string>
+    <string name="id_title">Ausweisnummern</string>
+    <string name="id_none">Keine Ausweisnummern gefunden</string>
+    <string name="id_misses">Dabei können welche übersehen werden, also prüfe jede Seite selbst. Nach Namen und Adressen wird nicht gesucht, und Scans, Bilder und QR-Codes können nicht gelesen werden.</string>
+    <string name="id_sure">Gefunden</string>
+    <string name="id_unsure">Möglicherweise</string>
+    <string name="id_add">Kästen hinzufügen</string>
+    <string name="id_aadhaar">Aadhaar</string>
+    <string name="id_mobile">Handynummer</string>
+    <plurals name="id_textless">
+        <item quantity="one">Seite %1$s enthält keinen durchsuchbaren Text, also prüfe sie selbst.</item>
+        <item quantity="other">Die Seiten %1$s enthalten keinen durchsuchbaren Text, also prüfe sie selbst.</item>
+    </plurals>
+    <plurals name="id_on_pages">
+        <item quantity="one">%1$s, Seite %2$s</item>
+        <item quantity="other">%1$s, Seiten %2$s</item>
+    </plurals>
     <string name="redact_page">Seite</string>
     <string name="redact_page_marked">Mit Kästen</string>
     <string name="redact_mark">Markiere, was du verbergen möchtest</string>

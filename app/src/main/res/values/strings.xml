@@ -302,6 +302,30 @@
         <item quantity="one">Found %1$d match and boxed it. Check it before saving.</item>
         <item quantity="other">Found %1$d matches and boxed them. Check them before saving.</item>
     </plurals>
+    <!-- Redact PDF: a button that lists the ID and phone numbers in the PDF, to pick from, and the line under it. Aadhaar, PAN and GSTIN are the names of Indian ID numbers. -->
+    <string name="id_find">Find ID numbers</string>
+    <string name="id_find_hint">Looks for Aadhaar, PAN, GSTIN and Indian mobile numbers in the PDF\'s text. You pick which ones to box.</string>
+    <string name="id_title">ID numbers</string>
+    <string name="id_none">No ID numbers found</string>
+    <string name="id_misses">This can miss some, so check every page yourself. It doesn\'t look for names or addresses, and it can\'t read scans, pictures or QR codes.</string>
+    <!-- Headings in the list: numbers it is sure of, and numbers that only look like one. -->
+    <string name="id_sure">Found</string>
+    <string name="id_unsure">Might be</string>
+    <string name="id_add">Add boxes</string>
+    <string name="id_aadhaar">Aadhaar</string>
+    <string name="id_pan" translatable="false">PAN</string>
+    <string name="id_gstin" translatable="false">GSTIN</string>
+    <string name="id_mobile">Mobile number</string>
+    <!-- %1$s is a page number, or numbers and ranges such as "2, 5-7". The number of pages picks the form. -->
+    <plurals name="id_textless">
+        <item quantity="one">Page %1$s has no text to search, so check it yourself.</item>
+        <item quantity="other">Pages %1$s have no text to search, so check them yourself.</item>
+    </plurals>
+    <!-- Under a number in the list: %1$s is what it is (Aadhaar, Mobile number), %2$s the pages it is on, such as "2, 5-7". -->
+    <plurals name="id_on_pages">
+        <item quantity="one">%1$s, page %2$s</item>
+        <item quantity="other">%1$s, pages %2$s</item>
+    </plurals>
     <string name="redact_page">Page</string>
     <string name="redact_page_marked">Has boxes</string>
     <string name="redact_mark">Mark what to hide</string>

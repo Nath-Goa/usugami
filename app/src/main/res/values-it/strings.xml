@@ -260,6 +260,26 @@
         <item quantity="many">Trovate %1$d corrispondenze e inserite in riquadri. Controllale prima di salvare.</item>
         <item quantity="other">Trovate %1$d corrispondenze e inserite in riquadri. Controllale prima di salvare.</item>
     </plurals>
+    <string name="id_find">Trova numeri di identificazione</string>
+    <string name="id_find_hint">Cerca nel testo del PDF i numeri Aadhaar, PAN e GSTIN e i numeri di cellulare indiani. Scegli tu su quali mettere un riquadro.</string>
+    <string name="id_title">Numeri di identificazione</string>
+    <string name="id_none">Nessun numero di identificazione trovato</string>
+    <string name="id_misses">Qualcuno può sfuggire, quindi controlla ogni pagina di persona. Non cerca nomi né indirizzi e non può leggere scansioni, immagini o codici QR.</string>
+    <string name="id_sure">Trovati</string>
+    <string name="id_unsure">Possibili</string>
+    <string name="id_add">Aggiungi riquadri</string>
+    <string name="id_aadhaar">Aadhaar</string>
+    <string name="id_mobile">Numero di cellulare</string>
+    <plurals name="id_textless" tools:ignore="ImpliedQuantity">
+        <item quantity="one">La pagina %1$s non ha testo da cercare: controllala di persona.</item>
+        <item quantity="many">Le pagine %1$s non hanno testo da cercare: controllale di persona.</item>
+        <item quantity="other">Le pagine %1$s non hanno testo da cercare: controllale di persona.</item>
+    </plurals>
+    <plurals name="id_on_pages" tools:ignore="ImpliedQuantity">
+        <item quantity="one">%1$s, pagina %2$s</item>
+        <item quantity="many">%1$s, pagine %2$s</item>
+        <item quantity="other">%1$s, pagine %2$s</item>
+    </plurals>
     <string name="redact_page">Pagina</string>
     <string name="redact_page_marked">Con riquadri</string>
     <string name="redact_mark">Segna cosa nascondere</string>

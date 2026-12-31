@@ -149,6 +149,13 @@ internal fun RedactOptions(input: PdfInput, vm: PdfToolsViewModel) {
 
     Note(R.string.redact_note)
     FindText(query, onQuery = { query = it }, finding, enabled = view != null, onFind = { vm.findText(query) })
+    PaperButton(onClick = vm::findIdNumbers, enabled = view != null && !finding, contentPadding = ButtonWithGlyphPadding) {
+        ButtonGlyph(Icons.Rounded.Search)
+        Text(stringResource(R.string.id_find))
+    }
+    Note(R.string.id_find_hint)
+    val ids by vm.idSearch.collectAsStateWithLifecycle()
+    ids?.let { IdNumbersDialog(it, onDismiss = vm::closeIdNumbers, onBox = vm::boxIdNumbers) }
     // The pages Find text couldn't read all of, kept for the PDF: the user must look at them.
     val unread by vm.redactUnread.collectAsStateWithLifecycle()
     val unreadPages = unread.filter { it in 0 until input.pageCount }

@@ -260,6 +260,26 @@
         <item quantity="many">Se encontraron %1$d coincidencias y se marcaron con recuadros. Revísalas antes de guardar.</item>
         <item quantity="other">Se encontraron %1$d coincidencias y se marcaron con recuadros. Revísalas antes de guardar.</item>
     </plurals>
+    <string name="id_find">Buscar números de identificación</string>
+    <string name="id_find_hint">Busca en el texto del PDF números de Aadhaar, PAN y GSTIN y números de móvil de la India. Tú eliges cuáles tapar con un recuadro.</string>
+    <string name="id_title">Números de identificación</string>
+    <string name="id_none">No se encontraron números de identificación</string>
+    <string name="id_misses">Se le puede escapar alguno, así que revisa todas las páginas por tu cuenta. No busca nombres ni direcciones, y no puede leer escaneos, imágenes ni códigos QR.</string>
+    <string name="id_sure">Encontrados</string>
+    <string name="id_unsure">Posibles</string>
+    <string name="id_add">Añadir recuadros</string>
+    <string name="id_aadhaar">Aadhaar</string>
+    <string name="id_mobile">Número de móvil</string>
+    <plurals name="id_textless">
+        <item quantity="one">La página %1$s no tiene texto que buscar: revísala por tu cuenta.</item>
+        <item quantity="many">Las páginas %1$s no tienen texto que buscar: revísalas por tu cuenta.</item>
+        <item quantity="other">Las páginas %1$s no tienen texto que buscar: revísalas por tu cuenta.</item>
+    </plurals>
+    <plurals name="id_on_pages">
+        <item quantity="one">%1$s, página %2$s</item>
+        <item quantity="many">%1$s, páginas %2$s</item>
+        <item quantity="other">%1$s, páginas %2$s</item>
+    </plurals>
     <string name="redact_page">Página</string>
     <string name="redact_page_marked">Tiene recuadros</string>
     <string name="redact_mark">Marca lo que quieres ocultar</string>

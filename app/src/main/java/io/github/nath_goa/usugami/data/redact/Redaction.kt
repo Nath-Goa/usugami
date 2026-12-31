@@ -29,6 +29,7 @@ import com.tom_roush.pdfbox.pdmodel.font.PDType3Font
 import com.tom_roush.pdfbox.pdmodel.graphics.color.PDDeviceGray
 import com.tom_roush.pdfbox.pdmodel.graphics.color.PDDeviceRGB
 import com.tom_roush.pdfbox.pdmodel.graphics.image.PDImageXObject
+import com.tom_roush.pdfbox.pdmodel.graphics.state.RenderingMode
 import com.tom_roush.pdfbox.pdmodel.interactive.annotation.PDAnnotationLink
 import com.tom_roush.pdfbox.pdmodel.interactive.annotation.PDAnnotationPopup
 import com.tom_roush.pdfbox.text.PDFTextStripper
@@ -39,6 +40,8 @@ import io.github.nath_goa.usugami.core.image.RasterEncoder
 import io.github.nath_goa.usugami.core.page.Areas
 import io.github.nath_goa.usugami.core.page.ContentTokens
 import io.github.nath_goa.usugami.core.page.GlyphBox
+import io.github.nath_goa.usugami.core.page.IdKind
+import io.github.nath_goa.usugami.core.page.IdNumbers
 import io.github.nath_goa.usugami.core.page.PageFrame
 import io.github.nath_goa.usugami.core.page.PageLines
 import io.github.nath_goa.usugami.core.page.PageText
@@ -52,6 +55,8 @@ import io.github.nath_goa.usugami.data.read.carriesOn
 import io.github.nath_goa.usugami.data.tools.DocumentInfo
 import io.github.nath_goa.usugami.data.tools.FieldValues
 import io.github.nath_goa.usugami.data.tools.Flattening
+import io.github.nath_goa.usugami.data.tools.IdFind
+import io.github.nath_goa.usugami.data.tools.IdSearch
 import io.github.nath_goa.usugami.data.tools.PageAnnotations
 import io.github.nath_goa.usugami.data.tools.PageRendering
 import io.github.nath_goa.usugami.data.tools.TextSearch
@@ -64,6 +69,7 @@ import java.io.IOException
 import java.security.MessageDigest
 import java.text.Bidi
 import java.util.IdentityHashMap
+import java.util.Locale
 import java.util.TreeSet
 import kotlin.math.IEEErem
 import kotlin.math.PI
@@ -275,8 +281,12 @@ internal object Redactor {
     fun findInComments(doc: PDDocument, query: String, inText: List<List<RedactBox>>, check: () -> Unit): List<List<RedactBox>> {
         val wanted = PageText.normalize(query)
         if (wanted.isEmpty()) return emptyList()
-        fun has(text: String) = PageText.normalize(text).contains(wanted, ignoreCase = true)
-        val holding = fieldsHolding(doc, ::has, check)
+        return findInComments(doc, inText, { text -> PageText.normalize(text).contains(wanted, ignoreCase = true) }, check)
+    }
+
+    /** As [findInComments] for a query, for the texts that [has] says hold what is looked for. */
+    private fun findInComments(doc: PDDocument, inText: List<List<RedactBox>>, has: (String) -> Boolean, check: () -> Unit): List<List<RedactBox>> {
+        val holding = fieldsHolding(doc, has, check)
         val textBoxes = inText.flatten().groupBy { it.page }
         val found = ArrayList<List<RedactBox>>()
         doc.pages.forEachIndexed { index, page ->
@@ -289,8 +299,8 @@ internal object Redactor {
                 val annotation = item.resolve() as? COSDictionary ?: continue
                 val subtype = annotation.getCOSName(COSName.SUBTYPE)
                 val widget = subtype == COSName.WIDGET
-                val says = !widget && (listOf(COSName.CONTENTS, COSName.T, COSName.SUBJ).mapNotNull { annotation.getString(it) } + listOfNotNull(richText(annotation))).any(::has)
-                val leads = addresses(annotation).any(::has) || widget && captions(annotation).any(::has)
+                val says = !widget && (listOf(COSName.CONTENTS, COSName.T, COSName.SUBJ).mapNotNull { annotation.getString(it) } + listOfNotNull(richText(annotation))).any(has)
+                val leads = addresses(annotation).any(has) || widget && captions(annotation).any(has)
                 val holds = widget && fieldOf(annotation).any { it in holding.fields }
                 val shows = widget && !holds && fieldOf(annotation).any { it in holding.valued }
                 if (!says && !leads && !holds && !shows) continue
@@ -319,6 +329,76 @@ internal object Redactor {
         if (found.isEmpty() && inText.isEmpty()) holding.elsewhere.firstOrNull()?.let { page -> found += listOf(Redaction.clamp(RedactBox(page, 0f, 0f, 0f, 0f))) }
         return found
     }
+
+    // ---- Find ID numbers ----
+
+    /**
+     * Looks for the ID and phone numbers (see [IdNumbers]) in a PDF: first [readText], given the PDF
+     * with its comments drawn into the pages, then [readComments], given the PDF itself. One need not
+     * be open while the other is read. [result] has each number once, with every place it is in.
+     */
+    class IdNumberSearch(private val check: () -> Unit) {
+        private class Number(val kind: IdKind, val value: String) {
+            val written = LinkedHashSet<String>()
+            var sure = false
+            val places = ArrayList<List<RedactBox>>()
+        }
+
+        private val numbers = LinkedHashMap<Pair<IdKind, String>, Number>()
+        private val unread = TreeSet<Int>()
+        private val textless = TreeSet<Int>()
+
+        private fun note(kind: IdKind, value: String, written: String, sure: Boolean): Number {
+            val number = numbers.getOrPut(kind to value) { Number(kind, value) }
+            number.written += written
+            number.sure = number.sure || sure
+            return number
+        }
+
+        /**
+         * The numbers in the pages' text, read twice as Find text reads it (see [find]). One in the
+         * text layer of a scan is boxed with its whole line: such text lies over the picture's only
+         * roughly, and a box a little off would leave a digit showing.
+         */
+        fun readText(view: PDDocument) {
+            for (sorted in listOf(false, true)) {
+                val finder = Finder(null, check, ids = true).apply { sortByPosition = sorted }
+                finder.writeText(view, DiscardWriter)
+                for (place in finder.places) {
+                    val number = note(place.kind, place.value, place.shown, place.sure)
+                    // What both readings found is one place.
+                    if (number.places.none { known -> known.any { a -> place.boxes.any { b -> overlap(a, b) } } }) number.places += place.boxes
+                }
+                unread += finder.unread
+                textless += finder.textless
+            }
+        }
+
+        /** The numbers in comments, links and form fields, boxed as Find text's words there are (see [findInComments]). */
+        fun readComments(doc: PDDocument) {
+            // Which numbers they hold: nothing is said to be found, so every text is looked at…
+            val said = LinkedHashSet<Number>()
+            findInComments(doc, emptyList(), { text ->
+                for (match in IdNumbers.find(PageText.normalize(text))) said += note(match.kind, match.value, match.shown, match.sure)
+                false
+            }, check)
+            // …and then where each is.
+            for (number in said) number.places += findInComments(doc, number.places.toList(), { bare(it).contains(number.value) }, check)
+        }
+
+        fun result(): IdSearch = IdSearch(
+            numbers.values.filter { it.places.isNotEmpty() }
+                .map { IdFind(it.kind, it.value, it.written.toList(), it.sure, it.places) }
+                .sortedWith(compareBy({ !it.sure }, { it.kind }, { it.pages.first() })),
+            unread.toList(), (textless - unread).toList(),
+        )
+    }
+
+    private fun overlap(a: RedactBox, b: RedactBox): Boolean =
+        a.page == b.page && a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom
+
+    /** [text]'s letters and digits alone, in capitals: a number in it reads the same however it is written. */
+    private fun bare(text: String): String = PageText.normalize(text).filter { it.isLetterOrDigit() }.uppercase(Locale.ROOT)
 
     /**
      * The form fields whose own text has [has] where no page shows it, for their widgets on pages to
@@ -549,14 +629,35 @@ internal object Redactor {
      * it has its own cell (see [glyphBox]). A line that is neither level nor a quarter turn from it,
      * as a watermark written across the page, is read turned level (see [levelled]).
      *
-     * With no [query] it keeps each page's [lines] instead (see [Redactor.lines]); given [pages]
-     * (zero-based), it reads only those.
+     * With no [query] it keeps each page's [lines] instead (see [Redactor.lines]), or, with [ids],
+     * the ID numbers on it (see [IdNumberSearch]); given [pages] (zero-based), it reads only those.
      */
-    private class Finder(private val query: String?, private val check: () -> Unit, private val pages: Set<Int>? = null) : PDFTextStripper() {
+    private class Finder(
+        private val query: String?,
+        private val check: () -> Unit,
+        private val pages: Set<Int>? = null,
+        private val ids: Boolean = false,
+    ) : PDFTextStripper() {
         val matches = ArrayList<List<RedactBox>>()
 
         /** With no query, the lines of each page read, by page (zero-based). */
         val lines = HashMap<Int, PageLines>()
+
+        /** A place an ID number is in: what [IdNumbers] says of it, and its boxes. */
+        class Place(val kind: IdKind, val value: String, val shown: String, val sure: Boolean, val boxes: List<RedactBox>)
+
+        /** With [ids], the places ID numbers are in. */
+        val places = ArrayList<Place>()
+
+        /** With [ids], the pages (zero-based) that have content but no text. */
+        val textless = TreeSet<Int>()
+
+        /** With [ids], the glyphs a page has but doesn't show: the text layer of a scan. */
+        private val unseen = identitySet<TextPosition>()
+
+        /** For each of [glyphs], which line it was read on, counted from the top of the text. */
+        private val lineOf = ArrayList<Int>()
+        private var lineCount = 0
 
         /** The pages (zero-based) with text that couldn't be read. */
         val unread = TreeSet<Int>()
@@ -614,6 +715,8 @@ internal object Redactor {
         override fun startPage(page: PDPage) {
             text = PageText.Builder()
             glyphs.clear()
+            lineOf.clear()
+            unseen.clear()
             line.clear()
             drawn.clear()
             turned = null
@@ -644,6 +747,7 @@ internal object Redactor {
         override fun processTextPosition(text: TextPosition) {
             val unicode = text.unicode ?: ""
             read = readable(unicode) && !(unicode.length == 1 && Character.isISOControl(unicode[0]) && unnamed(text))
+            if (ids && graphicsState.textState.renderingMode == RenderingMode.NEITHER) unseen += text
             super.processTextPosition(levelled(text))
         }
 
@@ -850,12 +954,15 @@ internal object Redactor {
                 val unicode = glyph.unicode ?: ""
                 text.glyph(glyphs.size, if (mirrored) mirror(unicode) else unicode)
                 glyphs += shape
+                lineOf += lineCount
             }
+            lineCount++
             line.clear()
         }
 
         override fun endPage(page: PDPage) {
             endLine()
+            if (ids) return endIdPage(page)
             if (query == null) {
                 val frame = frame ?: page.shownFrame()
                 val index = currentPageNo - 1
@@ -872,6 +979,20 @@ internal object Redactor {
             for (match in matches) {
                 val shapes = match.mapNotNull { glyphBox(glyphs[it], frame) }
                 if (shapes.isNotEmpty()) this.matches += Redaction.boxesFor(index, shapes, frame.shownWidth, frame.shownHeight)
+            }
+        }
+
+        private fun endIdPage(page: PDPage) {
+            val frame = frame ?: page.shownFrame()
+            val index = currentPageNo - 1
+            if (glyphs.none { !it.unicode.isNullOrBlank() }) textless += index
+            for ((match, at) in text.build().idNumbers()) {
+                val covered = if (at.none { glyphs[it] in unseen }) at else {
+                    val on = at.mapTo(HashSet()) { lineOf[it] }
+                    glyphs.indices.filter { lineOf[it] in on }
+                }
+                val shapes = covered.mapNotNull { glyphBox(glyphs[it], frame) }
+                if (shapes.isNotEmpty()) places += Place(match.kind, match.value, match.shown, match.sure, Redaction.boxesFor(index, shapes, frame.shownWidth, frame.shownHeight))
             }
         }
     }

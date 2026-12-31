@@ -302,6 +302,32 @@
         <item quantity="many">تم العثور على %1$d تطابقًا ووضع مربعات عليها. راجعها قبل الحفظ.</item>
         <item quantity="other">تم العثور على %1$d تطابق ووضع مربعات عليها. راجعها قبل الحفظ.</item>
     </plurals>
+    <string name="id_find">البحث عن أرقام الهوية</string>
+    <string name="id_find_hint">يبحث في نص ملف PDF عن أرقام Aadhaar وPAN وGSTIN وأرقام الهواتف المحمولة الهندية. أنت تختار ما يوضع عليه مربع.</string>
+    <string name="id_title">أرقام الهوية</string>
+    <string name="id_none">لم يُعثر على أرقام هوية</string>
+    <string name="id_misses">قد يفوته بعضها، لذا افحص كل صفحة بنفسك. لا يبحث عن الأسماء أو العناوين، ولا يمكنه قراءة المسوحات الضوئية أو الصور أو رموز QR.</string>
+    <string name="id_sure">تم العثور عليها</string>
+    <string name="id_unsure">محتملة</string>
+    <string name="id_add">إضافة مربعات</string>
+    <string name="id_aadhaar">Aadhaar</string>
+    <string name="id_mobile">رقم هاتف محمول</string>
+    <plurals name="id_textless" tools:ignore="ImpliedQuantity">
+        <item quantity="zero">لا تحتوي الصفحات \u200E%1$s على نص يمكن البحث فيه، لذا افحصها بنفسك.</item>
+        <item quantity="one">لا تحتوي الصفحة \u200E%1$s على نص يمكن البحث فيه، لذا افحصها بنفسك.</item>
+        <item quantity="two">لا تحتوي الصفحتان \u200E%1$s على نص يمكن البحث فيه، لذا افحصهما بنفسك.</item>
+        <item quantity="few">لا تحتوي الصفحات \u200E%1$s على نص يمكن البحث فيه، لذا افحصها بنفسك.</item>
+        <item quantity="many">لا تحتوي الصفحات \u200E%1$s على نص يمكن البحث فيه، لذا افحصها بنفسك.</item>
+        <item quantity="other">لا تحتوي الصفحات \u200E%1$s على نص يمكن البحث فيه، لذا افحصها بنفسك.</item>
+    </plurals>
+    <plurals name="id_on_pages" tools:ignore="ImpliedQuantity">
+        <item quantity="zero">%1$s، الصفحات \u200E%2$s</item>
+        <item quantity="one">%1$s، الصفحة \u200E%2$s</item>
+        <item quantity="two">%1$s، الصفحتان \u200E%2$s</item>
+        <item quantity="few">%1$s، الصفحات \u200E%2$s</item>
+        <item quantity="many">%1$s، الصفحات \u200E%2$s</item>
+        <item quantity="other">%1$s، الصفحات \u200E%2$s</item>
+    </plurals>
     <string name="redact_page">الصفحة</string>
     <string name="redact_page_marked">تحتوي على مربعات</string>
     <string name="redact_mark">حدد ما تريد إخفاءه</string>

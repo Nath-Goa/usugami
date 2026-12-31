@@ -246,6 +246,24 @@
         <item quantity="one">%1$d नतीजा मिला और उस पर बॉक्स लगा दिया गया। सेव करने से पहले जांच लें।</item>
         <item quantity="other">%1$d नतीजे मिले और उन पर बॉक्स लगा दिए गए। सेव करने से पहले जांच लें।</item>
     </plurals>
+    <string name="id_find">पहचान नंबर खोजें</string>
+    <string name="id_find_hint">PDF के टेक्स्ट में आधार, PAN, GSTIN और भारतीय मोबाइल नंबर खोजता है। किन पर बॉक्स लगाना है, यह आप चुनते हैं।</string>
+    <string name="id_title">पहचान नंबर</string>
+    <string name="id_none">कोई पहचान नंबर नहीं मिला</string>
+    <string name="id_misses">इसमें कुछ नंबर छूट सकते हैं, इसलिए हर पेज खुद जांचें। यह नाम या पते नहीं खोजता, और स्कैन, तस्वीरें या QR कोड नहीं पढ़ सकता।</string>
+    <string name="id_sure">मिले</string>
+    <string name="id_unsure">हो सकते हैं</string>
+    <string name="id_add">बॉक्स लगाएं</string>
+    <string name="id_aadhaar">आधार</string>
+    <string name="id_mobile">मोबाइल नंबर</string>
+    <plurals name="id_textless" tools:ignore="ImpliedQuantity">
+        <item quantity="one">पेज %1$s पर खोजने लायक कोई टेक्स्ट नहीं है, इसलिए उसे खुद जांचें।</item>
+        <item quantity="other">पेज %1$s पर खोजने लायक कोई टेक्स्ट नहीं है, इसलिए उन्हें खुद जांचें।</item>
+    </plurals>
+    <plurals name="id_on_pages" tools:ignore="ImpliedQuantity">
+        <item quantity="one">%1$s, पेज %2$s</item>
+        <item quantity="other">%1$s, पेज %2$s</item>
+    </plurals>
     <string name="redact_page">पेज</string>
     <string name="redact_page_marked">इस पर बॉक्स हैं</string>
     <string name="redact_mark">जो छिपाना है, उस पर बॉक्स बनाएं</string>

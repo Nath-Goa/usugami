@@ -555,6 +555,69 @@ class RedactionDeviceTest {
         assertEquals("Red pixels left of the seal", 0, pixels(render(redacted, 0, 2f)).count(::red))
     }
 
+    // ---- Find ID numbers ----
+
+    /**
+     * Every number here is made up. Page 1 has one of each kind and a number that only looks like a
+     * mobile number; page 2 has an Aadhaar number in a hidden form field; page 3 is a picture. A GSTIN
+     * is in a form field on no page.
+     */
+    private fun idNumbers(name: String): File = File(context.cacheDir, name).also { file ->
+        PDDocument().use { doc ->
+            val (typed, hidden, picture) = (0 until 3).map { PDPage(PDRectangle.A4).also(doc::addPage) }
+            PDPageContentStream(doc, typed).use { content ->
+                write(content, "Aadhaar: 2345 6789 0124", 72f, 700f)
+                write(content, "PAN: ZZZPZ1234Z", 72f, 660f)
+                write(content, "GSTIN: 27ZZZCZ4321Z1ZL", 72f, 620f)
+                write(content, "Mobile: +91 98765 43210", 72f, 580f)
+                write(content, "Order 9123456780", 72f, 540f)
+            }
+            PDPageContentStream(doc, picture).use { content -> content.drawImage(image(doc, 40, 30, Color.rgb(40, 120, 200)), 72f, 500f, 80f, 60f) }
+            val form = PDAcroForm(doc)
+            doc.documentCatalog.acroForm = form
+            form.fields.add(PDTextField(form).apply {
+                partialName = "uid"
+                cosObject.setString(COSName.V, "2345-6789-0124")
+                widgets[0].apply {
+                    rectangle = PDRectangle(72f, 600f, 200f, 20f)
+                    isHidden = true
+                    page = hidden
+                    hidden.annotations.add(this)
+                }
+            })
+            form.fields.add(PDTextField(form).apply {
+                partialName = "former"
+                cosObject.setString(COSName.V, "27ZZZCZ4321Z1ZL")
+            })
+            doc.save(file)
+        }
+    }
+
+    @Test fun findIdNumbersListsEachOnceAndTheSureOnesFirst() {
+        val search = engine.findIdNumbers(import(idNumbers("ids.pdf")))
+        assertEquals(
+            listOf("AADHAAR 234567890124 true [0, 1]", "PAN ZZZPZ1234Z true [0]", "GSTIN 27ZZZCZ4321Z1ZL true [0]", "MOBILE 9876543210 true [0]", "MOBILE 9123456780 false [0]"),
+            search.finds.map { "${it.kind} ${it.value} ${it.sure} ${it.pages}" },
+        )
+        assertEquals("The page with a picture alone", listOf(2), search.textless)
+        assertTrue(search.unread.isEmpty())
+    }
+
+    @Test fun redactingIdNumbersLeavesNoneInTheFile() {
+        val source = import(idNumbers("ids-redact.pdf"))
+        val finds = engine.findIdNumbers(source).finds
+        val boxes = finds.flatMap { it.places.flatten() }
+        // As the view model hands them on: every way each is written.
+        val searched = finds.flatMap { it.written + it.value }.distinct()
+        val redacted = save(engine.redact(source, boxes, "ids_redacted", searched = searched).file, "ids_redacted.pdf")
+        PDDocument.load(redacted).use { doc ->
+            val texts = everything(doc).map { text -> text.filter { it.isLetterOrDigit() } }
+            for (find in finds) assertTrue("${find.kind} ${find.value} is gone", texts.none { find.value in it })
+        }
+        val page = render(redacted, 0, 2f)
+        for (box in boxes.filter { it.page == 0 && it.width > Redaction.MIN_SIZE * 1.01f }) assertTrue("$box is black", allBlack(page, box))
+    }
+
     // ---- Redacting ----
 
     /** Every string and every decoded stream reachable in [doc], as text, for searching. */

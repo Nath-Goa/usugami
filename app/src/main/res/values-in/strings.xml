@@ -232,6 +232,22 @@
     <plurals name="redact_found">
         <item quantity="other">Ditemukan %1$d hasil dan sudah diberi kotak. Periksa sebelum menyimpan.</item>
     </plurals>
+    <string name="id_find">Temukan nomor identitas</string>
+    <string name="id_find_hint">Mencari nomor Aadhaar, PAN, GSTIN, dan nomor ponsel India dalam teks PDF. Anda memilih mana yang diberi kotak.</string>
+    <string name="id_title">Nomor identitas</string>
+    <string name="id_none">Tidak ada nomor identitas yang ditemukan</string>
+    <string name="id_misses">Sebagian bisa terlewat, jadi periksa sendiri setiap halaman. Nama dan alamat tidak dicari, dan hasil pindaian, gambar, atau kode QR tidak dapat dibaca.</string>
+    <string name="id_sure">Ditemukan</string>
+    <string name="id_unsure">Mungkin</string>
+    <string name="id_add">Tambahkan kotak</string>
+    <string name="id_aadhaar">Aadhaar</string>
+    <string name="id_mobile">Nomor ponsel</string>
+    <plurals name="id_textless">
+        <item quantity="other">Halaman %1$s tidak memiliki teks untuk dicari, jadi periksa sendiri.</item>
+    </plurals>
+    <plurals name="id_on_pages">
+        <item quantity="other">%1$s, halaman %2$s</item>
+    </plurals>
     <string name="redact_page">Halaman</string>
     <string name="redact_page_marked">Berisi kotak</string>
     <string name="redact_mark">Tandai yang ingin disembunyikan</string>

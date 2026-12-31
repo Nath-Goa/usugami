@@ -260,6 +260,26 @@
         <item quantity="many">%1$d resultados encontrados e marcados com caixas. Confira antes de salvar.</item>
         <item quantity="other">%1$d resultados encontrados e marcados com caixas. Confira antes de salvar.</item>
     </plurals>
+    <string name="id_find">Encontrar números de identificação</string>
+    <string name="id_find_hint">Procura no texto do PDF números de Aadhaar, PAN e GSTIN e números de celular da Índia. Você escolhe em quais colocar caixas.</string>
+    <string name="id_title">Números de identificação</string>
+    <string name="id_none">Nenhum número de identificação encontrado</string>
+    <string name="id_misses">Alguns podem passar despercebidos, então confira cada página por conta própria. A busca não procura nomes nem endereços e não consegue ler digitalizações, imagens nem códigos QR.</string>
+    <string name="id_sure">Encontrados</string>
+    <string name="id_unsure">Possíveis</string>
+    <string name="id_add">Adicionar caixas</string>
+    <string name="id_aadhaar">Aadhaar</string>
+    <string name="id_mobile">Número de celular</string>
+    <plurals name="id_textless" tools:ignore="ImpliedQuantity">
+        <item quantity="one">A página %1$s não tem texto para buscar, então confira-a por conta própria.</item>
+        <item quantity="many">As páginas %1$s não têm texto para buscar, então confira-as por conta própria.</item>
+        <item quantity="other">As páginas %1$s não têm texto para buscar, então confira-as por conta própria.</item>
+    </plurals>
+    <plurals name="id_on_pages" tools:ignore="ImpliedQuantity">
+        <item quantity="one">%1$s, página %2$s</item>
+        <item quantity="many">%1$s, páginas %2$s</item>
+        <item quantity="other">%1$s, páginas %2$s</item>
+    </plurals>
     <string name="redact_page">Página</string>
     <string name="redact_page_marked">Com caixas</string>
     <string name="redact_mark">Marque o que ocultar</string>
