@@ -6,9 +6,13 @@ import android.content.Intent
 import android.content.res.Configuration
 import android.graphics.Color
 import android.net.Uri
+import android.os.Build
 import android.os.Bundle
 import android.os.Parcelable
 import android.print.PrintManager
+import android.view.KeyEvent
+import android.view.View
+import android.view.ViewGroup
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
@@ -62,6 +66,7 @@ class MainActivity : ComponentActivity() {
         // On recreation the shared files were already taken in (and are in the saved state), and so
         // were a file opened and a shortcut used.
         if (savedInstanceState == null) handleIntent(intent)
+        keepFirstFocusOffFields()
         setContent {
             UsugamiTheme(Appearances.forTheme(this)) {
                 UsugamiApp(
@@ -72,6 +77,30 @@ class MainActivity : ComponentActivity() {
                     onLeaveToBack = { moveTaskToBack(true) },
                     onPrint = ::print,
                 )
+            }
+        }
+    }
+
+    /**
+     * Below Android 9 a window gives the focus to the first view that takes it, also on a touch screen:
+     * Home's search field had it unasked, and the first Back only took it away. The view around the
+     * screens takes it instead; a field gets it when tapped, as on newer versions.
+     *
+     * That view is only a place for the focus to rest. A screen reader isn't told of it, and the first
+     * arrow key, whichever it is, moves on to the top of the screen: Android wouldn't leave the view for
+     * it, as it looks for the next one beside it, and the screen fills it.
+     */
+    private fun keepFirstFocusOffFields() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) return
+        findViewById<ViewGroup>(android.R.id.content).apply {
+            isFocusableInTouchMode = true
+            descendantFocusability = ViewGroup.FOCUS_BEFORE_DESCENDANTS
+            defaultFocusHighlightEnabled = false
+            importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+            // Asked only while this view itself has the focus, not one inside it.
+            setOnKeyListener { _, keyCode, event ->
+                keyCode in arrowKeys && event.action == KeyEvent.ACTION_DOWN && event.hasNoModifiers() &&
+                    getChildAt(0)?.requestFocus() == true
             }
         }
     }
@@ -164,5 +193,10 @@ class MainActivity : ComponentActivity() {
     private companion object {
         /** Shortcuts are published one at a time (see onCreate). */
         val shortcutWork = Dispatchers.IO.limitedParallelism(1)
+
+        /** The keys that move the focus on a keyboard or a D-pad, besides Tab (see keepFirstFocusOffFields). */
+        val arrowKeys = setOf(
+            KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_DPAD_DOWN, KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_DPAD_RIGHT,
+        )
     }
 }
