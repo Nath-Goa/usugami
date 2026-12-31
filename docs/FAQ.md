@@ -289,7 +289,7 @@ as well. A small box on a comment doesn't cover every word on the page.
 
 Other numbers it lists are under **Might be**, unticked. Some that fit the table start there too,
 such as an Aadhaar or mobile number with letters touching it or after another country's code, one
-that shares digits with another reading, and some that run over the end of a line. So does an
+that shares digits with another likely reading, and some that run over the end of a line. So does an
 Aadhaar number with four more digits beside it, unless a word such as "Aadhaar" names it and the
 sixteen don't pass the check of a card number or Virtual ID: twelve digits of a card number can be
 listed there. Labels are recognised in English and Hindi. Chance can pass for a number: about 8 in
@@ -303,10 +303,11 @@ with letters or digits touching it isn't listed, nor are digits that run on into
 Some unusual groupings of a mobile number need +91 or a word such as "mobile" unless a line ends
 inside it, and a number written with dots between its groups, or in pairs, isn't listed. Where a
 form has a box for each digit and two such fields, or a lone digit and a field, stand side by side
-on a line, their digits can run together and the number is missed. A number with a misprinted digit
-can be missed. A number on the list is boxed on every page whose text has it, also where letters
-touch it or where its digits are listed as part of another number. Ticking a PAN also boxes a GSTIN
-made from it, even if that GSTIN is unticked.
+on a line, their digits can run together and the number is missed. An Aadhaar number that the end of
+a line cuts in two can be missed where other figures, such as a date or a mobile number, stand
+beside both halves. A number with a misprinted digit can be missed. A number on the list is boxed on
+every page whose text has it, also where letters touch it or where its digits are listed as part of
+another number. Ticking a PAN also boxes a GSTIN made from it, even if that GSTIN is unticked.
 
 It doesn't look for names, addresses, dates of birth, landlines, Aadhaar Virtual IDs, card numbers,
 passports or bank accounts, but digits from one of these can look like a number it does look for. A

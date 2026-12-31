@@ -87,6 +87,9 @@ public, so please don't include personal details. To report a security problem p
 - In **Fill PDF form**, your answers stay on your device, in memory and in the screen state
   Android keeps for Usugami while you work. The PDF you save includes those answers. The
   original stays as it was.
+- In **Redact PDF**, the words you look for with Find text, the ID numbers you box with Find ID
+  numbers and the boxes stay on your device, in memory and in the screen state Android keeps for
+  Usugami, until you put the PDF away. The original stays as it was.
 - Passwords you type to open a PDF: from when you type it, and while that PDF is open in a tool or
   the reader, the password is kept in Usugami's memory and in the screen state Android keeps for
   Usugami, which Android may hold on your phone while Usugami is in the background. To show the
