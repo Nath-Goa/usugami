@@ -135,7 +135,8 @@ internal object DrawnPdf {
             var copy: ParcelFileDescriptor? = null
             try {
                 copy = ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_ONLY)
-                file.outputStream().use { out ->
+                // Buffered: PDFBox writes every number and space by itself.
+                file.outputStream().buffered().use { out ->
                     // Without its name before anything is in it, so nothing stays if Usugami is closed meanwhile.
                     file.delete()
                     doc.save(out)

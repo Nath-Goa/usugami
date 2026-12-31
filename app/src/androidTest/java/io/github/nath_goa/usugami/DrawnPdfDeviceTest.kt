@@ -4,6 +4,7 @@ import android.graphics.Bitmap
 import android.graphics.Color
 import android.graphics.pdf.PdfRenderer
 import android.os.ParcelFileDescriptor
+import android.os.Process
 import androidx.test.platform.app.InstrumentationRegistry
 import com.tom_roush.pdfbox.pdmodel.PDDocument
 import com.tom_roush.pdfbox.pdmodel.common.PDRectangle
@@ -117,6 +118,17 @@ class DrawnPdfDeviceTest {
                 assertEquals(shown, ink(drawn(ParcelFileDescriptor.open(given, ParcelFileDescriptor.MODE_READ_ONLY))))
             }
         }
+    }
+
+    /** Not number by number, as PDFBox gives it: a book of a few hundred pages is over a million of them, and seconds. */
+    @Test fun theCopyIsWrittenInLargePieces() {
+        val file = asset("inter-type1.pdf")
+        // What Linux counts for this thread alone.
+        fun writes() = File("/proc/self/task/${Process.myTid()}/io").readLines().first { it.startsWith("syscw:") }.substringAfter(':').trim().toLong()
+        val before = writes()
+        val size = checkNotNull(DrawnPdf.converted { PDDocument.load(file, it) }).use { it.statSize }
+        val made = writes() - before
+        assertTrue("$made writes for $size bytes", made in 1..size / 512)
     }
 
     @Test fun aPdfWithoutType1FontsIsDrawnAsItIs() {
