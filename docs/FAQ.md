@@ -279,19 +279,25 @@ as well. A small box on a comment doesn't cover every word on the page.
 | Indian mobile number | 10 digits, the first 6 to 9 | It has +91 or 0091, or is beside a word such as "mobile" |
 
 Other numbers it lists are under **Might be**, unticked. Some that fit the table start there too,
-such as an Aadhaar number with another group of four digits beside it that could make it part of a
-card number. Labels are recognised in English and Hindi. Chance can pass for a number: about 8 in
-100 random 12-digit numbers pass for an Aadhaar number, and are ticked if written in groups of
-four, and 40 in 100 random 10-digit ones look like mobile numbers. Look before you tap **Add
-boxes**.
+such as an Aadhaar or mobile number with letters touching it or after another country's code, one
+that shares digits with another reading, and some that run over the end of a line. So does an
+Aadhaar number with four more digits beside it, unless a word such as "Aadhaar" names it and the
+sixteen don't pass the check of a card number or Virtual ID: twelve digits of a card number can be
+listed there. Labels are recognised in English and Hindi. Chance can pass for a number: about 8 in
+100 random 12-digit numbers pass for an Aadhaar number, and are ticked if written in groups of four,
+and 40 in 100 random 10-digit ones look like mobile numbers. Look before you tap **Add boxes**.
 
 Not everything close to these shapes is listed. An Aadhaar number whose check digit fails is listed
 only after a word such as "Aadhaar". A PAN is listed only with one of a few letters in fourth place
-and digits other than 0000, and one found only inside a GSTIN isn't listed by itself. Ten digits
-after another country's code are left out, and some unusual groupings need +91 or a word such as
-"mobile". A number with a misprinted digit can be missed, and so can one with letters touching it,
-unless the same number is found elsewhere in the PDF: then it is boxed there too. Ticking a PAN
-also boxes a GSTIN made from it, even if that GSTIN is unticked.
+and digits other than 0000, and one found only inside a GSTIN isn't listed by itself. A PAN or GSTIN
+with letters or digits touching it isn't listed, nor are digits that run on into a longer number.
+Some unusual groupings of a mobile number need +91 or a word such as "mobile" unless a line ends
+inside it, and a number written with dots between its groups, or in pairs, isn't listed. Where a
+form has a box for each digit and two such fields, or a lone digit and a field, stand side by side
+on a line, their digits can run together and the number is missed. A number with a misprinted digit
+can be missed. A number on the list is boxed on every page whose text has it, also where letters
+touch it or where its digits are listed as part of another number. Ticking a PAN also boxes a GSTIN
+made from it, even if that GSTIN is unticked.
 
 It doesn't look for names, addresses, dates of birth, landlines, Aadhaar Virtual IDs, card numbers,
 passports or bank accounts, but digits from one of these can look like a number it does look for. A

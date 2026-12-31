@@ -44,9 +44,9 @@ The tests live in `core/src/test`. To rebuild the PaddleOCR reference data in
 - `GrayMathTest` converts RGB, CMYK and Lab colours to gray.
 - `GrayPixelsTest` unpacks image samples and applies decode arrays before grayscale conversion.
 - `IdCardLayoutTest` centres one or both sides of a card at their physical size.
-- `IdNumbersTest` finds made-up Aadhaar, PAN, GSTIN and mobile numbers, also in columns and over
-  line breaks, says which are sure, finds them again in links and measures how many random numbers
-  pass.
+- `IdNumbersTest` finds made-up Aadhaar, PAN, GSTIN and mobile numbers, also beside other figures,
+  in columns too narrow for them and over line breaks, says which are sure, finds them again in
+  links, measures how many random numbers pass and reads pages of many short lines quickly.
 - `ImageFileTypeTest` recognises image types by their first bytes.
 - `ImagePdfBuilderTest` checks PDF object offsets, stream lengths, page count and picture placement.
 - `ImagePlacementTest` places pictures within margins for every orientation.
@@ -211,8 +211,8 @@ grayscale fixtures with `tools/make_gray_fixtures.py` (Pillow 12.3.0, without `-
   password and clears the list without deleting files.
 - `RedactQuickTapsDeviceTest` deletes only the chosen box when taps arrive together, and keeps
   the font warning on the result until it is redone as pictures.
-- `RedactionDeviceTest` finds text and ID numbers, removes covered content and checks the whole file
-  for hidden copies.
+- `RedactionDeviceTest` finds text and ID numbers, also boxes an ID number where its digits were
+  read as another's, removes covered content and checks the whole file for hidden copies.
 - `ResultZipDeviceTest` saves or shares several results in one archive.
 - `SavedSignatureDeviceTest` keeps a signature only when asked and deletes it everywhere.
 - `SavingDeviceTest` copies results and protects existing documents when a save fails.
@@ -493,7 +493,8 @@ On a phone or emulator, with the release APKs:
 - Redact PDF's Find ID numbers, with made-up numbers only: the list in the light and dark themes, in
   Hindi and Arabic (a number's groups keep their order), with the largest font size and with 50
   numbers. Turn the phone with some rows changed: the ticks stay. Cancel adds no box. A scan says
-  that its pages have no text to search. With TalkBack, a row is one check box. In each edition.
+  that its pages have no text to search; where more than eight pages scattered through a PDF have
+  none, the list names every one. With TalkBack, a row is one check box. In each edition.
 - Redact PDF's fonts on real documents written by LibreOffice: one with an emoji from a bitmap
   emoji font, and one with Hebrew or Greek set in a font with PostScript outlines (David, Inter).
   Make each into three versions that differ only on the page to redact, redact that page of each,
