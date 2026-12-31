@@ -695,6 +695,9 @@ On a phone or emulator, with the release APKs:
   together opens Word to PDF and names the other three; a large cloud file keeps Home responsive
   while it is sorted (a second pick meanwhile is ignored); "Don't keep activities" with the picker
   open still opens the converter.
+- Back on Android 8.0 and 8.1, with Usugami just opened: the first Back on Home leaves the app. With
+  a keyboard, the first arrow key moves the focus to Settings and Tab moves through Home. A tap on
+  Home's search field brings the keyboard; Back closes it and the next Back leaves.
 - Print: the preview on Android 8, 10, 13 and 16; paper size and orientation; a turned, a cropped,
   a filled and a signed PDF; the Usugami watermark on, then off; a PDF over 100 MB; turning the phone
   and changing the language with the print screen open; a Recent file deleted in the Files app

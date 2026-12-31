@@ -23,6 +23,16 @@ For releases before 4.2.0, see the [full notes in the 4.4.0 changelog](https://g
   now it only offered other apps. A wrong password can be tried again, and Back returns to the
   result as it was, saved or not. Usugami doesn't keep the password: it asks each time.
 
+### Removed
+
+- The About screen's **Tell us what's missing** and **Source code** rows, which Settings has, and
+  **Save as PDF** in the reader's More menu. The **Save as PDF** button above the pages stays.
+
+### Fixed
+
+- On Android 8.0 and 8.1, the first Back after opening Usugami now leaves the app. Before, it only
+  took the focus from Home's search field and seemed to do nothing.
+
 ## [4.5.1] - 2026-12-29
 
 ### Added

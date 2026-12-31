@@ -321,8 +321,8 @@ Check names, numbers and skipped passages against the original. Read the
 - Choose English, French, Spanish, Hindi, German, Brazilian Portuguese, Indonesian, Italian or
   Arabic on first launch or in Settings. Arabic screens read right to left. Android 13+ also
   offers app languages. **Appearance** follows the phone or stays Light or Dark.
-- Choose **Tell us what's missing** in Settings or About, or **Ask for this tool** after an empty
-  search. Edit the draft in your [email app](mailto:support@usugami.com) or on
+- Choose **Tell us what's missing** in Settings, or **Ask for this tool** after an empty search.
+  Edit the draft in your [email app](mailto:support@usugami.com) or on
   [GitHub Discussions](https://github.com/Nath-Goa/usugami/discussions/categories/ideas),
   which are public. The draft never includes files, form answers, search words or device details.
   Nothing is sent automatically. Leave out private details and files.
