@@ -105,9 +105,9 @@ object Type1ToCff {
     }
 
     private class Outlines(private val font: Type1Forgetting.Font, private val matrix: DoubleArray) {
-        // The first, where a name is given twice, as renderers take it.
+        // The first, where a name or a subroutine's number is given twice, as renderers take it.
         private val byName = font.glyphs.asReversed().associateBy { it.name }
-        private val subrs = font.subrNumbers.indices.associate { font.subrNumbers[it] to font.subrs[it] }
+        private val subrs = font.subrNumbers.indices.reversed().associate { font.subrNumbers[it] to font.subrs[it] }
 
         /** The glyph [name] in thousandths of the em, or null when it can't be read. */
         fun draw(name: String): Drawn? {

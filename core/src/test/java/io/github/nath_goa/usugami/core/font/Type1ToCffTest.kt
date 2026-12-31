@@ -17,22 +17,31 @@ class Type1ToCffTest {
 
     private class Made(val bytes: ByteArray, val length1: Int, val length2: Int)
 
-    /** A Type 1 font with [glyphs] and more [subroutines], its [encoding] and [matrix] as the clear text gives them. */
+    /**
+     * A Type 1 font with [glyphs] and more [subroutines], its [encoding] and [matrix] as the clear text gives
+     * them. One with [others] has a second list of subroutines, numbered as the first is, as some old fonts do.
+     */
     private fun font(
         glyphs: List<Pair<String, ByteArray>>, subroutines: List<ByteArray> = emptyList(),
         encoding: String = "StandardEncoding def", matrix: String = "/FontMatrix [0.001 0 0 0.001 0 0] readonly def",
+        others: List<ByteArray> = emptyList(),
     ): Made {
         val clear = "%!PS-AdobeFont-1.0: Made 001.000\n/FontName /Made def\n$matrix\n/Encoding $encoding\ncurrentfile eexec\n"
         val plain = ByteArrayOutputStream()
         fun write(s: String) = plain.write(latin(s))
         fun hidden(outline: ByteArray) = encrypt(bytes(7, 7, 7, 7) + outline, 4330)
-        write("HDU dup /Private 9 dict dup begin\n/RD {string currentfile exch readstring pop} executeonly def\n/Subrs ${subrs.size + subroutines.size} array\n")
-        (subrs + subroutines).forEachIndexed { i, subr ->
-            write("dup $i ${subr.size + 4} RD ")
-            plain.write(hidden(subr))
-            write(" NP\n")
+        write("HDU dup /Private 9 dict dup begin\n/RD {string currentfile exch readstring pop} executeonly def\n")
+        for (list in listOf(subrs + subroutines, others)) {
+            if (list.isEmpty()) continue
+            write("/Subrs ${list.size} array\n")
+            list.forEachIndexed { i, subr ->
+                write("dup $i ${subr.size + 4} RD ")
+                plain.write(hidden(subr))
+                write(" NP\n")
+            }
+            write("ND\n")
         }
-        write("ND\n2 index /CharStrings ${glyphs.size} dict dup begin\n")
+        write("2 index /CharStrings ${glyphs.size} dict dup begin\n")
         for ((name, outline) in glyphs) {
             write("/$name ${outline.size + 4} RD ")
             plain.write(hidden(outline))
@@ -101,6 +110,15 @@ class Type1ToCffTest {
         val point = { x: Int, y: Int -> n(x) + n(y) + bytes(21) + n(2) + bytes(10) }
         val flex = n(1) + bytes(10) + point(30, 1) + point(-20, 0) + point(10, 0) + point(10, 1) + point(10, 0) + point(10, -1) + point(10, 0) + n(50) + n(70) + n(1) + n(0) + bytes(10)
         assertEquals("100 15 0 move 10 1 10 0 10 1 curve 10 0 10 -1 10 0 curve 0 9 line end", outlineOf(n(5) + bytes(22) + flex + n(9) + bytes(7, 9, 14)))
+    }
+
+    /** As renderers take it: the second list's fifth, which draws nothing, isn't the one called. */
+    @Test fun ofTwoListsOfSubroutinesTheFirstCounts() {
+        val font = font(
+            listOf(notdef, "A" to n(10) + n(100) + bytes(13) + n(4) + bytes(10, 14)),
+            subroutines = listOf(n(5) + bytes(6, 11)), others = List(5) { bytes(11) },
+        )
+        assertEquals("100 10 0 move 5 0 line end", outlines(converted(font))["A"])
     }
 
     @Test fun aLetterPutTogetherFromTwoOthersIsWrittenWhole() {
