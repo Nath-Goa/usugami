@@ -32,6 +32,8 @@ For releases before 4.2.0, see the [full notes in the 4.4.0 changelog](https://g
 
 - On Android 8.0 and 8.1, the first Back after opening Usugami now leaves the app. Before, it only
   took the focus from Home's search field and seemed to do nothing.
+- In Fill PDF form, a list that takes several choices keeps both ticks when two are tapped in quick
+  succession. Before, the second tap could undo the first.
 
 ## [4.5.1] - 2026-12-29
 

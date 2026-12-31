@@ -105,9 +105,12 @@ internal fun PickDialog(
         is FormAnswer.Picked -> answer.options.firstOrNull()?.let { entry.options[it].label }.orEmpty()
     }
     var typed by rememberSaveable(field.id, stateSaver = DialogText) { mutableStateOf(initial) }
+    // The ticks are read as they are when called, not as the dialog last showed them, so that two
+    // taps before it redraws go on one from the other, and OK right after a tap keeps that tick.
+    fun ticked() = FormAnswer.restore(ticks) as? FormAnswer.Picked
     fun save() {
         when {
-            entry.many -> onSave(picked ?: answer)
+            entry.many -> onSave(ticked() ?: answer)
             // Unchanged text keeps the pick, which may not be the first option of that name.
             typed == initial -> onDismiss()
             else -> onSave(entry.typed(typed))
@@ -154,7 +157,7 @@ internal fun PickDialog(
                         }
                         if (entry.many) {
                             CheckRow(name, checked = i in marked) {
-                                ticks = entry.tapped(picked ?: FormAnswer.NONE, i).saved()
+                                ticks = entry.tapped(ticked() ?: FormAnswer.NONE, i).saved()
                             }
                         } else {
                             RadioRow(AnnotatedString(name), selected = i in marked) { onSave(FormAnswer.Picked(listOf(i))) }

@@ -363,8 +363,10 @@ class ScreensDeviceTest : ScanFilterSteps() {
         formRow("country", "Spain")
 
         click(formRow("days", app.getString(R.string.form_no_answer)))
-        click(radio("Tuesday"))
-        click(radio("Thursday"))
+        // One tap right after the other, before the dialog shows the first tick: the second goes on from it.
+        val (tuesday, thursday) = radio("Tuesday") to radio("Thursday")
+        click(tuesday)
+        click(thursday)
         waitUntil("both days to be ticked") { radio("Tuesday").chosen && radio("Thursday").chosen }
         // Turning the phone with the dialog open keeps what is ticked.
         onMain { first.recreate() }
