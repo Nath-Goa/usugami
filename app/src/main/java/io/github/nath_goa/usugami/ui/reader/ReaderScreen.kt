@@ -35,7 +35,6 @@ import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.icons.rounded.KeyboardArrowUp
 import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.Pageview
-import androidx.compose.material.icons.rounded.PictureAsPdf
 import androidx.compose.material.icons.rounded.Print
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Share
@@ -332,10 +331,9 @@ internal fun ReaderScreen(vm: PdfToolsViewModel, preview: Boolean, active: Boole
                                 }
                                 MoreMenu(
                                     open = menu,
-                                    // Hidden while the additions can be saved: Save PDF saves the PDF with them.
-                                    saveAsPdf = if (document != null && !canSave) vm::runSaveCopy else null,
-                                    // So are Share, Print and Open with another app, which give the file without the
-                                    // additions the pages show: Save PDF's result has Share and Print for it.
+                                    // Share, Print and Open with another app are hidden while the additions can be
+                                    // saved: they give the file without the additions the pages show; Save PDF's
+                                    // result has Share and Print for it.
                                     actions = if (canSave) ReaderActions(back = actions.back, tools = actions.tools, pickPicture = actions.pickPicture) else actions,
                                     goToPage = { goingToPage = true },
                                 )
@@ -543,13 +541,13 @@ internal fun ReaderScreen(vm: PdfToolsViewModel, preview: Boolean, active: Boole
 }
 
 /**
- * The reader's More button and its menu: Save as PDF ([saveAsPdf], for a PDF made of a document),
- * Share, Print, Tools, Go to page and Open with another app, those of [actions] that are given (not
- * Share, Print and Open with another app while Annotate's additions can be saved). Each
- * closes the menu first and acts once: an item tapped again while the menu fades out does nothing.
+ * The reader's More button and its menu: Share, Print, Tools, Go to page and Open with another app,
+ * those of [actions] that are given (not Share, Print and Open with another app while Annotate's
+ * additions can be saved). Each closes the menu first and acts once: an item tapped again while the
+ * menu fades out does nothing.
  */
 @Composable
-private fun MoreMenu(open: MutableState<Boolean>, saveAsPdf: (() -> Unit)?, actions: ReaderActions, goToPage: () -> Unit) {
+private fun MoreMenu(open: MutableState<Boolean>, actions: ReaderActions, goToPage: () -> Unit) {
     @Composable
     fun Item(icon: ImageVector, text: Int, act: (() -> Unit)?) {
         if (act == null) return
@@ -567,7 +565,6 @@ private fun MoreMenu(open: MutableState<Boolean>, saveAsPdf: (() -> Unit)?, acti
     Box {
         GlyphButton(onClick = { open.value = true }) { Icon(Icons.Rounded.MoreVert, contentDescription = stringResource(R.string.reader_more)) }
         DropdownMenu(expanded = open.value, onDismissRequest = { open.value = false }) {
-            Item(Icons.Rounded.PictureAsPdf, R.string.reader_save_as_pdf, saveAsPdf)
             Item(Icons.Rounded.Share, R.string.share, actions.share)
             Item(Icons.Rounded.Print, R.string.print, actions.print)
             Item(Icons.Rounded.Apps, R.string.reader_tools, actions.tools)

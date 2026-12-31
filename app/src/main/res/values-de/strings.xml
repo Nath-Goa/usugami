@@ -769,7 +769,6 @@
     <string name="about_licenses_detail">Die Bibliotheken und Schriftarten, mit denen Usugami entwickelt wurde</string>
     <string name="about_license">Lizenz</string>
     <string name="about_license_detail">GNU GPL v3 oder später</string>
-    <string name="about_source">Quellcode</string>
     <string name="about_document_missing">Dieser Text ist in dieser Kopie von Usugami nicht enthalten. Du kannst ihn unter github.com/Nath-Goa/usugami lesen.</string>
     <string name="msg_no_browser">Auf diesem Smartphone gibt es keine App, die Weblinks öffnen kann.</string>
 

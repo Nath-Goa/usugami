@@ -3227,11 +3227,6 @@ class ScreensDeviceTest : ScanFilterSteps() {
         assertEquals(draft.getQueryParameter("body"), uri.getQueryParameter("body"))
         assertNull(discussion.clipData)
         assertNull(discussion.extras)
-        click(findBelow("About") { it.says("About Usugami") })
-        find("the policy") { it.says("Privacy policy") }
-        click(findBelow("feedback in About") { it.says("Tell us what's missing") })
-        click(find("Cancel") { it.says("Cancel") })
-        find("back in About") { it.says("Privacy policy") }
     }
 
     /** Settings links to the source code and to how to donate, and switches the language of every screen. */

@@ -1125,8 +1125,6 @@ fun UsugamiApp(
                         snackbar = screenSnackbar,
                         onBack = { route = "settings" },
                         onDocument = { document -> route = "settings/about/${document.name.lowercase()}" },
-                        onSourceCode = { openSourceCode() },
-                        onFeedback = { feedback = true },
                     )
                 }
                 current.startsWith("settings/about/") -> {

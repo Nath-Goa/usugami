@@ -931,7 +931,6 @@
     <string name="about_licenses_detail">المكتبات والخطوط التي بُني بها Usugami</string>
     <string name="about_license">الترخيص</string>
     <string name="about_license_detail">GNU GPL v3 أو أحدث</string>
-    <string name="about_source">الشيفرة المصدرية</string>
     <string name="about_document_missing">هذا النص غير مضمّن في هذه النسخة من Usugami. يمكنك قراءته على github.com/Nath-Goa/usugami.</string>
     <string name="msg_no_browser">لا يوجد على هذا الهاتف تطبيق يفتح روابط الويب.</string>
 

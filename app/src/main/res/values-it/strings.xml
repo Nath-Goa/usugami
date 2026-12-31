@@ -811,7 +811,6 @@
     <string name="about_licenses_detail">Le librerie e i font con cui è realizzato Usugami</string>
     <string name="about_license">Licenza</string>
     <string name="about_license_detail">GNU GPL v3 o successiva</string>
-    <string name="about_source">Codice sorgente</string>
     <string name="about_document_missing">Questo testo non è incluso in questa copia di Usugami. Puoi leggerlo su github.com/Nath-Goa/usugami.</string>
     <string name="msg_no_browser">Nessuna app su questo telefono può aprire i collegamenti web.</string>
 

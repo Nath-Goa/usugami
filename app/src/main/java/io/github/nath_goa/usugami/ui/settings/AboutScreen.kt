@@ -30,8 +30,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.LibraryBooks
 import androidx.compose.material.icons.automirrored.rounded.OpenInNew
-import androidx.compose.material.icons.rounded.Code
-import androidx.compose.material.icons.rounded.Feedback
 import androidx.compose.material.icons.rounded.Gavel
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.Policy
@@ -78,14 +76,12 @@ import kotlinx.coroutines.withContext
 /** Where Usugami's source code is published. Its Sponsor button takes donations (see [GitHubSponsorsScreen]). */
 const val SOURCE_CODE_URL = "https://github.com/Nath-Goa/usugami"
 
-/** The app's version and edition, what it does with data, and its license, notices and source code. */
+/** The app's version and edition, what it does with data, and its license and notices. */
 @Composable
 fun AboutScreen(
     snackbar: SnackbarHostState,
     onBack: () -> Unit,
     onDocument: (LegalDocument) -> Unit,
-    onSourceCode: () -> Unit,
-    onFeedback: () -> Unit,
 ) {
     BackScaffold(stringResource(R.string.about_title), snackbar, onBack) { padding ->
         // The padding goes inside the scrolling area, so the page scrolls behind the navigation bar.
@@ -108,8 +104,6 @@ fun AboutScreen(
                         ListRow(Icons.Rounded.Gavel, stringResource(R.string.about_license), stringResource(R.string.about_license_detail)) {
                             onDocument(LegalDocument.LICENSE)
                         }
-                        ListRow(Icons.Rounded.Feedback, stringResource(R.string.feedback_title), onClick = onFeedback)
-                        ListRow(Icons.Rounded.Code, stringResource(R.string.about_source), stringResource(R.string.about_source_detail), external = true, onClick = onSourceCode)
                     }
                 }
                 Text(

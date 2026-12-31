@@ -729,7 +729,6 @@
     <string name="about_licenses_detail">Library dan font yang dipakai untuk membuat Usugami</string>
     <string name="about_license">Lisensi</string>
     <string name="about_license_detail">GNU GPL v3 atau versi yang lebih baru</string>
-    <string name="about_source">Kode sumber</string>
     <string name="about_document_missing">Teks ini tidak disertakan dalam salinan Usugami ini, tetapi dapat dibaca di github.com/Nath-Goa/usugami.</string>
     <string name="msg_no_browser">Tidak ada aplikasi di ponsel ini yang dapat membuka link web.</string>
 

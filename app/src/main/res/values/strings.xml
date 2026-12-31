@@ -1028,7 +1028,6 @@
     <string name="about_licenses_detail">The libraries and fonts Usugami is built with</string>
     <string name="about_license">License</string>
     <string name="about_license_detail">GNU GPL v3 or later</string>
-    <string name="about_source">Source code</string>
     <string name="about_source_detail" translatable="false">github.com/Nath-Goa/usugami</string>
     <string name="about_copyright" translatable="false">© 2026 Nathan Kumtakar</string>
     <string name="about_document_missing">This text isn\'t included in this copy of Usugami. You can read it at github.com/Nath-Goa/usugami.</string>

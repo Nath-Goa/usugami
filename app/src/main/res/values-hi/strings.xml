@@ -769,7 +769,6 @@
     <string name="about_licenses_detail">वे लाइब्रेरी और फ़ॉन्ट जिनसे Usugami बना है</string>
     <string name="about_license">लाइसेंस</string>
     <string name="about_license_detail">GNU GPL v3 या उसके बाद का वर्शन</string>
-    <string name="about_source">सोर्स कोड</string>
     <string name="about_document_missing">Usugami की इस कॉपी में यह टेक्स्ट शामिल नहीं है। आप इसे github.com/Nath-Goa/usugami पर पढ़ सकते हैं।</string>
     <string name="msg_no_browser">इस फ़ोन पर ऐसा कोई ऐप नहीं है जो वेब लिंक खोल सके।</string>
 
