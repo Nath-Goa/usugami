@@ -158,8 +158,14 @@ object IdNumbers {
     private val DATE_AFTER = Regex("^([/.-])[0-9]{1,2}\\1[0-9]{1,2}(?![0-9])")
     private val YEAR = Regex("(?:19|20)[0-9]{2}")
 
-    /** A whole date, or an amount or a time with its marks: figures that are no part of a number beside them. */
-    private val OTHER_FIGURE = Regex("(?<![0-9])(?:[0-9]{1,2}-[0-9]{1,2}-[0-9]{4}|[0-9]+(?:[/.,:][0-9]+)+)(?![0-9])")
+    /**
+     * A whole date, or an amount or a time with its marks: figures that are no part of a number
+     * beside them. The doubled plus signs give no digit back, so that a very long run of joined
+     * figures doesn't overflow the stack.
+     */
+    private val OTHER_FIGURE = Regex(
+        "(?<![0-9])(?:[0-9]{1,2}-[0-9]{1,2}-(?:[0-9]{2}){1,2}|(?:19|20)[0-9]{2}-[0-9]{1,2}-[0-9]{1,2}|[0-9]++(?:[/.,:][0-9]++)++)(?![0-9])",
+    )
 
     /**
      * The words that say what a number beside them is: English, Hindi in Latin letters and in

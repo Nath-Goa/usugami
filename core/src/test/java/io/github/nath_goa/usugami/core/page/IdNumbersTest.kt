@@ -340,6 +340,9 @@ class IdNumbersTest {
 
     private fun coversIn(text: String) = covered(parts(text))
 
+    /** What a comment gives: its line ends are kept, which [found] makes into spaces. */
+    private fun inComment(text: String) = IdNumbers.find(text).map { Triple(it.kind, it.value, it.sure) }
+
     private fun numbers(text: String) = coversIn(text).map { it.second }
 
     private fun aadhaarNumbers(count: Int) = (0 until count).map { i ->
@@ -399,9 +402,25 @@ class IdNumbersTest {
             assertTrue(text, cut in coversIn(text))
         }
         // The same in a comment, whose lines are read as one text.
-        assertTrue(cut in found("Ravi 16/04/1977 2345 6789\n0124 9812345670"))
+        assertTrue(cut in inComment("Ravi 16/04/1977 2345 6789\n0124 9812345670"))
         // A mobile number too.
         assertTrue(unsure(mobile) in coversIn("2345 6789 0124 98765\n43210 14340"))
+    }
+
+    @Test fun aNumberCutInTwoBesideADateWithHyphensIsListed() {
+        for (date in listOf("16-04-1977", "16-04-77", "1977-04-16")) {
+            for (text in listOf("411001 2345 6789\n0124 $date Ravi", "$date 98765\n43210 411001")) {
+                val cut = unsure(if ("2345" in text) aadhaar else mobile)
+                assertTrue(text, cut in coversIn(text))
+                assertTrue(text, cut in inComment(text))
+            }
+        }
+    }
+
+    @Test fun aLongLineOfJoinedFiguresIsRead() {
+        val line = List(100_000) { "12" }.joinToString(",")
+        assertEquals(emptyList<Any>(), coversIn(line))
+        assertTrue(unsure(aadhaar) in inComment("Ravi 16/04/1977 2345 6789\n0124 9812345670\n$line"))
     }
 
     @Test fun theYearOfADateHidesNoNumberCutInTwo() {
