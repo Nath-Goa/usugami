@@ -286,14 +286,14 @@
     <string name="redact_font_order">لا يزال أحد الخطوط في ملف PDF هذا يحتفظ بآثار من الصفحات التي نقحتها: الترتيب الذي استخدم به المستند أحرفه أول مرة، أو النص الذي يُنسخ عند نسخ حرف، أو حجم أكبر حرف فيه. قد تكشف هذه الآثار بعض أحرف تلك الصفحات. يؤدي تنقيح الملف مرة أخرى مع حفظ كل صفحة كصورة إلى استبعاد ذلك. أما النسخ التي حفظتها أو شاركتها من قبل فتبقى كما هي.</string>
     <string name="redact_redo_pictures">إعادة التنفيذ مع «حفظ كل صفحة كصورة»</string>
     <plurals name="redact_find_unread" tools:ignore="ImpliedQuantity">
-        <item quantity="zero">لا يستطيع «البحث عن نص» قراءة بعض النص في الصفحات \u200E%1$s. افحص تلك الصفحات بنفسك وارسم مربعات حيث يلزم.</item>
-        <item quantity="one">لا يستطيع «البحث عن نص» قراءة بعض النص في الصفحة \u200E%1$s. افحص تلك الصفحة بنفسك وارسم مربعات حيث يلزم.</item>
-        <item quantity="two">لا يستطيع «البحث عن نص» قراءة بعض النص في الصفحتين \u200E%1$s. افحص هاتين الصفحتين بنفسك وارسم مربعات حيث يلزم.</item>
-        <item quantity="few">لا يستطيع «البحث عن نص» قراءة بعض النص في الصفحات \u200E%1$s. افحص تلك الصفحات بنفسك وارسم مربعات حيث يلزم.</item>
-        <item quantity="many">لا يستطيع «البحث عن نص» قراءة بعض النص في الصفحات \u200E%1$s. افحص تلك الصفحات بنفسك وارسم مربعات حيث يلزم.</item>
-        <item quantity="other">لا يستطيع «البحث عن نص» قراءة بعض النص في الصفحات \u200E%1$s. افحص تلك الصفحات بنفسك وارسم مربعات حيث يلزم.</item>
+        <item quantity="zero">لا يستطيع Usugami قراءة بعض النص في الصفحات \u200E%1$s. افحص تلك الصفحات بنفسك وارسم مربعات حيث يلزم.</item>
+        <item quantity="one">لا يستطيع Usugami قراءة بعض النص في الصفحة \u200E%1$s. افحص تلك الصفحة بنفسك وارسم مربعات حيث يلزم.</item>
+        <item quantity="two">لا يستطيع Usugami قراءة بعض النص في الصفحتين \u200E%1$s. افحص هاتين الصفحتين بنفسك وارسم مربعات حيث يلزم.</item>
+        <item quantity="few">لا يستطيع Usugami قراءة بعض النص في الصفحات \u200E%1$s. افحص تلك الصفحات بنفسك وارسم مربعات حيث يلزم.</item>
+        <item quantity="many">لا يستطيع Usugami قراءة بعض النص في الصفحات \u200E%1$s. افحص تلك الصفحات بنفسك وارسم مربعات حيث يلزم.</item>
+        <item quantity="other">لا يستطيع Usugami قراءة بعض النص في الصفحات \u200E%1$s. افحص تلك الصفحات بنفسك وارسم مربعات حيث يلزم.</item>
     </plurals>
-    <string name="redact_find_unread_all">لا يستطيع «البحث عن نص» قراءة بعض النص في ملف PDF هذا. افحص كل صفحة بنفسك وارسم مربعات حيث يلزم.</string>
+    <string name="redact_find_unread_all">لا يستطيع Usugami قراءة بعض النص في ملف PDF هذا. افحص كل صفحة بنفسك وارسم مربعات حيث يلزم.</string>
     <plurals name="redact_found">
         <item quantity="zero">تم العثور على %1$d تطابق ووضع مربعات عليها. راجعها قبل الحفظ.</item>
         <item quantity="one">تم العثور على %1$d تطابق ووضع مربع عليه. راجعه قبل الحفظ.</item>
@@ -310,6 +310,7 @@
     <string name="id_sure">تم العثور عليها</string>
     <string name="id_unsure">محتملة</string>
     <string name="id_add">إضافة مربعات</string>
+    <string name="id_too_many" tools:ignore="PluralsCandidate">لم تتم إضافة أي مربع: يحتفظ Usugami بحد أقصى %1$d مربع. أعد البحث وحدد أرقامًا أقل.</string>
     <string name="id_aadhaar">Aadhaar</string>
     <string name="id_mobile">رقم هاتف محمول</string>
     <plurals name="id_textless" tools:ignore="ImpliedQuantity">

@@ -250,11 +250,11 @@
     <string name="redact_font_order">Un font di questo PDF conserva ancora tracce delle pagine che hai oscurato: l\'ordine in cui il documento ha usato per la prima volta le sue lettere, il testo che una lettera produce quando viene copiata o la dimensione della sua lettera più grande. Possono rivelare alcune lettere di quelle pagine. Oscurare di nuovo il PDF salvando ogni pagina come immagine lo esclude. Le copie che hai già salvato o condiviso restano come sono.</string>
     <string name="redact_redo_pictures">Rifai con “Salva ogni pagina come immagine”</string>
     <plurals name="redact_find_unread" tools:ignore="ImpliedQuantity">
-        <item quantity="one">Trova testo non riesce a leggere una parte del testo a pagina %1$s. Controlla la pagina di persona e disegna dei riquadri dove serve.</item>
-        <item quantity="many">Trova testo non riesce a leggere una parte del testo alle pagine %1$s. Controlla le pagine di persona e disegna dei riquadri dove serve.</item>
-        <item quantity="other">Trova testo non riesce a leggere una parte del testo alle pagine %1$s. Controlla le pagine di persona e disegna dei riquadri dove serve.</item>
+        <item quantity="one">Usugami non riesce a leggere una parte del testo a pagina %1$s. Controlla la pagina di persona e disegna dei riquadri dove serve.</item>
+        <item quantity="many">Usugami non riesce a leggere una parte del testo alle pagine %1$s. Controlla le pagine di persona e disegna dei riquadri dove serve.</item>
+        <item quantity="other">Usugami non riesce a leggere una parte del testo alle pagine %1$s. Controlla le pagine di persona e disegna dei riquadri dove serve.</item>
     </plurals>
-    <string name="redact_find_unread_all">Trova testo non riesce a leggere una parte del testo di questo PDF. Controlla ogni pagina di persona e disegna dei riquadri dove serve.</string>
+    <string name="redact_find_unread_all">Usugami non riesce a leggere una parte del testo di questo PDF. Controlla ogni pagina di persona e disegna dei riquadri dove serve.</string>
     <plurals name="redact_found">
         <item quantity="one">Trovata %1$d corrispondenza e inserita in un riquadro. Controllala prima di salvare.</item>
         <item quantity="many">Trovate %1$d corrispondenze e inserite in riquadri. Controllale prima di salvare.</item>
@@ -264,10 +264,11 @@
     <string name="id_find_hint">Cerca nel testo del PDF i numeri Aadhaar, PAN e GSTIN e i numeri di cellulare indiani. Scegli tu su quali mettere un riquadro.</string>
     <string name="id_title">Numeri di identificazione</string>
     <string name="id_none">Nessun numero di identificazione trovato</string>
-    <string name="id_misses">Qualcuno può sfuggire, quindi controlla ogni pagina di persona. Non cerca nomi né indirizzi e non può leggere scansioni, immagini o codici QR.</string>
+    <string name="id_misses">La ricerca può tralasciare alcuni numeri, quindi controlla ogni pagina di persona. Non cerca nomi né indirizzi e non può leggere scansioni, immagini o codici QR.</string>
     <string name="id_sure">Trovati</string>
     <string name="id_unsure">Possibili</string>
     <string name="id_add">Aggiungi riquadri</string>
+    <string name="id_too_many" tools:ignore="PluralsCandidate">Nessun riquadro aggiunto: Usugami gestisce al massimo %1$d riquadri. Ripeti la ricerca e seleziona meno numeri.</string>
     <string name="id_aadhaar">Aadhaar</string>
     <string name="id_mobile">Numero di cellulare</string>
     <plurals name="id_textless" tools:ignore="ImpliedQuantity">

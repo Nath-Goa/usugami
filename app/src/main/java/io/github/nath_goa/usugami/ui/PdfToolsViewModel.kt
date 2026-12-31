@@ -276,15 +276,17 @@ class PdfToolsViewModel(private val app: Application, private val handle: SavedS
     }
 
     /**
-     * The pages (zero-based) of the PDF being redacted with text Find text couldn't read, as its
-     * searches so far found them. Kept until the PDF is put away, in the saved state too.
+     * The pages (zero-based) of the PDF being redacted with text Find text and Find ID
+     * numbers couldn't read, as the searches so far found them. Kept until the PDF is put away, in
+     * the saved state too.
      */
     val redactUnread: StateFlow<IntArray> = handle.getStateFlow(KEY_REDACT_UNREAD, IntArray(0))
 
     /**
-     * What Find text found in the PDF being redacted, as typed: Redact also takes out the form
-     * fields that hold it where no page shows them (see [PdfToolsEngine.redact]). Kept until the
-     * boxes are all cleared, or the PDF is put away, in the saved state too.
+     * What Find text found in the PDF being redacted, as typed, and the ID numbers boxed
+     * from Find ID numbers: Redact also takes out the form fields that hold them where no page shows
+     * them (see [PdfToolsEngine.redact]). Kept until the boxes are all cleared, or the PDF is put
+     * away, in the saved state too.
      */
     private var redactSearched: List<String>
         get() = handle.get<ArrayList<String>>(KEY_REDACT_SEARCHED).orEmpty()
@@ -309,6 +311,13 @@ class PdfToolsViewModel(private val app: Application, private val handle: SavedS
      */
     private val _idSearch = MutableStateFlow<IdSearch?>(null)
     val idSearch = _idSearch.asStateFlow()
+
+    /**
+     * The numbers ticked in that list, by their index in [IdSearch.finds]. They come and go with the
+     * search (see [showIdSearch]), so no list ever opens with the ticks of another one.
+     */
+    private val _idTicked = MutableStateFlow<Set<Int>>(emptySet())
+    val idTicked = _idTicked.asStateFlow()
 
     /** Find text or Find ID numbers is looking through the PDF. */
     private val _searching = MutableStateFlow(false)
@@ -1820,24 +1829,36 @@ class PdfToolsViewModel(private val app: Application, private val handle: SavedS
      */
     fun findIdNumbers() = search({ input, view, check -> engine.findIdNumbers(input, view, check) }) { search ->
         addUnread(search.unread)
+        showIdSearch(search)
+    }
+
+    /** Opens the list of what [search] found, the sure numbers ticked, or closes it (null), its ticks gone. */
+    private fun showIdSearch(search: IdSearch?) {
+        _idTicked.value = search?.finds.orEmpty().withIndex().filter { it.value.sure }.mapTo(LinkedHashSet()) { it.index }
         _idSearch.value = search
     }
 
-    /**
-     * Boxes the numbers picked from the list, [picked] by their index in [IdSearch.finds], and closes
-     * it. As Find text's words are, they are kept in every way they are written: Redact takes out the
-     * form fields that hold them where no page shows them.
-     */
-    fun boxIdNumbers(picked: Set<Int>) {
-        val finds = _idSearch.value?.finds?.filterIndexed { i, _ -> i in picked } ?: return
-        _idSearch.value = null
-        if (finds.isEmpty() || _processing.value) return
-        if (addFound(finds.flatMap { it.places }, R.string.redact_too_many)) redactSearched = (redactSearched + finds.flatMap { it.written + it.value }).distinct()
+    /** Ticks the number at [index] in the list, or takes its tick away. */
+    fun tickIdNumber(index: Int) {
+        if (index !in _idSearch.value?.finds.orEmpty().indices) return
+        val ticked = _idTicked.value
+        _idTicked.value = if (index in ticked) ticked - index else ticked + index
     }
 
-    fun closeIdNumbers() {
-        _idSearch.value = null
+    /**
+     * Boxes the numbers ticked in the list ([idTicked]) and closes it; when that would be too many
+     * boxes it adds none and says so. As Find text's words are, the numbers boxed are kept in every
+     * way they are written: Redact takes out the form fields that hold them where no page shows them.
+     */
+    fun boxIdNumbers() {
+        val ticked = _idTicked.value
+        val finds = _idSearch.value?.finds?.filterIndexed { i, _ -> i in ticked } ?: return
+        closeIdNumbers()
+        if (finds.isEmpty() || _processing.value) return
+        if (addFound(finds.flatMap { it.places }, R.string.id_too_many)) redactSearched = (redactSearched + finds.flatMap { it.written + it.value }).distinct()
     }
+
+    fun closeIdNumbers() = showIdSearch(null)
 
     /** The pages belong to the PDF, not to one search: they add up. */
     private fun addUnread(pages: List<Int>) {
@@ -2044,7 +2065,7 @@ class PdfToolsViewModel(private val app: Application, private val handle: SavedS
         findJob = null
         linesJob = null
         _searching.value = false
-        _idSearch.value = null
+        closeIdNumbers()
         _redactLines.value = emptyMap()
         _previewView.value = null
         setRedactBoxes(emptyList())

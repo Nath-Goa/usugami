@@ -14,10 +14,6 @@ import androidx.compose.material3.Checkbox
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.pluralStringResource
@@ -35,16 +31,14 @@ import io.github.nath_goa.usugami.ui.kit.QuietButton
 import io.github.nath_goa.usugami.ui.kit.UsugamiDialog
 
 /**
- * What Find ID numbers found, to pick from: the sure ones are ticked, those that only might be one
- * aren't. [onBox] gets the ticked ones, by their index in [IdSearch.finds]. The list always says what
- * the search can miss and names the pages it had no text to read on, also when it found nothing: an
- * empty list is no proof that a PDF is safe to share.
+ * What Find ID numbers found in a PDF of [pageCount] pages, to pick from: those in [ticked], by their
+ * index in [IdSearch.finds], are ticked; [onTick] changes one and [onBox] boxes them. The list always
+ * says what the search can miss and names the pages with text it couldn't read and those it had no
+ * text to read on, also when it found nothing: an empty list is no proof that a PDF is safe to share.
  */
 @Composable
-internal fun IdNumbersDialog(search: IdSearch, onDismiss: () -> Unit, onBox: (Set<Int>) -> Unit) {
+internal fun IdNumbersDialog(search: IdSearch, ticked: Set<Int>, pageCount: Int, onTick: (Int) -> Unit, onDismiss: () -> Unit, onBox: () -> Unit) {
     val finds = search.finds
-    // As an array, which the screen's saved state keeps when the phone turns.
-    var ticked by rememberSaveable { mutableStateOf(finds.indices.filter { finds[it].sure }.toIntArray()) }
     val unsure = finds.indexOfFirst { !it.sure }.let { if (it < 0) finds.size else it }
     UsugamiDialog(
         onDismissRequest = onDismiss,
@@ -53,19 +47,15 @@ internal fun IdNumbersDialog(search: IdSearch, onDismiss: () -> Unit, onBox: (Se
             LazyColumn {
                 item {
                     Text(stringResource(R.string.id_misses), style = MaterialTheme.typography.bodyMedium)
+                    if (search.unread.isNotEmpty()) Warning(unreadPagesText(search.unread, pageCount))
                     if (search.textless.isNotEmpty()) {
-                        Text(
-                            pluralStringResource(R.plurals.id_textless, search.textless.size, Redaction.pageList(search.textless)),
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.error,
-                            modifier = Modifier.padding(top = 8.dp),
-                        )
+                        Warning(pluralStringResource(R.plurals.id_textless, search.textless.size, Redaction.pageList(search.textless)))
                     }
                 }
                 items(finds.size) { i ->
                     if (i == 0 && unsure > 0) ListHeading(R.string.id_sure)
                     if (i == unsure) ListHeading(R.string.id_unsure)
-                    FindRow(finds[i], checked = i in ticked) { ticked = if (i in ticked) ticked.filter { it != i }.toIntArray() else ticked + i }
+                    FindRow(finds[i], checked = i in ticked) { onTick(i) }
                 }
             }
         },
@@ -73,12 +63,23 @@ internal fun IdNumbersDialog(search: IdSearch, onDismiss: () -> Unit, onBox: (Se
             if (finds.isEmpty()) {
                 QuietButton(onClick = onDismiss) { Text(stringResource(R.string.ok)) }
             } else {
-                QuietButton(onClick = { onBox(ticked.toSet()) }, enabled = ticked.isNotEmpty()) { Text(stringResource(R.string.id_add)) }
+                QuietButton(onClick = onBox, enabled = ticked.isNotEmpty()) { Text(stringResource(R.string.id_add)) }
             }
         },
         dismissButton = if (finds.isEmpty()) null else {
             { QuietButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } }
         },
+    )
+}
+
+/** Pages the user has to check without the search's help. */
+@Composable
+private fun Warning(text: String) {
+    Text(
+        text,
+        style = MaterialTheme.typography.bodyMedium,
+        color = MaterialTheme.colorScheme.error,
+        modifier = Modifier.padding(top = 8.dp),
     )
 }
 

@@ -155,8 +155,9 @@ internal fun RedactOptions(input: PdfInput, vm: PdfToolsViewModel) {
     }
     Note(R.string.id_find_hint)
     val ids by vm.idSearch.collectAsStateWithLifecycle()
-    ids?.let { IdNumbersDialog(it, onDismiss = vm::closeIdNumbers, onBox = vm::boxIdNumbers) }
-    // The pages Find text couldn't read all of, kept for the PDF: the user must look at them.
+    val ticked by vm.idTicked.collectAsStateWithLifecycle()
+    ids?.let { IdNumbersDialog(it, ticked, input.pageCount, onTick = vm::tickIdNumber, onDismiss = vm::closeIdNumbers, onBox = vm::boxIdNumbers) }
+    // The pages Find text or Find ID numbers couldn't read all of, kept for the PDF: the user must look at them.
     val unread by vm.redactUnread.collectAsStateWithLifecycle()
     val unreadPages = unread.filter { it in 0 until input.pageCount }
     // While the notice slides away it keeps saying what it said.
@@ -169,8 +170,7 @@ internal fun RedactOptions(input: PdfInput, vm: PdfToolsViewModel) {
             Icon(Icons.Rounded.Info, contentDescription = null, tint = MaterialTheme.colorScheme.error, modifier = Modifier.size(18.dp))
             Spacer(Modifier.width(8.dp))
             Text(
-                if (listed.size >= input.pageCount) stringResource(R.string.redact_find_unread_all)
-                else pluralStringResource(R.plurals.redact_find_unread, listed.size, Redaction.pageList(listed)),
+                unreadPagesText(listed, input.pageCount),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -272,6 +272,12 @@ internal fun RedactOptions(input: PdfInput, vm: PdfToolsViewModel) {
         )
     }
 }
+
+/** Says that some of the text on [pages] (zero-based) of a PDF of [pageCount] pages can't be read, so the user must look at them. */
+@Composable
+internal fun unreadPagesText(pages: List<Int>, pageCount: Int): String =
+    if (pages.size >= pageCount) stringResource(R.string.redact_find_unread_all)
+    else pluralStringResource(R.plurals.redact_find_unread, pages.size, Redaction.pageList(pages))
 
 /** A word or phrase to box on every page, with a button and the keyboard's search key to find it. */
 @Composable

@@ -250,11 +250,11 @@
     <string name="redact_font_order">Une police de ce PDF garde encore des traces des pages caviardées : l\'ordre dans lequel le document a utilisé ses lettres pour la première fois, le texte que donne une lettre quand on la copie, ou la taille de sa plus grande lettre. Cela peut révéler certaines lettres de ces pages. Un nouveau caviardage où chaque page est enregistrée comme une image écarte ce risque. Les copies que vous avez déjà enregistrées ou partagées restent telles quelles.</string>
     <string name="redact_redo_pictures">Refaire avec « Enregistrer chaque page comme une image »</string>
     <plurals name="redact_find_unread" tools:ignore="ImpliedQuantity">
-        <item quantity="one">La recherche ne peut pas lire une partie du texte de la page %1$s. Vérifiez cette page vous-même et dessinez des cadres là où il le faut.</item>
-        <item quantity="many">La recherche ne peut pas lire une partie du texte des pages %1$s. Vérifiez ces pages vous-même et dessinez des cadres là où il le faut.</item>
-        <item quantity="other">La recherche ne peut pas lire une partie du texte des pages %1$s. Vérifiez ces pages vous-même et dessinez des cadres là où il le faut.</item>
+        <item quantity="one">Usugami ne peut pas lire une partie du texte de la page %1$s. Vérifiez cette page vous-même et dessinez des cadres là où il le faut.</item>
+        <item quantity="many">Usugami ne peut pas lire une partie du texte des pages %1$s. Vérifiez ces pages vous-même et dessinez des cadres là où il le faut.</item>
+        <item quantity="other">Usugami ne peut pas lire une partie du texte des pages %1$s. Vérifiez ces pages vous-même et dessinez des cadres là où il le faut.</item>
     </plurals>
-    <string name="redact_find_unread_all">La recherche ne peut pas lire une partie du texte de ce PDF. Vérifiez chaque page vous-même et dessinez des cadres là où il le faut.</string>
+    <string name="redact_find_unread_all">Usugami ne peut pas lire une partie du texte de ce PDF. Vérifiez chaque page vous-même et dessinez des cadres là où il le faut.</string>
     <plurals name="redact_found">
         <item quantity="one">%1$d occurrence trouvée et encadrée. Vérifiez-la avant d\'enregistrer.</item>
         <item quantity="many">%1$d occurrences trouvées et encadrées. Vérifiez-les avant d\'enregistrer.</item>
@@ -268,6 +268,7 @@
     <string name="id_sure">Trouvés</string>
     <string name="id_unsure">Possibles</string>
     <string name="id_add">Ajouter les cadres</string>
+    <string name="id_too_many" tools:ignore="PluralsCandidate">Aucun cadre n\'a été ajouté : Usugami garde jusqu\'à %1$d cadres. Relancez la recherche et cochez moins de numéros.</string>
     <string name="id_aadhaar">Aadhaar</string>
     <string name="id_mobile">Numéro de mobile</string>
     <plurals name="id_textless" tools:ignore="ImpliedQuantity">

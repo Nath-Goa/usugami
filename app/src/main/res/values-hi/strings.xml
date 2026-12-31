@@ -238,10 +238,10 @@
     <string name="redact_font_order">इस PDF के एक फ़ॉन्ट में रिडैक्ट किए गए पेजों के कुछ निशान अब भी बचे हैं: दस्तावेज़ ने उसके अक्षर पहली बार जिस क्रम में इस्तेमाल किए थे, कॉपी करने पर कोई अक्षर जिस टेक्स्ट के रूप में निकलता है, या उसके सबसे बड़े अक्षर का आकार। इनसे उन पेजों के कुछ अक्षर पता चल सकते हैं। हर पेज को तस्वीर के रूप में सेव करके दोबारा रिडैक्ट करने से इसकी संभावना नहीं रहती। जो कॉपी आप पहले ही सेव या शेयर कर चुके हैं, वे वैसी ही रहती हैं।</string>
     <string name="redact_redo_pictures">\"हर पेज को तस्वीर के रूप में सेव करें\" के साथ दोबारा करें</string>
     <plurals name="redact_find_unread" tools:ignore="ImpliedQuantity">
-        <item quantity="one">\"टेक्स्ट खोजें\" पेज %1$s का कुछ टेक्स्ट नहीं पढ़ पाता। उस पेज को खुद जांचें और जहां ज़रूरत हो, वहां बॉक्स बनाएं।</item>
-        <item quantity="other">\"टेक्स्ट खोजें\" पेज %1$s का कुछ टेक्स्ट नहीं पढ़ पाता। उन पेजों को खुद जांचें और जहां ज़रूरत हो, वहां बॉक्स बनाएं।</item>
+        <item quantity="one">Usugami पेज %1$s का कुछ टेक्स्ट नहीं पढ़ पाता। उस पेज को खुद जांचें और जहां ज़रूरत हो, वहां बॉक्स बनाएं।</item>
+        <item quantity="other">Usugami पेज %1$s का कुछ टेक्स्ट नहीं पढ़ पाता। उन पेजों को खुद जांचें और जहां ज़रूरत हो, वहां बॉक्स बनाएं।</item>
     </plurals>
-    <string name="redact_find_unread_all">\"टेक्स्ट खोजें\" इस PDF का कुछ टेक्स्ट नहीं पढ़ पाता। हर पेज को खुद जांचें और जहां ज़रूरत हो, वहां बॉक्स बनाएं।</string>
+    <string name="redact_find_unread_all">Usugami इस PDF का कुछ टेक्स्ट नहीं पढ़ पाता। हर पेज को खुद जांचें और जहां ज़रूरत हो, वहां बॉक्स बनाएं।</string>
     <plurals name="redact_found">
         <item quantity="one">%1$d नतीजा मिला और उस पर बॉक्स लगा दिया गया। सेव करने से पहले जांच लें।</item>
         <item quantity="other">%1$d नतीजे मिले और उन पर बॉक्स लगा दिए गए। सेव करने से पहले जांच लें।</item>
@@ -254,6 +254,7 @@
     <string name="id_sure">मिले</string>
     <string name="id_unsure">हो सकते हैं</string>
     <string name="id_add">बॉक्स लगाएं</string>
+    <string name="id_too_many" tools:ignore="PluralsCandidate">कोई बॉक्स नहीं लगाया गया: Usugami ज़्यादा से ज़्यादा %1$d बॉक्स रखता है। फिर से खोजें और कम नंबर चुनें।</string>
     <string name="id_aadhaar">आधार</string>
     <string name="id_mobile">मोबाइल नंबर</string>
     <plurals name="id_textless" tools:ignore="ImpliedQuantity">

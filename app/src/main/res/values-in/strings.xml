@@ -226,9 +226,9 @@
     <string name="redact_font_order">Sebuah font di PDF ini masih menyimpan jejak halaman yang disensor: urutan pertama kali dokumen memakai hurufnya, teks yang dihasilkan sebuah huruf saat disalin, atau ukuran huruf terbesarnya. Hal ini dapat mengungkap beberapa huruf dari halaman tersebut. Menyensor ulang dengan menyimpan setiap halaman sebagai gambar akan mencegahnya. Salinan yang sudah Anda simpan atau bagikan tetap apa adanya.</string>
     <string name="redact_redo_pictures">Ulangi dengan \"Simpan setiap halaman sebagai gambar\"</string>
     <plurals name="redact_find_unread">
-        <item quantity="other">Pencarian tidak dapat membaca sebagian teks di halaman %1$s. Periksa sendiri halaman tersebut dan buat kotak jika perlu.</item>
+        <item quantity="other">Usugami tidak dapat membaca sebagian teks di halaman %1$s. Periksa sendiri halaman tersebut dan buat kotak jika perlu.</item>
     </plurals>
-    <string name="redact_find_unread_all">Pencarian tidak dapat membaca sebagian teks di PDF ini. Periksa sendiri setiap halaman dan buat kotak jika perlu.</string>
+    <string name="redact_find_unread_all">Usugami tidak dapat membaca sebagian teks di PDF ini. Periksa sendiri setiap halaman dan buat kotak jika perlu.</string>
     <plurals name="redact_found">
         <item quantity="other">Ditemukan %1$d hasil dan sudah diberi kotak. Periksa sebelum menyimpan.</item>
     </plurals>
@@ -240,6 +240,7 @@
     <string name="id_sure">Ditemukan</string>
     <string name="id_unsure">Mungkin</string>
     <string name="id_add">Tambahkan kotak</string>
+    <string name="id_too_many" tools:ignore="PluralsCandidate">Tidak ada kotak yang ditambahkan: Usugami menyimpan maksimal %1$d kotak. Cari lagi dan centang lebih sedikit nomor.</string>
     <string name="id_aadhaar">Aadhaar</string>
     <string name="id_mobile">Nomor ponsel</string>
     <plurals name="id_textless">
