@@ -2,6 +2,7 @@ package io.github.nath_goa.usugami.data.tools
 
 import android.graphics.Color
 import android.graphics.pdf.PdfRenderer
+import android.os.Build
 import android.os.ParcelFileDescriptor
 import androidx.annotation.VisibleForTesting
 import androidx.core.graphics.createBitmap
@@ -29,11 +30,12 @@ import java.io.InputStream
  * formulas), or all of it when the font has codes of its own. So it is on the screen, on paper and in all
  * that is made of the page as drawn: a redacted page, an image, text read by OCR. There the renderer is
  * given a copy whose Type 1 fonts are written as CFF ones (see [Type1ToCff]), which look the same.
- * Whether that is needed is found once, by trying such a font; elsewhere the PDF is drawn as it is.
+ * Whether that is needed is found once, by trying such a font, and only before Android 9: from then
+ * on Android's font library is built with their reader. Elsewhere the PDF is drawn as it is.
  */
 internal object DrawnPdf {
-    /** Whether Android's renderer draws Type 1 fonts itself. */
-    private val drawsType1: Boolean by lazy { probe() }
+    /** Whether Android's renderer draws Type 1 fonts itself: from Android 9 on it does, before that one is tried. */
+    private val drawsType1: Boolean by lazy { Build.VERSION.SDK_INT >= Build.VERSION_CODES.P || probe() }
 
     /**
      * What was made of a PDF [length] bytes long and last written at [written], read at [read]: a [copy]
