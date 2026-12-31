@@ -2579,15 +2579,19 @@ class ScreensDeviceTest : ScanFilterSteps() {
     /**
      * A file the way another app shares it: in Downloads, through MediaStore, named [name] with the
      * type [type]. Usugami put it there, so it can read it, as a share lets it; its own files it
-     * refuses to read on another app's behalf.
+     * refuses to read on another app's behalf. Before Android 10, where it can't put any there, the
+     * file is the test app's own (see [OtherAppFiles]).
      */
     private fun inDownloads(name: String, type: String, bytes: ByteArray): Uri {
-        Assume.assumeTrue(Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q)
-        val values = ContentValues().apply {
-            put(MediaStore.Downloads.DISPLAY_NAME, name)
-            put(MediaStore.Downloads.MIME_TYPE, type)
+        val uri = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            val values = ContentValues().apply {
+                put(MediaStore.Downloads.DISPLAY_NAME, name)
+                put(MediaStore.Downloads.MIME_TYPE, type)
+            }
+            app.contentResolver.insert(MediaStore.Downloads.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY), values)!!
+        } else {
+            Uri.Builder().scheme("content").authority("${instrumentation.context.packageName}.shared").appendPath(type).appendPath(name).build()
         }
-        val uri = app.contentResolver.insert(MediaStore.Downloads.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY), values)!!
         downloadsMade += uri
         app.contentResolver.openOutputStream(uri)!!.use { it.write(bytes) }
         return uri
@@ -3051,6 +3055,8 @@ class ScreensDeviceTest : ScanFilterSteps() {
         click(actionButton(R.string.pdf_unlock))
         chooseATool()
         find("the shared PDF") { it.says(name) }
+        // Once the password's keyboard has gone: scrolled while it goes, the screen passes what it covered.
+        settledTexts()
         findBelow("Sign PDF") { it.says(app.getString(R.string.tool_sign)) }
     }
 

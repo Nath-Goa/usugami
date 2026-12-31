@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <application>
+        <!-- Another app's files, as the device tests share them to Usugami below Android 10. -->
+        <provider
+            android:name="io.github.nath_goa.usugami.OtherAppFiles"
+            android:authorities="${applicationId}.shared"
+            android:exported="true" />
+    </application>
+</manifest>
