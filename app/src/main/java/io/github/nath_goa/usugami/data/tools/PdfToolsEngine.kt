@@ -875,8 +875,9 @@ class PdfToolsEngine(private val context: Context) {
     fun findIdNumbers(input: PdfInput, view: PdfInput? = null, check: () -> Unit = {}): IdSearch {
         val view = view ?: previewView(input, check)
         val search = Redactor.IdNumberSearch(check)
-        load(view.file, view.password).use(search::readText)
         load(input.file, input.password).use(search::readComments)
+        load(view.file, view.password).use(search::readText)
+        if (search.inComments) load(input.file, input.password).use(search::boxComments)
         return search.result()
     }
 

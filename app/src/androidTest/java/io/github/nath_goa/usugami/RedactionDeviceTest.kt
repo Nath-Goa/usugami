@@ -42,6 +42,7 @@ import com.tom_roush.pdfbox.pdmodel.graphics.form.PDFormXObject
 import com.tom_roush.pdfbox.pdmodel.graphics.image.LosslessFactory
 import com.tom_roush.pdfbox.pdmodel.graphics.image.PDImageXObject
 import com.tom_roush.pdfbox.pdmodel.graphics.optionalcontent.PDOptionalContentGroup
+import com.tom_roush.pdfbox.pdmodel.graphics.state.RenderingMode
 import com.tom_roush.pdfbox.pdmodel.interactive.action.PDActionJavaScript
 import com.tom_roush.pdfbox.pdmodel.interactive.action.PDActionURI
 import com.tom_roush.pdfbox.pdmodel.interactive.annotation.PDAnnotationFileAttachment
@@ -65,11 +66,14 @@ import com.tom_roush.pdfbox.pdmodel.interactive.form.PDTextField
 import com.tom_roush.pdfbox.pdmodel.PDDestinationNameTreeNode
 import com.tom_roush.pdfbox.text.PDFTextStripper
 import com.tom_roush.pdfbox.text.TextPosition
+import io.github.nath_goa.usugami.core.page.IdKind
+import io.github.nath_goa.usugami.core.page.IdNumbers
 import io.github.nath_goa.usugami.core.page.PageLines
 import io.github.nath_goa.usugami.core.page.RedactBox
 import io.github.nath_goa.usugami.core.page.Redaction
 import io.github.nath_goa.usugami.data.files.RecentFiles
 import io.github.nath_goa.usugami.data.redact.Redactor
+import io.github.nath_goa.usugami.data.tools.IdFind
 import io.github.nath_goa.usugami.data.tools.PageRendering
 import io.github.nath_goa.usugami.data.tools.PdfInput
 import io.github.nath_goa.usugami.data.tools.PdfPasswordRequired
@@ -603,19 +607,159 @@ class RedactionDeviceTest {
         assertTrue(search.unread.isEmpty())
     }
 
+    /** Those of [values] that any text of [file] holds, however it is written, in any script's digits. */
+    private fun idNumbersIn(file: File, values: List<String>): List<String> = PDDocument.load(file).use { doc ->
+        val texts = everything(doc).map { text -> IdNumbers.asciiDigits(text).filter { it.isLetterOrDigit() } }
+        values.filter { value -> texts.any { value in it } }
+    }
+
+    /** Redacts [finds] in [source], as the view model hands them on: every way each is written. */
+    private fun redactIdNumbers(source: PdfInput, finds: List<IdFind>, name: String): File =
+        save(engine.redact(source, finds.flatMap { it.places.flatten() }, name, searched = finds.flatMap { it.written + it.value }.distinct()).file, "$name.pdf")
+
     @Test fun redactingIdNumbersLeavesNoneInTheFile() {
-        val source = import(idNumbers("ids-redact.pdf"))
+        val file = idNumbers("ids-redact.pdf")
+        val source = import(file)
         val finds = engine.findIdNumbers(source).finds
-        val boxes = finds.flatMap { it.places.flatten() }
-        // As the view model hands them on: every way each is written.
-        val searched = finds.flatMap { it.written + it.value }.distinct()
-        val redacted = save(engine.redact(source, boxes, "ids_redacted", searched = searched).file, "ids_redacted.pdf")
-        PDDocument.load(redacted).use { doc ->
-            val texts = everything(doc).map { text -> text.filter { it.isLetterOrDigit() } }
-            for (find in finds) assertTrue("${find.kind} ${find.value} is gone", texts.none { find.value in it })
-        }
+        val values = listOf("234567890124", "ZZZPZ1234Z", "27ZZZCZ4321Z1ZL", "9876543210", "9123456780")
+        // What is looked for is there to begin with.
+        assertEquals(values, idNumbersIn(file, values))
+        val redacted = redactIdNumbers(source, finds, "ids_redacted")
+        assertEquals("Still in the file", emptyList<String>(), idNumbersIn(redacted, values))
         val page = render(redacted, 0, 2f)
-        for (box in boxes.filter { it.page == 0 && it.width > Redaction.MIN_SIZE * 1.01f }) assertTrue("$box is black", allBlack(page, box))
+        for (box in finds.flatMap { it.places.flatten() }.filter { it.page == 0 && it.width > Redaction.MIN_SIZE * 1.01f }) assertTrue("$box is black", allBlack(page, box))
+    }
+
+    /** One Aadhaar number on three lines in a row and one mobile number twice on a line, their boxes overlapping: every copy is boxed. */
+    @Test fun aNumberRightBelowOrBesideItselfIsBlackedOutEachTime() {
+        val file = File(context.cacheDir, "ids-close.pdf")
+        val size = 12f
+        val number = "2345 6789 0124"
+        val lines = listOf(700f, 685.6f, 671.2f)
+        PDDocument().use { doc ->
+            PDPageContentStream(doc, PDPage(PDRectangle.A4).also(doc::addPage)).use { content ->
+                for (y in lines) write(content, "Aadhaar: $number", 72f, y, size)
+                write(content, "Mobile: 9876543210/9876543210", 72f, 600f, size)
+            }
+            doc.save(file)
+        }
+        val source = import(file)
+        val finds = engine.findIdNumbers(source).finds
+        assertEquals(listOf("234567890124 3", "9876543210 2"), finds.map { "${it.value} ${it.places.size}" })
+        val redacted = redactIdNumbers(source, finds, "ids_close_redacted")
+        val page = render(redacted, 0, 3f)
+        fun assertBlack(before: String, digits: String, y: Float) {
+            val left = 72f + PDType1Font.HELVETICA.getStringWidth(before) / 1000 * size
+            val right = left + PDType1Font.HELVETICA.getStringWidth(digits) / 1000 * size
+            val drawn = Redaction.between(0, left / 595.28f, 1 - (y + 0.72f * size) / 841.89f, right / 595.28f, 1 - y / 841.89f)
+            assertTrue("$digits after \"$before\" at $y", allBlack(page, drawn))
+        }
+        for (y in lines) assertBlack("Aadhaar: ", number, y)
+        assertBlack("Mobile: ", "9876543210", 600f)
+        assertBlack("Mobile: 9876543210/", "9876543210", 600f)
+        assertEquals("Still in the file", emptyList<String>(), idNumbersIn(redacted, finds.map { it.value }))
+    }
+
+    /**
+     * Page 1 has a mobile number; pages 2 and 3 have it in a link, page 3 with letters touching it,
+     * and page 6 as text that way. An Aadhaar number is in Devanagari digits alone: in a hidden field
+     * (page 4), in a comment (page 5) and in the name of a field on no page. The comment's other lines
+     * are a numbered list, which read as one row would be a row of figures.
+     */
+    @Test fun aNumberIsFoundWhereverThePdfHasItAndHoweverItIsWritten() {
+        val file = File(context.cacheDir, "ids-everywhere.pdf")
+        val aadhaar = "\u0968\u0969\u096A\u096B \u096C\u096D\u096E\u096F \u0966\u0967\u0968\u096A"
+        PDDocument().use { doc ->
+            val pages = (0 until 6).map { PDPage(PDRectangle.A4).also(doc::addPage) }
+            for ((page, text) in listOf(0 to "Mobile: 98765 43210", 1 to "Chat", 2 to "Email", 5 to "Write to asha9876543210@example.com today")) {
+                PDPageContentStream(doc, pages[page]).use { content -> write(content, text, 72f, 700f) }
+            }
+            for ((page, address) in listOf(1 to "https://wa.me/919876543210", 2 to "mailto:asha9876543210@example.com")) {
+                pages[page].annotations.add(PDAnnotationLink().apply {
+                    rectangle = PDRectangle(72f, 695f, 80f, 20f)
+                    action = PDActionURI().apply { uri = address }
+                })
+            }
+            val form = PDAcroForm(doc)
+            doc.documentCatalog.acroForm = form
+            form.fields.add(PDTextField(form).apply {
+                partialName = "id"
+                cosObject.setString(COSName.V, aadhaar)
+                widgets[0].apply {
+                    rectangle = PDRectangle(72f, 600f, 200f, 20f)
+                    isHidden = true
+                    page = pages[3]
+                    pages[3].annotations.add(this)
+                }
+            })
+            form.fields.add(PDTextField(form).apply { partialName = "id $aadhaar" })
+            pages[4].annotations.add(PDAnnotationText().apply {
+                rectangle = PDRectangle(72f, 600f, 20f, 20f)
+                contents = "$aadhaar\n1 91234 56780\n2 98765 43210"
+            })
+            doc.save(file)
+        }
+        val source = import(file)
+        val finds = engine.findIdNumbers(source).finds
+        assertEquals(
+            setOf("234567890124 [3, 4]", "9876543210 [0, 1, 2, 4, 5]", "9123456780 [4]"),
+            finds.mapTo(HashSet()) { "${it.value} ${it.pages}" },
+        )
+        val values = finds.map { it.value }
+        assertEquals(values, idNumbersIn(file, values))
+        val redacted = redactIdNumbers(source, finds, "ids_everywhere_redacted")
+        assertEquals("Still in the file", emptyList<String>(), idNumbersIn(redacted, values))
+    }
+
+    /** A PAN on page 1, and inside the GSTIN made from it on page 2 and in a link on page 3: picked alone, it is nowhere any more. */
+    @Test fun aPanIsAlsoBlackedOutInsideAGstin() {
+        val file = File(context.cacheDir, "ids-pan.pdf")
+        PDDocument().use { doc ->
+            val pages = (0 until 3).map { PDPage(PDRectangle.A4).also(doc::addPage) }
+            for ((page, text) in listOf("PAN: ZZZCZ4321Z", "GSTIN: 27ZZZCZ4321Z1ZL", "Invoice").withIndex()) {
+                PDPageContentStream(doc, pages[page]).use { content -> write(content, text, 72f, 700f) }
+            }
+            pages[2].annotations.add(PDAnnotationLink().apply {
+                rectangle = PDRectangle(72f, 695f, 80f, 20f)
+                action = PDActionURI().apply { uri = "https://example.org/bill/27ZZZCZ4321Z1ZL" }
+            })
+            doc.save(file)
+        }
+        val source = import(file)
+        val finds = engine.findIdNumbers(source).finds
+        assertEquals(listOf("PAN [0, 1, 2]", "GSTIN [1, 2]"), finds.map { "${it.kind} ${it.pages}" })
+        val redacted = redactIdNumbers(source, finds.take(1), "ids_pan_redacted")
+        assertEquals("Still in the file", emptyList<String>(), idNumbersIn(redacted, listOf("ZZZCZ4321Z")))
+        assertTrue("The GSTIN's box is black", allBlack(render(redacted, 1, 2f), finds[1].places.first().single()))
+    }
+
+    /** A scan with a text layer that isn't drawn, or only cut to: a number there is boxed with its whole line, one in text that shows alone. */
+    @Test fun aNumberInAScansTextLayerIsBoxedWithItsWholeLine() {
+        val file = File(context.cacheDir, "ids-scan.pdf")
+        val lines = listOf(
+            Triple(RenderingMode.NEITHER, "Name Asha Aadhaar: 2345 6789 0124 issued in Goa", 700f),
+            Triple(RenderingMode.NEITHER_CLIP, "Call the office Mobile: 98765 43210 before noon", 600f),
+            Triple(RenderingMode.FILL, "Income tax PAN: ZZZPZ1234Z of the holder", 500f),
+        )
+        PDDocument().use { doc ->
+            PDPageContentStream(doc, PDPage(PDRectangle.A4).also(doc::addPage)).use { content ->
+                content.drawImage(image(doc, 40, 30, Color.rgb(220, 220, 210)), 36f, 36f, 523f, 770f)
+                for ((mode, text, y) in lines) {
+                    content.saveGraphicsState()
+                    content.setRenderingMode(mode)
+                    write(content, text, 72f, y)
+                    content.restoreGraphicsState()
+                }
+            }
+            doc.save(file)
+        }
+        val finds = engine.findIdNumbers(import(file)).finds
+        for ((kind, line) in listOf(IdKind.AADHAAR, IdKind.MOBILE, IdKind.PAN).zip(lines)) {
+            val box = finds.single { it.kind == kind }.places.flatten().single()
+            val end = 72f + PDType1Font.HELVETICA.getStringWidth(line.second) / 1000 * 14f
+            val whole = box.left <= 72f / 595.28f && box.right >= end / 595.28f
+            assertEquals("$kind: the box from ${box.left * 595.28f} to ${box.right * 595.28f} covers the line from 72 to $end", kind != IdKind.PAN, whole)
+        }
     }
 
     // ---- Redacting ----

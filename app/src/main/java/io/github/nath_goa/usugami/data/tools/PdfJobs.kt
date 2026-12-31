@@ -94,7 +94,7 @@ class IdFind(val kind: IdKind, val value: String, val written: List<String>, val
 
 /**
  * What Find ID numbers found: [finds], a number each, the sure ones first; [unread], the pages
- * (zero-based, in order) with text it couldn't read; and [textless], those that show something but
- * no text at all, such as a scan.
+ * (zero-based, in order) with text it couldn't read; and [textless], those with content that shows
+ * no text at all, such as a scan, or a blank page whose content draws nothing.
  */
 class IdSearch(val finds: List<IdFind>, val unread: List<Int>, val textless: List<Int>)

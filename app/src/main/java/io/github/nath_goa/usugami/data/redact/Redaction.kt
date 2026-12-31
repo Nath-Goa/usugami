@@ -333,60 +333,129 @@ internal object Redactor {
     // ---- Find ID numbers ----
 
     /**
-     * Looks for the ID and phone numbers (see [IdNumbers]) in a PDF: first [readText], given the PDF
-     * with its comments drawn into the pages, then [readComments], given the PDF itself. One need not
-     * be open while the other is read. [result] has each number once, with every place it is in.
+     * Looks for the ID and phone numbers (see [IdNumbers]) in a PDF, in three steps that each need
+     * one document open: [readComments], given the PDF itself, [readText], given the PDF with its
+     * comments drawn into the pages, and, if any comment holds a number ([inComments]), [boxComments],
+     * given the PDF itself again. A number found anywhere is looked for everywhere, also where letters
+     * touch it, as in a link (see [IdNumbers.holds]). [result] has each number once, with every place
+     * it is in.
      */
     class IdNumberSearch(private val check: () -> Unit) {
         private class Number(val kind: IdKind, val value: String) {
             val written = LinkedHashSet<String>()
             var sure = false
             val places = ArrayList<List<RedactBox>>()
+
+            /** The texts of comments, links and form fields that hold it, as the PDF has them. */
+            val texts = HashSet<String>()
+
+            /** Adds a place, but for one read twice: all its boxes lie inside known ones. One that merely overlaps a known one, as on the next line, is another place. */
+            fun add(boxes: List<RedactBox>) {
+                if (!boxes.all { box -> places.any { known -> known.any { covers(it, box) } } }) places += boxes
+            }
         }
 
-        private val numbers = LinkedHashMap<Pair<IdKind, String>, Number>()
+        /** By their value, which no two kinds can share: they differ in length or in having letters. */
+        private val numbers = LinkedHashMap<String, Number>()
+
+        /** The texts of comments, links and form fields that may hold a number, each with its lines folded (see [PageText.normalize]). */
+        private val commentTexts = LinkedHashMap<String, String>()
         private val unread = TreeSet<Int>()
         private val textless = TreeSet<Int>()
 
         private fun note(kind: IdKind, value: String, written: String, sure: Boolean): Number {
-            val number = numbers.getOrPut(kind to value) { Number(kind, value) }
+            val number = numbers.getOrPut(value) { Number(kind, value) }
             number.written += written
             number.sure = number.sure || sure
             return number
         }
 
-        /**
-         * The numbers in the pages' text, read twice as Find text reads it (see [find]). One in the
-         * text layer of a scan is boxed with its whole line: such text lies over the picture's only
-         * roughly, and a box a little off would leave a digit showing.
-         */
-        fun readText(view: PDDocument) {
-            for (sorted in listOf(false, true)) {
-                val finder = Finder(null, check, ids = true).apply { sortByPosition = sorted }
-                finder.writeText(view, DiscardWriter)
-                for (place in finder.places) {
-                    val number = note(place.kind, place.value, place.shown, place.sure)
-                    // What both readings found is one place.
-                    if (number.places.none { known -> known.any { a -> place.boxes.any { b -> overlap(a, b) } } }) number.places += place.boxes
-                }
-                unread += finder.unread
-                textless += finder.textless
+        /** The numbers in the texts of comments, links and form fields. Where those are is for [boxComments]. */
+        fun readComments(doc: PDDocument) {
+            val texts = LinkedHashSet<String>()
+            // Nothing is said to hold what is looked for, so every text is asked about.
+            findInComments(doc, emptyList(), { text ->
+                texts += text
+                false
+            }, check)
+            for (text in texts) {
+                check()
+                // Line by line: a row of figures says nothing about the row below it.
+                val lines = text.split(LINE_END).joinToString("\n", transform = PageText::normalize)
+                if (!mayHold(lines)) continue
+                commentTexts[text] = lines
+                for (match in IdNumbers.find(lines)) note(match.kind, match.value, match.shown, match.sure).texts += text
             }
         }
 
-        /** The numbers in comments, links and form fields, boxed as Find text's words there are (see [findInComments]). */
-        fun readComments(doc: PDDocument) {
-            // Which numbers they hold: nothing is said to be found, so every text is looked at…
-            val said = LinkedHashSet<Number>()
-            findInComments(doc, emptyList(), { text ->
-                for (match in IdNumbers.find(PageText.normalize(text))) said += note(match.kind, match.value, match.shown, match.sure)
-                false
-            }, check)
-            // …and then where each is.
-            for (number in said) number.places += findInComments(doc, number.places.toList(), { bare(it).contains(number.value) }, check)
+        /**
+         * The numbers in the pages' text, read twice as Find text reads it (see [find]). One in the
+         * text layer of a scan is boxed with its whole line: such text lies over the picture's only
+         * roughly, and a box a little off would leave a digit showing. The pages where text that
+         * isn't a number by itself holds one of those found are then read once more, for its boxes.
+         */
+        fun readText(view: PDDocument) {
+            val rest = listOf(false, true).associateWith { sorted ->
+                val finder = Finder(null, check, ids = true).apply { sortByPosition = sorted }
+                finder.writeText(view, DiscardWriter)
+                take(finder)
+                textless += finder.textless
+                finder.rest
+            }
+            for ((sorted, texts) in rest) {
+                val held = texts.mapValues { (_, text) -> check(); heldIn(text).map { it.kind to it.value } }.filterValues { it.isNotEmpty() }
+                if (held.isEmpty()) continue
+                take(Finder(null, check, held.keys, ids = true, known = held).apply {
+                    sortByPosition = sorted
+                    // Text extraction counts pages from 1.
+                    startPage = held.keys.min() + 1
+                    endPage = held.keys.max() + 1
+                    writeText(view, DiscardWriter)
+                })
+            }
+            // A PAN is also inside the GSTIN made from it.
+            for (gstin in numbers.values.filter { it.kind == IdKind.GSTIN }) {
+                val pan = numbers[gstin.value.substring(2, 12)] ?: continue
+                pan.written += gstin.written
+                gstin.places.forEach(pan::add)
+            }
+            for ((text, lines) in commentTexts) {
+                check()
+                for (number in heldIn(lines)) {
+                    number.texts += text
+                    writtenIn(lines, number.kind, number.value).mapTo(number.written) { lines.substring(it).replace('\n', ' ') }
+                }
+            }
+        }
+
+        private fun take(finder: Finder) {
+            for (place in finder.places) note(place.kind, place.value, place.shown, place.sure).add(place.boxes)
+            unread += finder.unread
+        }
+
+        /** The numbers found so far that [text] holds. */
+        private fun heldIn(text: String): List<Number> {
+            // Each piece of the text as long as a number is looked up: a long list has thousands of both.
+            val bare = bare(text)
+            val held = LinkedHashSet<Number>()
+            for (length in numbers.keys.mapTo(HashSet()) { it.length }) {
+                for (from in 0..bare.length - length) numbers[bare.substring(from, from + length)]?.let(held::add)
+            }
+            return held.filter { IdNumbers.holds(text, it.kind, it.value) }
+        }
+
+        /** Whether a comment, a link or a form field holds one of the numbers. */
+        val inComments: Boolean get() = numbers.values.any { it.texts.isNotEmpty() }
+
+        /** Where the numbers are in comments, links and form fields, boxed as Find text's words there are (see [findInComments]). */
+        fun boxComments(doc: PDDocument) {
+            for (number in numbers.values) {
+                if (number.texts.isNotEmpty()) number.places += findInComments(doc, number.places.toList(), { it in number.texts }, check)
+            }
         }
 
         fun result(): IdSearch = IdSearch(
+            // Each has a place, but for one whose glyphs have none: its page is among the unread.
             numbers.values.filter { it.places.isNotEmpty() }
                 .map { IdFind(it.kind, it.value, it.written.toList(), it.sure, it.places) }
                 .sortedWith(compareBy({ !it.sure }, { it.kind }, { it.pages.first() })),
@@ -394,11 +463,43 @@ internal object Redactor {
         )
     }
 
-    private fun overlap(a: RedactBox, b: RedactBox): Boolean =
-        a.page == b.page && a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom
+    /** How far, as a part of the page, a box may reach out of another and still count as inside it: far less than the margin round the letters. */
+    private const val SAME_PLACE = 1e-4f
 
-    /** [text]'s letters and digits alone, in capitals: a number in it reads the same however it is written. */
-    private fun bare(text: String): String = PageText.normalize(text).filter { it.isLetterOrDigit() }.uppercase(Locale.ROOT)
+    /** The end of a line in a comment's or a field's text. */
+    private val LINE_END = Regex("\r\n|[\n\r\u000B\u000C\u0085\u2028\u2029]")
+
+    /** What a text without its spaces and separators must have to hold a number: ten digits in a row, or a PAN. */
+    private val MAY_HOLD = Regex("[0-9]{10}|[A-Z]{5}[0-9]{4}[A-Z]")
+
+    /** The most there is between two characters of a number (see [IdNumbers.holds]). */
+    private const val BETWEEN = "[^\\p{L}0-9]{0,3}"
+
+    /** How much of the text before a number says whether it is one (see [IdNumbers.holds]): a country's code. */
+    private const val CODE_ROOM = 16
+
+    private fun covers(known: RedactBox, box: RedactBox): Boolean = known.page == box.page &&
+        box.left >= known.left - SAME_PLACE && box.right <= known.right + SAME_PLACE && box.top >= known.top - SAME_PLACE && box.bottom <= known.bottom + SAME_PLACE
+
+    /** [text]'s letters and digits alone, in capitals and with every script's digits as 0 to 9. */
+    private fun bare(text: String): String = IdNumbers.asciiDigits(text).filter { it.isLetterOrDigit() }.uppercase(Locale.ROOT)
+
+    private fun mayHold(text: String): Boolean = MAY_HOLD.containsMatchIn(bare(text))
+
+    /** Each place in [text] where it holds the number [value] of [kind] (see [IdNumbers.holds]). */
+    private fun writtenIn(text: String, kind: IdKind, value: String): List<IntRange> {
+        val plain = IdNumbers.asciiDigits(text)
+        val shape = Regex(value.toList().joinToString(BETWEEN), RegexOption.IGNORE_CASE)
+        val places = ArrayList<IntRange>()
+        var match = shape.find(plain)
+        while (match != null) {
+            val range = match.range
+            val held = IdNumbers.holds(plain.substring(max(0, range.first - CODE_ROOM), minOf(plain.length, range.last + 2)), kind, value)
+            if (held) places += range
+            match = shape.find(plain, if (held) range.last + 1 else range.first + 1)
+        }
+        return places
+    }
 
     /**
      * The form fields whose own text has [has] where no page shows it, for their widgets on pages to
@@ -630,13 +731,15 @@ internal object Redactor {
      * as a watermark written across the page, is read turned level (see [levelled]).
      *
      * With no [query] it keeps each page's [lines] instead (see [Redactor.lines]), or, with [ids],
-     * the ID numbers on it (see [IdNumberSearch]); given [pages] (zero-based), it reads only those.
+     * the ID numbers on it (see [IdNumberSearch]), or, given the numbers [known] to be on each page,
+     * where those are, whatever touches them; given [pages] (zero-based), it reads only those.
      */
     private class Finder(
         private val query: String?,
         private val check: () -> Unit,
         private val pages: Set<Int>? = null,
         private val ids: Boolean = false,
+        private val known: Map<Int, List<Pair<IdKind, String>>>? = null,
     ) : PDFTextStripper() {
         val matches = ArrayList<List<RedactBox>>()
 
@@ -649,7 +752,18 @@ internal object Redactor {
         /** With [ids], the places ID numbers are in. */
         val places = ArrayList<Place>()
 
-        /** With [ids], the pages (zero-based) that have content but no text. */
+        /** With [ids], for each page (zero-based) the text beside those places, where it may hold a number too. */
+        val rest = HashMap<Int, String>()
+
+        /** With [ids], the page's text, folded, its lines parted by '\n', and for each character its place in [glyphs], or -1. */
+        private val said = StringBuilder()
+        private val saidBy = ArrayList<Int>()
+
+        /**
+         * With [ids], the pages (zero-based) with a content stream that shows no letter at all: a
+         * picture alone, or a stream that draws nothing. Text extraction passes over a page with no
+         * content stream, so an empty one of that kind isn't among them.
+         */
         val textless = TreeSet<Int>()
 
         /** With [ids], the glyphs a page has but doesn't show: the text layer of a scan. */
@@ -717,6 +831,8 @@ internal object Redactor {
             glyphs.clear()
             lineOf.clear()
             unseen.clear()
+            said.clear()
+            saidBy.clear()
             line.clear()
             drawn.clear()
             turned = null
@@ -747,7 +863,7 @@ internal object Redactor {
         override fun processTextPosition(text: TextPosition) {
             val unicode = text.unicode ?: ""
             read = readable(unicode) && !(unicode.length == 1 && Character.isISOControl(unicode[0]) && unnamed(text))
-            if (ids && graphicsState.textState.renderingMode == RenderingMode.NEITHER) unseen += text
+            if (ids && graphicsState.textState.renderingMode.let { it == RenderingMode.NEITHER || it == RenderingMode.NEITHER_CLIP }) unseen += text
             super.processTextPosition(levelled(text))
         }
 
@@ -940,7 +1056,10 @@ internal object Redactor {
                 // Text extraction found a gap there, with no space in the text: between two words,
                 // or between two letters of letter-spaced text. Right after a break it is that break.
                 if (glyph == null) {
-                    if (!pendingBreak) text.gap()
+                    if (!pendingBreak) {
+                        text.gap()
+                        say(" ", -1)
+                    }
                     continue
                 }
                 // Where it is drawn: a levelled copy's glyph.
@@ -949,15 +1068,25 @@ internal object Redactor {
                     pendingBreak = false
                     // Keep word gaps as breaks. A match can cross one beside Chinese or Japanese
                     // or between two Korean letters, and a space typed in the query matches it.
-                    if (carriesOn(glyphs.lastOrNull(), shape, frame) != Carry.LETTER) text.lineBreak()
+                    if (carriesOn(glyphs.lastOrNull(), shape, frame) != Carry.LETTER) {
+                        text.lineBreak()
+                        say("\n", -1)
+                    }
                 }
                 val unicode = glyph.unicode ?: ""
+                if (ids) say(PageText.fold(unicode), glyphs.size)
                 text.glyph(glyphs.size, if (mirrored) mirror(unicode) else unicode)
                 glyphs += shape
                 lineOf += lineCount
             }
             lineCount++
             line.clear()
+        }
+
+        private fun say(text: String, glyph: Int) {
+            if (!ids) return
+            said.append(text)
+            repeat(text.length) { saidBy += glyph }
         }
 
         override fun endPage(page: PDPage) {
@@ -986,14 +1115,32 @@ internal object Redactor {
             val frame = frame ?: page.shownFrame()
             val index = currentPageNo - 1
             if (glyphs.none { !it.unicode.isNullOrBlank() }) textless += index
-            for ((match, at) in text.build().idNumbers()) {
+            fun add(kind: IdKind, value: String, shown: String, sure: Boolean, at: Collection<Int>) {
                 val covered = if (at.none { glyphs[it] in unseen }) at else {
                     val on = at.mapTo(HashSet()) { lineOf[it] }
                     glyphs.indices.filter { lineOf[it] in on }
                 }
                 val shapes = covered.mapNotNull { glyphBox(glyphs[it], frame) }
-                if (shapes.isNotEmpty()) places += Place(match.kind, match.value, match.shown, match.sure, Redaction.boxesFor(index, shapes, frame.shownWidth, frame.shownHeight))
+                // A glyph with no place can't be boxed: the page has text that couldn't be read.
+                if (shapes.size < covered.size) unread += index
+                if (shapes.isNotEmpty()) places += Place(kind, value, shown, sure, Redaction.boxesFor(index, shapes, frame.shownWidth, frame.shownHeight))
             }
+            if (known != null) {
+                val text = said.toString()
+                for ((kind, value) in known[index].orEmpty()) {
+                    for (range in writtenIn(text, kind, value)) {
+                        add(kind, value, text.substring(range).replace('\n', ' '), false, range.mapNotNullTo(LinkedHashSet()) { k -> saidBy[k].takeIf { it >= 0 } })
+                    }
+                }
+                return
+            }
+            val found = HashSet<Int>()
+            for ((match, at) in text.build().idNumbers()) {
+                add(match.kind, match.value, match.shown, match.sure, at)
+                found += at
+            }
+            val beside = String(CharArray(said.length) { k -> if (saidBy[k] in found) ' ' else said[k] })
+            if (mayHold(beside)) rest[index] = beside
         }
     }
 
