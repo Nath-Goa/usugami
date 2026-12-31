@@ -8,6 +8,12 @@ For releases before 4.2.0, see the [full notes in the 4.4.0 changelog](https://g
 
 ## [Unreleased]
 
+### Fixed
+
+- **Find ID numbers in Redact PDF** now lists an Aadhaar or mobile number that the end of a line
+  cuts in two when a date, an amount or another number stands beside both halves, as in a table
+  whose rows wrap. Before, it left such a number out. It starts unticked, so look through the list.
+
 ## [4.6.0] - 2026-12-31
 
 ### Added
