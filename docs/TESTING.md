@@ -100,6 +100,7 @@ The tests live in `core/src/test`. To rebuild the PaddleOCR reference data in
 - `TrueTypeSubsetTest` keeps composite glyphs and valid checksums when embedding a smaller font.
 - `Type1ForgettingTest` removes unused Type 1 glyphs, names and codes.
 - `Type1ReorderingTest` renumbers Type 1 subsets independently of first use.
+- `Type1ToCffTest` writes Type 1 fonts as CFF ones with the same outlines, names and codes.
 - `WebLinksTest` keeps web, email and phone links separate from surrounding punctuation.
 - `WebpTest` distinguishes lossy photos from lossless, transparent, animated or truncated files.
 - `WidgetLookTest` turns, frames and colours the appearance of a filled field.
@@ -125,6 +126,11 @@ Run them on a phone or an emulator that has finished starting and is doing nothi
 tests wait a fixed time for the screen: `ScreensDeviceTest` scrolls down Home half a second at a
 step, so on a machine under load a test such as `severalPdfsAreSharedOrSavedAsOneZip` can time out
 looking for a tool on Home. Run it again once the machine is quiet.
+
+The lite edition's tests also run on an Android 8.0 (API 26) emulator, where a few are skipped for
+want of what came later (Downloads, text recognition). If a run there says 0 tests, run it again:
+it is not a pass. Below Android 10 the share and open-with tests take their files from
+`OtherAppFiles`, the test app's own file provider.
 
 The tests run with Usugami's request to be rated turned off: their runner, `UsugamiTestRunner`,
 does that before the first test. An edition's tests share one process, and Usugami asks once each
@@ -166,6 +172,7 @@ grayscale fixtures with `tools/make_gray_fixtures.py` (Pillow 12.3.0, without `-
 - `DocumentLinksDeviceTest` puts web, email and phone links on the right words in EPUB and Word.
 - `DocumentPickDeviceTest` routes mixed and unnamed files by type and content and names skipped files.
 - `DocumentReadingDeviceTest` checks reading order, columns, scans and pictures through EPUB and Word export.
+- `DrawnPdfDeviceTest` checks that PDFs with Type 1 fonts are drawn and printed in their own letters, by a copy only where Android's renderer can't read them, and that a PDF written anew is drawn anew.
 - `EditionDeviceTest` checks the built edition and finds tools by task.
 - `EditorsMultiClickDeviceTest` checks overlapping edits, saves, Undo and page selections.
 - `EmbeddedFontsDeviceTest` checks that subset fonts still render and extract the same text.

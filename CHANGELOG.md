@@ -13,6 +13,13 @@ For releases before 4.2.0, see the [full notes in the 4.4.0 changelog](https://g
 - **Find ID numbers in Redact PDF** now lists an Aadhaar or mobile number that the end of a line
   cuts in two when a date, an amount or another number stands beside both halves, as in a table
   whose rows wrap. Before, it left such a number out. It starts unticked, so look through the list.
+- On Android 8.0 and 8.1, PDFs with Type 1 fonts, such as papers made with LaTeX, show and print in
+  their own letters. Before, another typeface took their place, letters and signs were missing and
+  some pages looked empty, also in images and redacted pages made from them. Such a PDF takes a
+  few seconds longer to open there.
+- A compression level chosen right before **Compress pictures** is switched off or on is kept, and
+  so are two of Excel to PDF's switches tapped one right after the other. Before, the second tap
+  could undo the first.
 
 ## [4.6.0] - 2026-12-31
 
