@@ -381,7 +381,7 @@ fun PdfToolScreen(
                         OfficeNote(officeKind)
                         if (officeKind == OfficeKind.EPUB) BookPageOptions(bookPage, onPage = { bookPage = it })
                         if (officeKind == OfficeKind.EXCEL) SheetPageOptions(sheetOptions, onSheetOptions)
-                        Column { PictureCompressionOptions(documentPictures, vm::setDocumentPictures, R.string.original_document_pictures) }
+                        Column { PictureCompressionOptions(documentPictures, vm::changeDocumentPictures, R.string.original_document_pictures) }
                         if (many) {
                             BatchList(
                                 entries = documents.map { documentBatchEntry(it) },

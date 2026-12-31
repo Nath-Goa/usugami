@@ -36,6 +36,7 @@ import androidx.test.platform.app.InstrumentationRegistry
 import io.github.nath_goa.usugami.core.image.Compression
 import io.github.nath_goa.usugami.data.AppLanguage
 import io.github.nath_goa.usugami.data.AppLanguages
+import io.github.nath_goa.usugami.data.PictureCompression
 import io.github.nath_goa.usugami.data.tools.PdfCompression
 import io.github.nath_goa.usugami.ui.MainViewModel
 import io.github.nath_goa.usugami.ui.PdfToolsViewModel
@@ -649,6 +650,22 @@ class MultiClickDeviceTest {
         sort.performClick()
         onMain(button(R.string.sort_reverse).tap())
         assertEquals(listOf("a.jpg", "b.jpg", "c.jpg"), vm.items.value.map { it.name })
+    }
+
+    /** The second tap goes on from the first, which the screen doesn't show yet, rather than undoing it. */
+    @Test fun aPictureLevelAndTheSwitchTappedBeforeTheScreenRedrawsBothHold() {
+        launch()
+        val vm = editorWith("a.jpg", "b.jpg")
+        val before = vm.pictureCompression.value
+        try {
+            onMain { vm.changePictureCompression { PictureCompression(enabled = true, level = Compression.RECOMMENDED) } }
+            button(R.string.convert).performClick()
+            waitForText(text(R.string.compression_less))
+            clickInOneFrame(button(R.string.compression_less), button(R.string.compress_pictures))
+            assertEquals(PictureCompression(enabled = false, level = Compression.LESS), vm.pictureCompression.value)
+        } finally {
+            onMain { vm.changePictureCompression { before } }
+        }
     }
 
     @Test fun pdfPasswordsStayOutOfAutofillEvenWhenShown() {

@@ -167,7 +167,9 @@ class PdfToolsViewModel(private val app: Application, private val handle: SavedS
     private val _documentPictures = MutableStateFlow(settings.documentPictures)
     val documentPictures = _documentPictures.asStateFlow()
 
-    fun setDocumentPictures(value: PictureCompression) {
+    /** Given a change rather than a value, so two made before the screen is drawn again both hold. */
+    fun changeDocumentPictures(change: (PictureCompression) -> PictureCompression) {
+        val value = change(_documentPictures.value)
         _documentPictures.value = value
         settings.documentPictures = value
     }

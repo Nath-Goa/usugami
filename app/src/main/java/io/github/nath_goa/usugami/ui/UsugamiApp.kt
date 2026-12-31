@@ -1577,7 +1577,7 @@ fun UsugamiApp(
             layout = layout,
             initialMerge = merge,
             pictures = pictures,
-            onPictures = vm::setPictureCompression,
+            onPictures = vm::changePictureCompression,
             initialChoices = remember { vm.initialChoices() },
             // A photo just taken is still to go through the crop screen while its page is looked for.
             importing = pendingImports > 0 || openingCrop,

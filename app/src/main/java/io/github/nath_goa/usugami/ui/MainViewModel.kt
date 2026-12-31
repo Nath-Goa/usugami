@@ -246,7 +246,9 @@ class MainViewModel(private val app: Application, private val handle: SavedState
     private val _pictureCompression = MutableStateFlow(settingsStore.imagePictures)
     val pictureCompression = _pictureCompression.asStateFlow()
 
-    fun setPictureCompression(value: PictureCompression) {
+    /** Given a change rather than a value, so two made before the screen is drawn again both hold. */
+    fun changePictureCompression(change: (PictureCompression) -> PictureCompression) {
+        val value = change(_pictureCompression.value)
         _pictureCompression.value = value
         settingsStore.imagePictures = value
     }
@@ -1828,7 +1830,7 @@ class MainViewModel(private val app: Application, private val handle: SavedState
             settingsStore.merge = merge
         }
         val pictures = pictureCompression.value.copy(level = compression)
-        if (pictures != pictureCompression.value) setPictureCompression(pictures)
+        if (pictures != pictureCompression.value) changePictureCompression { pictures }
         lastChoices = ConvertChoices(fileName, language)
         val layout = _layout.value
         _progress.value = Progress(0, snapshot.size)

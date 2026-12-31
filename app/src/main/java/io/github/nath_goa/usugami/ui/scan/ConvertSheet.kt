@@ -87,7 +87,7 @@ fun ConvertSheet(
     layout: LayoutSettings,
     initialMerge: Boolean,
     pictures: PictureCompression,
-    onPictures: (PictureCompression) -> Unit,
+    onPictures: ((PictureCompression) -> PictureCompression) -> Unit,
     initialChoices: ConvertChoices,
     /**
      * Images are still being added (shared while the sheet was open), or the last PDFs are still
@@ -240,23 +240,27 @@ private fun textSwap(): ContentTransform = ContentTransform(
     sizeTransform = SizeTransform { _, _ -> Motion.medium() },
 )
 
-/** The same picture controls for images, scans and documents. Each tool keeps its own choices. */
+/**
+ * The same picture controls for images, scans and documents. Each tool keeps its own choices.
+ * [onChange] gets what to change, not [value] changed: a level and the switch tapped before the
+ * screen is drawn again would else both start from the [value] last shown, and the second undo the first.
+ */
 @Composable
 internal fun PictureCompressionOptions(
     value: PictureCompression,
-    onChange: (PictureCompression) -> Unit,
+    onChange: ((PictureCompression) -> PictureCompression) -> Unit,
     @StringRes note: Int = R.string.original_resolution_note,
 ) {
     SwitchRow(
         title = stringResource(R.string.compress_pictures),
         checked = value.enabled,
-        onCheckedChange = { onChange(value.copy(enabled = it)) },
+        onCheckedChange = { on -> onChange { it.copy(enabled = on) } },
         detail = if (value.enabled) null else stringResource(note),
         padding = PaddingValues(vertical = 8.dp),
     )
     if (!value.enabled) return
     val compression = value.level
-    Segments(Compression.entries, compression, onSelect = { onChange(value.copy(level = it)) }) { compressionLabel(it) }
+    Segments(Compression.entries, compression, onSelect = { level -> onChange { it.copy(level = level) } }) { compressionLabel(it) }
     Spacer(Modifier.height(6.dp))
     AnimatedContent(targetState = compression, transitionSpec = { textSwap() }, label = "compressionSummary") { level ->
         Text(
