@@ -381,6 +381,39 @@ class IdNumbersTest {
         }
     }
 
+    // Rows of a table that wrap: the figures beside both halves are a date's, an amount's or another number's.
+
+    @Test fun aNumberCutInTwoBetweenADateAndAMobileNumberIsListed() =
+        assertEquals(listOf(unsure(aadhaar), Triple(IdKind.MOBILE, "9812345670", false)), coversIn("Ravi 16/04/1977 2345 6789\n0124 9812345670"))
+
+    @Test fun aNumberCutInTwoBetweenTwoMobileNumbersIsListed() =
+        assertEquals(listOf(unsure(mobile), unsure(aadhaar), Triple(IdKind.MOBILE, "9123456780", false)), coversIn("Asha 98765 43210 2345\n6789 0124 91234 56780"))
+
+    @Test fun aNumberCutInTwoBetweenAMobileNumberAndAmountsIsListed() =
+        assertEquals(listOf(unsure(mobile), unsure(aadhaar)), coversIn("Asha 9876543210 2345 6789\n0124 1500 2000 30"))
+
+    @Test fun aNumberCutInTwoBetweenOtherFiguresIsListedHoweverItIsCut() {
+        val cut = unsure(aadhaar)
+        // With a serial number before the mobile number, cut inside a group, and beside an amount.
+        for (text in listOf("12 98765 43210 2345 6789\n0124 1500 2000 30", "Asha 98765 43210 23456\n7890124 91234 56780", "1,23,456.50 2345 6789\n0124 1500 2000 30")) {
+            assertTrue(text, cut in coversIn(text))
+        }
+        // The same in a comment, whose lines are read as one text.
+        assertTrue(cut in found("Ravi 16/04/1977 2345 6789\n0124 9812345670"))
+        // A mobile number too.
+        assertTrue(unsure(mobile) in coversIn("2345 6789 0124 98765\n43210 14340"))
+    }
+
+    @Test fun theYearOfADateHidesNoNumberCutInTwo() {
+        // With some of these years the date's end and the first half pass for an Aadhaar number.
+        val years = 1950..2020
+        assertTrue(years.any { IdNumbers.verhoeff("${it}23456789") })
+        for (year in years) for (date in listOf("15/03/$year", "15-03-$year", "15.03.$year")) {
+            val text = "Asha $date 2345 6789\n0124 91234 56780"
+            assertTrue(text, unsure(aadhaar) in coversIn(text))
+        }
+    }
+
     @Test fun aHyphenAtALinesEndIsTakenOutOnlyInsideANumber() {
         fun values(text: String) = page(*parts(text)).idNumbers().map { it.first.value }
         for (text in listOf("Mobile: 9876543210-\nAsha", "Mobile-\n9876543210", "Mobile: 987-\n654-3210", "Mobile 98765-\n43210", "Mobile: 98765432-\n10", "Mobile: 98765-\n432-\n10", "+91-\n98765-\n43210", "+91-\n9876543210", "+91\n98765 43210")) {

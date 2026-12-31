@@ -650,16 +650,19 @@ class PageText private constructor(val text: String, private val owners: IntArra
         val whole = found.filter { match -> match !in aside && (match.start until match.end).none { plain[it] == '\n' } }
         val taken = IntArray(plain.length)
         for ((i, match) in whole.withIndex()) taken.fill(i + 1, match.start, match.end)
+        val others = IdKind.entries.associateWith { IdNumbers.othersFor(it, plain, whole, onPage) }
         for (k in 1 until plain.length - 1) {
             if (plain[k] != '\n') continue
             for (match in runningOver(plain, k) { isHyphenBreak(kept[it]) }) {
-                if (IdNumbers.ofTwoLines(plain, match.start, match.end)) continue
+                // Between a date, an amount or numbers of their own the halves are still a number's, less surely.
+                val between = IdNumbers.ofTwoLines(plain, match.start, match.end)
+                if (between && IdNumbers.ofTwoLines(plain, match.start, match.end, others[match.kind])) continue
                 // Ten digits of a longer number can look like a mobile number: both are given then.
                 val inside = (match.start until match.end).mapNotNullTo(LinkedHashSet()) { whole.getOrNull(taken[it] - 1) }
                 val hidden = inside.all { !it.sure && it.kind != match.kind && it.start >= match.start && it.end <= match.end }
                 if (inside.isEmpty() || hidden && !IdNumbers.digitsBeside(plain, match.start, match.end)) {
                     // Found in several ways, a number is as sure as the first of them says.
-                    if (known.add(Triple(match.kind, match.start, match.end))) found += match
+                    if (known.add(Triple(match.kind, match.start, match.end))) found += if (between) match.copy(sure = false) else match
                 }
             }
         }

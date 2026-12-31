@@ -39,6 +39,7 @@ data class IdMatch(val kind: IdKind, val start: Int, val end: Int, val shown: St
  *
  * A text's lines may be parted by '\n' (see [PageText.idNumbers]): figures on another line say
  * nothing about a number, and one is put together from two lines only where neither has its own.
+ * What is plainly something else beside it, another number, a date or an amount, is not its own.
  * Every way to do that is listed, and is sure only when no other is as likely (see [settled]).
  */
 object IdNumbers {
@@ -157,6 +158,9 @@ object IdNumbers {
     private val DATE_AFTER = Regex("^([/.-])[0-9]{1,2}\\1[0-9]{1,2}(?![0-9])")
     private val YEAR = Regex("(?:19|20)[0-9]{2}")
 
+    /** A whole date, or an amount or a time with its marks: figures that are no part of a number beside them. */
+    private val OTHER_FIGURE = Regex("(?<![0-9])(?:[0-9]{1,2}-[0-9]{1,2}-[0-9]{4}|[0-9]+(?:[/.,:][0-9]+)+)(?![0-9])")
+
     /**
      * The words that say what a number beside them is: English, Hindi in Latin letters and in
      * Devanagari, folded as [PageText.fold] folds a page's text, which takes the dot under फ़ apart.
@@ -193,8 +197,8 @@ object IdNumbers {
      */
     fun find(text: String): List<IdMatch> = settled(text, Reading(text).read())
 
-    /** What [find] gives, and those of them that may share digits with a number put together from two lines (see [Reading.aside]). */
-    internal fun findOnPage(text: String): Pair<List<IdMatch>, Set<IdMatch>> = Reading(text).run { settled(text, read()) to aside }
+    /** What [find] gives, and those of them that may share digits with a number put together from two lines (see [Reading.aside] and [Reading.fromDate]). */
+    internal fun findOnPage(text: String): Pair<List<IdMatch>, Set<IdMatch>> = Reading(text).run { settled(text, read()) to aside + fromDate }
 
     /**
      * [matches] in [text] in order, those over a line's end settled: each once, also when it was
@@ -272,12 +276,16 @@ object IdNumbers {
 
     private fun latinOrDigit(c: Char) = c in 'A'..'Z' || c in 'a'..'z' || c.isDigit()
 
-    /** Whether the number from [start] to [end] in [text] takes digits from two lines that have ten or more in a row each: whole numbers of their own. */
-    internal fun ofTwoLines(text: String, start: Int, end: Int): Boolean {
+    /**
+     * Whether the number from [start] to [end] in [text] takes digits from two lines that have ten or
+     * more in a row each: whole numbers of their own. A row ends at a character of something else, if
+     * [others] says which those are (see [othersFor]).
+     */
+    internal fun ofTwoLines(text: String, start: Int, end: Int, others: BooleanArray? = null): Boolean {
         fun wholeRow(from: Int, step: Int): Boolean {
             var digits = 0
             var k = from
-            while (digits < 10 && k in text.indices && (text[k].isDigit() || text[k] == ' ' || text[k] == '-')) {
+            while (digits < 10 && k in text.indices && others?.get(k) != true && (text[k].isDigit() || text[k] == ' ' || text[k] == '-')) {
                 if (text[k].isDigit()) digits++
                 k += step
             }
@@ -286,6 +294,22 @@ object IdNumbers {
         val first = (start until end).firstOrNull { text[it] == '\n' } ?: return false
         val last = (start until end).last { text[it] == '\n' }
         return wholeRow(first - 1, -1) && wholeRow(last + 1, 1)
+    }
+
+    /**
+     * For each character of [text], whether it is something else beside a number of [kind] that a
+     * line's end cuts: a date, an amount or one of [whole], the numbers that stand on one line and
+     * that nothing speaks against. An Aadhaar number has its check digit to go by, so beside one it
+     * may be any mobile number of [all] that stands on one line.
+     */
+    internal fun othersFor(kind: IdKind, text: String, whole: List<IdMatch>, all: List<IdMatch>): BooleanArray {
+        val others = BooleanArray(text.length)
+        for (number in whole) others.fill(true, number.start, number.end)
+        if (kind == IdKind.AADHAAR) {
+            for (number in all) if (number.kind == IdKind.MOBILE && (number.start until number.end).none { text[it] == '\n' }) others.fill(true, number.start, number.end)
+        }
+        for (figure in OTHER_FIGURE.findAll(asciiDigits(text))) others.fill(true, figure.range.first, figure.range.last + 1)
+        return others
     }
 
     /** Whether other digits stand right before or right after the number from [start] to [end] on its line, a space or a hyphen away. */
@@ -352,6 +376,12 @@ object IdNumbers {
          */
         val aside = HashSet<IdMatch>()
 
+        /**
+         * The numbers in [found] that start or end with the year of a date beside them: "2004 2345
+         * 6789" after "15/03/". They hide no number put together from two lines either.
+         */
+        val fromDate = HashSet<IdMatch>()
+
         /** For each character, the number in [found] it is in, plus one; 0 for none. */
         private val taken = IntArray(text.length)
 
@@ -366,10 +396,12 @@ object IdNumbers {
             readAfterPlus(twelves)
             if ('\n' in plain) {
                 val before = found.size
-                val wrapped = everyMatch(AADHAAR_WRAPPED).filter { whollyFree(it, before) && wraps(it) }
+                val (wrapped, twelvesLeft) = overLines(AADHAAR_WRAPPED).partition { whollyFree(it, before) && wraps(it) }
+                val (mobiles, tensLeft) = overLines(MOBILE_WRAPPED).partition { whollyFree(it, before) && wraps(it) }
                 readAadhaar(wrapped, true)
-                readMobiles(everyMatch(MOBILE_WRAPPED).filter { whollyFree(it, before) && wraps(it) }, true)
+                readMobiles(mobiles, true)
                 readAfterPlus(wrapped)
+                readBetweenOthers(twelvesLeft.filter { verhoeff(digits(it)) }, tensLeft, found.take(before))
             }
             return found
         }
@@ -378,7 +410,30 @@ object IdNumbers {
         private fun everyMatch(shape: Regex): List<MatchResult> =
             generateSequence(shape.find(plain)) { shape.find(plain, it.range.first + 1) }.toList()
 
-        private fun wraps(match: MatchResult) = '\n' in match.value && !ofTwoLines(plain, match.range.first, match.range.last + 1)
+        private fun overLines(shape: Regex) = everyMatch(shape).filter { '\n' in it.value }
+
+        private fun wraps(match: MatchResult) = !ofTwoLines(plain, match.range.first, match.range.last + 1)
+
+        /**
+         * Adds those of [twelves] and [tens], numbers a line's end cuts in two, that other figures
+         * beside both halves kept off the list, though these are a date, an amount or one of [onLines],
+         * the numbers that stand on one line. They are read last and are never sure, so that they
+         * take nothing from the others.
+         */
+        private fun readBetweenOthers(twelves: List<MatchResult>, tens: List<MatchResult>, onLines: List<IdMatch>) {
+            if (twelves.isEmpty() && tens.isEmpty()) return
+            val whole = onLines.filter { it !in aside && it !in fromDate }
+            val inWhole = BooleanArray(plain.length)
+            for (number in whole) inWhole.fill(true, number.start, number.end)
+            fun read(matches: List<MatchResult>, kind: IdKind, judge: (MatchResult, Boolean) -> Unit) {
+                val others = othersFor(kind, plain, whole, onLines)
+                for (match in matches) {
+                    if (match.range.none { inWhole[it] } && !ofTwoLines(plain, match.range.first, match.range.last + 1, others)) judge(match, true)
+                }
+            }
+            read(twelves, IdKind.AADHAAR, ::judgeAadhaar)
+            read(tens, IdKind.MOBILE, ::judgeMobile)
+        }
 
         /** Whether [match] has no character of the first [count] numbers found, but for those [aside]. */
         private fun whollyFree(match: MatchResult, count: Int) = match.range.none { taken[it] in 1..count && found[taken[it] - 1] !in aside }
@@ -472,6 +527,7 @@ object IdNumbers {
             val touched = touchesLetter(match)
             val sure = !doubtful && !touched && fours != Fours.PASS && (named || groups.size > 1 && fours == Fours.NONE && !groups.all(YEAR::matches))
             add(IdKind.AADHAAR, match, value, sure, aside = touched || afterPlus(match) || !named && groups.size == 3 && fours == Fours.PASS)
+            if (takesFromDate(match)) fromDate += found.last()
         }
 
         /** Whether the year at an end of [match] is the year of a whole date beside it ("15/03/2004 2345 6789"). */
