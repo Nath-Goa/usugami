@@ -13,6 +13,7 @@ import io.github.nath_goa.usugami.core.flow.FlowRun
 import io.github.nath_goa.usugami.core.flow.LinkArea
 import io.github.nath_goa.usugami.core.flow.LinkAreas
 import io.github.nath_goa.usugami.core.flow.SourceLine
+import io.github.nath_goa.usugami.core.flow.TextBlocks
 import io.github.nath_goa.usugami.core.flow.TurnedLines
 import io.github.nath_goa.usugami.core.flow.WebLinks
 import io.github.nath_goa.usugami.core.page.ExportText
@@ -331,10 +332,10 @@ internal class PageLineReader(
         if (word.isEmpty() || rest.isEmpty()) return -1
         val mark = word.joinToString("") { it.glyph.unicode.orEmpty() }.trim()
         if (rightToLeft(rest.joinToString("") { it.glyph.unicode.orEmpty() })) return -1
-        val size = median(rest.map { it.size })
+        val size = TextBlocks.median(rest.map { it.size })
         val gap = rest.first().box.left - word.last().box.right
         val listed = (LIST_MARK.matches(mark) || CLAUSE_MARK.matches(mark)) && gap > MARKER_GAP_EM * size
-        val noted = NOTE_MARK.matches(mark) && median(word.map { it.size }) < SMALL_MARK * size
+        val noted = NOTE_MARK.matches(mark) && TextBlocks.median(word.map { it.size }) < SMALL_MARK * size
         return if (listed || noted) end else -1
     }
 
@@ -348,10 +349,10 @@ internal class PageLineReader(
     private fun raisedNotes(piece: List<Placed?>): List<IntRange> {
         val placed = piece.filterNotNull()
         if (placed.size < 2 || rightToLeft(placed.joinToString("") { it.glyph.unicode.orEmpty() })) return emptyList()
-        val size = median(placed.map { it.size })
+        val size = TextBlocks.median(placed.map { it.size })
         val body = placed.filter { it.size >= SMALL_MARK * size }
         if (body.isEmpty()) return emptyList()
-        val baseline = median(body.map { it.baseline })
+        val baseline = TextBlocks.median(body.map { it.baseline })
         fun raised(p: Placed?) = p != null && p.size < SMALL_MARK * size && baseline - p.baseline >= RAISED_EM * size &&
             p.glyph.unicode.orEmpty().let { it.isNotEmpty() && it.all(Char::isDigit) }
         val runs = ArrayList<IntRange>()
@@ -449,7 +450,7 @@ internal class PageLineReader(
         return SourceLine(
             text,
             placed.minOf { it.box.left }, placed.minOf { it.box.top }, placed.maxOf { it.box.right }, placed.maxOf { it.box.bottom },
-            median(placed.map { it.size }), bold, rightToLeft(text),
+            TextBlocks.median(placed.map { it.size }), bold, rightToLeft(text),
         )
     }
 
@@ -530,7 +531,7 @@ internal class PageLineReader(
         return SourceLine(
             text,
             shown.minOf { it.box.left }, shown.minOf { it.box.top }, shown.maxOf { it.box.right }, shown.maxOf { it.box.bottom },
-            median(placed.map { it.size }), bold, rightToLeft(text), runs, family,
+            TextBlocks.median(placed.map { it.size }), bold, rightToLeft(text), runs, family,
         )
     }
 
@@ -947,12 +948,6 @@ internal class PageLineReader(
                 }
             }
             return rtl * 2 > letters
-        }
-
-        fun median(values: List<Float>): Float {
-            val sorted = values.sorted()
-            val middle = sorted.size / 2
-            return if (sorted.size % 2 == 1) sorted[middle] else (sorted[middle - 1] + sorted[middle]) / 2
         }
     }
 }

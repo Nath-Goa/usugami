@@ -914,7 +914,8 @@ object TextBlocks {
 
     private fun spread(values: List<Float>): Float = values.max() - values.min()
 
-    private fun median(values: List<Float>): Float {
+    /** The middle of [values], or the mean of the two in the middle; they must not be empty. */
+    fun median(values: List<Float>): Float {
         val sorted = values.sorted()
         val middle = sorted.size / 2
         return if (sorted.size % 2 == 1) sorted[middle] else (sorted[middle - 1] + sorted[middle]) / 2

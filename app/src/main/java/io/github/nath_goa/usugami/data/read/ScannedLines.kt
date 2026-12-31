@@ -2,6 +2,7 @@ package io.github.nath_goa.usugami.data.read
 
 import android.graphics.Point
 import io.github.nath_goa.usugami.core.flow.SourceLine
+import io.github.nath_goa.usugami.core.flow.TextBlocks
 import io.github.nath_goa.usugami.core.page.ExportText
 import kotlin.math.abs
 import kotlin.math.hypot
@@ -69,7 +70,7 @@ internal object ScannedLines {
             Read(text, xs.min(), ys.min(), xs.max(), ys.max(), height / share(text, deep), deep)
         }
         return read.map { line ->
-            val size = PageLineReader.median(read.filter { abs(it.size - line.size) <= SIMILAR * line.size }.map { it.size })
+            val size = TextBlocks.median(read.filter { abs(it.size - line.size) <= SIMILAR * line.size }.map { it.size })
             val baseline = line.bottom - if (line.deep) DESCENDER * size else 0f
             SourceLine(
                 line.text, line.left, min(line.top, baseline - ASCENT * size), line.right, max(line.bottom, baseline + DESCENT * size), size,
