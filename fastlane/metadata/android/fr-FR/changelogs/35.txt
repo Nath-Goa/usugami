@@ -1,0 +1,4 @@
+• 4.6.1: Trouver les numéros d'identité liste aussi ceux coupés en fin de ligne. Android 8 : les PDF LaTeX ne perdent plus de lettres.
+• 4.6.0: Caviarder un PDF : Trouver les numéros d'identité (Aadhaar, PAN, GSTIN, mobiles indiens). Vous choisissez ceux à encadrer. Il peut en oublier : vérifiez chaque page.
+• 4.6.0: Protéger un PDF : Ouvrir demande le mot de passe et affiche la copie dans l'appli.
+• 4.5.1: PDF ouvert : bouton Enregistrer dans Téléchargements (Android 10+).

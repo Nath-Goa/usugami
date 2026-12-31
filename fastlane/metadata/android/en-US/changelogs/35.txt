@@ -1,0 +1,4 @@
+• 4.6.1: Find ID numbers also lists a number split over two lines. On Android 8, LaTeX PDFs no longer lose letters.
+• 4.6.0: Redact PDF has a Find ID numbers button for Aadhaar, PAN, GSTIN and Indian mobile numbers. You pick which get a box. It can miss some, so check each page.
+• 4.6.0: Protect PDF's Open asks for the password and shows the copy in the app.
+• 4.5.1: an open PDF has a Save to Downloads button (Android 10+).

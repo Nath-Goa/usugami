@@ -1,0 +1,4 @@
+• 4.6.1: „Ausweisnummern finden“ zeigt auch Nummern, die über zwei Zeilen gehen. Auf Android 8 verlieren LaTeX-PDFs keine Buchstaben mehr.
+• 4.6.0: PDF schwärzen hat „Ausweisnummern finden“ für Aadhaar, PAN, GSTIN und indische Handynummern. Du wählst, welche einen Kasten bekommen. Prüfe jede Seite, da Nummern fehlen können.
+• 4.6.0: PDF schützen: „Öffnen“ fragt nach dem Passwort und zeigt die Kopie in der App.
+• 4.5.1: Offene PDFs haben „In Downloads speichern“ (Android 10+).

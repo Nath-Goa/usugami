@@ -52,11 +52,11 @@ These are the same signed APKs as on GitHub and [Obtainium](#automatic-updates-w
 The builds are [reproducible](https://f-droid.org/docs/Reproducible_Builds/). A listing in the
 main F-Droid repository is planned.
 
-## What's new in 4.6.0
+## What's new in 4.6.1
 
-Redact PDF has a **Find ID numbers** button that lists the Aadhaar, PAN, GSTIN and Indian mobile
-numbers in a PDF, for you to pick which ones get a box. **Open** on a protected copy now asks for
-its password and shows the copy in Usugami's own preview. See the [changelog](CHANGELOG.md).
+**Find ID numbers** in Redact PDF now also lists an Aadhaar or mobile number that the end of a line
+cuts in two between other figures. On Android 8, PDFs with Type 1 fonts, such as papers made with
+LaTeX, show and print in their own letters. See the [changelog](CHANGELOG.md).
 
 ## Screenshots
 

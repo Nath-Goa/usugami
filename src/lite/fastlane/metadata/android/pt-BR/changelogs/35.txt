@@ -1,0 +1,4 @@
+• 4.6.1: Encontrar números de identificação também lista um número dividido em duas linhas. No Android 8, PDFs LaTeX não perdem mais letras.
+• 4.6.0: Censurar PDF tem o botão Encontrar números de identificação para Aadhaar, PAN, GSTIN e celulares da Índia. Você escolhe em quais colocar caixas. Alguns podem escapar: confira cada página.
+• 4.6.0: Em Proteger PDF, Abrir pede a senha e mostra a cópia no app.
+• 4.5.1: um PDF aberto tem o botão Salvar em Downloads (Android 10+).

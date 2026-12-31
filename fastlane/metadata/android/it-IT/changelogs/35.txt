@@ -1,0 +1,4 @@
+• 4.6.1: Trova numeri di identificazione elenca anche un numero diviso su due righe. Su Android 8 i PDF LaTeX non perdono più lettere.
+• 4.6.0: Redigi PDF ha il pulsante Trova numeri di identificazione per Aadhaar, PAN, GSTIN e cellulari indiani. Scegli tu su quali mettere un riquadro. Può tralasciarne alcuni: controlla ogni pagina.
+• 4.6.0: Proteggi PDF: Apri chiede la password e mostra la copia nell'app.
+• 4.5.1: un PDF aperto ha il pulsante Salva in Download (Android 10+).
