@@ -273,11 +273,15 @@ internal fun RedactOptions(input: PdfInput, vm: PdfToolsViewModel) {
     }
 }
 
-/** Says that some of the text on [pages] (zero-based) of a PDF of [pageCount] pages can't be read, so the user must look at them. */
+/**
+ * Says that some of the text on [pages] (zero-based) of a PDF of [pageCount] pages can't be read, so
+ * the user must look at them. At most [most] page numbers and ranges are named (see
+ * [Redaction.pageList]), which keeps the notice on the tool's screen short.
+ */
 @Composable
-internal fun unreadPagesText(pages: List<Int>, pageCount: Int): String =
+internal fun unreadPagesText(pages: List<Int>, pageCount: Int, most: Int = 8): String =
     if (pages.size >= pageCount) stringResource(R.string.redact_find_unread_all)
-    else pluralStringResource(R.plurals.redact_find_unread, pages.size, Redaction.pageList(pages))
+    else pluralStringResource(R.plurals.redact_find_unread, pages.size, Redaction.pageList(pages, most))
 
 /** A word or phrase to box on every page, with a button and the keyboard's search key to find it. */
 @Composable

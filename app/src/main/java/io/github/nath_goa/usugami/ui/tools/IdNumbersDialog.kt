@@ -35,6 +35,7 @@ import io.github.nath_goa.usugami.ui.kit.UsugamiDialog
  * index in [IdSearch.finds], are ticked; [onTick] changes one and [onBox] boxes them. The list always
  * says what the search can miss and names the pages with text it couldn't read and those it had no
  * text to read on, also when it found nothing: an empty list is no proof that a PDF is safe to share.
+ * Those warnings name every such page: the list scrolls, and a page left out is one the user won't check.
  */
 @Composable
 internal fun IdNumbersDialog(search: IdSearch, ticked: Set<Int>, pageCount: Int, onTick: (Int) -> Unit, onDismiss: () -> Unit, onBox: () -> Unit) {
@@ -47,9 +48,9 @@ internal fun IdNumbersDialog(search: IdSearch, ticked: Set<Int>, pageCount: Int,
             LazyColumn {
                 item {
                     Text(stringResource(R.string.id_misses), style = MaterialTheme.typography.bodyMedium)
-                    if (search.unread.isNotEmpty()) Warning(unreadPagesText(search.unread, pageCount))
+                    if (search.unread.isNotEmpty()) Warning(unreadPagesText(search.unread, pageCount, most = Int.MAX_VALUE))
                     if (search.textless.isNotEmpty()) {
-                        Warning(pluralStringResource(R.plurals.id_textless, search.textless.size, Redaction.pageList(search.textless)))
+                        Warning(pluralStringResource(R.plurals.id_textless, search.textless.size, Redaction.pageList(search.textless, most = Int.MAX_VALUE)))
                     }
                 }
                 items(finds.size) { i ->

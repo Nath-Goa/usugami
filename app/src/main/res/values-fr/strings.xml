@@ -264,7 +264,7 @@
     <string name="id_find_hint">Cherche dans le texte du PDF les numéros Aadhaar, PAN et GSTIN et les numéros de mobile indiens. Vous choisissez ceux à encadrer.</string>
     <string name="id_title">Numéros d\'identité</string>
     <string name="id_none">Aucun numéro d\'identité trouvé</string>
-    <string name="id_misses">Certains numéros peuvent échapper à la recherche : vérifiez chaque page vous-même. Elle ne cherche ni les noms ni les adresses, et ne lit pas les numérisations, les images ni les codes QR.</string>
+    <string name="id_misses">Certains numéros peuvent échapper à la recherche : vérifiez chaque page vous-même. Elle ne cherche ni les noms ni les adresses, et ne lit pas les numérisations, les images ni les codes QR.</string>
     <string name="id_sure">Trouvés</string>
     <string name="id_unsure">Possibles</string>
     <string name="id_add">Ajouter les cadres</string>
@@ -272,9 +272,9 @@
     <string name="id_aadhaar">Aadhaar</string>
     <string name="id_mobile">Numéro de mobile</string>
     <plurals name="id_textless" tools:ignore="ImpliedQuantity">
-        <item quantity="one">La page %1$s ne contient aucun texte à rechercher : vérifiez-la vous-même.</item>
-        <item quantity="many">Les pages %1$s ne contiennent aucun texte à rechercher : vérifiez-les vous-même.</item>
-        <item quantity="other">Les pages %1$s ne contiennent aucun texte à rechercher : vérifiez-les vous-même.</item>
+        <item quantity="one">La page %1$s ne contient aucun texte à rechercher : vérifiez-la vous-même.</item>
+        <item quantity="many">Les pages %1$s ne contiennent aucun texte à rechercher : vérifiez-les vous-même.</item>
+        <item quantity="other">Les pages %1$s ne contiennent aucun texte à rechercher : vérifiez-les vous-même.</item>
     </plurals>
     <plurals name="id_on_pages" tools:ignore="ImpliedQuantity">
         <item quantity="one">%1$s, page %2$s</item>
