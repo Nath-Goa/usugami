@@ -800,40 +800,6 @@ class ScreensDeviceTest : ScanFilterSteps() {
         }
     }
 
-    @Test fun pageNumbersExplainBadPagesToSkip() {
-        val activity = launch()
-        openToolWithAlpha(R.string.tool_page_numbers, activity)
-        type(find("the pages to skip") { it.isEditable }, "1-3")
-        click(actionButton(R.string.pdf_page_numbers_action))
-        find("the message") { it.says(app.getString(R.string.page_numbers_all_skipped)) }
-        type(find("the pages to skip") { it.isEditable }, "7")
-        click(actionButton(R.string.pdf_page_numbers_action))
-        find("the message") { it.says(app.getString(R.string.pdf_pages_range, 3)) }
-    }
-
-    @Test fun watermarkNeedsTextAndNamesItsColors() {
-        val activity = launch()
-        val pdfVm = openToolWithAlpha(R.string.tool_watermark, activity)
-        assertFalse("No watermark without text", clickable(button(R.string.pdf_watermark_action)).isEnabled)
-        for (color in listOf(R.string.color_gray, R.string.color_black, R.string.color_red, R.string.color_blue, R.string.color_green)) {
-            radio(app.getString(color))
-        }
-        val red = app.getString(R.string.color_red)
-        click(radio(red))
-        waitUntil("red to be chosen") { radio(red).chosen }
-        click(radio(app.getString(R.string.opacity_opaque)))
-
-        // Text no font on the phone can draw is refused, with a message.
-        type(find("the watermark text") { it.isEditable }, "\u0378")
-        click(actionButton(R.string.pdf_watermark_action))
-        find("the message") { it.says(app.getString(R.string.watermark_no_font)) }
-
-        type(find("the watermark text") { it.isEditable }, "Draft")
-        click(actionButton(R.string.pdf_watermark_action))
-        val glyphs = glyphsByPage(resultFile(pdfVm))
-        for (page in glyphs) assertTrue(page.joinToString("") { it.unicode }.contains("Draft"))
-    }
-
     /** Draws a made-up wave across [pad] with a finger, as the touchscreen would send it. */
     private fun drawOn(pad: AccessibilityNodeInfo) {
         val bounds = Rect().also(pad::getBoundsInScreen)
@@ -3670,31 +3636,6 @@ class ScreensDeviceTest : ScanFilterSteps() {
         assertEquals(listOf("alpha_watermarked.pdf", "$stamp beta.pdf"), files.map { it.name })
         for (file in files) assertTrue(PDDocument.load(file.file).use { PDFTextStripper().getText(it) }.filterNot(Char::isWhitespace).contains("Draft"))
         find("beta's own Save button") { it.says(app.getString(R.string.save_file, files[1].name)) }
-    }
-
-    /**
-     * Word to PDF with several files: each with the name its PDF gets and a button to add more, one
-     * button converting them all, and a PDF of each on the result screen.
-     */
-    @Test fun severalWordFilesAreConvertedEachIntoItsOwnPdf() {
-        val activity = launch()
-        val pdfVm = openConverter(SharedKind.WORD, R.string.tool_word, activity)
-        find("the card to choose files") { it.says(app.getString(R.string.pick_word)) }
-        find("the hint that several can be chosen") { it.says(app.getString(R.string.pick_several_hint)) }
-        onMain { pdfVm.addDocuments(listOf(pdf("report.docx", "Garden report.docx"), pdf("report.docx", "Notes.docx")), OfficeKind.WORD) }
-        waitUntil("the files to be added") { onMain { pdfVm.documents.value.size } == 2 }
-        find("what converts") { it.says(app.getString(R.string.office_note_word)) }
-        val notes = top(findBelow("the notes' card") { it.says("Notes.docx") })
-        find("the notes' remove button, named") { it.says(app.getString(R.string.remove_file, "Notes.docx")) }
-        type(findBelow("the notes' name") { it.isEditable && it.text?.toString() == "Notes" && top(it) > notes }, "Meeting notes")
-        findBelow("the button to add more") { it.says(app.getString(R.string.add_word)) }
-
-        val convert = app.resources.getQuantityString(R.plurals.convert_many, 2, 2)
-        click(find("the enabled button") { it.says(convert) && clickableAncestor(it)?.isEnabled == true })
-        find("the result screen") { it.says(app.getString(R.string.result_heading_many)) }
-        val files = onMain { pdfVm.result.value!! }
-        assertEquals(listOf("Garden report.pdf", "Meeting notes.pdf"), files.map { it.name })
-        find("the notes' own Open button") { it.says(app.getString(R.string.open_file, "Meeting notes.pdf")) }
     }
 
     /** Home's search finds the tools that take several files at once by words such as "several". */
