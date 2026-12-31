@@ -19,12 +19,14 @@ import com.tom_roush.pdfbox.pdmodel.common.PDRectangle
 import io.github.nath_goa.usugami.core.font.Type1ToCff
 import io.github.nath_goa.usugami.core.isOutOfSpace
 import java.io.File
+import java.io.FileInputStream
+import java.io.InputStream
 
 /**
  * A PDF as Android's renderer can draw all of it. Android 8's has no reader for Type 1 fonts, which
  * LaTeX and LibreOffice among others put into their PDFs. It draws their text in another typeface and
  * leaves out what that one lacks (joined letters such as fi, some accented letters, the signs of
- * formulas), or all of it when the font has codes of its own. So it is on the screen and in all
+ * formulas), or all of it when the font has codes of its own. So it is on the screen, on paper and in all
  * that is made of the page as drawn: a redacted page, an image, text read by OCR. There the renderer is
  * given a copy whose Type 1 fonts are written as CFF ones (see [Type1ToCff]), which look the same.
  * Whether that is needed is found once, by trying such a font; elsewhere the PDF is drawn as it is.
@@ -65,6 +67,22 @@ internal object DrawnPdf {
             throw t
         }
         return if (copy == null) asItIs else copy.also { asItIs.close() }
+    }
+
+    /**
+     * What Android's print system is given of [file], which needs no password: its preview comes from
+     * the same renderer. Call it off the main thread, as [open].
+     */
+    fun stream(file: File): InputStream {
+        // A copy of its own: one that [open] keeps would be read on from where the last print of it stopped.
+        val copy = if (drawsType1) null else convertedOrNull { PDDocument.load(file, it) }
+        return if (copy == null) FileInputStream(file) else ParcelFileDescriptor.AutoCloseInputStream(copy)
+    }
+
+    /** As the other [stream], for a PDF that isn't Usugami's own file: [open] gives it, as often as it is asked. */
+    fun stream(open: () -> InputStream): InputStream {
+        val copy = if (drawsType1) null else convertedOrNull { memory -> open().use { PDDocument.load(it, memory) } }
+        return if (copy == null) open() else ParcelFileDescriptor.AutoCloseInputStream(copy)
     }
 
     @Synchronized private fun copyOf(file: File): ParcelFileDescriptor? {

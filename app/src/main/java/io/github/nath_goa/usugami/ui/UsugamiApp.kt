@@ -70,6 +70,7 @@ import io.github.nath_goa.usugami.data.image.ImageItem
 import io.github.nath_goa.usugami.data.image.ImageStore
 import io.github.nath_goa.usugami.data.office.DocumentSorter
 import io.github.nath_goa.usugami.data.office.OfficeKind
+import io.github.nath_goa.usugami.data.tools.DrawnPdf
 import io.github.nath_goa.usugami.data.tools.PdfInput
 import io.github.nath_goa.usugami.ui.home.HomeScreen
 import io.github.nath_goa.usugami.ui.home.RecentFileActions
@@ -127,7 +128,6 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import java.io.FileInputStream
 import java.io.InputStream
 
 /** Only Standard supplies these resources and composables. */
@@ -507,7 +507,10 @@ fun UsugamiApp(
     val canPrint = remember(context) { PdfPrinting.available(context) }
     val scope = rememberCoroutineScope()
 
-    /** Opens Android's print screen for a PDF, once per burst of taps (see ScreenOpener). */
+    /**
+     * Opens Android's print screen for a PDF, once per burst of taps (see ScreenOpener). [open] gives it
+     * as Android can draw all of it (see [DrawnPdf.stream]).
+     */
     fun startPrint(name: String, open: () -> InputStream) {
         if (!opener.open()) return
         if (!onPrint(name, open)) {
@@ -552,7 +555,7 @@ fun UsugamiApp(
             // The user may have left the list, or Usugami, meanwhile: neither the print screen nor the dialog
             // opens over another screen or app. Print is tapped again once back.
             if (!lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED) || (route != "home" && route != "recent")) return@launch
-            if (readable) startPrint(file.name) { recent.open(file) } else lostFile = file.uri
+            if (readable) startPrint(file.name) { DrawnPdf.stream { recent.open(file) } } else lostFile = file.uri
         }
     }
 
@@ -1363,7 +1366,7 @@ fun UsugamiApp(
                             setMark = vm::setMark,
                             setMarkStyle = vm::setMarkStyle,
                             // What Open would show: the file as the mark was last put on or taken off.
-                            print = { file: PdfFile -> if (vm.checkResult()) startPrint(file.name) { FileInputStream(file.file) } }.takeIf { canPrint },
+                            print = { file: PdfFile -> if (vm.checkResult()) startPrint(file.name) { DrawnPdf.stream(file.file) } }.takeIf { canPrint },
                         ),
                         zipProgress = zipProgress,
                         mark = mark,
@@ -1442,7 +1445,7 @@ fun UsugamiApp(
                             },
                             setMark = pdfVm::setMark,
                             setMarkStyle = pdfVm::setMarkStyle,
-                            print = { file: PdfFile -> if (pdfVm.checkResult()) startPrint(file.name) { FileInputStream(file.file) } }.takeIf { canPrint },
+                            print = { file: PdfFile -> if (pdfVm.checkResult()) startPrint(file.name) { DrawnPdf.stream(file.file) } }.takeIf { canPrint },
                             copyText = pdfVm::copyResultText,
                         ),
                         zipProgress = pdfZipProgress,
@@ -1511,7 +1514,7 @@ fun UsugamiApp(
                                         share = plain?.let { pdf -> { handOver(pdf) { pdfVm.shareIntent(listOf(it)) to R.string.msg_no_share_app } } },
                                         // What the reader draws (its view: no password, comments drawn in), so the paper shows what the screen does.
                                         print = plain?.takeIf { canPrint }?.let { pdf ->
-                                            { readerSession?.takeIf { it.id == pdf.id }?.let { shown -> startPrint(pdf.name) { FileInputStream(shown.document.file) } } }
+                                            { readerSession?.takeIf { it.id == pdf.id }?.let { shown -> startPrint(pdf.name) { DrawnPdf.stream(shown.document.file) } } }
                                         },
                                         tools = { if (pdfVm.hasUnsavedWork(tool)) discardWork = "tools" else openTools() },
                                         openElsewhere = plain?.let { pdf -> { handOver(pdf) { pdfVm.viewElsewhereIntent(it) to R.string.msg_no_pdf_app } } },

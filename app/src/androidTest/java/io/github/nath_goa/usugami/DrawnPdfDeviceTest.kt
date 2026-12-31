@@ -11,6 +11,7 @@ import io.github.nath_goa.usugami.data.tools.DrawnPdf
 import io.github.nath_goa.usugami.data.tools.PdfInput
 import io.github.nath_goa.usugami.ui.tools.renderPdfPage
 import org.junit.After
+import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -105,9 +106,24 @@ class DrawnPdfDeviceTest {
         assertEquals(400, width(file))
     }
 
+    /** Each time it is asked for: Android reads it again for the paper after the preview, and for another paper size. */
+    @Test fun aPrintedPageInType1FontsShowsItsLettersToo() {
+        val file = asset("inter-type1.pdf")
+        val shown = ink(drawn(DrawnPdf.open(file)))
+        assertTrue("The page shows its letters", shown > 500)
+        repeat(2) {
+            for (printed in listOf(DrawnPdf.stream(file), DrawnPdf.stream { file.inputStream() })) {
+                val given = File(dir, "printed.pdf").apply { outputStream().use { out -> printed.use { it.copyTo(out) } } }
+                assertEquals(shown, ink(drawn(ParcelFileDescriptor.open(given, ParcelFileDescriptor.MODE_READ_ONLY))))
+            }
+        }
+    }
+
     @Test fun aPdfWithoutType1FontsIsDrawnAsItIs() {
         val file = asset("alpha.pdf")
         assertNull(DrawnPdf.converted { PDDocument.load(file, it) })
+        assertArrayEquals(file.readBytes(), DrawnPdf.stream(file).use { it.readBytes() })
+        assertArrayEquals(file.readBytes(), DrawnPdf.stream { file.inputStream() }.use { it.readBytes() })
         assertTrue("No copy is left behind", instrumentation.targetContext.cacheDir.listFiles().orEmpty().none { it.name.startsWith("drawn") })
     }
 }
