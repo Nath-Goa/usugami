@@ -450,14 +450,27 @@ class IdNumbersTest {
         assertEquals(listOf("234567890124"), IdNumbers.find("Aadhaar No. 2345 6789\n0124\n2024").filter { it.sure }.map { it.value })
     }
 
+    /**
+     * Short lines of figures are read without trying every line's end as a place where a number goes
+     * on: that took nearly a hundred times as long as the same figures with a full stop ending each
+     * line, which no number goes on over, and now takes under twenty times. Both are timed here, the
+     * best of three each, so that a slow or busy machine doesn't fail what a fast one passes.
+     */
     @Test fun shortLinesOfFiguresAreReadQuickly() {
         val random = Random(4)
-        val parts = (1..40_000).flatMap { listOf(random.nextInt(1000, 10_000).toString(), "\n") }.toTypedArray()
-        val page = page(*parts)
-        val began = System.nanoTime()
-        page.idNumbers()
-        val took = (System.nanoTime() - began) / 1_000_000
-        assertTrue("Read in $took ms", took < 5_000)
+        val figures = List(10_000) { random.nextInt(1000, 10_000).toString() }
+        val open = page(*figures.flatMap { listOf(it, "\n") }.toTypedArray())
+        val ended = page(*figures.flatMap { listOf("$it.", "\n") }.toTypedArray())
+        fun best(page: PageText) = (1..3).minOf {
+            val began = System.nanoTime()
+            page.idNumbers()
+            System.nanoTime() - began
+        }
+        // Once each before the timing, for the code to be compiled.
+        open.idNumbers()
+        ended.idNumbers()
+        val (plain, stopped) = best(open) to best(ended)
+        assertTrue("Read in ${plain / 1_000_000} ms, in ${stopped / 1_000_000} ms with each line ended", plain < 45 * stopped)
     }
 
     @Test fun aLongPageIsReadQuickly() {
