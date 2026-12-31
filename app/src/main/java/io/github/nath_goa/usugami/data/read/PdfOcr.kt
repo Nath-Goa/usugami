@@ -10,7 +10,6 @@ import android.graphics.Point
 import android.graphics.PointF
 import android.graphics.Rect
 import android.graphics.pdf.PdfRenderer
-import android.os.ParcelFileDescriptor
 import androidx.annotation.VisibleForTesting
 import com.tom_roush.pdfbox.android.PDFBoxResourceLoader
 import com.tom_roush.pdfbox.pdmodel.PDDocument
@@ -27,6 +26,7 @@ import io.github.nath_goa.usugami.data.image.ImageItem
 import io.github.nath_goa.usugami.data.image.ImageUnreadableException
 import io.github.nath_goa.usugami.data.image.PlacedImage
 import io.github.nath_goa.usugami.data.image.srgbOptions
+import io.github.nath_goa.usugami.data.tools.DrawnPdf
 import io.github.nath_goa.usugami.data.tools.pdfScratch
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
@@ -173,7 +173,7 @@ class PdfOcr(private val context: Context) {
 
     private suspend fun recognize(file: File, recognizer: OcrRecognizer, onPageDone: () -> Unit): List<Line> {
         val lines = ArrayList<Line>()
-        ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_ONLY).use { descriptor ->
+        DrawnPdf.open(file).use { descriptor ->
             PdfRenderer(descriptor).use { renderer ->
                 for (i in 0 until renderer.pageCount) {
                     currentCoroutineContext().ensureActive()

@@ -8,7 +8,6 @@ import android.graphics.Matrix
 import android.graphics.Paint
 import android.graphics.RectF
 import android.graphics.pdf.PdfRenderer
-import android.os.ParcelFileDescriptor
 import androidx.core.graphics.createBitmap
 import com.tom_roush.pdfbox.cos.COSArray
 import com.tom_roush.pdfbox.cos.COSBase
@@ -25,6 +24,7 @@ import io.github.nath_goa.usugami.core.isOutOfSpace
 import io.github.nath_goa.usugami.core.page.PageFrame
 import io.github.nath_goa.usugami.data.files.FailureKeeping
 import io.github.nath_goa.usugami.data.redact.XObjectCleanup
+import io.github.nath_goa.usugami.data.tools.DrawnPdf
 import io.github.nath_goa.usugami.data.tools.PageRendering
 import io.github.nath_goa.usugami.data.tools.PdfInput
 import java.io.Closeable
@@ -50,7 +50,7 @@ import kotlinx.coroutines.CancellationException
  * filled-in fields show, without a password), open until closed. It refuses a PDF it can't open.
  */
 internal class PageDrawer(view: PdfInput) : Closeable {
-    private val descriptor = ParcelFileDescriptor.open(view.file, ParcelFileDescriptor.MODE_READ_ONLY)
+    private val descriptor = DrawnPdf.open(view.file)
     val renderer: PdfRenderer = try {
         PdfRenderer(descriptor)
     } catch (e: SecurityException) {

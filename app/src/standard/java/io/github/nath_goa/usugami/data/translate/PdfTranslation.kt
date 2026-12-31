@@ -5,7 +5,6 @@ import android.graphics.Color
 import android.graphics.Rect
 import android.graphics.pdf.PdfDocument
 import android.graphics.pdf.PdfRenderer
-import android.os.ParcelFileDescriptor
 import androidx.core.graphics.createBitmap
 import com.tom_roush.pdfbox.cos.COSBase
 import com.tom_roush.pdfbox.cos.COSDictionary
@@ -52,6 +51,7 @@ import io.github.nath_goa.usugami.data.read.viewOf
 import io.github.nath_goa.usugami.data.read.withFormsOrComments
 import io.github.nath_goa.usugami.data.redact.Redactor
 import io.github.nath_goa.usugami.data.redact.shownFrame
+import io.github.nath_goa.usugami.data.tools.DrawnPdf
 import io.github.nath_goa.usugami.data.tools.PageRendering
 import io.github.nath_goa.usugami.data.tools.PdfInput
 import io.github.nath_goa.usugami.data.tools.PdfToolsEngine
@@ -298,7 +298,7 @@ private class PdfTranslator(
         check()
         engine.load(shown.file, shown.password).use { doc ->
             view = doc
-            ParcelFileDescriptor.open(shown.file, ParcelFileDescriptor.MODE_READ_ONLY).use { descriptor ->
+            DrawnPdf.open(shown.file).use { descriptor ->
                 // It refuses a PDF it can't open (a password): never one of Usugami's views.
                 renderer = try { PdfRenderer(descriptor) } catch (e: SecurityException) { throw IOException("The PDF renderer refused the PDF", e) }
                 renderer.use {

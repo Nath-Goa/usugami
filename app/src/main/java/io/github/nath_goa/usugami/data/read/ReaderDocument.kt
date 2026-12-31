@@ -8,6 +8,7 @@ import androidx.core.graphics.createBitmap
 import com.tom_roush.pdfbox.pdmodel.PDDocument
 import io.github.nath_goa.usugami.core.text.PageGlyphs
 import io.github.nath_goa.usugami.data.redact.Redactor
+import io.github.nath_goa.usugami.data.tools.DrawnPdf
 import io.github.nath_goa.usugami.data.tools.PageRendering
 import io.github.nath_goa.usugami.data.tools.TextSearch
 import kotlinx.coroutines.CancellationException
@@ -179,7 +180,7 @@ internal class ReaderDocument private constructor(
         /** Opens [file]; [text] opens it with PDFBox when text is first wanted. Throws IOException when Android can't open it. */
         fun open(file: File, sizes: List<Pair<Float, Float>>, text: () -> PDDocument): ReaderDocument {
             val descriptor = try {
-                ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_ONLY)
+                DrawnPdf.open(file)
             } catch (e: SecurityException) {
                 throw IOException("Can't open the file", e)
             }

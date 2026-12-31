@@ -3,7 +3,6 @@ package io.github.nath_goa.usugami.ui.tools
 import android.graphics.Bitmap
 import android.graphics.Color
 import android.graphics.pdf.PdfRenderer
-import android.os.ParcelFileDescriptor
 import android.util.LruCache
 import androidx.compose.animation.Crossfade
 import androidx.compose.foundation.Image
@@ -23,6 +22,7 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.dp
+import io.github.nath_goa.usugami.data.tools.DrawnPdf
 import io.github.nath_goa.usugami.data.tools.PageRendering
 import io.github.nath_goa.usugami.data.tools.PdfInput
 import io.github.nath_goa.usugami.ui.Motion
@@ -48,7 +48,7 @@ class RenderedPage(val index: Int, val image: ImageBitmap, val width: Float, val
  * the renderer has refused a PDF it refuses every PDF after it, until Usugami is closed.
  */
 fun renderShownPage(input: PdfInput, pageIndex: Int, longSide: Int, shown: Pair<Float, Float>? = null): RenderedPage? = if (input.password.isNotEmpty()) null else try {
-    ParcelFileDescriptor.open(input.file, ParcelFileDescriptor.MODE_READ_ONLY).use { fd ->
+    DrawnPdf.open(input.file).use { fd ->
         PdfRenderer(fd).use { renderer ->
             renderer.openPage(pageIndex).use { page ->
                 val (width, height) = shown ?: (page.width.toFloat() to page.height.toFloat())

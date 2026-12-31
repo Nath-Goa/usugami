@@ -4,10 +4,10 @@ import android.graphics.Bitmap
 import android.graphics.Color
 import android.graphics.Rect
 import android.graphics.pdf.PdfRenderer
-import android.os.ParcelFileDescriptor
 import com.tom_roush.pdfbox.pdmodel.PDDocument
 import com.tom_roush.pdfbox.text.PDFTextStripper
 import com.tom_roush.pdfbox.text.TextPosition
+import io.github.nath_goa.usugami.data.tools.DrawnPdf
 import org.junit.Assert.assertTrue
 import java.io.File
 import kotlin.math.abs
@@ -51,9 +51,9 @@ internal fun word(file: File, number: Int, word: String): TextPosition {
 internal fun near(expected: Float, actual: Float, tolerance: Float = 1.5f) =
     assertTrue("expected $expected, got $actual", abs(expected - actual) <= tolerance)
 
-/** Page [index] of [file], [scale] pixels per point, on white. */
+/** Page [index] of [file] as Usugami draws it, [scale] pixels per point, on white. */
 internal fun renderPage(file: File, index: Int, scale: Float = 1f): Bitmap =
-    ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_ONLY).use { descriptor ->
+    DrawnPdf.open(file).use { descriptor ->
         PdfRenderer(descriptor).use { renderer ->
             renderer.openPage(index).use { page ->
                 Bitmap.createBitmap((page.width * scale).toInt(), (page.height * scale).toInt(), Bitmap.Config.ARGB_8888).also {

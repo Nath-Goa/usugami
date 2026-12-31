@@ -6,7 +6,6 @@ import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.pdf.PdfRenderer
 import android.icu.lang.UCharacter
-import android.os.ParcelFileDescriptor
 import android.text.Html
 import androidx.core.graphics.createBitmap
 import com.tom_roush.pdfbox.contentstream.operator.MissingOperandException
@@ -53,6 +52,7 @@ import io.github.nath_goa.usugami.data.read.Carry
 import io.github.nath_goa.usugami.data.read.DiscardWriter
 import io.github.nath_goa.usugami.data.read.carriesOn
 import io.github.nath_goa.usugami.data.tools.DocumentInfo
+import io.github.nath_goa.usugami.data.tools.DrawnPdf
 import io.github.nath_goa.usugami.data.tools.FieldValues
 import io.github.nath_goa.usugami.data.tools.Flattening
 import io.github.nath_goa.usugami.data.tools.IdFind
@@ -1420,7 +1420,7 @@ internal object Redactor {
         // and is emptied then.
         val fontsTelling = FontCleanup.forget(doc, pages.filter { it.cosObject !in going }, pages.filter { it.cosObject in going }, renumber = true, check = check)
 
-        ParcelFileDescriptor.open(view, ParcelFileDescriptor.MODE_READ_ONLY).use { descriptor ->
+        DrawnPdf.open(view).use { descriptor ->
             PdfRenderer(descriptor).use { renderer ->
                 if (renderer.pageCount != doc.numberOfPages) throw IOException("The copy has ${renderer.pageCount} pages, not ${doc.numberOfPages}")
                 val replaced = identitySet<COSBase>()
