@@ -72,13 +72,15 @@ internal fun checkToolInput(title: String, name: String) {
 /**
  * Like [findNode], for what may be further down: Compose leaves what is off the screen out of the
  * tree, so this scrolls down, as a screen reader does, until it shows.
+ *
+ * With nothing to scroll it looks again after each pause: a screen that is still sliding in or being
+ * drawn anew (after Back, a turn or a dialog) has nothing to scroll down past until it shows.
  */
 internal fun scrollDownTo(match: (AccessibilityNodeInfo) -> Boolean, find: () -> AccessibilityNodeInfo): AccessibilityNodeInfo {
     val down = AccessibilityAction.ACTION_SCROLL_DOWN
     repeat(10) {
         nodes().firstOrNull(match)?.let { return it }
-        val scroller = nodes().firstOrNull { down in it.actionList } ?: return find()
-        scroller.performAction(down.id)
+        nodes().firstOrNull { down in it.actionList }?.performAction(down.id)
         Thread.sleep(500)
     }
     return find()

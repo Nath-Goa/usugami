@@ -193,8 +193,7 @@ class ScreensDeviceTest : ScanFilterSteps() {
         val up = AccessibilityAction.ACTION_SCROLL_UP
         repeat(10) {
             nodes().firstOrNull(match)?.let { return it }
-            val scroller = nodes().firstOrNull { up in it.actionList } ?: return find(what, match)
-            scroller.performAction(up.id)
+            nodes().firstOrNull { up in it.actionList }?.performAction(up.id)
             Thread.sleep(500)
         }
         return find(what, match)
