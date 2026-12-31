@@ -20,7 +20,8 @@ For releases before 4.2.0, see the [full notes in the 4.4.0 changelog](https://g
   almost full, it prints as before.
 - A compression level chosen right before **Compress pictures** is switched off or on is kept, and
   so are two of Excel to PDF's switches tapped one right after the other. Before, the second tap
-  could undo the first. A level tapped right before **Create PDF** is the one the PDF is made at.
+  could undo the first. A level tapped right before **Create PDF**, or an Excel to PDF option
+  right before **Convert**, now goes into the PDF too.
 
 ## [4.6.0] - 2026-12-31
 

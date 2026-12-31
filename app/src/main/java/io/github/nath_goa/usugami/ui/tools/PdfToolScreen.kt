@@ -292,7 +292,8 @@ fun PdfToolScreen(
                                 PdfTool.FLATTEN -> vm.runFlattenAll()
                                 PdfTool.PROTECT -> vm.runProtectAll()
                                 PdfTool.EPUB -> vm.runConvertAll(bookPage)
-                                PdfTool.EXCEL -> vm.runConvertAll(sheets = sheetOptions)
+                                // Read again here, as in onSheetOptions.
+                                PdfTool.EXCEL -> vm.runConvertAll(sheets = SheetOptions(sheetPaper, sheetLandscape, sheetFitWidth, sheetGridlines))
                                 PdfTool.REDACT -> vm.runRedact(fileName)
                                 // What their options told the screen they do.
                                 PdfTool.PDF_TO_IMAGES_OR_TEXT, PdfTool.PDF_TO_EPUB, PdfTool.PDF_TO_WORD, PdfTool.PAGE_LAYOUT, PdfTool.DOCUMENT_INFO, PdfTool.FILL_FORM, PdfTool.TRANSLATE ->

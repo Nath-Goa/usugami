@@ -36,6 +36,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.test.core.app.ActivityScenario
 import androidx.test.platform.app.InstrumentationRegistry
+import com.tom_roush.pdfbox.pdmodel.PDDocument
 import io.github.nath_goa.usugami.core.image.Compression
 import io.github.nath_goa.usugami.data.AppLanguage
 import io.github.nath_goa.usugami.data.AppLanguages
@@ -678,19 +679,29 @@ class MultiClickDeviceTest {
         }
     }
 
-    /** As above, for the two switches of Excel to PDF: neither undoes the other. */
-    @Test fun twoSheetSwitchesTappedBeforeTheScreenRedrawsBothHold() {
-        launch()
+    /** A workbook of one sheet with a number in each of its first [columns] columns, picked for Excel to PDF. */
+    private fun pickWorkbook(columns: Int) {
+        val rels = "http://schemas.openxmlformats.org/package/2006/relationships"
+        val office = "http://schemas.openxmlformats.org/officeDocument/2006/relationships"
+        val main = "http://schemas.openxmlformats.org/spreadsheetml/2006/main"
         val workbook = zipOf(
             work.apply { mkdirs() },
             "Budget.xlsx",
             mapOf(
-                "_rels/.rels" to """<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>""",
-                "xl/workbook.xml" to """<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheets/></workbook>""",
+                "_rels/.rels" to """<Relationships xmlns="$rels"><Relationship Id="rId1" Type="$office/officeDocument" Target="xl/workbook.xml"/></Relationships>""",
+                "xl/workbook.xml" to """<workbook xmlns="$main" xmlns:r="$office"><sheets><sheet name="Budget" sheetId="1" r:id="rId1"/></sheets></workbook>""",
+                "xl/_rels/workbook.xml.rels" to """<Relationships xmlns="$rels"><Relationship Id="rId1" Type="$office/worksheet" Target="worksheets/sheet1.xml"/></Relationships>""",
+                "xl/worksheets/sheet1.xml" to """<worksheet xmlns="$main"><sheetData><row r="1">${('A' until 'A' + columns).joinToString("") { """<c r="${it}1"><v>1234</v></c>""" }}</row></sheetData></worksheet>""",
             ),
         )
         val vm = mainVm()
         onMain { vm.pickDocuments(listOf(providerUri(workbook))) }
+    }
+
+    /** As above, for the two switches of Excel to PDF: neither undoes the other. */
+    @Test fun twoSheetSwitchesTappedBeforeTheScreenRedrawsBothHold() {
+        launch()
+        pickWorkbook(columns = 1)
         val fitWidth = button(R.string.sheet_fit_width)
         val gridlines = button(R.string.sheet_gridlines)
         waitForText(text(R.string.sheet_gridlines))
@@ -700,6 +711,21 @@ class MultiClickDeviceTest {
         compose.waitForIdle()
         fitWidth.assertIsOff()
         gridlines.assertIsOn()
+    }
+
+    /** As above, for a switch tapped right before Convert: the PDF is made with it. */
+    @Test fun aSheetSwitchTappedRightBeforeConvertIsInThePdf() {
+        launch()
+        // Shrunk, they fit across one page; as they are, they don't.
+        pickWorkbook(columns = 15)
+        waitForText(text(R.string.sheet_fit_width))
+        val fitWidth = button(R.string.sheet_fit_width)
+        fitWidth.assertIsOn()
+        clickInOneFrame(fitWidth, button(R.string.convert))
+        val pdfVm = toolsVm()
+        waitFor("the PDF") { pdfVm.result.value != null }
+        val pages = PDDocument.load(pdfVm.result.value!!.single().file).use { it.numberOfPages }
+        assertTrue("$pages page", pages > 1)
     }
 
     @Test fun pdfPasswordsStayOutOfAutofillEvenWhenShown() {
