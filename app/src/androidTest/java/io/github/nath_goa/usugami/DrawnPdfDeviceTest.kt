@@ -401,10 +401,19 @@ class DrawnPdfDeviceTest {
         }
         var asked = 0
         val printed = DrawnPdf.stream {
-            // From Android 9 on no copy is made, so what is asked for first is what is printed.
-            if (asked++ == 0 && Build.VERSION.SDK_INT < Build.VERSION_CODES.P) SequenceInputStream(file.inputStream(), full) else file.inputStream()
+            // From Android 9 on no copy is made, so what is asked for first is what is printed. Before that it
+            // is read as it is written and then with PDFBox's mending, and the storage is full for both.
+            if (asked++ < 2 && Build.VERSION.SDK_INT < Build.VERSION_CODES.P) SequenceInputStream(file.inputStream(), full) else file.inputStream()
         }
         assertArrayEquals(file.readBytes(), printed.use { it.readBytes() })
+    }
+
+    /** PDFBox tells what it found in place of `endobj`, here the word a full storage is known by. */
+    @Test fun aPdfWithTheWordForAFullStorageInItIsOpened() {
+        val inter = String(bytesOf("inter-type1.pdf"), Charsets.ISO_8859_1)
+        val end = inter.indexOf("endobj", inter.indexOf("\n9 0 obj"))
+        val pdf = inter.replaceRange(end, end + "endobj".length, "ENOSPC")
+        assertDrawnAs("inter-type1.pdf", "word.pdf", pdf.toByteArray(Charsets.ISO_8859_1), added = false, mended = true)
     }
 
     /** With a cross-reference table, and with a stream in its place and objects in others. Held against the copy written whole. */

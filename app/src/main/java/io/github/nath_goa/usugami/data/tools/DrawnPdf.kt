@@ -422,9 +422,9 @@ internal object DrawnPdf {
                 pdf.close()
                 throw t
             }
-        } catch (e: Exception) {
-            // The storage is as full for the other reading.
-            if (e.isOutOfSpace()) throw e
+        } catch (_: Exception) {
+            // Also where it tells of a full storage: PDFBox puts what it finds in a PDF into what it says of a
+            // failure, and the other reading comes upon a full storage itself.
             null
         } catch (_: LinkageError) {
             null
