@@ -12,8 +12,15 @@ import com.tom_roush.pdfbox.cos.COSBase
 import com.tom_roush.pdfbox.cos.COSDictionary
 import com.tom_roush.pdfbox.cos.COSInteger
 import com.tom_roush.pdfbox.cos.COSName
+import com.tom_roush.pdfbox.cos.COSNull
+import com.tom_roush.pdfbox.cos.COSObjectKey
 import com.tom_roush.pdfbox.cos.COSStream
+import com.tom_roush.pdfbox.io.IOUtils
 import com.tom_roush.pdfbox.io.MemoryUsageSetting
+import com.tom_roush.pdfbox.io.RandomAccessBufferedFileInputStream
+import com.tom_roush.pdfbox.io.RandomAccessRead
+import com.tom_roush.pdfbox.io.ScratchFile
+import com.tom_roush.pdfbox.pdfparser.PDFParser
 import com.tom_roush.pdfbox.pdmodel.PDDocument
 import com.tom_roush.pdfbox.pdmodel.PDPage
 import com.tom_roush.pdfbox.pdmodel.common.PDRectangle
@@ -21,6 +28,7 @@ import io.github.nath_goa.usugami.core.font.Type1ToCff
 import io.github.nath_goa.usugami.core.isOutOfSpace
 import java.io.File
 import java.io.FileInputStream
+import java.io.IOException
 import java.io.InputStream
 
 /**
@@ -77,13 +85,19 @@ internal object DrawnPdf {
      */
     fun stream(file: File): InputStream {
         // A copy of its own: one that [open] keeps would be read on from where the last print of it stopped.
-        val copy = printCopy { PDDocument.load(file, it) }
+        val copy = printCopy { loaded(file, it) }
         return if (copy == null) FileInputStream(file) else ParcelFileDescriptor.AutoCloseInputStream(copy)
     }
 
     /** As the other [stream], for a PDF that isn't Usugami's own file: [open] gives it, as often as it is asked. */
     fun stream(open: () -> InputStream): InputStream {
-        val copy = printCopy { memory -> open().use { PDDocument.load(it, memory) } }
+        val copy = printCopy { memory ->
+            // One that isn't as it should be is asked for once more: its app gives it from the start only.
+            loaded(
+                strict = { strictly(memory) { scratch -> open().use { scratch.createBuffer(it) } } },
+                mended = { open().use { PDDocument.load(it, memory) } },
+            )
+        }
         return if (copy == null) open() else ParcelFileDescriptor.AutoCloseInputStream(copy)
     }
 
@@ -105,7 +119,7 @@ internal object DrawnPdf {
         val length = file.length()
         val written = file.lastModified()
         val read = System.currentTimeMillis()
-        val copy = convertedOrNull { PDDocument.load(file, it) }
+        val copy = convertedOrNull { loaded(file, it) }
         opened[file.path] = Opened(length, written, read, copy)
         while (opened.size > KEPT) {
             val oldest = opened.entries.iterator()
@@ -159,6 +173,74 @@ internal object DrawnPdf {
             } finally {
                 file.delete()
             }
+        }
+    }
+
+    /** [file], which needs no password, read for a copy with [memory] as its room to work. */
+    private fun loaded(file: File, memory: MemoryUsageSetting): PDDocument = loaded(
+        strict = { strictly(memory) { RandomAccessBufferedFileInputStream(file) } },
+        mended = { PDDocument.load(file, memory) },
+    )
+
+    /**
+     * What [strict] reads of a PDF as it is written, or what [mended] does where that isn't enough. PDFBox
+     * mends a PDF unless told not to: it checks every place its tables list, and searches the whole file byte
+     * by byte once it names an object it lacks. Papers made with LaTeX often name one, which is allowed and
+     * means that nothing is there.
+     */
+    private fun loaded(strict: () -> PDDocument, mended: () -> PDDocument): PDDocument {
+        val asWritten = try {
+            val doc = strict()
+            try {
+                if (sameAsMended(doc)) doc else null.also { doc.close() }
+            } catch (t: Throwable) {
+                doc.close()
+                throw t
+            }
+        } catch (e: Exception) {
+            // The storage is as full for the other reading.
+            if (e.isOutOfSpace()) throw e
+            null
+        } catch (_: LinkageError) {
+            null
+        } catch (_: StackOverflowError) {
+            null
+        }
+        return asWritten ?: mended()
+    }
+
+    /** The PDF [source] opens, given PDFBox's room to work, as it is written; fails where PDFBox would have to mend it. */
+    private fun strictly(memory: MemoryUsageSetting, source: (ScratchFile) -> RandomAccessRead): PDDocument {
+        val scratch = ScratchFile(memory)
+        var read: RandomAccessRead? = null
+        try {
+            read = source(scratch)
+            // The renderer counts every place in the file from the header, PDFBox from the first byte: they
+            // are the same only where the PDF starts with its header.
+            if (HEADER.any { read.read() != it.code }) throw IOException("The PDF doesn't start with its header")
+            read.seek(0)
+            val parser = PDFParser(read, "", null, null, scratch)
+            parser.isLenient = false
+            parser.parse()
+            return parser.pdDocument
+        } catch (t: Throwable) {
+            IOUtils.closeQuietly(read)
+            IOUtils.closeQuietly(scratch)
+            throw t
+        }
+    }
+
+    /**
+     * Whether [doc], read as it is written, lacks nothing that PDFBox's mending could find and that shows: a
+     * page its tables don't list, or an object they list under another generation than the PDF names it by,
+     * which the renderer finds, as it goes by the number alone.
+     */
+    private fun sameAsMended(doc: PDDocument): Boolean {
+        if (doc.numberOfPages != doc.pages.count()) return false
+        val listed = doc.document.xrefTable.keys
+        val numbers = listed.mapTo(HashSet()) { it.number }
+        return doc.document.objects.none { item ->
+            (item.`object` == null || item.`object` is COSNull) && item.objectNumber in numbers && COSObjectKey(item) !in listed
         }
     }
 
@@ -258,6 +340,9 @@ internal object DrawnPdf {
     }
 
     private const val PROBE_SIDE = 10
+
+    /** What a PDF starts with. */
+    private const val HEADER = "%PDF-"
 
     /** How many PDFs are remembered: the one shown and the one before it. Each copy takes about the PDF's own room. */
     private const val KEPT = 2
