@@ -35,7 +35,8 @@ data class PlacedImage(val item: ImageItem, val placement: ImagePlacement, val p
 
 class OriginalMissingException(val imageName: String) : Exception()
 
-class ImageUnreadableException(val imageName: String) : Exception("Unreadable image: $imageName")
+/** [imageName] stays out of the message, which a name could make read as a full storage (see isOutOfSpace). */
+class ImageUnreadableException(val imageName: String) : Exception("Unreadable image")
 
 /**
  * Builds PDFs from the picked images. With compression off [fullSize] keeps all the pixels

@@ -10,10 +10,10 @@ For releases before 4.2.0, see the [full notes in the 4.4.0 changelog](https://g
 
 ### Fixed
 
-- A damaged file, or a file's name, can no longer make Usugami say that the storage is full when it
-  isn't. Usugami took a few words anywhere in a failure for a full storage, and a file can hold
-  those words itself. **Black and white** in Compress PDF and **PDF to images or text** stopped at
-  such a PDF. They now leave out or keep as it is the part they can't read and go on with the rest.
+- Usugami no longer takes a few words in a damaged file or a file's name for a full storage. It goes
+  by the reason Android gives. Before, such a file could bring up the message that there isn't
+  enough free storage. **Black and white** in Compress PDF and saving a PDF's text stopped at it,
+  where they now leave the part they can't read as it is, or out, and go on with the rest.
 - When the storage is too full even to make a folder to work in, more tools say that there isn't
   enough free storage. Before, they could say that the file couldn't be read.
 

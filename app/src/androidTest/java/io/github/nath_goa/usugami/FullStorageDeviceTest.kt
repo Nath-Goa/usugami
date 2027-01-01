@@ -18,6 +18,7 @@ import java.io.IOException
 import java.nio.ByteBuffer
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicInteger
 
 /** The file refuses each write with an error number. Android gives the writer the reason in words. */
 class FullStorageDeviceTest {
@@ -31,10 +32,14 @@ class FullStorageDeviceTest {
     }
 
     private fun writes(errno: Int, full: Boolean) {
+        val refused = AtomicInteger()
+        var checked = 0
         fun checkFailure(method: String, failure: Throwable) {
             val chain = generateSequence(failure) { it.cause }.joinToString("\n") { "${it.javaClass.name}: ${it.message}" }
             val detail = "$method with errno $errno\n$chain"
-            if (failure is ErrnoException) assertEquals(detail, errno, failure.errno)
+            // The write got as far as the file, which refused it.
+            assertEquals(detail, ++checked, refused.get())
+            generateSequence(failure) { it.cause }.filterIsInstance<ErrnoException>().forEach { assertEquals(detail, errno, it.errno) }
             assertEquals(detail, full, failure.isOutOfSpace())
         }
 
@@ -43,7 +48,10 @@ class FullStorageDeviceTest {
         val released = CountDownLatch(1)
         val callback = object : ProxyFileDescriptorCallback() {
             override fun onGetSize(): Long = 0
-            override fun onWrite(offset: Long, size: Int, data: ByteArray): Int = throw ErrnoException("write", errno)
+            override fun onWrite(offset: Long, size: Int, data: ByteArray): Int {
+                refused.incrementAndGet()
+                throw ErrnoException("write", errno)
+            }
             override fun onRelease() = released.countDown()
         }
         // The writer waits for onWrite, so the file must answer on another thread.

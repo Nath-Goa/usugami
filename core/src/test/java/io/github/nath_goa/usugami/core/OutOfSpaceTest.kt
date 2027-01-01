@@ -23,6 +23,12 @@ class OutOfSpaceTest {
     }
 
     @Test
+    fun aProvidersDatabaseGivesTheErrorNumberBeforeTheReason() {
+        assertTrue(IllegalStateException("unable to open database file (OS error - 28:No space left on device)").isOutOfSpace())
+        assertFalse(IllegalStateException("unable to open database file (OS error - 13:Permission denied)").isOutOfSpace())
+    }
+
+    @Test
     fun theReasonCanBeSeveralCausesDown() {
         assertTrue(IOException("copy failed", IOException("No space left on device")).isOutOfSpace())
         val copy = IOException("copy failed", IOException("write failed: ENOSPC (No space left on device)"))
