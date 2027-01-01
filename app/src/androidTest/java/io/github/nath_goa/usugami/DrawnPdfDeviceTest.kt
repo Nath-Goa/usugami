@@ -101,7 +101,7 @@ class DrawnPdfDeviceTest {
         val descriptor = if (!copied || mended == null) DrawnPdf.open(file) else DrawnPdf.open(
             file, "",
             load = { loaded = true; PDDocument.load(file) },
-            read = { Unit },
+            read = {},
         ).second
         descriptor.use {
             val shown = bytes(it)
@@ -298,9 +298,11 @@ class DrawnPdfDeviceTest {
         }
         for ((index, file) in files.withIndex()) {
             assertArrayEquals("Drawing keeps the PDF as it is", pdf, DrawnPdf.open(file).use(::bytes))
-            // The reader draws such a PDF as it is, and has nothing else to give its print.
-            val printed = (if (index == 0) DrawnPdf.stream(file) else DrawnPdf.stream(file) { DrawnPdf.open(file) }).use { it.readBytes() }
+            // The reader draws such a PDF as it is, and goes on to after a print: it has nothing else to give.
+            fun print() = if (index == 0) DrawnPdf.stream(file) else DrawnPdf.stream(file) { ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_ONLY) }
+            val printed = print().use { it.readBytes() }
             if (copied) assertTrue("${file.name}: a copy is made for paper", startsWith(printed, pdf)) else assertArrayEquals(pdf, printed)
+            assertArrayEquals("${file.name}: the next print is the same", printed, print().use { it.readBytes() })
             assertArrayEquals("What was printed is kept for drawing", printed, DrawnPdf.open(file).use(::bytes))
         }
     }
@@ -551,12 +553,14 @@ class DrawnPdfDeviceTest {
         assertDrawnAs("inter-type1.pdf", "hybrid.pdf", pdf, added = false, mended = false)
     }
 
-    /** At five bytes apiece the stream holds 40 entries. The renderer would leave out all 41. */
+    /** At five bytes apiece the stream holds 40 entries. The renderer would leave out all 41, with the stream's /Type or without. */
     @Test fun aShortCrossReferenceStreamIsWrittenWhole() {
         val cairo = String(bytesOf("cairo-type1-v1.pdf"), Charsets.ISO_8859_1)
-        assertTrue("/Size 40" in cairo)
-        val pdf = cairo.replace("/Size 40", "/Size 41").toByteArray(Charsets.ISO_8859_1)
-        assertDrawnAs("cairo-type1-v1.pdf", "short-stream.pdf", pdf, added = false, mended = false)
+        assertTrue("/Size 40" in cairo && "/Type /XRef" in cairo)
+        val short = cairo.replace("/Size 40", "/Size 41")
+        assertDrawnAs("cairo-type1-v1.pdf", "short-stream.pdf", short.toByteArray(Charsets.ISO_8859_1), added = false, mended = false)
+        val untyped = short.replace("/Type /XRef", "/Kind /XRef")
+        assertDrawnAs("cairo-type1-v1.pdf", "short-stream-untyped.pdf", untyped.toByteArray(Charsets.ISO_8859_1), added = false, mended = false)
     }
 
     /** They are read with PDFBox's mending, or can't be added to. */

@@ -114,7 +114,10 @@ internal object DrawnPdf {
         override fun parseCOSStream(dic: COSDictionary): COSStream {
             val stream = super.parseCOSStream(dic)
             try {
-                if (dic.getCOSName(COSName.TYPE) == COSName.XREF && !holdsAllEntries(stream)) complete = false
+                // PDFBox and the renderer take a stream for a cross-reference one by where it stands, with its
+                // /Type or without: its /W tells it here.
+                val listsObjects = dic.getCOSName(COSName.TYPE) == COSName.XREF || dic.containsKey(COSName.W)
+                if (listsObjects && !holdsAllEntries(stream)) complete = false
                 return stream
             } catch (t: Throwable) {
                 IOUtils.closeQuietly(stream)
@@ -251,15 +254,26 @@ internal object DrawnPdf {
     /**
      * As the other [stream], for a PDF that is open: [drawn] gives what it is drawn from, or null once it is
      * closed. The copy kept by its path isn't relied on for a PDF read in the second it was written, as one
-     * just opened often is: another would be made for the print. Where no copy could be made for drawing,
-     * it is drawn as it is, and the print tries once more.
+     * just opened often is: another would be made for the print. A PDF that is drawn as it is goes by its
+     * path all the same: where no copy could be made for drawing, the print tries once more, and each print
+     * after it has that copy.
      */
-    fun stream(file: File, drawn: () -> ParcelFileDescriptor?): InputStream =
-        (if (drawsType1 || failed(file)) null else drawn())?.let(::Positioned) ?: stream(file)
+    fun stream(file: File, drawn: () -> ParcelFileDescriptor?): InputStream {
+        val own = (if (drawsType1) null else drawn()) ?: return stream(file)
+        if (!isItself(own, file)) return Positioned(own)
+        own.close()
+        return stream(file)
+    }
 
-    /** Whether the copy of [file] could not be made when it was last read for one. */
-    @Synchronized
-    private fun failed(file: File): Boolean = opened[file.path]?.failed == true
+    /** Whether [descriptor] is of [file] itself, not of a copy of it. */
+    private fun isItself(descriptor: ParcelFileDescriptor, file: File): Boolean = try {
+        val open = Os.fstat(descriptor.fileDescriptor)
+        val named = Os.stat(file.path)
+        open.st_ino == named.st_ino && open.st_dev == named.st_dev
+    } catch (_: ErrnoException) {
+        // Gone or replaced: what is drawn is all there is to print.
+        false
+    }
 
     /**
      * As the first [stream], for a PDF that isn't Usugami's own file: [open] gives it, as often as it is asked.
