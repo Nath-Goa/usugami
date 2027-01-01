@@ -4,6 +4,7 @@ import android.content.ComponentName
 import android.content.Intent
 import android.net.Uri
 import androidx.core.content.IntentCompat
+import androidx.lifecycle.Observer
 import androidx.lifecycle.SavedStateHandle
 import io.github.nath_goa.usugami.core.SharedKind
 import io.github.nath_goa.usugami.data.files.PdfFile
@@ -15,6 +16,8 @@ import io.github.nath_goa.usugami.ui.SplitMode
 import io.github.nath_goa.usugami.ui.home.takesShared
 import io.github.nath_goa.usugami.ui.officeKind
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -39,6 +42,21 @@ class ShareDeviceTest : SharedFilesTest() {
     private fun take(vm: MainViewModel, tools: PdfToolsViewModel) {
         onMain { tools.addShared(vm.takeSharedFiles()) }
         waitUntil("the shared files to be taken in") { !tools.importing.value }
+    }
+
+    /** Read the mark as it is set. The work can finish and remove it before [start] returns. */
+    private fun savedAtStart(handle: SavedStateHandle, key: String, start: () -> Unit): Int? = onMain {
+        assertFalse(key, handle.contains(key))
+        val mark = handle.getLiveData<Int>(key)
+        var first: Int? = null
+        val observer = Observer<Int> { if (first == null) first = it }
+        mark.observeForever(observer)
+        try {
+            start()
+            first
+        } finally {
+            mark.removeObserver(observer)
+        }
     }
 
     /**
@@ -204,20 +222,23 @@ class ShareDeviceTest : SharedFilesTest() {
         assertEquals(listOf(ComponentName(app, MainActivity::class.java)), excluded?.toList())
     }
 
-    /**
-     * Leaving the screen files are coming in for stops those files only: a share still waiting its turn
-     * behind them, which doesn't show as coming in yet, comes in.
-     */
+    /** Leaving the screen lets shares still waiting their turn come in. Neither shows as coming in yet. */
     @Test fun droppingTheFilesComingLeavesTheSharesBehindThem() {
         val vm = main()
         val pdf = shared("alpha.pdf", "alpha.pdf")
         val report = shared("Report.docx", "report.docx")
-        onMain {
-            vm.share(listOf(pdf), null)
-            vm.share(listOf(report), null)
-            vm.dropShares()
+        // Keep both shares waiting. Even the first file could start copying before share returns.
+        val lock = MainViewModel::class.java.getDeclaredField("shareLock").apply { isAccessible = true }.get(vm) as Mutex
+        runBlocking {
+            lock.withLock {
+                onMain {
+                    vm.share(listOf(pdf), null)
+                    vm.share(listOf(report), null)
+                    vm.dropShares()
+                }
+            }
+            vm.awaitShares()
         }
-        runBlocking { vm.awaitShares() }
         assertEquals(listOf("alpha.pdf", "Report.docx"), onMain { vm.sharedFiles.value.map { it.name } })
     }
 
@@ -230,15 +251,14 @@ class ShareDeviceTest : SharedFilesTest() {
         val handle = SavedStateHandle()
         val vm = main(handle)
         val pdf = shared("alpha.pdf", "alpha.pdf")
-        // Read before the share can go on: it goes on on the main thread.
-        assertEquals(1, onMain { vm.share(listOf(pdf), null).let { handle.get<Int>("shares_under_way") } })
+        assertEquals(1, savedAtStart(handle, "shares_under_way") { vm.share(listOf(pdf), null) })
         runBlocking { vm.awaitShares() }
         assertNull("Copied in", onMain { handle.get<Int>("shares_under_way") })
         assertFalse(onMain { vm.takeShareInterrupted() })
 
         val toolsHandle = SavedStateHandle()
         val tools = tools(toolsHandle)
-        assertNotNull(onMain { tools.addShared(vm.takeSharedFiles()).let { toolsHandle.get<Int>("taking_shared") } })
+        assertNotNull(savedAtStart(toolsHandle, "taking_shared") { tools.addShared(vm.takeSharedFiles()) })
         waitUntil("the shared files to be taken in") { !tools.importing.value }
         assertNull("Taken in", onMain { toolsHandle.get<Int>("taking_shared") })
         assertEquals(listOf("alpha.pdf"), onMain { tools.inputs.value.map { it.name } })
