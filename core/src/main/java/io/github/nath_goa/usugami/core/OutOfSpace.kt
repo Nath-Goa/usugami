@@ -1,14 +1,15 @@
 package io.github.nath_goa.usugami.core
 
 /**
- * Whether this failure (or one of its causes) is the storage running full, as Android reports it:
- * "write failed: ENOSPC (No space left on device)". So does PDFBox running out of the room Usugami
- * gives its scratch files, which leaves the phone some storage free.
+ * Whether this failure or one of its causes says the storage ran full. The words can be a
+ * file's own text or name, so Android's reason counts only on its own or at the end, after
+ * a colon or in parentheses. Only PDFBox's whole sentence counts when its scratch files
+ * reach the limit that leaves the phone some room.
  */
-fun Throwable.isOutOfSpace(): Boolean {
-    val text = generateSequence(this) { it.cause }.joinToString(" ") { it.message.orEmpty() }
-    return "ENOSPC" in text || "No space left" in text || SCRATCH_FULL in text
+fun Throwable.isOutOfSpace(): Boolean = generateSequence(this) { it.cause }.any {
+    val message = it.message ?: return@any false
+    message == FULL || message.endsWith(": $FULL") || message.endsWith("($FULL)") ||
+        message == "Maximum allowed scratch file memory exceeded."
 }
 
-/** What PDFBox says when a document's scratch files reach their limit. */
-private const val SCRATCH_FULL = "Maximum allowed scratch file memory exceeded"
+private const val FULL = "No space left on device"

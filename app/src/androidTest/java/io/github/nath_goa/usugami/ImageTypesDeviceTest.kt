@@ -62,6 +62,13 @@ class ImageTypesDeviceTest {
         return item
     }
 
+    @Test fun theNameOfAMissingPictureDoesntMeanTheStorageIsFull() {
+        val file = File(samples, "No space left on device.jpg")
+        val picked = smallJpeg(file)
+        assertTrue(file.delete())
+        assertEquals(ImageStore.ImportResult.Failed, store.import(picked, 30))
+    }
+
     @Test fun otherImageTypesAreStoredAsJpegOrPng() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
             assertStored("turned.heic", 31, ImageFormat.JPEG, orientation = 6)

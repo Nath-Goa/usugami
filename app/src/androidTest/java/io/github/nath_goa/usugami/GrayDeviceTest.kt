@@ -242,6 +242,66 @@ class GrayDeviceTest {
         createOutputStream(COSName.FLATE_DECODE).use { it.write(content.toByteArray()) }
     }
 
+    @Test fun aPictureWithAFilterNamedEnospcStaysAsItIsAndTheDrawingTurnsGray() {
+        val original = File(context.cacheDir, "picture-filter.pdf")
+        val jpeg = PDDocument().use { doc ->
+            val red = Bitmap.createBitmap(8, 8, Bitmap.Config.ARGB_8888).apply {
+                eraseColor(Color.RED)
+                setHasAlpha(false)
+            }
+            val picture = JPEGFactory.createFromImage(doc, red).cosObject
+            red.recycle()
+            // The last filter makes this a JPEG. To get its bytes PDFBox has to read the first one.
+            picture.setItem(COSName.FILTER, COSArray().apply {
+                add(COSName.getPDFName("ENOSPC"))
+                add(COSName.DCT_DECODE)
+            })
+            val page = PDPage(PDRectangle.A4).also(doc::addPage)
+            page.cosObject.setItem(COSName.RESOURCES, COSDictionary().apply {
+                setItem(COSName.XOBJECT, COSDictionary().apply { setItem("Im", picture) })
+            })
+            page.cosObject.setItem(COSName.CONTENTS, stream(doc, "0 0 1 rg 10 10 50 50 re f\nq 50 0 0 50 80 10 cm /Im Do Q\n"))
+            doc.save(original)
+            picture.createRawInputStream().use { it.readBytes() }
+        }
+        val result = engine.compress(engine.import(Uri.fromFile(original), 1210), PdfCompression.RECOMMENDED, "bw", gray = true)
+        val outcome = checkNotNull(result.gray)
+        assertTrue(outcome.changed)
+        assertEquals(listOf(0), outcome.colorPages)
+        PDDocument.load(result.file).use { doc ->
+            val page = doc.getPage(0)
+            assertEquals(listOf("g", "re", "f", "q", "cm", "Do", "Q"), operators(page.contents.use { it.readBytes() }).map { it.first })
+            val pictures = page.resources.cosObject.getDictionaryObject(COSName.XOBJECT) as COSDictionary
+            val left = pictures.getDictionaryObject("Im") as COSStream
+            assertEquals(COSName.DEVICERGB, left.getDictionaryObject(COSName.COLORSPACE))
+            val filters = left.getDictionaryObject(COSName.FILTER) as COSArray
+            assertEquals(listOf(COSName.getPDFName("ENOSPC"), COSName.DCT_DECODE), (0 until filters.size()).map { filters.getObject(it) })
+            assertArrayEquals(jpeg, left.createRawInputStream().use { it.readBytes() })
+        }
+    }
+
+    @Test fun aPageWithAFilterNamedEnospcDoesntKeepTheNextPageFromTurningGray() {
+        val original = File(context.cacheDir, "page-filter.pdf")
+        val red = "1 0 0 rg 10 10 50 50 re f\n"
+        val bytes = PDDocument().use { doc ->
+            val first = stream(doc, red).apply { setItem(COSName.FILTER, COSName.getPDFName("ENOSPC")) }
+            PDPage(PDRectangle.A4).also(doc::addPage).cosObject.setItem(COSName.CONTENTS, first)
+            PDPage(PDRectangle.A4).also(doc::addPage).cosObject.setItem(COSName.CONTENTS, stream(doc, red))
+            doc.save(original)
+            first.createRawInputStream().use { it.readBytes() }
+        }
+        val result = engine.compress(engine.import(Uri.fromFile(original), 1211), PdfCompression.RECOMMENDED, "bw", gray = true)
+        val outcome = checkNotNull(result.gray)
+        assertTrue(outcome.changed)
+        assertEquals(listOf(0), outcome.colorPages)
+        PDDocument.load(result.file).use { doc ->
+            val first = doc.getPage(0).contentStreams.next().cosObject
+            assertEquals(COSName.getPDFName("ENOSPC"), first.getDictionaryObject(COSName.FILTER))
+            assertArrayEquals(bytes, first.createRawInputStream().use { it.readBytes() })
+            assertEquals(listOf("g", "re", "f"), operators(doc.getPage(1).contents.use { it.readBytes() }).map { it.first })
+        }
+    }
+
     /**
      * Colour nothing shows is no change: on a page in black, a link without an appearance whose border
      * is 0 wide (as LaTeX's hidden links are), and a coloured form and a colour photo the page lists but

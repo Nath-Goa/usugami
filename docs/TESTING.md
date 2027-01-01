@@ -57,7 +57,7 @@ The tests live in `core/src/test`. To rebuild the PaddleOCR reference data in
 - `MeshGrayTest` converts mesh colours while preserving coordinates and patch flags.
 - `OfficeFormatsTest` reads Office units, colours, styles and tab stops.
 - `OpenedFilesTest` identifies PDFs and archives when the declared type is missing or wrong.
-- `OutOfSpaceTest` distinguishes full storage from other failures.
+- `OutOfSpaceTest` recognises Android's reasons for a full storage and PDFBox's scratch limit, even several causes down, and tells them apart from words in a file or its name.
 - `OutputTypeTest` matches filename extensions to the right result type.
 - `PageChoiceTest` keeps typed ranges, selections and saved positions in step as pages move.
 - `PageColorsTest` samples ink and background and checks translated text contrast.
@@ -181,12 +181,13 @@ grayscale fixtures with `tools/make_gray_fixtures.py` (Pillow 12.3.0, without `-
 - `ExportResultDeviceTest` makes images and text through the view model and checks the example filename.
 - `FontCleanupDeviceTest` checks for traces of removed pages in LibreOffice and cairo fonts, emoji and split subsets.
 - `FormFillingDeviceTest` saves text, buttons and lists, restores drafts, counts fields it can't fill and respects locked fields and XFA.
-- `GrayDeviceTest` converts PDF colours and pictures while preserving text and reporting pages left partly in colour.
+- `FullStorageDeviceTest` checks that only `ENOSPC` counts as full storage when Android refuses writes to a proxy file with `ENOSPC` or `EIO` through a stream, its channel and `Os.write`.
+- `GrayDeviceTest` converts PDF colours and pictures while preserving text and reporting pages left partly in colour. A filter named `ENOSPC` leaves its picture or page as it is while the rest turns gray.
 - `IdCardDeviceTest` places both sides at actual size and moves or removes them together.
 - `IdNumbersDeviceTest` boxes and looks for only the numbers ticked in Find ID numbers, adds no box
   for a closed list or too many boxes, and starts each list with its own ticks.
 - `ImageExportDeviceTest` removes EXIF and checks wide-gamut colour, HDR and PDF properties after OCR.
-- `ImageTypesDeviceTest` checks orientation, tiled decoding and colours of large photos including HEIC and AVIF.
+- `ImageTypesDeviceTest` checks orientation, tiled decoding and colours of large photos including HEIC and AVIF, and that a missing picture named `No space left on device.jpg` counts as a failed import.
 - `LegalDocumentDeviceTest` bundles all legal texts and shows Usugami’s notice before the GPL.
 - `LooksDeviceTest` checks filter previews, stored pictures and applying a look to one page or all.
 - `MarkSwitchDeviceTest` adds and removes the Usugami mark from a result.
@@ -196,7 +197,7 @@ grayscale fixtures with `tools/make_gray_fixtures.py` (Pillow 12.3.0, without `-
 - `OpenWithDeviceTest` offers Usugami once for each supported file type.
 - `OriginalPicturesDeviceTest` keeps full resolution across crops, filters, ID cards and restarts without photo metadata.
 - `PageEditsDeviceTest` matches annotations to the preview, keeps undo history and leaves no output on cancellation.
-- `PageExportDeviceTest` renders selected pages as seen in a viewer, including forms and protected files.
+- `PageExportDeviceTest` renders selected pages as seen in a viewer, including forms and protected files, and checks that text export skips a page with a filter named `ENOSPC` and reads the pages on either side.
 - `PageLayoutDeviceTest` crops rotated pages and lays out several pages per sheet.
 - `PageMarkDeviceTest` replaces or removes old marks and checks placement on each page.
 - `PageToolsDeviceTest` keeps split and merged pages, links and labels without content from discarded pages, and flattens radio buttons whose choices are numbers.

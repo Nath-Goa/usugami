@@ -6,7 +6,6 @@ import android.os.Build
 import android.os.ParcelFileDescriptor
 import android.system.ErrnoException
 import android.system.Os
-import android.system.OsConstants
 import androidx.annotation.VisibleForTesting
 import androidx.core.graphics.createBitmap
 import androidx.core.graphics.get
@@ -470,7 +469,7 @@ internal object DrawnPdf {
         make()
     } catch (e: Exception) {
         // But for the storage running full: letters would then be missing without a word.
-        if (isFullStorage(e)) throw e
+        if (e.isOutOfSpace()) throw e
         Made.FAILED
     } catch (_: LinkageError) {
         Made.FAILED
@@ -541,12 +540,6 @@ internal object DrawnPdf {
         mended = { memory -> PDDocument.load(file, memory) },
     )
 
-    /** What Android and PDFBox say of a full storage. The words alone can be the PDF's own. */
-    private fun isFullStorage(e: Throwable): Boolean = generateSequence(e) { it.cause }.any {
-        it is ErrnoException && it.errno == OsConstants.ENOSPC ||
-            it.message == "No space left on device" || it.message == "Maximum allowed scratch file memory exceeded."
-    }
-
     /**
      * What [strict] reads of a PDF as it is written, or what [mended] does where that isn't enough, each given
      * PDFBox's room to work. Nothing is put after one that was mended: the renderer would not mend it so. PDFBox
@@ -567,7 +560,7 @@ internal object DrawnPdf {
         } catch (e: Exception) {
             // The mended reading can pass over a whole stream of objects where the storage runs full.
             // The words alone won't tell, as PDFBox puts the PDF's own words into what it says of a failure.
-            if (isFullStorage(e)) throw e
+            if (e.isOutOfSpace()) throw e
             null
         } catch (_: LinkageError) {
             null

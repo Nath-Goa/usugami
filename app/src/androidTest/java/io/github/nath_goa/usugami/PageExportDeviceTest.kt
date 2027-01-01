@@ -55,8 +55,8 @@ import org.junit.Assume.assumeTrue
 import org.junit.Test
 
 /**
- * PDF to images or text in the engine: pages drawn as pictures (tests 1-3), and the text of pages
- * as a file, with pages without text read by a made-up text recognition (tests 4-8).
+ * PDF to images or text in the engine. Pages are drawn as pictures or read into a text file.
+ * A made-up text recognition reads pages without text.
  */
 class PageExportDeviceTest {
     private val context = InstrumentationRegistry.getInstrumentation().targetContext
@@ -344,6 +344,22 @@ class PageExportDeviceTest {
         val unready = FakeOcr(ready = { throw OcrUnavailableException(OcrProblem.DOWNLOAD_FAILED) }) { emptyList() }
         assertEquals(listOf(5), text(input, listOf(0, 5), unready).withoutText)
         assertEquals(0, unready.readied)
+    }
+
+    @Test fun aPageWithAFilterNamedEnospcLeavesTheTextOfTheOtherPages() {
+        val file = File(dir, "filter.pdf")
+        PDDocument().use { doc ->
+            for (word in listOf("First", "Middle", "Last")) {
+                writeText(doc, PDPage(PDRectangle.A4).also(doc::addPage), word)
+            }
+            doc.getPage(1).contentStreams.next().cosObject.setItem(COSName.FILTER, COSName.getPDFName("ENOSPC"))
+            doc.save(file)
+        }
+        val progress = ArrayList<ExportProgress>()
+        val outcome = text(import(file), listOf(0, 1, 2), progress = progress)
+        assertEquals("All three pages were tried", (0..2).map { ExportProgress(ExportProgress.Stage.TEXT, it, 3) }, progress)
+        assertEquals(listOf(1), outcome.withoutText)
+        assertEquals("First\n\nLast\n", outcome.file.file.readText())
     }
 
     /** A line of Hebrew drawn as most PDFs draw it, word by word from the left: its words come out in the order they are read. */
