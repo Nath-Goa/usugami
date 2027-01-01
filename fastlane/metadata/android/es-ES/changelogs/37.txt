@@ -1,0 +1,3 @@
+• 4.6.3: Un archivo dañado ya no hace que Usugami indique por error que el almacenamiento está lleno.
+• 4.6.2: En Android 8, los PDF con fuentes Type 1, como los artículos escritos en LaTeX, se abren e imprimen más rápido.
+• 4.6.1: Buscar números de identificación muestra también números partidos en dos líneas. En Android 8, los PDF de LaTeX ya no pierden letras.

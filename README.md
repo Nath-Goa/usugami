@@ -52,10 +52,10 @@ These are the same signed APKs as on GitHub and [Obtainium](#automatic-updates-w
 The builds are [reproducible](https://f-droid.org/docs/Reproducible_Builds/). A listing in the
 main F-Droid repository is planned.
 
-## What's new in 4.6.2
+## What's new in 4.6.3
 
-On Android 8, PDFs with Type 1 fonts, such as papers made with LaTeX, open in a little over half
-the time they took in 4.6.1 and print without a wait. See the [changelog](CHANGELOG.md).
+Usugami no longer takes words in a damaged file or a file's name for a full storage, and more tools
+say so when the storage is full. See the [changelog](CHANGELOG.md).
 
 ## Screenshots
 
