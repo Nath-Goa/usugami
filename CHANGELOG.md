@@ -8,6 +8,16 @@ For releases before 4.2.0, see the [full notes in the 4.4.0 changelog](https://g
 
 ## [Unreleased]
 
+### Changed
+
+- On Android 8.0 and 8.1, a PDF with Type 1 fonts, such as a paper made with LaTeX, opens in a
+  little over half the time it took in 4.6.1, and a print of it starts without a wait. Usugami
+  reads such a PDF once where it read it twice, and puts the rewritten fonts after the PDF as it
+  is where it wrote the whole PDF again. A print uses the copy the pages are drawn from. On an
+  Android 8.0 emulator, a paper of 12 MB opened in 1.4 s where 4.6.1 took 2.9 s, and one of
+  1.2 MB in 0.6 s where it took 1.1 s. The copy Usugami keeps of such a PDF while it runs takes
+  a little more room than the PDF itself, where it took a little less.
+
 ## [4.6.1] - 2027-01-01
 
 ### Fixed
