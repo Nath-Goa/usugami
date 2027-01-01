@@ -77,10 +77,22 @@ internal object DrawnPdf {
         override fun close() = doc.close()
     }
 
-    /** PDFBox's reading of a PDF as it is written, which keeps what fonts put after it need to know of its tables. */
+    /**
+     * PDFBox's reading of a PDF as it is written, which keeps what fonts put after it need to know of its
+     * tables. PDFBox reads a cross-reference stream as far as it goes. Android 8's renderer leaves out a
+     * whole subsection if even its last entry is missing, or if it runs past the last section's /Size.
+     */
     private class AsWritten(source: RandomAccessRead, password: String, scratch: ScratchFile) : PDFParser(source, password, null, null, scratch) {
         /** Whether one of its cross-reference sections is a table, not a stream. */
         var hasTable = false
+            private set
+
+        /** Whether every cross-reference stream holds as many entries as it says. */
+        var complete = true
+            private set
+
+        /** How large the last section's /Size has to be for the renderer to read all the others. */
+        var reach = 0L
             private set
 
         init {
@@ -92,7 +104,57 @@ internal object DrawnPdf {
             return super.parseXrefTable(startByteOffset)
         }
 
-        /** The largest /Size of its first and last sections: PDFBox gives the oldest one's for the whole PDF. */
+        override fun parseCOSStream(dic: COSDictionary): COSStream {
+            val stream = super.parseCOSStream(dic)
+            try {
+                if (dic.getCOSName(COSName.TYPE) == COSName.XREF && !holdsAllEntries(stream)) complete = false
+                return stream
+            } catch (t: Throwable) {
+                IOUtils.closeQuietly(stream)
+                throw t
+            }
+        }
+
+        private fun holdsAllEntries(stream: COSStream): Boolean {
+            val size = stream.getLong(COSName.SIZE, -1)
+            if (size < 0) return false
+            reach = maxOf(reach, size)
+            // Without /Index there is one subsection, from 0 up to /Size.
+            val index = stream.getItem(COSName.INDEX)
+            var entries = 0L
+            if (index != null) {
+                if (index !is COSArray || index.size() % 2 != 0) return false
+                for (i in 0 until index.size() step 2) {
+                    val start = (index[i] as? COSInteger)?.longValue() ?: return false
+                    val count = (index[i + 1] as? COSInteger)?.longValue() ?: return false
+                    if (start < 0 || count <= 0 || count > Long.MAX_VALUE - maxOf(start, entries)) return false
+                    reach = maxOf(reach, start + count)
+                    entries += count
+                }
+            }
+            if (entries == 0L) entries = size
+            val widths = stream.getCOSArray(COSName.W) ?: return false
+            if (widths.size() != 3) return false
+            var width = 0L
+            for (field in widths) {
+                val bytes = (field as? COSInteger)?.longValue() ?: return false
+                if (bytes < 0 || bytes > Int.MAX_VALUE) return false
+                width += bytes
+            }
+            if (width == 0L) return false
+            var length = 0L
+            stream.createInputStream().use { input ->
+                val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
+                while (true) {
+                    val read = input.read(buffer)
+                    if (read < 0) break
+                    length += read
+                }
+            }
+            return entries <= length / width
+        }
+
+        /** The larger /Size of its first and last sections. Only one is left in the trailer PDFBox gives. */
         fun size(): Long = listOfNotNull(xrefTrailerResolver.firstTrailer, xrefTrailerResolver.lastTrailer).maxOfOrNull { it.getLong(COSName.SIZE) } ?: -1
     }
 
@@ -354,10 +416,15 @@ internal object DrawnPdf {
         return asWritten ?: Loaded(mended(memory), null)
     }
 
-    /** The PDF [source] opens, given PDFBox's room to work, as it is written; fails where PDFBox would have to mend it. */
+    /**
+     * The PDF [source] opens, given PDFBox's room to work, as it is written. Fails where PDFBox would
+     * have to mend it. An object no table lists may still be in the file, where PDFBox's mending finds
+     * it. Without it even a page's whole contents could be missing.
+     */
     private fun strictly(memory: MemoryUsageSetting, password: String = "", source: (ScratchFile) -> RandomAccessRead): Loaded {
         val scratch = ScratchFile(memory)
         var read: RandomAccessRead? = null
+        var doc: PDDocument? = null
         try {
             read = source(scratch)
             // The renderer counts every place in the file from the header, PDFBox from the first byte: they
@@ -366,20 +433,89 @@ internal object DrawnPdf {
             read.seek(0)
             val parser = AsWritten(read, password, scratch)
             parser.parse()
-            return Loaded(parser.pdDocument, after(parser))
+            doc = parser.pdDocument
+            val missing = doc.document.objects.mapNotNullTo(HashSet()) { item ->
+                if (item.`object` == null || item.`object` is COSNull) item.objectNumber else null
+            }
+            if (missing.isNotEmpty()) {
+                for (key in doc.document.xrefTable.keys) missing.remove(key.number)
+                if (hasObject(read, missing)) throw IOException("An object is missing from the tables")
+            }
+            return Loaded(doc, after(parser))
         } catch (t: Throwable) {
-            IOUtils.closeQuietly(read)
-            IOUtils.closeQuietly(scratch)
+            if (doc != null) IOUtils.closeQuietly(doc) else {
+                IOUtils.closeQuietly(read)
+                IOUtils.closeQuietly(scratch)
+            }
             throw t
         }
     }
 
-    /** See [Loaded.after]. */
+    /**
+     * Whether [source] has an object under one of [numbers], written as PDFBox's search knows one: its number,
+     * a generation and `obj`, with white space between them. It is read once for all of them, in large pieces,
+     * and only where `obj` stands is what comes before it looked at, in the piece and in the end of the one
+     * before it.
+     */
+    private fun hasObject(source: RandomAccessRead, numbers: Set<Long>): Boolean {
+        val largest = numbers.maxOrNull() ?: return false
+        val window = ByteArray(SEEN_BEFORE + DEFAULT_BUFFER_SIZE)
+        // Nothing comes before the file: no digit, and no white space.
+        window.fill('%'.code.toByte(), 0, SEEN_BEFORE)
+        source.seek(0)
+        while (true) {
+            val count = source.read(window, SEEN_BEFORE, window.size - SEEN_BEFORE)
+            if (count <= 0) return false
+            for (i in SEEN_BEFORE until SEEN_BEFORE + count) {
+                if (window[i] == 'j'.code.toByte() && window[i - 1] == 'b'.code.toByte() && window[i - 2] == 'o'.code.toByte() &&
+                    isNamed(window, i - 3, numbers, largest)
+                ) return true
+            }
+            System.arraycopy(window, count, window, 0, SEEN_BEFORE)
+        }
+    }
+
+    /**
+     * Whether one of [numbers], none above [largest], then white space, a generation and white space end at
+     * [end] in [window]. Any generation will do, and so does a start too far back to be in the window: all that
+     * follows is that the mended reading is used.
+     */
+    private fun isNamed(window: ByteArray, end: Int, numbers: Set<Long>, largest: Long): Boolean {
+        var at = end
+        // From the end: white space, the generation, white space.
+        for (digits in booleanArrayOf(false, true, false)) {
+            val from = at
+            while (at >= 0 && if (digits) isDigit(window[at]) else isWhite(window[at])) at--
+            if (at < 0) return true
+            if (at == from) return false
+        }
+        val last = at
+        while (at >= 0 && isDigit(window[at])) at--
+        if (at < 0) return true
+        if (at == last) return false
+        var number = 0L
+        for (i in at + 1..last) {
+            number = number * 10 + (window[i] - '0'.code)
+            if (number > largest) return false
+        }
+        return number in numbers
+    }
+
+    private fun isDigit(byte: Byte) = byte >= '0'.code && byte <= '9'.code
+
+    /** White space as PDFBox's search takes it. */
+    private fun isWhite(byte: Byte) = when (byte.toInt()) {
+        0, 9, 10, 12, 13, 32 -> true
+        else -> false
+    }
+
+    /** See [Loaded.after]. A subsection the renderer would leave out may hold even the catalog. */
     private fun after(pdf: AsWritten): Long? {
         val cos = pdf.document
         val trailer = cos.trailer
         // What is added would have to be locked as the rest is.
         if (cos.isEncrypted) return null
+        if (!pdf.complete) return null
         // PDFBox adds the kind of cross-reference section the last one is. Android 8's renderer can't go from one
         // kind on to the other, nor does PDFBox add one that is both (/XRefStm). /W is in the trailer only of a
         // PDF with a stream among its sections.
@@ -389,6 +525,7 @@ internal object DrawnPdf {
         // lacks, or one within its /Size would then come to mean a font.
         val highest = maxOf(
             maxOf(cos.highestXRefObjectNumber, pdf.size() - 1, trailer.getLong(COSName.SIZE) - 1),
+            pdf.reach - 1,
             cos.objects.maxOfOrNull { it.objectNumber } ?: 0,
             cos.xrefTable.keys.maxOfOrNull { it.number } ?: 0,
         )
@@ -396,14 +533,16 @@ internal object DrawnPdf {
     }
 
     /**
-     * Whether [doc], read as it is written, lacks nothing that PDFBox's mending could find and that shows: a
-     * page its tables don't list, or an object they list under another generation than the PDF names it by,
-     * which the renderer finds, as it goes by the number alone.
+     * Whether [doc], read as it is written, lacks nothing that PDFBox's mending could find and that shows,
+     * such as a page its tables don't list, or an object they list under another generation than the PDF
+     * names it by. The renderer finds it by the number alone. Where the tables list two generations it
+     * takes the last, which may be another object than the one PDFBox reads.
      */
     private fun sameAsMended(doc: PDDocument): Boolean {
         if (doc.numberOfPages != doc.pages.count()) return false
         val listed = doc.document.xrefTable.keys
         val numbers = listed.mapTo(HashSet()) { it.number }
+        if (numbers.size < listed.size) return false
         return doc.document.objects.none { item ->
             (item.`object` == null || item.`object` is COSNull) && item.objectNumber in numbers && COSObjectKey(item) !in listed
         }
@@ -514,6 +653,9 @@ internal object DrawnPdf {
 
     /** How many bytes of fonts are put after a PDF at most. With more, its copy is written whole. */
     private const val MOST_ADDED = 8L * 1024 * 1024
+
+    /** How much of a piece of a PDF is kept for the search of the next: more than an object's number and generation take. */
+    private const val SEEN_BEFORE = 64
 
     /** The object number up to which fonts are put after a PDF: Android 8's renderer reads none from 1048576 on. */
     private const val MOST_NUMBERS = 1_000_000L

@@ -13,6 +13,8 @@ import com.tom_roush.pdfbox.cos.COSName
 import com.tom_roush.pdfbox.cos.COSObject
 import com.tom_roush.pdfbox.pdmodel.PDDocument
 import com.tom_roush.pdfbox.pdmodel.common.PDRectangle
+import com.tom_roush.pdfbox.pdmodel.encryption.AccessPermission
+import com.tom_roush.pdfbox.pdmodel.encryption.StandardProtectionPolicy
 import io.github.nath_goa.usugami.data.files.readAtMost
 import io.github.nath_goa.usugami.data.read.ReaderDocument
 import io.github.nath_goa.usugami.data.tools.DrawnPdf
@@ -51,8 +53,8 @@ class DrawnPdfDeviceTest {
 
     private fun bytesOf(asset: String) = instrumentation.context.assets.open(asset).use { it.readBytes() }
 
-    /** An object put after a PDF: [body] under [number], [listed] in the table that comes with it or not. */
-    private class Added(val number: Int, val body: String, val listed: Boolean = true)
+    /** An object put after a PDF under [number] and [generation], [listed] in the table that comes with it or not. */
+    private class Added(val number: Int, val body: String, val listed: Boolean = true, val generation: Int = 0)
 
     /**
      * [pdf] with an update after it, written by hand: the objects [added], a cross-reference table that lists
@@ -64,19 +66,19 @@ class DrawnPdfDeviceTest {
         val out = StringBuilder(before).append('\n')
         val table = StringBuilder("xref\n0 1\n0000000000 65535 f \n")
         for (item in added) {
-            if (item.listed) table.append("${item.number} 1\n${String.format(Locale.ROOT, "%010d", out.length)} 00000 n \n")
-            out.append("${item.number} 0 obj\n${item.body}\nendobj\n")
+            if (item.listed) table.append("${item.number} 1\n${String.format(Locale.ROOT, "%010d %05d", out.length, item.generation)} n \n")
+            out.append("${item.number} ${item.generation} obj\n${item.body}\nendobj\n")
         }
-        val size = maxOf(last("/Size (\\d+)").toInt(), added.maxOf { it.number } + 1)
+        val size = if ("/Size " in trailer) "" else "/Size " + maxOf(last("/Size (\\d+)").toInt(), added.maxOf { it.number } + 1)
         val start = out.length
-        out.append(table).append("trailer\n<</Size $size/Root ${last("/Root (\\d+ \\d+ R)")}/Prev ${last("startxref\\s+(\\d+)")}$trailer>>\n")
+        out.append(table).append("trailer\n<<$size/Root ${last("/Root (\\d+ \\d+ R)")}/Prev ${last("startxref\\s+(\\d+)")}$trailer>>\n")
         return out.append("startxref\n$start\n%%EOF\n").toString().toByteArray(Charsets.ISO_8859_1)
     }
 
-    /** [pdf] with a catalog that names object 9999, which isn't there, and with the objects [added]. */
-    private fun dangling(pdf: ByteArray, vararg added: Added): ByteArray {
+    /** [pdf] with a catalog that names object [missing], which isn't there, and with the objects [added]. */
+    private fun dangling(pdf: ByteArray, vararg added: Added, missing: Int = 9999): ByteArray {
         val (number, entries) = checkNotNull(Regex("(\\d+) 0 obj\\s*<<([^<>]*/Type ?/Catalog.*?)>>\\s*endobj", RegexOption.DOT_MATCHES_ALL).find(String(pdf, Charsets.ISO_8859_1))).destructured
-        return updated(pdf, Added(number.toInt(), "<<$entries/Usugami 9999 0 R>>"), *added).also { bytes ->
+        return updated(pdf, Added(number.toInt(), "<<$entries/Usugami $missing 0 R>>"), *added).also { bytes ->
             PDDocument.load(bytes).use { assertTrue(it.documentCatalog.cosObject.getItem(COSName.getPDFName("Usugami")) is COSObject) }
         }
     }
@@ -87,17 +89,35 @@ class DrawnPdfDeviceTest {
     /**
      * [pdf] under [name] is drawn as [asset] is, with as many pages as PDFBox finds in it, and from a copy where
      * the renderer can't read its fonts: the fonts put after the PDF as it is ([added]), or all written anew.
+     * Where only the copy can be relied on to open and draw as the asset does, [mended] says which reading
+     * it is made from. There the renderer is given only the copy.
      */
-    private fun assertDrawnAs(asset: String, name: String, pdf: ByteArray, added: Boolean) {
+    private fun assertDrawnAs(asset: String, name: String, pdf: ByteArray, added: Boolean, mended: Boolean? = null) {
         val file = File(dir, name).apply { writeBytes(pdf) }
         val copied = !rendererReadsType1()
-        assertEquals("$name: a copy is made", copied, DrawnPdf.open(file).use { it.statSize } != file.length())
-        if (copied) assertEquals("$name: the fonts are put after it", added, startsWith(DrawnPdf.open(file).use(::bytes), pdf))
-        val pages = PDDocument.load(file).use { it.numberOfPages }
-        assertEquals("$name: pages", pages, DrawnPdf.open(file).use { PdfRenderer(it).use { renderer -> renderer.pageCount } })
-        val own = drawn(DrawnPdf.open(asset(asset)))
-        assertTrue("$asset shows its letters", ink(own) > 500)
-        assertArrayEquals("$name is drawn as $asset", pixels(own), pixels(drawn(DrawnPdf.open(file))))
+        var loaded = false
+        val descriptor = if (!copied || mended == null) DrawnPdf.open(file) else DrawnPdf.open(
+            file, "",
+            load = { loaded = true; PDDocument.load(file) },
+            read = { Unit },
+        ).second
+        descriptor.use {
+            val shown = bytes(it)
+            if (copied) {
+                assertFalse("$name: a copy is made", shown.contentEquals(pdf))
+                assertEquals("$name: the fonts are put after it", added, startsWith(shown, pdf))
+                if (mended != null) assertEquals("$name: PDFBox mends it", mended, loaded)
+            } else {
+                assertArrayEquals(name, pdf, shown)
+                if (mended != null) return
+            }
+            val pages = PDDocument.load(file).use { doc -> doc.numberOfPages }
+            assertEquals("$name: pages", pages, it.dup().use { copy -> PdfRenderer(copy).use { renderer -> renderer.pageCount } })
+            val original = File(dir, "own-$name").apply { writeBytes(bytesOf(asset)) }
+            val own = drawn(DrawnPdf.open(original))
+            assertTrue("$asset shows its letters", ink(own) > 500)
+            assertArrayEquals("$name is drawn as $asset", pixels(own), pixels(drawn(it.dup())))
+        }
     }
 
     /** All of [descriptor], read by position: one of the same file reads on from where the others are. */
@@ -370,30 +390,114 @@ class DrawnPdfDeviceTest {
         assertDrawnAs("inter-type1.pdf", "dangling-again.pdf", dangling(once), added = true)
     }
 
+    /** The numbers written after [pdf], including that of the font's description, which keeps its own. */
+    private fun putAfter(pdf: ByteArray, copy: ByteArray): Set<Int> {
+        assertTrue("The PDF is in the copy as it is", startsWith(copy, pdf))
+        val after = String(copy, pdf.size, copy.size - pdf.size, Charsets.ISO_8859_1)
+        return Regex("(\\d+) 0 obj").findAll(after).map { it.groupValues[1].toInt() }.toSet()
+    }
+
     /** The object would otherwise come to mean a font, or a part of one. */
     @Test fun whatIsPutAfterAPdfHasNoNumberThePdfNames() {
         assumeFalse("No copy is made", rendererReadsType1())
         val pdf = dangling(bytesOf("inter-type1.pdf"))
         val file = File(dir, "numbers.pdf").apply { writeBytes(pdf) }
-        val copy = DrawnPdf.open(file).use(::bytes)
-        assertTrue("The PDF is in the copy as it is", startsWith(copy, pdf))
-        val put = Regex("(\\d+) 0 obj").findAll(String(copy, pdf.size, copy.size - pdf.size, Charsets.ISO_8859_1)).map { it.groupValues[1].toInt() }.toList()
+        val put = putAfter(pdf, DrawnPdf.open(file).use(::bytes))
         // The font's description keeps its number, 9; the PDF's own numbers go up to 17.
-        assertEquals("Put after it: $put", setOf(9, 10_000), put.toSet())
+        assertEquals("Put after it: $put", setOf(9, 10_000), put)
     }
 
-    /** A search for it goes through the whole file, also through what nothing in the PDF names. */
-    @Test fun anObjectAPdfLacksIsNotSearchedFor() {
+    /** The last trailer gives /Size as 5000 though the table lists nothing above 18. */
+    @Test fun whatIsPutAfterAPdfCountsFromItsLastSize() {
+        val pdf = updated(bytesOf("inter-type1.pdf"), Added(18, "(Usugami)"), trailer = "/Size 5000")
+        val file = File(dir, "last-size.pdf").apply { writeBytes(pdf) }
+        val copy = DrawnPdf.open(file).use(::bytes)
+        if (rendererReadsType1()) {
+            assertArrayEquals(pdf, copy)
+        } else {
+            val put = putAfter(pdf, copy)
+            val programs = put - 9
+            assertTrue("Put after it: $put", 9 in put && programs.isNotEmpty() && programs.all { it >= 5000 })
+        }
+    }
+
+    /** Even a number the PDF only names can leave too few of the numbers Android 8 reads. */
+    @Test fun aPdfThatNamesObjectOneMillionIsWrittenWhole() {
+        val pdf = dangling(bytesOf("inter-type1.pdf"), missing = 1_000_000)
+        assertDrawnAs("inter-type1.pdf", "million.pdf", pdf, added = false, mended = false)
+    }
+
+    /** A search reads even a stream the PDF never names. Where every object is listed there is no search. */
+    @Test fun onlyAPdfThatNamesAnUnlistedObjectIsSearched() {
+        val alpha = bytesOf("alpha.pdf")
         val unnamed = Added(12, "<</Length $UNNAMED>>\nstream\n${"0".repeat(UNNAMED)}\nendstream")
-        val file = File(dir, "unnamed.pdf").apply { writeBytes(dangling(bytesOf("alpha.pdf"), unnamed)) }
+        fun read(name: String, pdf: ByteArray): Long {
+            val file = File(dir, name).apply { writeBytes(pdf) }
+            val before = counted("rchar")
+            DrawnPdf.open(file).close()
+            return counted("rchar") - before
+        }
         // What is done once a run is done here.
         val copied = !rendererReadsType1()
         DrawnPdf.open(asset("alpha.pdf")).close()
-        val before = counted("rchar")
-        DrawnPdf.open(file).close()
-        val read = counted("rchar") - before
-        assertTrue("$read bytes read of ${file.length()}", read < UNNAMED / 2)
-        if (copied) assertTrue("The PDF is read for its fonts: $read bytes", read > bytesOf("alpha.pdf").size)
+        val listed = read("unnamed.pdf", updated(alpha, unnamed))
+        assertTrue("$listed bytes read with every object listed", listed < UNNAMED / 2)
+        if (copied) assertTrue("The PDF is read for its fonts: $listed bytes", listed > alpha.size)
+        val missing = read("search.pdf", dangling(alpha, unnamed))
+        assertTrue("$missing bytes read with a number missing", missing < UNNAMED + UNNAMED / 2)
+        assertEquals("The whole file is read only for the copy", copied, missing >= UNNAMED)
+    }
+
+    /** The renderer is given a copy that needs no password, even where the PDF itself does. */
+    @Test fun theCopyOfALockedPdfShowsItsLettersWithoutAPassword() {
+        val inter = bytesOf("inter-type1.pdf")
+        val copied = !rendererReadsType1()
+        for ((name, password) in listOf("owner-only.pdf" to "", "user-password.pdf" to "user")) {
+            val file = File(dir, name)
+            PDDocument.load(inter).use { doc ->
+                doc.protect(StandardProtectionPolicy("owner", password, AccessPermission()).apply { encryptionKeyLength = 128 })
+                doc.save(file)
+            }
+            val locked = file.readBytes()
+            val descriptor = if (password.isEmpty()) DrawnPdf.open(file) else DrawnPdf.open(
+                file, password,
+                load = { PDDocument.load(file, password) },
+                read = { assertTrue(it.isEncrypted) },
+            ).second
+            descriptor.use {
+                val shown = bytes(it)
+                if (copied) {
+                    assertFalse("$name: a copy is made", shown.contentEquals(locked))
+                    assertFalse("$name: written whole", startsWith(shown, locked))
+                    PDDocument.load(shown).use { doc ->
+                        assertFalse("$name: the copy isn't locked", doc.isEncrypted)
+                        assertEquals(1, doc.numberOfPages)
+                    }
+                    assertTrue("$name shows its letters", ink(drawn(it.dup())) > 500)
+                } else {
+                    assertArrayEquals(name, locked, shown)
+                }
+            }
+        }
+    }
+
+    /** The table points to a cross-reference stream that lists just itself. */
+    @Test fun aPdfWithATableAndAStreamInOneSectionIsWrittenWhole() {
+        val inter = bytesOf("inter-type1.pdf")
+        val offset = inter.size + 1 // The line end that updated puts before the object.
+        assertTrue(offset < 65536)
+        val entry = String(byteArrayOf(1, (offset shr 8).toByte(), offset.toByte(), 0), Charsets.ISO_8859_1)
+        val stream = Added(18, "<</Type /XRef /Size 19 /W [1 2 1] /Index [18 1] /Length 4>>\nstream\n$entry\nendstream", listed = false)
+        val pdf = updated(inter, stream, trailer = "/XRefStm $offset")
+        assertDrawnAs("inter-type1.pdf", "hybrid.pdf", pdf, added = false, mended = false)
+    }
+
+    /** At five bytes apiece the stream holds 40 entries. The renderer would leave out all 41. */
+    @Test fun aShortCrossReferenceStreamIsWrittenWhole() {
+        val cairo = String(bytesOf("cairo-type1-v1.pdf"), Charsets.ISO_8859_1)
+        assertTrue("/Size 40" in cairo)
+        val pdf = cairo.replace("/Size 40", "/Size 41").toByteArray(Charsets.ISO_8859_1)
+        assertDrawnAs("cairo-type1-v1.pdf", "short-stream.pdf", pdf, added = false, mended = false)
     }
 
     /** They are read with PDFBox's mending, or can't be added to. */
@@ -417,6 +521,47 @@ class DrawnPdfDeviceTest {
         assertDrawnAs("inter-type1.pdf", "generation.pdf", pdf.replace("${entry}00000 n", "${entry}00001 n").toByteArray(Charsets.ISO_8859_1), added = false)
     }
 
+    /** The page names 2 0 R, its letters. The renderer would take 2 1 R, the square. */
+    @Test fun aPageWithTwoGenerationsOfItsContentsShowsItsLetters() {
+        val square = "100 100 200 200 re f"
+        val contents = Added(2, "<</Length ${square.length}>>\nstream\n$square\nendstream", generation = 1)
+        val pdf = updated(bytesOf("inter-type1.pdf"), contents)
+        assertDrawnAs("inter-type1.pdf", "two-generations.pdf", pdf, added = false, mended = true)
+    }
+
+    /** The table starts where it did, but leaves out object 2, the contents of the page. */
+    @Test fun aPageWhoseContentsTheTableDoesNotListShowsItsLetters() {
+        val inter = String(bytesOf("inter-type1.pdf"), Charsets.ISO_8859_1)
+        val (before, entries) = inter.split("xref\n0 18\n")
+        assertEquals("0000000019 00000 n \n", entries.substring(2 * 20, 3 * 20))
+        val pdf = "${before}xref\n0 2\n${entries.take(2 * 20)}3 15\n${entries.drop(3 * 20)}"
+        assertDrawnAs("inter-type1.pdf", "unlisted-contents.pdf", pdf.toByteArray(Charsets.ISO_8859_1), added = false, mended = true)
+    }
+
+    /** The file is searched in the pieces PDFBox reads it in, and each of these ends somewhere else in `2 0 obj`. */
+    @Test fun anObjectTheTableDoesNotListIsFoundWhereverAPieceEnds() {
+        val inter = String(bytesOf("inter-type1.pdf"), Charsets.ISO_8859_1)
+        val (before, rest) = inter.split("xref\n0 18\n")
+        val first = before.indexOf("2 0 obj")
+        assertEquals("The first object, at the start of a line", '\n', before[first - 1])
+        assertFalse(Regex("\\d+ 0 obj").containsMatchIn(before.take(first)))
+        val entries = rest.take(18 * 20).chunked(20)
+        for (cut in 1 until "2 0 obj".length) {
+            // A comment before the first object moves them all, so that the piece ends after [cut] bytes of it.
+            val moved = PIECE - cut - first
+            val comment = "%" + "x".repeat(moved - 2) + "\n"
+            val listed = entries.mapIndexed { number, entry ->
+                if (number == 0) entry else String.format(Locale.ROOT, "%010d", entry.take(10).toInt() + moved) + entry.drop(10)
+            }
+            val end = rest.drop(18 * 20).replace("startxref\n${before.length}\n", "startxref\n${before.length + moved}\n")
+            val pdf = before.take(first) + comment + before.drop(first) +
+                "xref\n0 2\n" + listed.take(2).joinToString("") + "3 15\n" + listed.drop(3).joinToString("") + end
+            assertEquals(PIECE - cut, pdf.indexOf("2 0 obj"))
+            assertTrue("startxref\n${pdf.indexOf("xref\n0 2\n")}\n" in pdf)
+            assertDrawnAs("inter-type1.pdf", "piece-$cut.pdf", pdf.toByteArray(Charsets.ISO_8859_1), added = false, mended = true)
+        }
+    }
+
     /** PDFBox finds it, and the copy has it. */
     @Test fun aPageTheTableDoesNotListIsInTheCopy() {
         assumeFalse("No copy is made", rendererReadsType1())
@@ -438,5 +583,8 @@ class DrawnPdfDeviceTest {
     private companion object {
         /** How long the stream is that nothing in its PDF names. */
         const val UNNAMED = 1_000_000
+
+        /** How much of a file PDFBox reads at a time. */
+        const val PIECE = 4096
     }
 }
