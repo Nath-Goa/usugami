@@ -27,6 +27,8 @@ import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertSame
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeFalse
 import org.junit.Test
@@ -221,6 +223,23 @@ class DrawnPdfDeviceTest {
         assertEquals(engine.shownPageSizes(input), sizes)
     }
 
+    /** The renderer has taken the descriptor by the time the reader goes through the page sizes. */
+    @Test fun theReaderClosesTheDescriptorWhenItRunsOutOfMemoryOpeningAPdf() {
+        val file = File(dir, "reader-memory.pdf").apply { writeBytes(bytesOf("inter-type1.pdf")) }
+        val failure = OutOfMemoryError()
+        val sizes = object : AbstractList<Pair<Float, Float>>() {
+            override val size = 1
+            override fun get(index: Int): Pair<Float, Float> = throw failure
+        }
+        val descriptor = DrawnPdf.open(file)
+        val fd = descriptor.fileDescriptor
+        val thrown = assertThrows(OutOfMemoryError::class.java) {
+            ReaderDocument.open(file, sizes, descriptor) { PDDocument.load(file) }
+        }
+        assertSame(failure, thrown)
+        assertFalse("The renderer's descriptor is closed", fd.valid())
+    }
+
     /** Not from the copy of what was there before, though the length is the same and so is the second. */
     @Test fun aPdfWrittenAnewInItsPlaceIsDrawnAnew() {
         fun wide(width: Float) = PDDocument.load(asset("inter-type1.pdf")).use { doc ->
@@ -258,6 +277,34 @@ class DrawnPdfDeviceTest {
         }
     }
 
+    /** Drawing keeps the failed attempt for the other thumbnails. For paper the copy may yet be made. */
+    @Test fun aPdfThatCouldNotBeCopiedForDrawingIsTriedAgainForPrint() {
+        val pdf = bytesOf("inter-type1.pdf")
+        val copied = !rendererReadsType1()
+        // PDFBox refuses a file in place of its scratch folder. Leave the app's own folder alone.
+        File(dir, "pdfbox").writeText("")
+        val temp = System.getProperty("java.io.tmpdir")!!
+        val files = listOf("print-again.pdf", "reader-print-again.pdf").map { name ->
+            File(dir, name).apply {
+                writeBytes(pdf)
+                assertTrue(setLastModified(System.currentTimeMillis() - 10_000))
+            }
+        }
+        try {
+            System.setProperty("java.io.tmpdir", dir.absolutePath)
+            for (file in files) assertArrayEquals(pdf, DrawnPdf.open(file).use(::bytes))
+        } finally {
+            System.setProperty("java.io.tmpdir", temp)
+        }
+        for ((index, file) in files.withIndex()) {
+            assertArrayEquals("Drawing keeps the PDF as it is", pdf, DrawnPdf.open(file).use(::bytes))
+            // The reader draws such a PDF as it is, and has nothing else to give its print.
+            val printed = (if (index == 0) DrawnPdf.stream(file) else DrawnPdf.stream(file) { DrawnPdf.open(file) }).use { it.readBytes() }
+            if (copied) assertTrue("${file.name}: a copy is made for paper", startsWith(printed, pdf)) else assertArrayEquals(pdf, printed)
+            assertArrayEquals("What was printed is kept for drawing", printed, DrawnPdf.open(file).use(::bytes))
+        }
+    }
+
     /** [print] makes no copy of a PDF of [size] bytes: what it writes tells, where two copies can be the same byte for byte. */
     private fun assertNoCopyWritten(size: Int, print: () -> Unit) {
         val before = counted("wchar")
@@ -287,9 +334,12 @@ class DrawnPdfDeviceTest {
                     Os.lseek(kept.fileDescriptor, 0L, OsConstants.SEEK_SET)
                     assertArrayEquals(shown, first + input.readBytes())
                     assertEquals(0, input.read(first, 0, 0))
+                    assertThrows(IndexOutOfBoundsException::class.java) { input.read(first, first.size, 1) }
                     assertEquals(-1, input.read())
                 }
                 third.close()
+                assertThrows(IOException::class.java) { third.read() }
+                DrawnPdf.stream(file).use { assertEquals(shown[0].toInt() and 0xff, it.read()) }
             }
         }
     }

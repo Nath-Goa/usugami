@@ -198,23 +198,26 @@ internal class ReaderDocument private constructor(
 
         /**
          * Opens [file], drawn from [descriptor], which is closed with it. [text] opens it with PDFBox when text is
-         * first wanted. Throws IOException when Android can't open it, with [descriptor] closed.
+         * first wanted. Throws IOException when Android can't open it. Any failure leaves [descriptor] closed.
          */
         fun open(file: File, sizes: List<Pair<Float, Float>>, descriptor: ParcelFileDescriptor, text: () -> PDDocument): ReaderDocument {
+            var renderer: PdfRenderer? = null
             try {
-                val renderer = PdfRenderer(descriptor)
+                renderer = PdfRenderer(descriptor)
                 val count = renderer.pageCount
-                if (count != sizes.size) {
-                    renderer.close()
-                    throw IOException("Android finds $count pages, PDFBox ${sizes.size}")
-                }
+                if (count != sizes.size) throw IOException("Android finds $count pages, PDFBox ${sizes.size}")
                 return ReaderDocument(file, sizes.map(::usable), descriptor, renderer, text)
-            } catch (e: IOException) {
-                descriptor.close()
-                throw e
-            } catch (e: Exception) {
+            } catch (e: Throwable) {
+                try {
+                    renderer?.close()
+                } catch (_: Throwable) {
+                }
+                try {
+                    descriptor.close()
+                } catch (_: Throwable) {
+                }
+                if (e is IOException || e !is Exception) throw e
                 // A password the renderer can't open (SecurityException), or any other refusal.
-                descriptor.close()
                 throw IOException("Android can't draw this PDF", e)
             }
         }

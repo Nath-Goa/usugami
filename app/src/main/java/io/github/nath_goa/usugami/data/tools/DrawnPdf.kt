@@ -50,11 +50,18 @@ internal object DrawnPdf {
     /** Whether Android's renderer draws Type 1 fonts itself: from Android 9 on it does, before that one is tried. */
     private val drawsType1: Boolean by lazy { Build.VERSION.SDK_INT >= Build.VERSION_CODES.P || probe() }
 
-    /**
-     * What was made of a PDF [length] bytes long and last written at [written], read at [read]: a [copy]
-     * to draw, or null for a PDF drawn as it is.
-     */
-    private class Opened(val length: Long, val written: Long, val read: Long, val copy: ParcelFileDescriptor?) {
+    /** A [copy] to draw, or null for a PDF drawn as it is. [failed] tells when that is because the copy couldn't be made. */
+    private class Made(val copy: ParcelFileDescriptor?, val failed: Boolean = false) {
+        companion object {
+            val FAILED = Made(null, failed = true)
+        }
+    }
+
+    /** What was [made] of a PDF [length] bytes long and last written at [written], read at [read]. */
+    private class Opened(val length: Long, val written: Long, val read: Long, made: Made) {
+        val copy = made.copy
+        val failed = made.failed
+
         /**
          * Whether [file] is still what was read. Android 8 tells the time a file was written in whole
          * seconds, so one read within the same second may have been written again since: not relied on.
@@ -187,7 +194,11 @@ internal object DrawnPdf {
             loaded(
                 strict = { memory -> strictly(memory, password) { RandomAccessBufferedFileInputStream(file) } },
                 mended = { load() },
-            ).readAndCopy { found.add(read(it)) }
+            ).readAndCopy { pdf ->
+                // The reader sees the PDF as it is. What it throws goes on to the caller.
+                found.add(read(pdf.doc))
+                attempt { copy(pdf) }
+            }
         }
         try {
             // Its copy was kept, or the renderer reads Type 1 fonts itself: nothing was read for a copy.
@@ -235,15 +246,20 @@ internal object DrawnPdf {
      * What Android's print system is given of [file], which needs no password: its preview comes from
      * the same renderer. Call it off the main thread, as [open].
      */
-    fun stream(file: File): InputStream = printCopy { copyOf(file) }?.let(::Positioned) ?: FileInputStream(file)
+    fun stream(file: File): InputStream = printCopy { copyOf(file, again = true) }?.let(::Positioned) ?: FileInputStream(file)
 
     /**
      * As the other [stream], for a PDF that is open: [drawn] gives what it is drawn from, or null once it is
      * closed. The copy kept by its path isn't relied on for a PDF read in the second it was written, as one
-     * just opened often is: another would be made for the print.
+     * just opened often is: another would be made for the print. Where no copy could be made for drawing,
+     * it is drawn as it is, and the print tries once more.
      */
     fun stream(file: File, drawn: () -> ParcelFileDescriptor?): InputStream =
-        (if (drawsType1) null else drawn())?.let(::Positioned) ?: stream(file)
+        (if (drawsType1 || failed(file)) null else drawn())?.let(::Positioned) ?: stream(file)
+
+    /** Whether the copy of [file] could not be made when it was last read for one. */
+    @Synchronized
+    private fun failed(file: File): Boolean = opened[file.path]?.failed == true
 
     /**
      * As the first [stream], for a PDF that isn't Usugami's own file: [open] gives it, as often as it is asked.
@@ -251,13 +267,13 @@ internal object DrawnPdf {
      */
     fun stream(open: () -> InputStream): InputStream {
         val copy = printCopy {
-            convertedOrNull {
+            madeFrom {
                 // One that isn't as it should be is asked for once more: its app gives it from the start only.
                 loaded(
                     strict = { memory -> strictly(memory) { scratch -> open().use { scratch.createBuffer(it) } } },
                     mended = { memory -> open().use { PDDocument.load(it, memory) } },
                 )
-            }
+            }.copy
         }
         return if (copy == null) open() else ParcelFileDescriptor.AutoCloseInputStream(copy)
     }
@@ -273,79 +289,81 @@ internal object DrawnPdf {
         null
     }
 
-    /** The copy kept of [file], or the one [make] gives, which is then kept; null for a PDF drawn as it is. */
+    /**
+     * The copy kept of [file], or the one [make] gives, which is then kept. Null for a PDF drawn as it is.
+     * A failed attempt is kept too, or each thumbnail would read the PDF through. For paper it is tried [again].
+     */
     @Synchronized
-    private fun copyOf(file: File, make: () -> ParcelFileDescriptor? = { convertedOrNull { loaded(file) } }): ParcelFileDescriptor? {
+    private fun copyOf(file: File, again: Boolean = false, make: () -> Made = { madeFrom { loaded(file) } }): ParcelFileDescriptor? {
         val known = opened[file.path]
-        if (known != null && known.isOf(file)) return known.copy?.dup()
-        opened.remove(file.path)?.copy?.close()
+        if (known != null && known.isOf(file)) {
+            if (!again || !known.failed) return known.copy?.dup()
+        } else {
+            opened.remove(file.path)?.copy?.close()
+        }
         val length = file.length()
         val written = file.lastModified()
         val read = System.currentTimeMillis()
-        val copy = make()
-        opened[file.path] = Opened(length, written, read, copy)
+        val made = make()
+        opened[file.path] = Opened(length, written, read, made)
         while (opened.size > KEPT) {
             val oldest = opened.entries.iterator()
             oldest.next().value.copy?.close()
             oldest.remove()
         }
-        return copy?.dup()
+        return made.copy?.dup()
     }
 
-    /** Its [copy], or null as [orNull] gives it, after [read] has seen the PDF as it is: what that throws goes on. */
-    private fun Loaded.readAndCopy(read: (PDDocument) -> Unit): ParcelFileDescriptor? {
-        var made: ParcelFileDescriptor? = null
+    /** What [make] gives once the PDF is closed. */
+    private fun Loaded.readAndCopy(make: (Loaded) -> Made = ::copy): Made {
+        var made: Made? = null
         try {
-            use { pdf ->
-                read(pdf.doc)
-                made = orNull { copy(pdf) }
-            }
-            return made
+            return use { pdf -> make(pdf).also { made = it } }
         } catch (t: Throwable) {
             // PDFBox failed to close the PDF: its copy reaches nobody who would close it.
-            made?.close()
+            made?.copy?.close()
             throw t
         }
     }
 
-    /** The [copy] of the PDF [load] opens; null too when it fails, for the PDF to be drawn as it is. */
-    private fun convertedOrNull(load: () -> Loaded): ParcelFileDescriptor? = orNull { load().use(::copy) }
+    /** A PDF that [load] can't read is drawn as it is too. */
+    private fun madeFrom(load: () -> Loaded): Made = attempt { load().readAndCopy() }
 
-    /** What [make] gives; null too when it fails. */
-    private fun orNull(make: () -> ParcelFileDescriptor?): ParcelFileDescriptor? = try {
+    /** What [make] gives, or [Made.FAILED] for the PDF to be drawn as it is. */
+    private fun attempt(make: () -> Made): Made = try {
         make()
     } catch (e: Exception) {
         // But for the storage running full: letters would then be missing without a word.
         if (e.isOutOfSpace()) throw e
-        null
+        Made.FAILED
     } catch (_: LinkageError) {
-        null
+        Made.FAILED
     } catch (_: StackOverflowError) {
-        null
+        Made.FAILED
     } catch (_: OutOfMemoryError) {
-        null
+        Made.FAILED
     }
 
     /** The [copy] of the PDF [load] opens, given its room to work, written whole. */
     @VisibleForTesting
-    internal fun converted(load: (MemoryUsageSetting) -> PDDocument): ParcelFileDescriptor? = Loaded(load(memory()), null).use(::copy)
+    internal fun converted(load: (MemoryUsageSetting) -> PDDocument): ParcelFileDescriptor? = Loaded(load(memory()), null).readAndCopy().copy
 
     /**
-     * A copy of [pdf] with its Type 1 fonts as CFF ones, open and without a name; null when it has none that
-     * can be read. The fonts are put after the PDF as it is where they can be: it is then copied in one go,
-     * where PDFBox would write it again object by object.
+     * A copy of [pdf] with its Type 1 fonts as CFF ones, open and without a name. No copy when it has none
+     * that can be read. The fonts are put after the PDF as it is where they can be. It is then copied
+     * in one go, where PDFBox would write it again object by object.
      */
-    private fun copy(pdf: Loaded): ParcelFileDescriptor? {
+    private fun copy(pdf: Loaded): Made {
         val doc = pdf.doc
         val fonts = convertFonts(doc)
-        if (fonts.objects.isEmpty()) return null
+        if (fonts.objects.isEmpty()) return Made(null)
         // PDFBox holds all it adds in memory, twice.
         if (pdf.after != null && fonts.bytes <= MOST_ADDED) try {
             doc.document.highestXRefObjectNumber = pdf.after
             return written { doc.saveIncremental(it, fonts.objects) }
-        } catch (e: Exception) {
+        } catch (_: Exception) {
             // What PDFBox can't add to, such as a PDF whose /ID is made of references, is written whole.
-            if (e.isOutOfSpace()) throw e
+            // Even where the storage ran full this may fit, as each font is in it only once.
         } catch (_: OutOfMemoryError) {
             // Written whole, it goes to the storage as it is made.
         }
@@ -354,7 +372,7 @@ internal object DrawnPdf {
     }
 
     /** What [write] gives, in a file that is open and without a name. */
-    private fun written(write: (OutputStream) -> Unit): ParcelFileDescriptor {
+    private fun written(write: (OutputStream) -> Unit): Made {
         val file = File.createTempFile("drawn", ".pdf")
         var copy: ParcelFileDescriptor? = null
         try {
@@ -365,7 +383,7 @@ internal object DrawnPdf {
                 file.delete()
                 write(out)
             }
-            return copy
+            return Made(copy)
         } catch (t: Throwable) {
             copy?.close()
             throw t
