@@ -6,6 +6,7 @@ import android.graphics.pdf.PdfRenderer
 import android.os.Build
 import android.os.ParcelFileDescriptor
 import android.os.Process
+import android.system.ErrnoException
 import android.system.Os
 import android.system.OsConstants
 import androidx.test.platform.app.InstrumentationRegistry
@@ -60,9 +61,9 @@ class DrawnPdfDeviceTest {
 
     /**
      * [pdf] with an update after it, written by hand: the objects [added], a cross-reference table that lists
-     * them, and a trailer that holds [trailer] too.
+     * them with any [extra] subsections, and a trailer that holds [trailer] too.
      */
-    private fun updated(pdf: ByteArray, vararg added: Added, trailer: String = ""): ByteArray {
+    private fun updated(pdf: ByteArray, vararg added: Added, trailer: String = "", extra: String = ""): ByteArray {
         val before = String(pdf, Charsets.ISO_8859_1)
         fun last(pattern: String) = Regex(pattern).findAll(before).last().groupValues[1]
         val out = StringBuilder(before).append('\n')
@@ -71,7 +72,8 @@ class DrawnPdfDeviceTest {
             if (item.listed) table.append("${item.number} 1\n${String.format(Locale.ROOT, "%010d %05d", out.length, item.generation)} n \n")
             out.append("${item.number} ${item.generation} obj\n${item.body}\nendobj\n")
         }
-        val size = if ("/Size " in trailer) "" else "/Size " + maxOf(last("/Size (\\d+)").toInt(), added.maxOf { it.number } + 1)
+        table.append(extra)
+        val size = if ("/Size " in trailer) "" else "/Size " + maxOf(last("/Size (\\d+)").toInt(), added.maxOfOrNull { it.number + 1 } ?: 0)
         val start = out.length
         out.append(table).append("trailer\n<<$size/Root ${last("/Root (\\d+ \\d+ R)")}/Prev ${last("startxref\\s+(\\d+)")}$trailer>>\n")
         return out.append("startxref\n$start\n%%EOF\n").toString().toByteArray(Charsets.ISO_8859_1)
@@ -397,17 +399,19 @@ class DrawnPdfDeviceTest {
 
     /** As it is, and as before there were copies, rather than not at all. */
     @Test fun aPdfThereIsNoRoomToCopyIsPrintedAsItIs() {
-        val file = asset("inter-type1.pdf")
+        val file = File(dir, "print-full.pdf").apply { writeBytes(bytesOf("inter-type1.pdf")) }
         val full = object : InputStream() {
-            override fun read(): Int = throw IOException("write failed: ENOSPC (No space left on device)")
+            override fun read(): Int = throw IOException("write failed: ENOSPC (No space left on device)", ErrnoException("write", OsConstants.ENOSPC))
         }
+        val triesCopy = Build.VERSION.SDK_INT < Build.VERSION_CODES.P
         var asked = 0
         val printed = DrawnPdf.stream {
-            // From Android 9 on no copy is made, so what is asked for first is what is printed. Before that it
-            // is read as it is written and then with PDFBox's mending, and the storage is full for both.
-            if (asked++ < 2 && Build.VERSION.SDK_INT < Build.VERSION_CODES.P) SequenceInputStream(file.inputStream(), full) else file.inputStream()
+            // Only the first reading for a copy fails. A reading with PDFBox's mending would make one.
+            asked++
+            if (triesCopy && asked == 1) SequenceInputStream(file.inputStream(), full) else file.inputStream()
         }
         assertArrayEquals(file.readBytes(), printed.use { it.readBytes() })
+        assertEquals(if (triesCopy) 2 else 1, asked)
     }
 
     /** PDFBox tells what it found in place of `endobj`, here the word a full storage is known by. */
@@ -416,6 +420,17 @@ class DrawnPdfDeviceTest {
         val end = inter.indexOf("endobj", inter.indexOf("\n9 0 obj"))
         val pdf = inter.replaceRange(end, end + "endobj".length, "ENOSPC")
         assertDrawnAs("inter-type1.pdf", "word.pdf", pdf.toByteArray(Charsets.ISO_8859_1), added = false, mended = true)
+    }
+
+    /** Where PDFBox can't read the font, it gives the name of the filter in what it says of the failure. */
+    @Test fun aFontFilterNamedEnospcLeavesThePdfAsItIs() {
+        val inter = String(bytesOf("inter-type1.pdf"), Charsets.ISO_8859_1)
+        val filter = "/Filter/FlateDecode"
+        val at = inter.indexOf("$filter/Length1")
+        assertTrue("The font file has a filter", at >= 0)
+        val pdf = inter.replaceRange(at, at + filter.length, "/Filter /ENOSPC".padEnd(filter.length)).toByteArray(Charsets.ISO_8859_1)
+        val file = File(dir, "font-filter.pdf").apply { writeBytes(pdf) }
+        assertArrayEquals(pdf, DrawnPdf.open(file).use(::bytes))
     }
 
     /** With a cross-reference table, and with a stream in its place and objects in others. Held against the copy written whole. */
@@ -563,6 +578,61 @@ class DrawnPdfDeviceTest {
         assertDrawnAs("cairo-type1-v1.pdf", "short-stream-untyped.pdf", untyped.toByteArray(Charsets.ISO_8859_1), added = false, mended = false)
     }
 
+    /** An update of cairo whose cross-reference stream lists itself and one other [number], in /Index order. */
+    private fun cairoUpdate(cairo: String, number: Int, kind: Int, value: Int, added: String = "", ownFirst: Boolean = false): ByteArray {
+        val prev = cairo.substringAfterLast("startxref\n").substringBefore('\n').toInt()
+        val own = maxOf(40, number + 1)
+        val start = cairo.length + added.length
+        fun entry(type: Int, offset: Int): String {
+            assertTrue(offset in 0..65535)
+            return String(byteArrayOf(type.toByte(), (offset shr 8).toByte(), offset.toByte(), 0), Charsets.ISO_8859_1)
+        }
+        val index = if (ownFirst) "$own 1 $number 1" else "$number 1 $own 1"
+        val entries = if (ownFirst) entry(1, start) + entry(kind, value) else entry(kind, value) + entry(1, start)
+        val stream = "$own 0 obj\n<</Type /XRef /Size ${own + 1} /Root 37 0 R /Info 36 0 R /Prev $prev " +
+            "/W [1 2 1] /Index [$index] /Length ${entries.length}>>\nstream\n$entries\nendstream\nendobj\n"
+        return "$cairo$added${stream}startxref\n$start\n%%EOF\n".toByteArray(Charsets.ISO_8859_1)
+    }
+
+    /** PDFBox's mending finds object 4 at byte 15 and the catalog in object stream 25. */
+    @Test fun aPageWhoseContentsAreListedAtByteZeroShowsItsLetters() {
+        val cairo = String(bytesOf("cairo-type1-v1.pdf"), Charsets.ISO_8859_1)
+        val pdf = cairoUpdate(cairo, number = 4, kind = 1, value = 0)
+        assertDrawnAs("cairo-type1-v1.pdf", "zero-offset.pdf", pdf, added = false, mended = true)
+    }
+
+    /** The last subsection ends at 5. PDFBox stops before it reads either entry, so the letters stand. */
+    @Test fun aPageWithItsContentsListedOutOfOrderShowsItsLetters() {
+        val cairo = String(bytesOf("cairo-type1-v1.pdf"), Charsets.ISO_8859_1)
+        val square = "100 100 200 200 re f"
+        val contents = "4 0 obj\n<</Length ${square.length}>>\nstream\n$square\nendstream\nendobj\n"
+        val pdf = cairoUpdate(cairo, number = 4, kind = 1, value = cairo.length, added = contents, ownFirst = true)
+        assertDrawnAs("cairo-type1-v1.pdf", "out-of-order.pdf", pdf, added = false, mended = false)
+    }
+
+    /** Nothing names object 40. PDFBox takes its entry for one of kind 2. */
+    @Test fun aPdfWithACrossReferenceEntryOfKindThreeIsWrittenWhole() {
+        val cairo = String(bytesOf("cairo-type1-v1.pdf"), Charsets.ISO_8859_1)
+        val pdf = cairoUpdate(cairo, number = 40, kind = 3, value = 25)
+        assertDrawnAs("cairo-type1-v1.pdf", "kind-three.pdf", pdf, added = false, mended = false)
+    }
+
+    /** The renderer would give up the whole section, though nothing names object 40. */
+    @Test fun aPdfThatNamesAMissingObjectStreamIsWrittenWhole() {
+        val cairo = String(bytesOf("cairo-type1-v1.pdf"), Charsets.ISO_8859_1)
+        val pdf = cairoUpdate(cairo, number = 40, kind = 2, value = 5000)
+        assertDrawnAs("cairo-type1-v1.pdf", "missing-stream.pdf", pdf, added = false, mended = false)
+    }
+
+    /** Both sections list the stream that holds the catalog, here even at the same place. */
+    @Test fun aPdfWithAnObjectStreamListedInTwoSectionsIsWrittenWhole() {
+        val cairo = String(bytesOf("cairo-type1-v1.pdf"), Charsets.ISO_8859_1)
+        val offset = cairo.indexOf("\n25 0 obj\n") + 1
+        assertTrue("The catalog's object stream is there", offset > 0)
+        val pdf = cairoUpdate(cairo, number = 25, kind = 1, value = offset)
+        assertDrawnAs("cairo-type1-v1.pdf", "twice-listed.pdf", pdf, added = false, mended = false)
+    }
+
     /** They are read with PDFBox's mending, or can't be added to. */
     @Test fun aPdfThatIsNotAsItShouldBeShowsItsLettersToo() {
         val inter = bytesOf("inter-type1.pdf")
@@ -592,13 +662,41 @@ class DrawnPdfDeviceTest {
         assertDrawnAs("inter-type1.pdf", "two-generations.pdf", pdf, added = false, mended = true)
     }
 
+    /** PDFBox reads the contents from the first table. The renderer takes the last one's word for it. */
+    @Test fun aPageWhoseContentsTheLastTableFreesShowsItsLetters() {
+        val pdf = updated(bytesOf("inter-type1.pdf"), extra = "2 1\n0000000000 00001 f \n")
+        assertDrawnAs("inter-type1.pdf", "freed-contents.pdf", pdf, added = false, mended = false)
+    }
+
+    /** A space left out before each line end puts the renderer a byte further out with each entry. */
+    @Test fun aPdfWithNineteenByteTableEntriesIsWrittenWhole() {
+        val inter = String(bytesOf("inter-type1.pdf"), Charsets.ISO_8859_1)
+        val (before, rest) = inter.split("xref\n0 18\n")
+        val entries = rest.take(18 * 20).replace(" \n", "\n")
+        assertEquals(18 * 19, entries.length)
+        val pdf = "${before}xref\n0 18\n$entries${rest.drop(18 * 20)}"
+        assertDrawnAs("inter-type1.pdf", "short-lines.pdf", pdf.toByteArray(Charsets.ISO_8859_1), added = false, mended = false)
+    }
+
     /** The table starts where it did, but leaves out object 2, the contents of the page. */
-    @Test fun aPageWhoseContentsTheTableDoesNotListShowsItsLetters() {
+    private fun withoutContentsEntry(): String {
         val inter = String(bytesOf("inter-type1.pdf"), Charsets.ISO_8859_1)
         val (before, entries) = inter.split("xref\n0 18\n")
         assertEquals("0000000019 00000 n \n", entries.substring(2 * 20, 3 * 20))
-        val pdf = "${before}xref\n0 2\n${entries.take(2 * 20)}3 15\n${entries.drop(3 * 20)}"
+        return "${before}xref\n0 2\n${entries.take(2 * 20)}3 15\n${entries.drop(3 * 20)}"
+    }
+
+    @Test fun aPageWhoseContentsTheTableDoesNotListShowsItsLetters() {
+        val pdf = withoutContentsEntry()
         assertDrawnAs("inter-type1.pdf", "unlisted-contents.pdf", pdf.toByteArray(Charsets.ISO_8859_1), added = false, mended = true)
+    }
+
+    /** PDFBox's search stops at the 1 at byte 6 and reads what follows as object 2. */
+    @Test fun aPageWhoseContentsAreFoundJustAfterTheHeaderShowsItsLetters() {
+        val inter = withoutContentsEntry()
+        assertEquals("2 0 obj", inter.substring(19, 26))
+        val pdf = "%PDF-\n12 0 obj".padEnd(26) + inter.drop(26)
+        assertDrawnAs("inter-type1.pdf", "by-header.pdf", pdf.toByteArray(Charsets.ISO_8859_1), added = false, mended = true)
     }
 
     /** The file is searched in the pieces PDFBox reads it in, and each of these ends somewhere else in `2 0 obj`. */
