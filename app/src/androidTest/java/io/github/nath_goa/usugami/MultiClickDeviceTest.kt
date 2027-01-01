@@ -334,8 +334,14 @@ class MultiClickDeviceTest {
         val menu = button(R.string.zip_button)
         val save = button(R.string.zip_save)
         menu.performScrollTo().performClick()
-        clickInOneFrame(button(R.string.zip_share), save) {
-            assertNotNull("Share started making the ZIP", vm.zipProgress.value)
+        // So small a ZIP can be made before the second click on a busy device. Keep it waiting.
+        val release = holdFileWork(vm)
+        try {
+            clickInOneFrame(button(R.string.zip_share), save) {
+                assertNotNull("Share started making the ZIP", vm.zipProgress.value)
+            }
+        } finally {
+            release()
         }
         waitFor("the ZIP to be shared") { chooser.started.isNotEmpty() }
         assertEquals(1, chooser.started.size)
