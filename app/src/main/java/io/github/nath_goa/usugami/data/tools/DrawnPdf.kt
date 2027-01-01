@@ -13,6 +13,7 @@ import com.tom_roush.pdfbox.cos.COSDictionary
 import com.tom_roush.pdfbox.cos.COSInteger
 import com.tom_roush.pdfbox.cos.COSName
 import com.tom_roush.pdfbox.cos.COSNull
+import com.tom_roush.pdfbox.cos.COSObject
 import com.tom_roush.pdfbox.cos.COSObjectKey
 import com.tom_roush.pdfbox.cos.COSStream
 import com.tom_roush.pdfbox.io.IOUtils
@@ -26,10 +27,12 @@ import com.tom_roush.pdfbox.pdmodel.PDPage
 import com.tom_roush.pdfbox.pdmodel.common.PDRectangle
 import io.github.nath_goa.usugami.core.font.Type1ToCff
 import io.github.nath_goa.usugami.core.isOutOfSpace
+import java.io.Closeable
 import java.io.File
 import java.io.FileInputStream
 import java.io.IOException
 import java.io.InputStream
+import java.io.OutputStream
 
 /**
  * A PDF as Android's renderer can draw all of it. Android 8's has no reader for Type 1 fonts, which
@@ -65,6 +68,36 @@ internal object DrawnPdf {
     private val opened = LinkedHashMap<String, Opened>(KEPT, 0.75f, true)
 
     /**
+     * A PDF as PDFBox read it. [after] is the object number that fonts put after the PDF count on from; null
+     * when none can be put after it, so that its copy is written whole.
+     */
+    private class Loaded(val doc: PDDocument, val after: Long?) : Closeable {
+        override fun close() = doc.close()
+    }
+
+    /** PDFBox's reading of a PDF as it is written, which keeps what fonts put after it need to know of its tables. */
+    private class AsWritten(source: RandomAccessRead, scratch: ScratchFile) : PDFParser(source, "", null, null, scratch) {
+        /** Whether one of its cross-reference sections is a table, not a stream. */
+        var hasTable = false
+            private set
+
+        init {
+            isLenient = false
+        }
+
+        override fun parseXrefTable(startByteOffset: Long): Boolean {
+            hasTable = true
+            return super.parseXrefTable(startByteOffset)
+        }
+
+        /** The largest /Size of its first and last sections: PDFBox gives the oldest one's for the whole PDF. */
+        fun size(): Long = listOfNotNull(xrefTrailerResolver.firstTrailer, xrefTrailerResolver.lastTrailer).maxOfOrNull { it.getLong(COSName.SIZE) } ?: -1
+    }
+
+    /** What [convertFonts] changed: the [objects] of the PDF that hold it, and how many [bytes] the CFF programs take. */
+    private class Converted(val objects: Set<COSDictionary>, val bytes: Long)
+
+    /**
      * Opens [file], which needs no password, for a [PdfRenderer]. It is read whole the first time where
      * the renderer lacks Type 1 fonts: call it off the main thread.
      */
@@ -85,17 +118,17 @@ internal object DrawnPdf {
      */
     fun stream(file: File): InputStream {
         // A copy of its own: one that [open] keeps would be read on from where the last print of it stopped.
-        val copy = printCopy { loaded(file, it) }
+        val copy = printCopy { loaded(file) }
         return if (copy == null) FileInputStream(file) else ParcelFileDescriptor.AutoCloseInputStream(copy)
     }
 
     /** As the other [stream], for a PDF that isn't Usugami's own file: [open] gives it, as often as it is asked. */
     fun stream(open: () -> InputStream): InputStream {
-        val copy = printCopy { memory ->
+        val copy = printCopy {
             // One that isn't as it should be is asked for once more: its app gives it from the start only.
             loaded(
-                strict = { strictly(memory) { scratch -> open().use { scratch.createBuffer(it) } } },
-                mended = { open().use { PDDocument.load(it, memory) } },
+                strict = { memory -> strictly(memory) { scratch -> open().use { scratch.createBuffer(it) } } },
+                mended = { memory -> open().use { PDDocument.load(it, memory) } },
             )
         }
         return if (copy == null) open() else ParcelFileDescriptor.AutoCloseInputStream(copy)
@@ -105,7 +138,7 @@ internal object DrawnPdf {
      * As [convertedOrNull], for paper. Null too when the storage is too full for a copy: most PDFs lack
      * nothing without one, and the print screen shows how the others come out before they are printed.
      */
-    private fun printCopy(load: (MemoryUsageSetting) -> PDDocument): ParcelFileDescriptor? = try {
+    private fun printCopy(load: () -> Loaded): ParcelFileDescriptor? = try {
         if (drawsType1) null else convertedOrNull(load)
     } catch (e: Exception) {
         if (!e.isOutOfSpace()) throw e
@@ -119,7 +152,7 @@ internal object DrawnPdf {
         val length = file.length()
         val written = file.lastModified()
         val read = System.currentTimeMillis()
-        val copy = convertedOrNull { loaded(file, it) }
+        val copy = convertedOrNull { loaded(file) }
         opened[file.path] = Opened(length, written, read, copy)
         while (opened.size > KEPT) {
             val oldest = opened.entries.iterator()
@@ -129,9 +162,9 @@ internal object DrawnPdf {
         return copy?.dup()
     }
 
-    /** As [converted]; null too when it fails, for the PDF to be drawn as it is. */
-    private fun convertedOrNull(load: (MemoryUsageSetting) -> PDDocument): ParcelFileDescriptor? = try {
-        converted(load)
+    /** The [copy] of the PDF [load] opens; null too when it fails, for the PDF to be drawn as it is. */
+    private fun convertedOrNull(load: () -> Loaded): ParcelFileDescriptor? = try {
+        load().use(::copy)
     } catch (e: Exception) {
         // But for the storage running full: letters would then be missing without a word.
         if (e.isOutOfSpace()) throw e
@@ -144,57 +177,82 @@ internal object DrawnPdf {
         null
     }
 
-    /**
-     * A copy of the PDF [load] opens, given its room to work, with its Type 1 fonts as CFF ones, open and
-     * without a name; null when it has none that can be read.
-     */
+    /** The [copy] of the PDF [load] opens, given its room to work, written whole. */
     @VisibleForTesting
-    internal fun converted(load: (MemoryUsageSetting) -> PDDocument): ParcelFileDescriptor? {
-        // In the app's cache, where java.io.tmpdir is; what PDFBox leaves when Usugami is closed meanwhile is
-        // deleted with the rest of this folder (see PdfToolsEngine.clearScratch).
-        val scratch = File(System.getProperty("java.io.tmpdir")!!, "pdfbox").apply { mkdirs() }
-        load(pdfScratch(scratch)).use { doc ->
-            if (!convertFonts(doc)) return null
-            doc.isAllSecurityToBeRemoved = true
-            val file = File.createTempFile("drawn", ".pdf")
-            var copy: ParcelFileDescriptor? = null
-            try {
-                copy = ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_ONLY)
-                // Buffered: PDFBox writes every number and space by itself.
-                file.outputStream().buffered().use { out ->
-                    // Without its name before anything is in it, so nothing stays if Usugami is closed meanwhile.
-                    file.delete()
-                    doc.save(out)
-                }
-                return copy
-            } catch (t: Throwable) {
-                copy?.close()
-                throw t
-            } finally {
+    internal fun converted(load: (MemoryUsageSetting) -> PDDocument): ParcelFileDescriptor? = Loaded(load(memory()), null).use(::copy)
+
+    /**
+     * A copy of [pdf] with its Type 1 fonts as CFF ones, open and without a name; null when it has none that
+     * can be read. The fonts are put after the PDF as it is where they can be: it is then copied in one go,
+     * where PDFBox would write it again object by object.
+     */
+    private fun copy(pdf: Loaded): ParcelFileDescriptor? {
+        val doc = pdf.doc
+        val fonts = convertFonts(doc)
+        if (fonts.objects.isEmpty()) return null
+        // PDFBox holds all it adds in memory, twice.
+        if (pdf.after != null && fonts.bytes <= MOST_ADDED) try {
+            doc.document.highestXRefObjectNumber = pdf.after
+            return written { doc.saveIncremental(it, fonts.objects) }
+        } catch (e: Exception) {
+            // What PDFBox can't add to, such as a PDF whose /ID is made of references, is written whole.
+            if (e.isOutOfSpace()) throw e
+        } catch (_: OutOfMemoryError) {
+            // Written whole, it goes to the storage as it is made.
+        }
+        doc.isAllSecurityToBeRemoved = true
+        return written(doc::save)
+    }
+
+    /** What [write] gives, in a file that is open and without a name. */
+    private fun written(write: (OutputStream) -> Unit): ParcelFileDescriptor {
+        val file = File.createTempFile("drawn", ".pdf")
+        var copy: ParcelFileDescriptor? = null
+        try {
+            copy = ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_ONLY)
+            // Buffered: PDFBox writes every number and space by itself.
+            file.outputStream().buffered().use { out ->
+                // Without its name before anything is in it, so nothing stays if Usugami is closed meanwhile.
                 file.delete()
+                write(out)
             }
+            return copy
+        } catch (t: Throwable) {
+            copy?.close()
+            throw t
+        } finally {
+            file.delete()
         }
     }
 
-    /** [file], which needs no password, read for a copy with [memory] as its room to work. */
-    private fun loaded(file: File, memory: MemoryUsageSetting): PDDocument = loaded(
-        strict = { strictly(memory) { RandomAccessBufferedFileInputStream(file) } },
-        mended = { PDDocument.load(file, memory) },
+    /** PDFBox's room to work. */
+    private fun memory(): MemoryUsageSetting {
+        // In the app's cache, where java.io.tmpdir is; what PDFBox leaves when Usugami is closed meanwhile is
+        // deleted with the rest of this folder (see PdfToolsEngine.clearScratch).
+        return pdfScratch(File(System.getProperty("java.io.tmpdir")!!, "pdfbox").apply { mkdirs() })
+    }
+
+    /** [file], which needs no password, read for a copy. */
+    private fun loaded(file: File): Loaded = loaded(
+        strict = { memory -> strictly(memory) { RandomAccessBufferedFileInputStream(file) } },
+        mended = { memory -> PDDocument.load(file, memory) },
     )
 
     /**
-     * What [strict] reads of a PDF as it is written, or what [mended] does where that isn't enough. PDFBox
+     * What [strict] reads of a PDF as it is written, or what [mended] does where that isn't enough, each given
+     * PDFBox's room to work. Nothing is put after one that was mended: the renderer would not mend it so. PDFBox
      * mends a PDF unless told not to: it checks every place its tables list, and searches the whole file byte
      * by byte once it names an object it lacks. Papers made with LaTeX often name one, which is allowed and
      * means that nothing is there.
      */
-    private fun loaded(strict: () -> PDDocument, mended: () -> PDDocument): PDDocument {
+    private fun loaded(strict: (MemoryUsageSetting) -> Loaded, mended: (MemoryUsageSetting) -> PDDocument): Loaded {
+        val memory = memory()
         val asWritten = try {
-            val doc = strict()
+            val pdf = strict(memory)
             try {
-                if (sameAsMended(doc)) doc else null.also { doc.close() }
+                if (sameAsMended(pdf.doc)) pdf else null.also { pdf.close() }
             } catch (t: Throwable) {
-                doc.close()
+                pdf.close()
                 throw t
             }
         } catch (e: Exception) {
@@ -206,11 +264,11 @@ internal object DrawnPdf {
         } catch (_: StackOverflowError) {
             null
         }
-        return asWritten ?: mended()
+        return asWritten ?: Loaded(mended(memory), null)
     }
 
     /** The PDF [source] opens, given PDFBox's room to work, as it is written; fails where PDFBox would have to mend it. */
-    private fun strictly(memory: MemoryUsageSetting, source: (ScratchFile) -> RandomAccessRead): PDDocument {
+    private fun strictly(memory: MemoryUsageSetting, source: (ScratchFile) -> RandomAccessRead): Loaded {
         val scratch = ScratchFile(memory)
         var read: RandomAccessRead? = null
         try {
@@ -219,15 +277,35 @@ internal object DrawnPdf {
             // are the same only where the PDF starts with its header.
             if (HEADER.any { read.read() != it.code }) throw IOException("The PDF doesn't start with its header")
             read.seek(0)
-            val parser = PDFParser(read, "", null, null, scratch)
-            parser.isLenient = false
+            val parser = AsWritten(read, scratch)
             parser.parse()
-            return parser.pdDocument
+            return Loaded(parser.pdDocument, after(parser))
         } catch (t: Throwable) {
             IOUtils.closeQuietly(read)
             IOUtils.closeQuietly(scratch)
             throw t
         }
+    }
+
+    /** See [Loaded.after]. */
+    private fun after(pdf: AsWritten): Long? {
+        val cos = pdf.document
+        val trailer = cos.trailer
+        // What is added would have to be locked as the rest is.
+        if (cos.isEncrypted) return null
+        // PDFBox adds the kind of cross-reference section the last one is. Android 8's renderer can't go from one
+        // kind on to the other, nor does PDFBox add one that is both (/XRefStm). /W is in the trailer only of a
+        // PDF with a stream among its sections.
+        val oneKind = if (cos.isXRefStream) !pdf.hasTable else !trailer.containsKey(COSName.W) && !trailer.containsKey(COSName.XREF_STM)
+        if (!oneKind) return null
+        // PDFBox counts on from the highest number the tables list. One the PDF only names, for an object it
+        // lacks, or one within its /Size would then come to mean a font.
+        val highest = maxOf(
+            maxOf(cos.highestXRefObjectNumber, pdf.size() - 1, trailer.getLong(COSName.SIZE) - 1),
+            cos.objects.maxOfOrNull { it.objectNumber } ?: 0,
+            cos.xrefTable.keys.maxOfOrNull { it.number } ?: 0,
+        )
+        return highest.takeIf { it < MOST_NUMBERS }
     }
 
     /**
@@ -244,10 +322,11 @@ internal object DrawnPdf {
         }
     }
 
-    /** Writes the Type 1 programs of [doc]'s fonts as CFF; false when there was none that can be read. */
-    private fun convertFonts(doc: PDDocument): Boolean {
+    /** Writes the Type 1 programs of [doc]'s fonts as CFF, those that can be read. */
+    private fun convertFonts(doc: PDDocument): Converted {
         val made = HashMap<COSStream, COSStream?>()
-        fun convert(descriptor: COSBase?) {
+        val changed = LinkedHashSet<COSDictionary>()
+        fun convert(descriptor: COSBase?, owner: COSDictionary) {
             if (descriptor !is COSDictionary) return
             val file = descriptor.getDictionaryObject(COSName.FONT_FILE) as? COSStream ?: return
             val cff = made.getOrPut(file) {
@@ -261,14 +340,16 @@ internal object DrawnPdf {
             } ?: return
             descriptor.removeItem(COSName.FONT_FILE)
             descriptor.setItem(COSName.FONT_FILE3, cff)
+            changed += owner
         }
         for (item in doc.document.objects.toList()) {
             val dictionary = item.`object` as? COSDictionary ?: continue
-            convert(dictionary)
-            // One written inside its font.
-            convert(dictionary.getDictionaryObject(COSName.FONT_DESC))
+            convert(dictionary, dictionary)
+            // One written inside its font, which is then the object that changed. Any other has its own turn.
+            val descriptor = dictionary.getItem(COSName.FONT_DESC)
+            if (descriptor !is COSObject) convert(descriptor, dictionary)
         }
-        return made.values.any { it != null }
+        return Converted(changed, made.values.sumOf { it?.length ?: 0 })
     }
 
     /** Draws a page black all over by one letter of a Type 1 font: white, the font wasn't read. */
@@ -343,6 +424,12 @@ internal object DrawnPdf {
 
     /** What a PDF starts with. */
     private const val HEADER = "%PDF-"
+
+    /** How many bytes of fonts are put after a PDF at most. With more, its copy is written whole. */
+    private const val MOST_ADDED = 8L * 1024 * 1024
+
+    /** The object number up to which fonts are put after a PDF: Android 8's renderer reads none from 1048576 on. */
+    private const val MOST_NUMBERS = 1_000_000L
 
     /** How many PDFs are remembered: the one shown and the one before it. Each copy takes about the PDF's own room. */
     private const val KEPT = 2

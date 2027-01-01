@@ -172,7 +172,7 @@ grayscale fixtures with `tools/make_gray_fixtures.py` (Pillow 12.3.0, without `-
 - `DocumentLinksDeviceTest` puts web, email and phone links on the right words in EPUB and Word.
 - `DocumentPickDeviceTest` routes mixed and unnamed files by type and content and names skipped files.
 - `DocumentReadingDeviceTest` checks reading order, columns, scans and pictures through EPUB and Word export.
-- `DrawnPdfDeviceTest` checks that PDFs with Type 1 fonts are drawn and printed in their own letters, by a copy only where Android's renderer can't read them and written in large pieces, also for PDFs that name an object they lack (without a search of the whole file for it) or that PDFBox has to mend, that a PDF written anew is drawn anew, and that one there is no room to copy still prints.
+- `DrawnPdfDeviceTest` checks that PDFs with Type 1 fonts are drawn and printed in their own letters, by a copy only where Android's renderer can't read them and written in large pieces, that the rewritten fonts are put after the PDF as it is, under numbers it doesn't name, or the copy is written whole where they can't be, also for PDFs that name an object they lack (without a search of the whole file for it) or that PDFBox has to mend, that a PDF written anew is drawn anew, and that one there is no room to copy still prints.
 - `EditionDeviceTest` checks the built edition and finds tools by task.
 - `EditorsMultiClickDeviceTest` checks overlapping edits, saves, Undo and page selections.
 - `EmbeddedFontsDeviceTest` checks that subset fonts still render and extract the same text.

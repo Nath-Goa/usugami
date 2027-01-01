@@ -23,9 +23,11 @@ import org.junit.Assume.assumeFalse
 import org.junit.Test
 import java.io.ByteArrayOutputStream
 import java.io.File
+import java.io.FileInputStream
 import java.io.IOException
 import java.io.InputStream
 import java.io.SequenceInputStream
+import java.nio.ByteBuffer
 import java.util.Locale
 import kotlin.math.abs
 
@@ -77,17 +79,30 @@ class DrawnPdfDeviceTest {
 
     /**
      * [pdf] under [name] is drawn as [asset] is, with as many pages as PDFBox finds in it, and from a copy where
-     * the renderer can't read its fonts.
+     * the renderer can't read its fonts: the fonts put after the PDF as it is ([added]), or all written anew.
      */
-    private fun assertDrawnAs(asset: String, name: String, pdf: ByteArray) {
+    private fun assertDrawnAs(asset: String, name: String, pdf: ByteArray, added: Boolean) {
         val file = File(dir, name).apply { writeBytes(pdf) }
-        assertEquals("$name: a copy is made", !rendererReadsType1(), DrawnPdf.open(file).use { it.statSize } != file.length())
+        val copied = !rendererReadsType1()
+        assertEquals("$name: a copy is made", copied, DrawnPdf.open(file).use { it.statSize } != file.length())
+        if (copied) assertEquals("$name: the fonts are put after it", added, startsWith(DrawnPdf.open(file).use(::bytes), pdf))
         val pages = PDDocument.load(file).use { it.numberOfPages }
         assertEquals("$name: pages", pages, DrawnPdf.open(file).use { PdfRenderer(it).use { renderer -> renderer.pageCount } })
         val own = drawn(DrawnPdf.open(asset(asset)))
         assertTrue("$asset shows its letters", ink(own) > 500)
         assertArrayEquals("$name is drawn as $asset", pixels(own), pixels(drawn(DrawnPdf.open(file))))
     }
+
+    /** All of [descriptor], read by position: one of the same file reads on from where the others are. */
+    private fun bytes(descriptor: ParcelFileDescriptor): ByteArray {
+        val all = ByteBuffer.allocate(descriptor.statSize.toInt())
+        val channel = FileInputStream(descriptor.fileDescriptor).channel
+        while (all.hasRemaining() && channel.read(all, all.position().toLong()) > 0) Unit
+        assertEquals("All is read", 0, all.remaining())
+        return all.array()
+    }
+
+    private fun startsWith(copy: ByteArray, pdf: ByteArray) = copy.size > pdf.size && copy.copyOf(pdf.size).contentEquals(pdf)
 
     /** What Linux counts as [name] for this thread alone. */
     private fun counted(name: String) = File("/proc/self/task/${Process.myTid()}/io").readLines().first { it.startsWith("$name:") }.substringAfter(':').trim().toLong()
@@ -200,11 +215,49 @@ class DrawnPdfDeviceTest {
         assertArrayEquals(file.readBytes(), printed.use { it.readBytes() })
     }
 
+    /** With a cross-reference table, and with a stream in its place and objects in others. Held against the copy written whole. */
+    @Test fun theFontsArePutAfterThePdfAsItIs() {
+        assumeFalse("No copy is made", rendererReadsType1())
+        for (name in listOf("inter-type1.pdf", "cairo-type1-v1.pdf")) {
+            val file = File(dir, "after-$name").apply { writeBytes(bytesOf(name)) }
+            assertTrue("$name is in the copy as it is", startsWith(DrawnPdf.open(file).use(::bytes), file.readBytes()))
+            val pages = PDDocument.load(file).use { it.numberOfPages }
+            assertEquals("$name: pages", pages, DrawnPdf.open(file).use { PdfRenderer(it).use { renderer -> renderer.pageCount } })
+            for (page in 0 until pages) {
+                val whole = drawn(checkNotNull(DrawnPdf.converted { PDDocument.load(file, it) }), page)
+                assertTrue("$name shows its letters on page $page", ink(whole) > 500)
+                assertArrayEquals("$name, page $page", pixels(whole), pixels(drawn(DrawnPdf.open(file), page)))
+            }
+        }
+    }
+
+    /** The font is then the object that changed, as what is written inside it has no number of its own. */
+    @Test fun aFontWithItsDescriptionInsideShowsItsLetters() {
+        val pdf = bytesOf("inter-type1.pdf")
+        val before = String(pdf, Charsets.ISO_8859_1)
+        fun body(number: Int) = before.substringAfter("\n$number 0 obj\n").substringBefore("\nendobj")
+        val font = body(11).replace("9 0 R", body(9))
+        assertTrue("The description is inside the font", "/FontFile 7 0 R" in font)
+        assertDrawnAs("inter-type1.pdf", "inside.pdf", updated(pdf, Added(11, font)), added = true)
+    }
+
     /** As papers made with LaTeX often do: it is allowed, and means that nothing is there. */
     @Test fun aPdfThatNamesAnObjectItLacksShowsItsLetters() {
         val once = dangling(bytesOf("inter-type1.pdf"))
-        assertDrawnAs("inter-type1.pdf", "dangling.pdf", once)
-        assertDrawnAs("inter-type1.pdf", "dangling-again.pdf", dangling(once))
+        assertDrawnAs("inter-type1.pdf", "dangling.pdf", once, added = true)
+        assertDrawnAs("inter-type1.pdf", "dangling-again.pdf", dangling(once), added = true)
+    }
+
+    /** The object would otherwise come to mean a font, or a part of one. */
+    @Test fun whatIsPutAfterAPdfHasNoNumberThePdfNames() {
+        assumeFalse("No copy is made", rendererReadsType1())
+        val pdf = dangling(bytesOf("inter-type1.pdf"))
+        val file = File(dir, "numbers.pdf").apply { writeBytes(pdf) }
+        val copy = DrawnPdf.open(file).use(::bytes)
+        assertTrue("The PDF is in the copy as it is", startsWith(copy, pdf))
+        val put = Regex("(\\d+) 0 obj").findAll(String(copy, pdf.size, copy.size - pdf.size, Charsets.ISO_8859_1)).map { it.groupValues[1].toInt() }.toList()
+        // The font's description keeps its number, 9; the PDF's own numbers go up to 17.
+        assertEquals("Put after it: $put", setOf(9, 10_000), put.toSet())
     }
 
     /** A search for it goes through the whole file, also through what nothing in the PDF names. */
@@ -225,12 +278,12 @@ class DrawnPdfDeviceTest {
     @Test fun aPdfThatIsNotAsItShouldBeShowsItsLettersToo() {
         val inter = bytesOf("inter-type1.pdf")
         val cairo = bytesOf("cairo-type1-v1.pdf")
-        assertDrawnAs("inter-type1.pdf", "junk-before.pdf", "junk\n".toByteArray() + inter)
-        assertDrawnAs("cairo-type1-v1.pdf", "line-before.pdf", "\n".toByteArray() + cairo)
+        assertDrawnAs("inter-type1.pdf", "junk-before.pdf", "junk\n".toByteArray() + inter, added = false)
+        assertDrawnAs("cairo-type1-v1.pdf", "line-before.pdf", "\n".toByteArray() + cairo, added = false)
         // A table after a cross-reference stream.
-        assertDrawnAs("cairo-type1-v1.pdf", "two-kinds.pdf", updated(cairo, Added(40, "(Usugami)")))
+        assertDrawnAs("cairo-type1-v1.pdf", "two-kinds.pdf", updated(cairo, Added(40, "(Usugami)")), added = false)
         val id = updated(inter, Added(18, "<1C42645217C949C6F38A17AFB426FEE1>"), Added(19, "<1C42645217C949C6F38A17AFB426FEE1>"), trailer = "/ID [18 0 R 19 0 R]")
-        assertDrawnAs("inter-type1.pdf", "id-elsewhere.pdf", id)
+        assertDrawnAs("inter-type1.pdf", "id-elsewhere.pdf", id, added = false)
     }
 
     /** The font's description, which the renderer finds by its number alone. */
@@ -239,7 +292,7 @@ class DrawnPdfDeviceTest {
         // Where the table says object 9 is.
         val entry = String.format(Locale.ROOT, "%010d ", pdf.indexOf("\n9 0 obj") + 1)
         assertTrue("The table lists the font's description", "${entry}00000 n" in pdf)
-        assertDrawnAs("inter-type1.pdf", "generation.pdf", pdf.replace("${entry}00000 n", "${entry}00001 n").toByteArray(Charsets.ISO_8859_1))
+        assertDrawnAs("inter-type1.pdf", "generation.pdf", pdf.replace("${entry}00000 n", "${entry}00001 n").toByteArray(Charsets.ISO_8859_1), added = false)
     }
 
     /** PDFBox finds it, and the copy has it. */
@@ -248,7 +301,7 @@ class DrawnPdfDeviceTest {
         val pages = Added(6, "<</Type/Pages/Resources 13 0 R/Kids[1 0 R 18 0 R]/Count 2>>")
         val page = Added(18, "<</Type/Page/Parent 6 0 R/Resources 13 0 R/MediaBox[0 0 595.303937007874 841.889763779528]/Contents 2 0 R>>", listed = false)
         val name = "unlisted-page.pdf"
-        assertDrawnAs("inter-type1.pdf", name, updated(bytesOf("inter-type1.pdf"), pages, page))
+        assertDrawnAs("inter-type1.pdf", name, updated(bytesOf("inter-type1.pdf"), pages, page), added = false)
         assertTrue("The second page shows its letters", ink(drawn(DrawnPdf.open(File(dir, name)), 1)) > 500)
     }
 
