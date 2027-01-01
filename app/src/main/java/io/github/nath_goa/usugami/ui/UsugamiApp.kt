@@ -1514,7 +1514,7 @@ fun UsugamiApp(
                                         share = plain?.let { pdf -> { handOver(pdf) { pdfVm.shareIntent(listOf(it)) to R.string.msg_no_share_app } } },
                                         // What the reader draws (its view: no password, comments drawn in), so the paper shows what the screen does.
                                         print = plain?.takeIf { canPrint }?.let { pdf ->
-                                            { readerSession?.takeIf { it.id == pdf.id }?.let { shown -> startPrint(pdf.name) { DrawnPdf.stream(shown.document.file) } } }
+                                            { readerSession?.takeIf { it.id == pdf.id }?.let { shown -> startPrint(pdf.name) { shown.document.stream() } } }
                                         },
                                         tools = { if (pdfVm.hasUnsavedWork(tool)) discardWork = "tools" else openTools() },
                                         openElsewhere = plain?.let { pdf -> { handOver(pdf) { pdfVm.viewElsewhereIntent(it) to R.string.msg_no_pdf_app } } },

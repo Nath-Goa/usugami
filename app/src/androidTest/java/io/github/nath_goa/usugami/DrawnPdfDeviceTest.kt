@@ -6,18 +6,24 @@ import android.graphics.pdf.PdfRenderer
 import android.os.Build
 import android.os.ParcelFileDescriptor
 import android.os.Process
+import android.system.Os
+import android.system.OsConstants
 import androidx.test.platform.app.InstrumentationRegistry
 import com.tom_roush.pdfbox.cos.COSName
 import com.tom_roush.pdfbox.cos.COSObject
 import com.tom_roush.pdfbox.pdmodel.PDDocument
 import com.tom_roush.pdfbox.pdmodel.common.PDRectangle
+import io.github.nath_goa.usugami.data.files.readAtMost
+import io.github.nath_goa.usugami.data.read.ReaderDocument
 import io.github.nath_goa.usugami.data.tools.DrawnPdf
 import io.github.nath_goa.usugami.data.tools.PdfInput
 import io.github.nath_goa.usugami.data.tools.PdfToolsEngine
 import io.github.nath_goa.usugami.ui.tools.renderPdfPage
+import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeFalse
@@ -229,6 +235,82 @@ class DrawnPdfDeviceTest {
                 val given = File(dir, "printed.pdf").apply { outputStream().use { out -> printed.use { it.copyTo(out) } } }
                 assertEquals(shown, ink(drawn(ParcelFileDescriptor.open(given, ParcelFileDescriptor.MODE_READ_ONLY))))
             }
+        }
+    }
+
+    /** [print] makes no copy of a PDF of [size] bytes: what it writes tells, where two copies can be the same byte for byte. */
+    private fun assertNoCopyWritten(size: Int, print: () -> Unit) {
+        val before = counted("wchar")
+        print()
+        val written = counted("wchar") - before
+        assertTrue("$written bytes written to print a PDF of $size bytes", written < size / 2)
+    }
+
+    /** Without another copy; each print from the start, and on from its place when a page is drawn meanwhile. */
+    @Test fun aPdfIsPrintedFromTheCopyKeptForDrawing() {
+        val pdf = bytesOf("libreoffice-type1-v1.pdf")
+        val file = File(dir, "print-kept.pdf").apply { writeBytes(pdf) }
+        assertTrue(file.setLastModified(System.currentTimeMillis() - 10_000))
+        val copied = !rendererReadsType1()
+        DrawnPdf.open(file).use { kept ->
+            val shown = bytes(kept)
+            if (copied) assertFalse("A copy is made", shown.contentEquals(pdf)) else assertArrayEquals(pdf, shown)
+
+            assertNoCopyWritten(pdf.size) {
+                repeat(2) { assertArrayEquals(shown, DrawnPdf.stream(file).use { it.readBytes() }) }
+                val third = DrawnPdf.stream(file)
+                third.use { input ->
+                    val first = readAtMost(input, shown.size / 2)
+                    assertEquals(shown.size / 2, first.size)
+                    assertTrue("The page shows its letters", ink(drawn(kept.dup())) > 500)
+                    // Put the shared position away from the middle, wherever the renderer left it.
+                    Os.lseek(kept.fileDescriptor, 0L, OsConstants.SEEK_SET)
+                    assertArrayEquals(shown, first + input.readBytes())
+                    assertEquals(0, input.read(first, 0, 0))
+                    assertEquals(-1, input.read())
+                }
+                third.close()
+            }
+        }
+    }
+
+    /** Also one just written, whose copy isn't kept by its path; and once the reader has closed it. */
+    @Test fun theReaderPrintsFromTheCopyItDrawsFrom() {
+        val pdf = bytesOf("inter-type1.pdf")
+        val file = File(dir, "print-reader.pdf").apply { writeBytes(pdf) }
+        val sizes = PdfToolsEngine(instrumentation.targetContext).shownPageSizes(PdfInput(1, file.path, file.name, 1))
+        val copied = !rendererReadsType1()
+        // Written later than any print reads it: no copy kept by its path is relied on.
+        assertTrue(file.setLastModified(System.currentTimeMillis() + 60_000))
+        val descriptor = DrawnPdf.open(file)
+        val fd = descriptor.fileDescriptor
+        descriptor.dup().use { kept ->
+            val document = ReaderDocument.open(file, sizes, descriptor) { PDDocument.load(file) }
+            try {
+                val shown = bytes(kept)
+                val expected = if (copied) {
+                    assertTrue("A copy is made", startsWith(shown, pdf))
+                    shown
+                } else {
+                    assertArrayEquals(pdf, shown)
+                    // Another PDF in its place tells whether print opens it by its path.
+                    assertTrue(file.delete())
+                    val other = bytesOf("libreoffice-type1-v1.pdf")
+                    file.writeBytes(other)
+                    other
+                }
+                assertNoCopyWritten(file.length().toInt()) {
+                    repeat(2) { assertArrayEquals(expected, document.stream().use { it.readBytes() }) }
+                }
+            } finally {
+                document.close()
+            }
+
+            // A page asked for after close waits its turn on the same drawing thread.
+            assertNull(runBlocking { document.page(0, 1, 1) })
+            assertFalse("The renderer's descriptor is closed", fd.valid())
+            val printed = File(dir, "print-closed.pdf").apply { writeBytes(document.stream().use { it.readBytes() }) }
+            assertTrue("The printed page shows its letters", ink(drawn(ParcelFileDescriptor.open(printed, ParcelFileDescriptor.MODE_READ_ONLY))) > 500)
         }
     }
 

@@ -4,6 +4,8 @@ import android.graphics.Color
 import android.graphics.pdf.PdfRenderer
 import android.os.Build
 import android.os.ParcelFileDescriptor
+import android.system.ErrnoException
+import android.system.Os
 import androidx.annotation.VisibleForTesting
 import androidx.core.graphics.createBitmap
 import androidx.core.graphics.get
@@ -142,33 +144,68 @@ internal object DrawnPdf {
     }
 
     /**
+     * [copy] from its start, read at a position of its own: all the descriptors of a copy share one, which
+     * the renderer moves as it draws.
+     */
+    private class Positioned(private val copy: ParcelFileDescriptor) : InputStream() {
+        private var position = 0L
+        private val one = ByteArray(1)
+
+        override fun read(): Int = if (read(one, 0, 1) < 0) -1 else one[0].toInt() and 0xff
+
+        override fun read(bytes: ByteArray, offset: Int, length: Int): Int {
+            if (offset < 0 || length < 0 || length > bytes.size - offset) throw IndexOutOfBoundsException()
+            if (length == 0) return 0
+            val count = try {
+                Os.pread(copy.fileDescriptor, bytes, offset, length, position)
+            } catch (e: ErrnoException) {
+                throw IOException(e.message, e)
+            }
+            if (count <= 0) return -1
+            position += count
+            return count
+        }
+
+        override fun close() = copy.close()
+    }
+
+    /**
      * What Android's print system is given of [file], which needs no password: its preview comes from
      * the same renderer. Call it off the main thread, as [open].
      */
-    fun stream(file: File): InputStream {
-        // A copy of its own: one that [open] keeps would be read on from where the last print of it stopped.
-        val copy = printCopy { loaded(file) }
-        return if (copy == null) FileInputStream(file) else ParcelFileDescriptor.AutoCloseInputStream(copy)
-    }
+    fun stream(file: File): InputStream = printCopy { copyOf(file) }?.let(::Positioned) ?: FileInputStream(file)
 
-    /** As the other [stream], for a PDF that isn't Usugami's own file: [open] gives it, as often as it is asked. */
+    /**
+     * As the other [stream], for a PDF that is open: [drawn] gives what it is drawn from, or null once it is
+     * closed. The copy kept by its path isn't relied on for a PDF read in the second it was written, as one
+     * just opened often is: another would be made for the print.
+     */
+    fun stream(file: File, drawn: () -> ParcelFileDescriptor?): InputStream =
+        (if (drawsType1) null else drawn())?.let(::Positioned) ?: stream(file)
+
+    /**
+     * As the first [stream], for a PDF that isn't Usugami's own file: [open] gives it, as often as it is asked.
+     * It has no path to keep a copy by, so each print makes its own.
+     */
     fun stream(open: () -> InputStream): InputStream {
         val copy = printCopy {
-            // One that isn't as it should be is asked for once more: its app gives it from the start only.
-            loaded(
-                strict = { memory -> strictly(memory) { scratch -> open().use { scratch.createBuffer(it) } } },
-                mended = { memory -> open().use { PDDocument.load(it, memory) } },
-            )
+            convertedOrNull {
+                // One that isn't as it should be is asked for once more: its app gives it from the start only.
+                loaded(
+                    strict = { memory -> strictly(memory) { scratch -> open().use { scratch.createBuffer(it) } } },
+                    mended = { memory -> open().use { PDDocument.load(it, memory) } },
+                )
+            }
         }
         return if (copy == null) open() else ParcelFileDescriptor.AutoCloseInputStream(copy)
     }
 
     /**
-     * As [convertedOrNull], for paper. Null too when the storage is too full for a copy: most PDFs lack
+     * A copy for paper, or null when none is needed or the storage is too full for one. Most PDFs lack
      * nothing without one, and the print screen shows how the others come out before they are printed.
      */
-    private fun printCopy(load: () -> Loaded): ParcelFileDescriptor? = try {
-        if (drawsType1) null else convertedOrNull(load)
+    private fun printCopy(copy: () -> ParcelFileDescriptor?): ParcelFileDescriptor? = try {
+        if (drawsType1) null else copy()
     } catch (e: Exception) {
         if (!e.isOutOfSpace()) throw e
         null

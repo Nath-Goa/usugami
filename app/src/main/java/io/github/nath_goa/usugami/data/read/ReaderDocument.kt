@@ -8,6 +8,7 @@ import androidx.core.graphics.createBitmap
 import com.tom_roush.pdfbox.pdmodel.PDDocument
 import io.github.nath_goa.usugami.core.text.PageGlyphs
 import io.github.nath_goa.usugami.data.redact.Redactor
+import io.github.nath_goa.usugami.data.tools.DrawnPdf
 import io.github.nath_goa.usugami.data.tools.PageRendering
 import io.github.nath_goa.usugami.data.tools.TextSearch
 import kotlinx.coroutines.CancellationException
@@ -20,6 +21,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.IOException
+import java.io.InputStream
 
 /**
  * A PDF open for reading: its pages drawn with Android's renderer, its text read with PDFBox.
@@ -53,6 +55,20 @@ internal class ReaderDocument private constructor(
 
     /** The PDFBox document the text is read from, once it is wanted; touched on [reading] only. */
     private var textDocument: PDDocument? = null
+
+    /**
+     * What Android's print system is given of it (see [DrawnPdf.stream]): what it is drawn from, where that is
+     * a copy. The print system asks on threads of its own, and again once this is closed.
+     */
+    fun stream(): InputStream = DrawnPdf.stream(file) {
+        synchronized(descriptor) {
+            try {
+                descriptor.dup()
+            } catch (_: IOException) {
+                null
+            }
+        }
+    }
 
     /** Page [index] whole, [width] × [height] pixels, on white. Null when it can't be drawn, or this is closed. */
     suspend fun page(index: Int, width: Int, height: Int): Bitmap? = withContext(drawing) {
@@ -154,13 +170,17 @@ internal class ReaderDocument private constructor(
         if (closed) return
         closed = true
         closing.launch(drawing) {
-            try {
-                renderer.close()
-            } catch (_: Exception) {
-            }
-            try {
-                descriptor.close()
-            } catch (_: IOException) {
+            // Not beside [stream]: the renderer's close is what closes the descriptor, and its number may be
+            // another file's from then on.
+            synchronized(descriptor) {
+                try {
+                    renderer.close()
+                } catch (_: Exception) {
+                }
+                try {
+                    descriptor.close()
+                } catch (_: IOException) {
+                }
             }
         }
         closing.launch(reading) { closeText() }
