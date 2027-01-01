@@ -8,6 +8,8 @@ For releases before 4.2.0, see the [full notes in the 4.4.0 changelog](https://g
 
 ## [Unreleased]
 
+## [4.6.2] - 2027-01-01
+
 ### Changed
 
 - On Android 8.0 and 8.1, a PDF with Type 1 fonts, such as a paper made with LaTeX, opens in a
@@ -513,7 +515,8 @@ Added Home, splitting, merging, compression, password support and searchable PDF
 Made PDFs from JPG and PNG images with page previews, reordering, rotation, compression, metadata
 removal, saving and sharing.
 
-[Unreleased]: https://github.com/Nath-Goa/usugami/compare/v4.6.1...HEAD
+[Unreleased]: https://github.com/Nath-Goa/usugami/compare/v4.6.2...HEAD
+[4.6.2]: https://github.com/Nath-Goa/usugami/compare/v4.6.1...v4.6.2
 [4.6.1]: https://github.com/Nath-Goa/usugami/compare/v4.6.0...v4.6.1
 [4.6.0]: https://github.com/Nath-Goa/usugami/compare/v4.5.1...v4.6.0
 [4.5.1]: https://github.com/Nath-Goa/usugami/compare/v4.5.0...v4.5.1
