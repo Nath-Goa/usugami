@@ -13,6 +13,7 @@ import com.tom_roush.pdfbox.pdmodel.PDDocument
 import com.tom_roush.pdfbox.pdmodel.common.PDRectangle
 import io.github.nath_goa.usugami.data.tools.DrawnPdf
 import io.github.nath_goa.usugami.data.tools.PdfInput
+import io.github.nath_goa.usugami.data.tools.PdfToolsEngine
 import io.github.nath_goa.usugami.ui.tools.renderPdfPage
 import org.junit.After
 import org.junit.Assert.assertArrayEquals
@@ -153,6 +154,45 @@ class DrawnPdfDeviceTest {
     @Test fun onlyARendererThatCantReadTheFontGetsACopy() {
         val file = asset("inter-type1.pdf")
         assertEquals(rendererReadsType1(), DrawnPdf.open(file).use { it.statSize } == file.length())
+    }
+
+    /** The reading for the copy serves for the page sizes too. With the copy kept, only the sizes are read. */
+    @Test fun theReaderGetsThePageSizesAndTheCopyFromOneReading() {
+        val pdf = bytesOf("inter-type1.pdf")
+        val file = File(dir, "read-once.pdf").apply { writeBytes(pdf) }
+        assertTrue(file.setLastModified(System.currentTimeMillis() - 10_000))
+        val copied = !rendererReadsType1()
+        var loads = 0
+        var reads = 0
+        fun open() = DrawnPdf.open(
+            file, "",
+            load = { loads++; PDDocument.load(file) },
+            read = { reads++; it.numberOfPages },
+        )
+
+        val (pages, first) = open()
+        val shown = first.use {
+            assertEquals(1, pages)
+            assertEquals(if (copied) 0 else 1, loads)
+            assertEquals(1, reads)
+            assertTrue("The page shows its letters", ink(drawn(it.dup())) > 500)
+            bytes(it)
+        }
+        if (copied) assertTrue("A copy is made", startsWith(shown, pdf)) else assertArrayEquals(pdf, shown)
+
+        val (again, second) = open()
+        assertArrayEquals("The same PDF is drawn again", shown, second.use(::bytes))
+        assertEquals(pages, again)
+        assertEquals(if (copied) 1 else 2, loads)
+        assertEquals(2, reads)
+
+        // Under another name, so the reader has no copy kept for it.
+        val other = File(dir, "shown-pages.pdf").apply { writeBytes(pdf) }
+        val input = PdfInput(1, other.path, other.name, pages)
+        val engine = PdfToolsEngine(instrumentation.targetContext)
+        val (sizes, descriptor) = engine.shownPages(input)
+        assertTrue("The reader shows the letters", ink(drawn(descriptor)) > 500)
+        assertEquals(engine.shownPageSizes(input), sizes)
     }
 
     /** Not from the copy of what was there before, though the length is the same and so is the second. */

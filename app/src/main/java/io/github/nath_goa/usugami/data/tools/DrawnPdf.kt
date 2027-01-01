@@ -76,7 +76,7 @@ internal object DrawnPdf {
     }
 
     /** PDFBox's reading of a PDF as it is written, which keeps what fonts put after it need to know of its tables. */
-    private class AsWritten(source: RandomAccessRead, scratch: ScratchFile) : PDFParser(source, "", null, null, scratch) {
+    private class AsWritten(source: RandomAccessRead, password: String, scratch: ScratchFile) : PDFParser(source, password, null, null, scratch) {
         /** Whether one of its cross-reference sections is a table, not a stream. */
         var hasTable = false
             private set
@@ -113,6 +113,35 @@ internal object DrawnPdf {
     }
 
     /**
+     * As the other [open], with what [read] finds in [file], which [password] opens: where a copy has to be
+     * made, one reading of the PDF serves both. [load] opens it where PDFBox has to mend it, or where only
+     * [read] needs it. The caller closes the descriptor.
+     */
+    fun <T> open(file: File, password: String, load: () -> PDDocument, read: (PDDocument) -> T): Pair<T, ParcelFileDescriptor> {
+        val found = ArrayList<T>(1)
+        var descriptor = if (drawsType1) null else copyOf(file) {
+            loaded(
+                strict = { memory -> strictly(memory, password) { RandomAccessBufferedFileInputStream(file) } },
+                mended = { load() },
+            ).readAndCopy { found.add(read(it)) }
+        }
+        try {
+            // Its copy was kept, or the renderer reads Type 1 fonts itself: nothing was read for a copy.
+            val value = if (found.isEmpty()) load().use(read) else found[0]
+            // After PDFBox has read it: of a file that can't be read, the reader says what PDFBox finds.
+            if (descriptor == null) descriptor = try {
+                ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_ONLY)
+            } catch (e: SecurityException) {
+                throw IOException("Can't open the file", e)
+            }
+            return value to descriptor
+        } catch (t: Throwable) {
+            descriptor?.close()
+            throw t
+        }
+    }
+
+    /**
      * What Android's print system is given of [file], which needs no password: its preview comes from
      * the same renderer. Call it off the main thread, as [open].
      */
@@ -145,14 +174,16 @@ internal object DrawnPdf {
         null
     }
 
-    @Synchronized private fun copyOf(file: File): ParcelFileDescriptor? {
+    /** The copy kept of [file], or the one [make] gives, which is then kept; null for a PDF drawn as it is. */
+    @Synchronized
+    private fun copyOf(file: File, make: () -> ParcelFileDescriptor? = { convertedOrNull { loaded(file) } }): ParcelFileDescriptor? {
         val known = opened[file.path]
         if (known != null && known.isOf(file)) return known.copy?.dup()
         opened.remove(file.path)?.copy?.close()
         val length = file.length()
         val written = file.lastModified()
         val read = System.currentTimeMillis()
-        val copy = convertedOrNull { loaded(file) }
+        val copy = make()
         opened[file.path] = Opened(length, written, read, copy)
         while (opened.size > KEPT) {
             val oldest = opened.entries.iterator()
@@ -162,9 +193,28 @@ internal object DrawnPdf {
         return copy?.dup()
     }
 
+    /** Its [copy], or null as [orNull] gives it, after [read] has seen the PDF as it is: what that throws goes on. */
+    private fun Loaded.readAndCopy(read: (PDDocument) -> Unit): ParcelFileDescriptor? {
+        var made: ParcelFileDescriptor? = null
+        try {
+            use { pdf ->
+                read(pdf.doc)
+                made = orNull { copy(pdf) }
+            }
+            return made
+        } catch (t: Throwable) {
+            // PDFBox failed to close the PDF: its copy reaches nobody who would close it.
+            made?.close()
+            throw t
+        }
+    }
+
     /** The [copy] of the PDF [load] opens; null too when it fails, for the PDF to be drawn as it is. */
-    private fun convertedOrNull(load: () -> Loaded): ParcelFileDescriptor? = try {
-        load().use(::copy)
+    private fun convertedOrNull(load: () -> Loaded): ParcelFileDescriptor? = orNull { load().use(::copy) }
+
+    /** What [make] gives; null too when it fails. */
+    private fun orNull(make: () -> ParcelFileDescriptor?): ParcelFileDescriptor? = try {
+        make()
     } catch (e: Exception) {
         // But for the storage running full: letters would then be missing without a word.
         if (e.isOutOfSpace()) throw e
@@ -268,7 +318,7 @@ internal object DrawnPdf {
     }
 
     /** The PDF [source] opens, given PDFBox's room to work, as it is written; fails where PDFBox would have to mend it. */
-    private fun strictly(memory: MemoryUsageSetting, source: (ScratchFile) -> RandomAccessRead): Loaded {
+    private fun strictly(memory: MemoryUsageSetting, password: String = "", source: (ScratchFile) -> RandomAccessRead): Loaded {
         val scratch = ScratchFile(memory)
         var read: RandomAccessRead? = null
         try {
@@ -277,7 +327,7 @@ internal object DrawnPdf {
             // are the same only where the PDF starts with its header.
             if (HEADER.any { read.read() != it.code }) throw IOException("The PDF doesn't start with its header")
             read.seek(0)
-            val parser = AsWritten(read, scratch)
+            val parser = AsWritten(read, password, scratch)
             parser.parse()
             return Loaded(parser.pdDocument, after(parser))
         } catch (t: Throwable) {

@@ -4,6 +4,7 @@ import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.net.Uri
+import android.os.ParcelFileDescriptor
 import io.github.nath_goa.usugami.core.FileNames
 import io.github.nath_goa.usugami.core.OpenedFiles
 import io.github.nath_goa.usugami.core.OutputType
@@ -960,9 +961,17 @@ class PdfToolsEngine(private val context: Context) {
     }
 
     /** The size of each of [input]'s pages as shown (see [shownPageSize]), in order. */
-    fun shownPageSizes(input: PdfInput): List<Pair<Float, Float>> = load(input.file, input.password).use { doc ->
+    fun shownPageSizes(input: PdfInput): List<Pair<Float, Float>> = load(input.file, input.password).use(::shownSizes)
+
+    /**
+     * The sizes of [input]'s pages as shown (see [shownPageSizes]) and the descriptor to draw them from.
+     * One reading serves for the sizes and any copy Android needs. The caller closes the descriptor.
+     */
+    internal fun shownPages(input: PdfInput): Pair<List<Pair<Float, Float>>, ParcelFileDescriptor> =
+        DrawnPdf.open(input.file, input.password, { load(input.file, input.password) }, ::shownSizes)
+
+    private fun shownSizes(doc: PDDocument): List<Pair<Float, Float>> =
         doc.pages.map { page -> page.frame().let { it.shownWidth to it.shownHeight } }
-    }
 
     /**
      * Opens [input], lets [block] change it, and saves it as [fileName] without a password. [check]

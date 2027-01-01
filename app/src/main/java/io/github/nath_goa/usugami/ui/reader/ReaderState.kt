@@ -2,6 +2,7 @@ package io.github.nath_goa.usugami.ui.reader
 
 import android.app.Application
 import android.os.Build
+import android.os.ParcelFileDescriptor
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -35,6 +36,7 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
+import java.io.IOException
 
 internal inline fun <T> guarded(onFail: (Throwable) -> T, block: () -> T): T = try {
     block()
@@ -456,6 +458,7 @@ internal class ReaderState(
         makeView: (check: () -> Unit) -> PdfInput,
     ) {
         val job = currentCoroutineContext()[Job]!!
+        var drawn: ParcelFileDescriptor? = null
         var opened: ReaderDocument? = null
         try {
             guarded(onFail) {
@@ -463,12 +466,17 @@ internal class ReaderState(
                     val check = { job.ensureActive() }
                     val view = makeView(check)
                     check()
-                    view to vm.engine.shownPageSizes(view)
+                    val (sizes, descriptor) = vm.engine.shownPages(view)
+                    // Kept here as the document is below: what this returns is dropped when the job is cancelled.
+                    drawn = descriptor
+                    view to sizes
                 }
                 // Opened whatever happens meanwhile, and kept here rather than returned: a result is
                 // dropped when this job is cancelled meanwhile, and the document would never be closed.
                 withContext(NonCancellable + vm.fileOps) {
-                    opened = ReaderDocument.open(view.file, sizes) { vm.engine.load(view.file, "") }
+                    val descriptor = drawn!!
+                    drawn = null
+                    opened = ReaderDocument.open(view.file, sizes, descriptor) { vm.engine.load(view.file, "") }
                 }
                 if (job.isActive && valid()) {
                     target.value = ReaderSession(input.id, view, opened!!, vm)
@@ -478,6 +486,10 @@ internal class ReaderState(
         } finally {
             // Not shown: the PDF went, or another took its place, while it was opened.
             opened?.close()
+            try {
+                drawn?.close()
+            } catch (_: IOException) {
+            }
         }
     }
 

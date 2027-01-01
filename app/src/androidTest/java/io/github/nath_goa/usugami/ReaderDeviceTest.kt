@@ -15,6 +15,7 @@ import io.github.nath_goa.usugami.data.files.ReaderFiles
 import io.github.nath_goa.usugami.data.files.RecentFiles
 import io.github.nath_goa.usugami.data.read.ReaderDocument
 import io.github.nath_goa.usugami.data.redact.Redactor
+import io.github.nath_goa.usugami.data.tools.DrawnPdf
 import io.github.nath_goa.usugami.data.tools.PdfInput
 import io.github.nath_goa.usugami.ui.MainViewModel
 import io.github.nath_goa.usugami.ui.PdfTool
@@ -302,7 +303,7 @@ class ReaderDeviceTest : SharedFilesTest() {
         }
         val sizes = tools().engine.shownPageSizes(PdfInput(1, file.path, "turned.pdf", 1))
         assertEquals(listOf(300.5f to 200.5f), sizes)
-        val document = ReaderDocument.open(file, sizes) { PDDocument.load(file) }
+        val document = ReaderDocument.open(file, sizes, DrawnPdf.open(file)) { PDDocument.load(file) }
         try {
             // The whole page at 8 pixels a point, and its lower right quarter at the same scale. (At 8,
             // the half point a renderer squeezes off a side would move the square's far edge by over 3

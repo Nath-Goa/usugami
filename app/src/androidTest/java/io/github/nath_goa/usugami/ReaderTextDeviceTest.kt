@@ -14,6 +14,7 @@ import com.tom_roush.pdfbox.pdmodel.graphics.image.LosslessFactory
 import io.github.nath_goa.usugami.core.text.TextSelection
 import io.github.nath_goa.usugami.data.read.ReaderDocument
 import io.github.nath_goa.usugami.data.redact.shownFrame
+import io.github.nath_goa.usugami.data.tools.DrawnPdf
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -57,7 +58,7 @@ class ReaderTextDeviceTest {
         }
         val sizes = PDDocument.load(file).use { doc -> doc.pages.map { it.shownFrame().let { frame -> frame.shownWidth to frame.shownHeight } } }
         assertEquals(250f to 300f, sizes[0])
-        val document = ReaderDocument.open(file, sizes) { PDDocument.load(file) }
+        val document = ReaderDocument.open(file, sizes, DrawnPdf.open(file)) { PDDocument.load(file) }
         try {
             val glyphs = runBlocking { document.glyphs(0) }
             // All of it, read as written: one line, the two words a space apart.
@@ -112,7 +113,7 @@ class ReaderTextDeviceTest {
         PDFBoxResourceLoader.init(app)
         val file = File(dir, "unseen-spaces.pdf").apply { parentFile!!.mkdirs() }
         unseenSpacesPdf(file)
-        val document = ReaderDocument.open(file, listOf(595f to 842f)) { PDDocument.load(file) }
+        val document = ReaderDocument.open(file, listOf(595f to 842f), DrawnPdf.open(file)) { PDDocument.load(file) }
         try {
             val glyphs = runBlocking { document.glyphs(0) }
             assertEquals("Hello Wolfgang Tifflinger here", TextSelection.text(glyphs, glyphs.glyphs.indices))
