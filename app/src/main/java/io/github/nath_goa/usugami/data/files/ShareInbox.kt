@@ -4,6 +4,7 @@ import android.content.Context
 import android.net.Uri
 import android.os.Parcelable
 import io.github.nath_goa.usugami.core.SharedKind
+import io.github.nath_goa.usugami.core.made
 import kotlinx.parcelize.Parcelize
 import java.io.File
 import java.io.IOException
@@ -52,9 +53,9 @@ class ShareInbox(private val context: Context) {
      * throws to stop: a large file from a cloud provider can take a while.
      */
     fun copy(uri: Uri, id: Long, name: String, kind: SharedKind, check: () -> Unit = {}): SharedFile {
-        dir.mkdirs()
         val file = File(dir, "$id")
         try {
+            dir.made()
             val source = context.contentResolver.openInputStream(uri) ?: throw IOException("Could not open the file")
             source.use { it.copy(file, check) }
             return SharedFile(id, file.path, name, kind)
@@ -80,7 +81,7 @@ class ShareInbox(private val context: Context) {
  * large file isn't copied again; a copy when that can't be done.
  */
 internal fun moveCopy(from: File, to: File) {
-    to.parentFile?.mkdirs()
+    to.parentFile?.made()
     to.delete()
     if (from.renameTo(to)) return
     try {

@@ -6,6 +6,7 @@ import android.net.Uri
 import io.github.nath_goa.usugami.core.FileNames
 import io.github.nath_goa.usugami.core.ZipArchive
 import io.github.nath_goa.usugami.core.ZipProgress
+import io.github.nath_goa.usugami.core.made
 import java.io.File
 
 /**
@@ -19,9 +20,9 @@ class ResultZip(context: Context, private val dir: File) {
     /** Makes the ZIP file for sharing, in place of an earlier one, and returns it. */
     fun make(files: List<File>, name: String, check: () -> Unit, onProgress: (ZipProgress) -> Unit): File {
         dir.deleteRecursively()
-        dir.mkdirs()
         val zip = File(dir, fileName(name))
         try {
+            dir.made()
             zip.outputStream().use { ZipArchive.write(files, it, check, onProgress) }
         } catch (t: Throwable) {
             zip.delete()

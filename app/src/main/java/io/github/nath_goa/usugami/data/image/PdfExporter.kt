@@ -19,6 +19,7 @@ import io.github.nath_goa.usugami.core.image.Jpeg
 import io.github.nath_goa.usugami.core.image.PageDrawing
 import io.github.nath_goa.usugami.core.image.PageImage
 import io.github.nath_goa.usugami.core.image.PageLook
+import io.github.nath_goa.usugami.core.made
 import io.github.nath_goa.usugami.core.page.LayoutSettings
 import io.github.nath_goa.usugami.core.page.PageGroups
 import io.github.nath_goa.usugami.data.files.PdfFile
@@ -80,8 +81,8 @@ class PdfExporter(private val context: Context) {
         val options = Options(settings, compression, compressPictures, producer, checkCancelled)
         val pages = PageGroups.pages(items) { it.card }
         clearOutput()
-        outputDir.mkdirs()
         try {
+            outputDir.made()
             val names = if (merge) listOf(FileNames.sanitize(mergedName, DEFAULT_NAME))
             else FileNames.uniqueNames(pages.map { FileNames.baseName(it[0].name) }, DEFAULT_NAME)
             val groups = if (merge) listOf(pages) else pages.map(::listOf)

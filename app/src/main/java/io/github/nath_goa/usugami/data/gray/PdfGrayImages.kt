@@ -28,6 +28,7 @@ import io.github.nath_goa.usugami.core.image.PdfSyntax
 import io.github.nath_goa.usugami.core.image.PixelSource
 import io.github.nath_goa.usugami.core.image.RasterEncoder
 import io.github.nath_goa.usugami.core.isOutOfSpace
+import io.github.nath_goa.usugami.core.made
 import io.github.nath_goa.usugami.data.files.readFully
 import io.github.nath_goa.usugami.data.tools.CompressionProfile
 import io.github.nath_goa.usugami.data.tools.PageRendering
@@ -325,7 +326,7 @@ internal class GrayPictures(
         if (width.toLong() * height > MAX_RENDERED_PIXELS) return Grayed.LEFT
         val plain = isPlain(image)
         val (targetWidth, targetHeight) = storedSize(width, height, plain, matte != null)
-        scratchDir.mkdirs()
+        scratchDir.made()
         val file = File.createTempFile("gray", ".pdf", scratchDir)
         try {
             alone(image, targetWidth, targetHeight, file)

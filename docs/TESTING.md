@@ -37,6 +37,7 @@ The tests live in `core/src/test`. To rebuild the PaddleOCR reference data in
 - `FileNamesTest` cleans and shortens names without splitting characters or losing suffixes.
 - `FixturePdfTest` builds the PDFs for the independent checks in section 3.
 - `FlowBuilderTest` turns page content into headings, paragraphs, lists and tables for Word and EPUB.
+- `FoldersTest` makes missing folders, keeps existing ones and reports only a full storage when a folder cannot be made.
 - `FontForgettingTest` removes unused font data and character mappings without guessing at unknown maps.
 - `FontReorderingTest` renumbers TrueType glyphs and recomputes tables from the letters kept.
 - `FormAnswerTest` restores form answers and rejects those a field can't hold.

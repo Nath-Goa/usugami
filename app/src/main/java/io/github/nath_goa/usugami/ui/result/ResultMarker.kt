@@ -4,6 +4,7 @@ import android.content.Context
 import android.util.Log
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.lifecycle.SavedStateHandle
+import io.github.nath_goa.usugami.core.made
 import io.github.nath_goa.usugami.core.page.MarkStyle
 import io.github.nath_goa.usugami.data.MarkSetting
 import io.github.nath_goa.usugami.data.SettingsStore
@@ -289,7 +290,7 @@ internal class ResultMarker(
         var copy: File? = null
         try {
             val clean = if (!asMade) file.file else try {
-                copy = File.createTempFile("page", ".pdf", previewDir.apply { mkdirs() })
+                copy = File.createTempFile("page", ".pdf", previewDir.made())
                 if (marks.firstPageUnmarked(file.file, copy)) copy else file.file
             } catch (e: Exception) {
                 Log.w("Usugami", "Couldn't read the first page", e)

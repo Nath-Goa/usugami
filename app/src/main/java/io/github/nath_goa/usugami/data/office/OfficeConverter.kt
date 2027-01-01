@@ -4,6 +4,7 @@ import android.content.Context
 import android.net.Uri
 import android.os.Parcelable
 import io.github.nath_goa.usugami.core.FileNames
+import io.github.nath_goa.usugami.core.made
 import io.github.nath_goa.usugami.core.office.OfficeContainer
 import io.github.nath_goa.usugami.core.office.OfficeFileType
 import io.github.nath_goa.usugami.core.page.PageSize
@@ -125,9 +126,9 @@ class OfficeConverter(private val context: Context, private val engine: PdfTools
      * is checked, and throws to stop.
      */
     fun import(uri: Uri, id: Long, kind: OfficeKind, check: () -> Unit = {}): OfficeInput {
-        inputDir.mkdirs()
         val file = File(inputDir, "$id.${kind.extension}")
         try {
+            inputDir.made()
             val source = context.contentResolver.openInputStream(uri) ?: throw IOException("Could not open the file")
             source.use { it.copy(file, check) }
             verify(file, kind, check)
@@ -259,9 +260,9 @@ class OfficeConverter(private val context: Context, private val engine: PdfTools
         progress: (OfficeProgress) -> Unit,
     ): PdfFile {
         clearWork()
-        workDir.mkdirs()
         val originals = if (pictures.enabled) null else OfficeOriginals(workDir, check)
         try {
+            workDir.made()
             var pages = 0
             var info: BookInfo? = null
             val parts = if (input.kind == OfficeKind.EPUB) {

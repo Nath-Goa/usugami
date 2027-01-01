@@ -2,6 +2,7 @@ package io.github.nath_goa.usugami.data.files
 
 import android.content.Context
 import io.github.nath_goa.usugami.core.FileNames
+import io.github.nath_goa.usugami.core.made
 import io.github.nath_goa.usugami.data.tools.PdfInput
 import io.github.nath_goa.usugami.data.tools.PdfToolsEngine
 import java.io.File
@@ -46,9 +47,9 @@ internal object ReaderFiles {
         root.deleteAllBut(listOf(own), context)
         val target = File(own, nameOf(input))
         if (target.isFile) return target
-        own.mkdirs()
         val partial = File(own, "copy.tmp")
         try {
+            own.made()
             copy(input.file, partial, check)
             if (!partial.renameTo(target)) throw IOException("Couldn't keep the copy")
         } finally {

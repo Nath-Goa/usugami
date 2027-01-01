@@ -20,6 +20,7 @@ import com.tom_roush.pdfbox.util.Matrix
 import io.github.nath_goa.usugami.core.FileNames
 import io.github.nath_goa.usugami.core.image.ImagePlacement
 import io.github.nath_goa.usugami.core.image.ImageTransform
+import io.github.nath_goa.usugami.core.made
 import io.github.nath_goa.usugami.core.text.OcrScale
 import io.github.nath_goa.usugami.data.files.PdfFile
 import io.github.nath_goa.usugami.data.image.ImageItem
@@ -222,7 +223,7 @@ class PdfOcr(private val context: Context) {
     }
 
     private suspend fun writeTextLayer(original: File, lines: List<Line>, target: File) {
-        val scratchDir = File(context.cacheDir, "pdfbox").apply { mkdirs() }
+        val scratchDir = File(context.cacheDir, "pdfbox").made()
         PDDocument.load(original, "", pdfScratch(scratchDir)).use { doc ->
             // One glyph-less font covers Latin and Devanagari, so Hindi mode keeps English words too.
             // The text layer is invisible; see tools/make_ocr_font.py.

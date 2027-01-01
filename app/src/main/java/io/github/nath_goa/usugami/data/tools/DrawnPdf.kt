@@ -29,6 +29,7 @@ import com.tom_roush.pdfbox.pdmodel.PDPage
 import com.tom_roush.pdfbox.pdmodel.common.PDRectangle
 import io.github.nath_goa.usugami.core.font.Type1ToCff
 import io.github.nath_goa.usugami.core.isOutOfSpace
+import io.github.nath_goa.usugami.core.made
 import java.io.Closeable
 import java.io.File
 import java.io.FileInputStream
@@ -531,7 +532,7 @@ internal object DrawnPdf {
     private fun memory(): MemoryUsageSetting {
         // In the app's cache, where java.io.tmpdir is; what PDFBox leaves when Usugami is closed meanwhile is
         // deleted with the rest of this folder (see PdfToolsEngine.clearScratch).
-        return pdfScratch(File(System.getProperty("java.io.tmpdir")!!, "pdfbox").apply { mkdirs() })
+        return pdfScratch(File(System.getProperty("java.io.tmpdir")!!, "pdfbox").made())
     }
 
     /** [file], which needs no password, read for a copy. */

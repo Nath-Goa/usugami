@@ -10,6 +10,7 @@ import android.provider.OpenableColumns
 import io.github.nath_goa.usugami.core.image.ImageFileType
 import io.github.nath_goa.usugami.core.image.Webp
 import io.github.nath_goa.usugami.core.isOutOfSpace
+import io.github.nath_goa.usugami.core.made
 import io.github.nath_goa.usugami.data.files.FailureKeeping
 import io.github.nath_goa.usugami.data.files.imageTypeOf
 import io.github.nath_goa.usugami.data.files.readAtMost
@@ -45,7 +46,6 @@ class ImageStore(context: Context) {
 
     /** Copies [uri] into app storage, named [name] or else as the picker names it. Blocking: call from a background thread. */
     fun import(uri: Uri, id: Long, name: String? = null): ImportResult {
-        dir.mkdirs()
         val itemName = name ?: displayName(uri) ?: "Image"
         val tmp = File(dir, "$id.tmp")
         var stored: File? = null
@@ -55,6 +55,7 @@ class ImageStore(context: Context) {
                 input.mark(ImageFileType.HEADER_BYTES)
                 val type = imageTypeOf(input)?.takeIf(::canRead) ?: return ImportResult.Unsupported
                 input.reset()
+                dir.made()
                 tmp.outputStream().use { input.copyTo(it, 64 * 1024) }
                 type
             } ?: return ImportResult.Failed

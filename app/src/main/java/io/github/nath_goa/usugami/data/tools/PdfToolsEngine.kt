@@ -11,6 +11,7 @@ import io.github.nath_goa.usugami.core.OutputType
 import io.github.nath_goa.usugami.core.PdfPassword
 import io.github.nath_goa.usugami.core.SizeTarget
 import io.github.nath_goa.usugami.core.image.Compressor
+import io.github.nath_goa.usugami.core.made
 import io.github.nath_goa.usugami.core.office.OfficeFileType
 import io.github.nath_goa.usugami.core.page.PageFrame
 import io.github.nath_goa.usugami.core.page.PageItem
@@ -130,12 +131,12 @@ class PdfToolsEngine(private val context: Context) {
      * between chunks of the copy and throws to stop it: a large PDF from a cloud provider can take a while.
      */
     fun import(uri: Uri, id: Long, password: String = "", check: () -> Unit = {}): PdfInput {
-        inputDir.mkdirs()
         val file = File(inputDir, "$id.pdf")
         val inputInfo = PdfInput(id, file.path, displayName(uri) ?: "Document.pdf", 0, password)
         // A view made for an earlier copy with this number would show the wrong PDF.
         deleteViews(inputInfo)
         try {
+            inputDir.made()
             val input = context.contentResolver.openInputStream(uri) ?: throw IOException("Could not open PDF")
             input.use { it.copy(file, check) }
             if (!hasPdfHeader(file)) throw IOException("This file is not a PDF")
@@ -257,9 +258,9 @@ class PdfToolsEngine(private val context: Context) {
         require(groups.isNotEmpty() && groups.all { it.isNotEmpty() })
         require(byPages || groups.size == 1)
         clearOutput()
-        outputDir.mkdirs()
         val names = if (byPages) FileNames.pageParts(baseName, groups, "Split") else listOf(FileNames.sanitize(baseName, "Split"))
         try {
+            outputDir.made()
             loadUnmarked(input.file, input.password).use { source ->
                 // Read once for all the parts: finding a page in the page tree, and what each part
                 // must be cut off from.
@@ -363,9 +364,9 @@ class PdfToolsEngine(private val context: Context) {
     fun merge(inputs: List<PdfInput>, pages: List<PdfPageRef>?, fileName: String, check: () -> Unit = {}): PdfFile {
         require(inputs.size >= 2)
         clearOutput()
-        outputDir.mkdirs()
         val target = File(outputDir, "${FileNames.sanitize(fileName, "Merged")}.pdf")
         try {
+            outputDir.made()
             PDDocument(memory()).use { dest ->
                 val offsets = HashMap<Long, Int>()
                 val merger = PDFMergerUtility()
@@ -861,8 +862,8 @@ class PdfToolsEngine(private val context: Context) {
             // Written whole before it takes the view's name, so a run cut short leaves no half view.
             val partial = File(inputDir, "${input.id}-${if (unmark) "view" else "read"}.tmp")
             // A preview of a result may be the first to write here.
-            inputDir.mkdirs()
             try {
+                inputDir.made()
                 doc.save(partial)
                 if (!partial.renameTo(file)) throw IOException("Couldn't keep the view")
             } finally {
@@ -935,7 +936,7 @@ class PdfToolsEngine(private val context: Context) {
         var telling = 0
         val block: (PDDocument) -> Unit = { doc -> telling = Redactor.redact(doc, view.file, boxes, searched, everyPage, check) }
         val made = if (beside) {
-            val folder = File(outputDir, "redo").apply { mkdirs() }
+            val folder = File(outputDir, "redo").made()
             editInto(input, File(folder, "${FileNames.sanitize(fileName, "Redacted")}.pdf"), check, block)
         } else {
             edit(input, fileName, "Redacted", check, block)
@@ -1034,9 +1035,9 @@ class PdfToolsEngine(private val context: Context) {
         sizeTarget: SizeTarget? = null,
     ): PdfFile {
         clearOutput()
-        outputDir.mkdirs()
         val target = File(outputDir, "${FileNames.sanitize(fileName, "Compressed")}.pdf")
         try {
+            outputDir.made()
             return compressTo(input, level, target, check, gray, sizeTarget)
         } catch (t: Throwable) {
             clearOutput()

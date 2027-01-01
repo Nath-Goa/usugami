@@ -15,6 +15,7 @@ import io.github.nath_goa.usugami.core.flow.FlowDocument
 import io.github.nath_goa.usugami.core.flow.FlowPageInput
 import io.github.nath_goa.usugami.core.flow.PagePicture
 import io.github.nath_goa.usugami.core.isOutOfSpace
+import io.github.nath_goa.usugami.core.made
 import io.github.nath_goa.usugami.core.page.ExportText
 import io.github.nath_goa.usugami.data.files.PdfFile
 import io.github.nath_goa.usugami.data.redact.shownFrame
@@ -109,7 +110,7 @@ internal suspend fun PdfToolsEngine.pagesToDocument(
     val media = File(target.parentFile, "pictures-${UUID.randomUUID()}.tmp")
     var writing = false
     try {
-        if (!media.mkdirs()) throw IOException("Couldn't make the folder of pictures")
+        if (media.exists() || !media.made().isDirectory) throw IOException("Couldn't make the folder of pictures")
         val reading = readFlowDocument(input, pages, ocr, language, name, media, check, onProgress)
         val document = reading.document ?: throw NoTextFound(recognitionFailed = reading.report.failed.isNotEmpty())
         check()

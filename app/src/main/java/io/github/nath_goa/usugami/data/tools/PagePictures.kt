@@ -18,6 +18,7 @@ import io.github.nath_goa.usugami.core.image.ImageFileType
 import io.github.nath_goa.usugami.core.image.ImageTransform
 import io.github.nath_goa.usugami.core.image.Jpeg
 import io.github.nath_goa.usugami.core.image.Webp
+import io.github.nath_goa.usugami.core.made
 import io.github.nath_goa.usugami.core.page.PictureItem
 import io.github.nath_goa.usugami.data.files.copy
 import io.github.nath_goa.usugami.data.files.readAtMost
@@ -49,9 +50,9 @@ class PagePictures(private val context: Context) {
      * isn't a picture Android can read. [check] is called between chunks of the copy.
      */
     fun import(uri: Uri, id: Long, check: () -> Unit = {}): PickedPicture? {
-        dir.mkdirs()
         val file = File(dir, "$id.picture")
         try {
+            dir.made()
             val input = context.contentResolver.openInputStream(uri) ?: return null
             input.use { it.copy(file, check) }
             val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
