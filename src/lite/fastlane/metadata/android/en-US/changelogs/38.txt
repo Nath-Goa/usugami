@@ -1,0 +1,4 @@
+• 4.6.4: If the storage is full, cropping a page or keeping your signature now says so.
+• 4.6.3: A damaged file can no longer make Usugami say the storage is full when it isn't.
+• 4.6.2: On Android 8, PDFs with Type 1 fonts, such as LaTeX papers, open and print faster.
+• 4.6.1: Find ID numbers also lists a number split over two lines. On Android 8, LaTeX PDFs no longer lose letters.

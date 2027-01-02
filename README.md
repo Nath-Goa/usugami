@@ -52,10 +52,10 @@ These are the same signed APKs as on GitHub and [Obtainium](#automatic-updates-w
 The builds are [reproducible](https://f-droid.org/docs/Reproducible_Builds/). A listing in the
 main F-Droid repository is planned.
 
-## What's new in 4.6.3
+## What's new in 4.6.4
 
-Usugami no longer takes words in a damaged file or a file's name for a full storage, and more tools
-say so when the storage is full. See the [changelog](CHANGELOG.md).
+If Usugami can't crop a page or keep your signature because the storage is full, it now says so.
+See the [changelog](CHANGELOG.md).
 
 ## Screenshots
 

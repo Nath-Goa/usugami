@@ -1,0 +1,4 @@
+• 4.6.4: Usugami meldet jetzt, wenn kein Speicherplatz frei ist, um eine Seite zuzuschneiden oder deine Unterschrift zu behalten.
+• 4.6.3: Bei beschädigten Dateien meldet Usugami nicht mehr irrtümlich, dass kein Speicherplatz mehr frei ist.
+• 4.6.2: Auf Android 8 lassen sich PDFs mit Type-1-Schriften, etwa LaTeX-Artikel, schneller öffnen und drucken.
+• 4.6.1: „Ausweisnummern finden“ zeigt auch Nummern, die über zwei Zeilen gehen. Auf Android 8 verlieren LaTeX-PDFs keine Buchstaben mehr.

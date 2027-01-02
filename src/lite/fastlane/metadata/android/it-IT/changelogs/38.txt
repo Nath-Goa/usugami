@@ -1,0 +1,4 @@
+• 4.6.4: Se non c'è più spazio libero, ora Usugami ti avvisa quando provi a ritagliare una pagina o a conservare la tua firma.
+• 4.6.3: Se un file è danneggiato, Usugami non segnala più per errore che non c'è spazio libero.
+• 4.6.2: Su Android 8 i PDF con font Type 1, come gli articoli scritti in LaTeX, si aprono e si stampano più velocemente.
+• 4.6.1: Trova numeri di identificazione elenca anche un numero diviso su due righe. Su Android 8 i PDF LaTeX non perdono più lettere.

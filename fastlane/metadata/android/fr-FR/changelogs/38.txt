@@ -1,0 +1,4 @@
+• 4.6.4: Si l'espace de stockage est plein, Usugami l'indique désormais quand vous recadrez une page ou conservez votre signature.
+• 4.6.3: Quand un fichier est endommagé, Usugami n'indique plus à tort que l'espace de stockage est plein.
+• 4.6.2: Android 8 : les PDF avec des polices Type 1, comme les articles rédigés en LaTeX, s'ouvrent et s'impriment plus vite.
+• 4.6.1: Trouver les numéros d'identité liste aussi ceux coupés en fin de ligne. Android 8 : les PDF LaTeX ne perdent plus de lettres.

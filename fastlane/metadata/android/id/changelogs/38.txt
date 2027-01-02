@@ -1,0 +1,4 @@
+• 4.6.4: Usugami kini memberi tahu jika ruang penyimpanan penuh saat Anda memangkas halaman atau menyimpan tanda tangan Anda.
+• 4.6.3: File yang rusak tak lagi membuat Usugami menampilkan pesan bahwa ruang penyimpanan penuh, padahal masih ada ruang kosong.
+• 4.6.2: Di Android 8, PDF dengan font Type 1, seperti makalah LaTeX, kini lebih cepat dibuka dan dicetak.
+• 4.6.1: Temukan nomor identitas juga menampilkan nomor yang terpotong di dua baris. Di Android 8, PDF LaTeX tak lagi kehilangan huruf.
