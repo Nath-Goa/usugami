@@ -182,7 +182,9 @@ grayscale fixtures with `tools/make_gray_fixtures.py` (Pillow 12.3.0, without `-
 - `ExportResultDeviceTest` makes images and text through the view model and checks the example filename.
 - `FontCleanupDeviceTest` checks for traces of removed pages in LibreOffice and cairo fonts, emoji and split subsets.
 - `FormFillingDeviceTest` saves text, buttons and lists, restores drafts, counts fields it can't fill and respects locked fields and XFA.
-- `FullStorageDeviceTest` checks that only `ENOSPC` counts as full storage when Android refuses writes to a proxy file with `ENOSPC` or `EIO` through a stream, its channel and `Os.write`.
+- `FullStorageDeviceTest` checks that `ENOSPC` counts as full storage and `EIO` doesn't. A proxy file
+  refuses writes through a stream, its channel and `Os.write`, and writes of a cropped page as JPEG
+  and PNG. It also accepts a write and refuses the sync that follows.
 - `GrayDeviceTest` converts PDF colours and pictures while preserving text and reporting pages left partly in colour. A filter named `ENOSPC` leaves its picture or page as it is while the rest turns gray.
 - `IdCardDeviceTest` places both sides at actual size and moves or removes them together.
 - `IdNumbersDeviceTest` boxes and looks for only the numbers ticked in Find ID numbers, adds no box
@@ -226,7 +228,8 @@ grayscale fixtures with `tools/make_gray_fixtures.py` (Pillow 12.3.0, without `-
 - `RedactionDeviceTest` finds text and ID numbers, also boxes an ID number where its digits were
   read as another's, removes covered content and checks the whole file for hidden copies.
 - `ResultZipDeviceTest` saves or shares several results in one archive.
-- `SavedSignatureDeviceTest` keeps a signature only when asked and deletes it everywhere.
+- `SavedSignatureDeviceTest` keeps a signature only when asked and deletes it everywhere. A failed
+  replacement leaves no signature saved. A folder blocking the write isn't taken for full storage.
 - `SavingDeviceTest` copies results and protects existing documents when a save fails.
 - `ScanDeviceTest` keeps photos in order through Done, crop, discard and Back.
 - `ScanFlowDeviceTest` exercises the camera, crops, filters, saving and cancellation on screen.

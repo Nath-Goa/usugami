@@ -1653,6 +1653,7 @@ class MainViewModel(private val app: Application, private val handle: SavedState
             // page that outlasted that image, though, and took its file name (see ImageStore.stillThere):
             // the page is no longer made from it, and stays as it is.
             if (after != null && id in after.await()) items.value.firstOrNull { it.id == id }?.takeIf { it.source.path == source.path }?.let { chosen = it }
+            var noSpace = false
             val page = try {
                 // Not made for a page removed while it waited its turn.
                 withContext(cropOps) { if (stillAsChosen() == null) null else PageCropper.crop(source, quad, target) }
@@ -1660,6 +1661,7 @@ class MainViewModel(private val app: Application, private val handle: SavedState
                 throw e
             } catch (e: Exception) {
                 Log.w("Usugami", "Cropping failed", e)
+                noSpace = e.isOutOfSpace()
                 null
             } catch (e: OutOfMemoryError) {
                 null
@@ -1677,7 +1679,7 @@ class MainViewModel(private val app: Application, private val handle: SavedState
             when {
                 // Removed, or its copy cleared, meanwhile: there is nothing to say about it.
                 current == null -> viewModelScope.launch(fileOps) { target.delete() }
-                page == null -> message(R.string.crop_failed)
+                page == null -> message(if (noSpace) R.string.crop_no_space else R.string.crop_failed)
                 else -> {
                     replaceItem(
                         current.copy(

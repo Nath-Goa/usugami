@@ -84,7 +84,7 @@ class SavedSignatureDeviceTest {
 
     @Test fun aWriteWhileTheSwitchIsOffWritesNothing() {
         val store = SavedSignature(app)
-        assertTrue(store.write(first))
+        assertEquals(SavedSignature.WriteResult.OK, store.write(first))
         assertFalse(file.exists())
         assertFalse(temp.exists())
         assertNull(store.read())
@@ -119,11 +119,13 @@ class SavedSignatureDeviceTest {
     @Test fun aWriteThatFailsLeavesNoSignatureSaved() {
         val store = SavedSignature(app)
         store.setKeep(true)
-        assertTrue(store.write(first))
+        assertEquals(SavedSignature.WriteResult.OK, store.write(first))
+        assertTrue(file.isFile)
         // A folder in the temporary file's place can't be written to.
         assertTrue(temp.mkdir())
-        assertFalse(store.write(second))
+        assertEquals(SavedSignature.WriteResult.FAILED, store.write(second))
         assertFalse("The replaced one must not come back", file.exists())
+        assertFalse(temp.exists())
         assertFalse(store.exists.value)
         assertNull(store.read())
     }

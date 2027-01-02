@@ -212,6 +212,7 @@
     <string name="sign_keep">Meine Unterschrift auf diesem Smartphone behalten</string>
     <string name="sign_keep_detail">Sie wird nur im privaten Speicher von Usugami auf diesem Smartphone gespeichert und ist in keinem Backup enthalten. Jeder, der Usugami auf diesem Smartphone öffnen kann, kann sie verwenden. Wenn du diese Option ausschaltest, wird sie gelöscht.</string>
     <string name="sign_keep_failed">Deine Unterschrift konnte nicht auf diesem Smartphone behalten werden. Du kannst sie jetzt trotzdem verwenden.</string>
+    <string name="sign_keep_no_space">Es ist nicht genug freier Speicherplatz vorhanden, um deine Unterschrift auf diesem Smartphone zu behalten. Du kannst sie jetzt trotzdem verwenden.</string>
     <string name="sign_pad">Unterschriftsfeld</string>
     <string name="sign_pad_hint">Unterschreibe mit dem Finger über der Linie.</string>
     <string name="sign_ink">Tinte</string>
@@ -826,6 +827,7 @@
     <string name="crop_next">Weiter</string>
     <string name="crop_stop">Zuschneiden beenden</string>
     <string name="crop_failed">Die Seite konnte nicht zugeschnitten werden. Sie bleibt unverändert.</string>
+    <string name="crop_no_space">Es ist nicht genug freier Speicherplatz vorhanden, um die Seite zuzuschneiden. Sie bleibt unverändert.</string>
     <string name="filter_title">Filter</string>
     <string name="filter_preview_description">Die Seite, wie sie im PDF aussehen wird</string>
     <string name="filter_brightness">Helligkeit</string>

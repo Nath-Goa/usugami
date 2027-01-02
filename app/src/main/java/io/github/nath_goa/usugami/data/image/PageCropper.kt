@@ -16,7 +16,11 @@ import io.github.nath_goa.usugami.core.image.ImageTransform
 import io.github.nath_goa.usugami.core.image.PageCrop
 import io.github.nath_goa.usugami.core.image.PageDetection
 import io.github.nath_goa.usugami.core.image.PageOutline
+import io.github.nath_goa.usugami.data.files.FailureKeeping
+import io.github.nath_goa.usugami.data.files.movedTo
+import io.github.nath_goa.usugami.data.files.synced
 import java.io.File
+import java.io.FileOutputStream
 import java.io.IOException
 import kotlin.math.ceil
 import kotlin.math.floor
@@ -124,18 +128,13 @@ object PageCropper {
             if (!matrix.setPolyToPoly(source, 0, destination, 0, 4)) throw IOException("Corners can't be straightened")
             val page = createBitmap(outWidth, outHeight)
             try {
-                val jpeg = image.format == ImageFormat.JPEG
                 // A PNG keeps its transparency; anything else is on white, as in the PDF.
-                if (jpeg || !decoded.hasAlpha()) page.eraseColor(Color.WHITE)
+                if (image.format == ImageFormat.JPEG || !decoded.hasAlpha()) page.eraseColor(Color.WHITE)
                 Canvas(page).drawBitmap(decoded, matrix, Paint(Paint.FILTER_BITMAP_FLAG or Paint.DITHER_FLAG))
                 val written = File(target.path + ".tmp")
                 try {
-                    written.outputStream().use { out ->
-                        val format = if (jpeg) Bitmap.CompressFormat.JPEG else Bitmap.CompressFormat.PNG
-                        if (!page.compress(format, if (jpeg) JPEG_QUALITY else 100, out)) throw IOException("Couldn't encode the page")
-                        out.fd.sync()
-                    }
-                    if (!written.renameTo(target)) throw IOException("Couldn't save the page")
+                    written.outputStream().use { writePage(it, page, image.format) }
+                    written.movedTo(target)
                 } finally {
                     written.delete()
                 }
@@ -146,6 +145,17 @@ object PageCropper {
         } finally {
             decoded.recycle()
         }
+    }
+
+    /** Writes [page] into [file] as [format]. Storage running full is told apart from a page that can't be encoded. */
+    internal fun writePage(file: FileOutputStream, page: Bitmap, format: ImageFormat) {
+        val out = FailureKeeping(file)
+        val written = when (format) {
+            ImageFormat.JPEG -> page.compress(Bitmap.CompressFormat.JPEG, JPEG_QUALITY, out)
+            ImageFormat.PNG -> page.compress(Bitmap.CompressFormat.PNG, 100, out)
+        }
+        if (!written) throw out.failure ?: IOException("Couldn't encode the page")
+        file.synced()
     }
 
     /** The [region] of [image] as stored, reduced [sample] times, in sRGB. */

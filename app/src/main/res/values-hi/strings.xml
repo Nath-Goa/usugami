@@ -212,6 +212,7 @@
     <string name="sign_keep">मेरा हस्ताक्षर इस फ़ोन पर रखें</string>
     <string name="sign_keep_detail">यह इस फ़ोन पर सिर्फ़ Usugami के निजी स्टोरेज में रखा जाता है और इसका बैकअप नहीं लिया जाता। इस फ़ोन पर Usugami खोल सकने वाला कोई भी व्यक्ति इसे इस्तेमाल कर सकता है। यह विकल्प बंद करने पर हस्ताक्षर मिटा दिया जाता है।</string>
     <string name="sign_keep_failed">आपका हस्ताक्षर इस फ़ोन पर नहीं रखा जा सका। आप इसे अब भी इस्तेमाल कर सकते हैं।</string>
+    <string name="sign_keep_no_space">इस फ़ोन पर आपका हस्ताक्षर रखने के लिए स्टोरेज में काफ़ी खाली जगह नहीं है। आप इसे अब भी इस्तेमाल कर सकते हैं।</string>
     <string name="sign_pad">हस्ताक्षर पैड</string>
     <string name="sign_pad_hint">लाइन के ऊपर अपनी उंगली से साइन करें।</string>
     <string name="sign_ink">स्याही</string>
@@ -826,6 +827,7 @@
     <string name="crop_next">आगे बढ़ें</string>
     <string name="crop_stop">क्रॉप करना बंद करें</string>
     <string name="crop_failed">पेज क्रॉप नहीं हो सका। उसे पहले जैसा ही रखा गया है।</string>
+    <string name="crop_no_space">पेज क्रॉप करने के लिए स्टोरेज में काफ़ी खाली जगह नहीं है। उसे पहले जैसा ही रखा गया है।</string>
     <string name="filter_title">फ़िल्टर</string>
     <string name="filter_preview_description">पेज, जैसा वह PDF में दिखेगा</string>
     <string name="filter_brightness">ब्राइटनेस</string>

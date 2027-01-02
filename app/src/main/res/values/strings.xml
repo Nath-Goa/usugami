@@ -263,6 +263,7 @@
     <string name="sign_keep">Keep my signature on this phone</string>
     <string name="sign_keep_detail">It is stored only in Usugami\'s private storage on this phone and isn\'t backed up. Anyone who can open Usugami on this phone can use it. Turning this off deletes it.</string>
     <string name="sign_keep_failed">Couldn\'t keep your signature on this phone. You can still use it now.</string>
+    <string name="sign_keep_no_space">There isn\'t enough free storage to keep your signature on this phone. You can still use it now.</string>
     <string name="sign_pad">Signature pad</string>
     <string name="sign_pad_hint">Sign above the line with your finger.</string>
     <string name="sign_ink">Ink</string>
@@ -1101,6 +1102,7 @@
     <!-- While uploaded images are cropped one after another: the images not cropped yet stay as they are, and every image goes on to the filters. -->
     <string name="crop_stop">Stop cropping</string>
     <string name="crop_failed">Couldn\'t crop the page. It was kept as it was.</string>
+    <string name="crop_no_space">There isn\'t enough free storage to crop the page. It was kept as it was.</string>
     <!-- Choosing pages' look, brightness and contrast: the second step of cropping a page again or an ID card's side, and the last screen of a scan, for all its pages. -->
     <string name="filter_title">Filters</string>
     <string name="filter_preview_description">The page, as it will be in the PDF</string>

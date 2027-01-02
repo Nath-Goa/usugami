@@ -1674,7 +1674,11 @@ class PdfToolsViewModel(private val app: Application, private val handle: SavedS
         viewModelScope.launch(signatureFiles) {
             // The one in use as the write starts, so that none since replaced or forgotten is saved.
             val current = signature.value ?: return@launch
-            if (!savedSignature.write(current)) message(strings.getString(R.string.sign_keep_failed))
+            when (savedSignature.write(current)) {
+                SavedSignature.WriteResult.OK -> Unit
+                SavedSignature.WriteResult.NO_SPACE -> message(strings.getString(R.string.sign_keep_no_space))
+                SavedSignature.WriteResult.FAILED -> message(strings.getString(R.string.sign_keep_failed))
+            }
         }
     }
 

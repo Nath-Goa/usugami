@@ -24,6 +24,7 @@ import io.github.nath_goa.usugami.core.page.LayoutSettings
 import io.github.nath_goa.usugami.core.page.PageGroups
 import io.github.nath_goa.usugami.data.files.PdfFile
 import io.github.nath_goa.usugami.data.files.deleteAllBut
+import io.github.nath_goa.usugami.data.files.synced
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.job
@@ -138,7 +139,7 @@ class PdfExporter(private val context: Context) {
                 onImagesDone(done)
             }
             builder.finish()
-            out.fd.sync()
+            out.synced()
         }
         return placed
     }

@@ -1,10 +1,13 @@
 package io.github.nath_goa.usugami.data.tools
 
 import android.content.Context
+import io.github.nath_goa.usugami.core.isOutOfSpace
 import io.github.nath_goa.usugami.core.page.SignatureFile
 import io.github.nath_goa.usugami.core.page.SignatureStrokes
 import io.github.nath_goa.usugami.data.SettingsStore
+import io.github.nath_goa.usugami.data.files.movedTo
 import io.github.nath_goa.usugami.data.files.readAtMost
+import io.github.nath_goa.usugami.data.files.synced
 import java.io.File
 import java.io.FileOutputStream
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -47,27 +50,30 @@ internal class SavedSignature(context: Context) {
         if (!on) delete()
     }
 
+    enum class WriteResult { OK, NO_SPACE, FAILED }
+
     /**
      * Saves [signature] in place of the one saved before, unless the choice is off, when it does
-     * nothing. False when it couldn't: no signature is then left saved, as one the user has replaced
-     * must not come back next time.
+     * nothing. A failure leaves no signature saved, as one the user has replaced must not come
+     * back next time.
      */
-    fun write(signature: Signature): Boolean = synchronized(LOCK) {
+    fun write(signature: Signature): WriteResult = synchronized(LOCK) {
         // Read from the settings here, inside the lock: another instance may have turned it off.
-        if (!settings.keepSignature) return true
-        val written = try {
+        if (!settings.keepSignature) return WriteResult.OK
+        val result = try {
             val bytes = SignatureFile.encode(SignatureStrokes(signature.ink.ordinal, signature.strokes))
             FileOutputStream(temp).use { out ->
                 out.write(bytes)
                 out.flush()
-                out.fd.sync()
+                out.synced()
             }
-            temp.renameTo(file)
-        } catch (_: Exception) {
-            false
+            temp.movedTo(file)
+            WriteResult.OK
+        } catch (e: Exception) {
+            if (e.isOutOfSpace()) WriteResult.NO_SPACE else WriteResult.FAILED
         }
-        if (written) _exists.value = true else delete()
-        written
+        if (result == WriteResult.OK) _exists.value = true else delete()
+        result
     }
 
     /**

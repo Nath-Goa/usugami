@@ -224,6 +224,7 @@
     <string name="sign_keep">Conservar mi firma en este teléfono</string>
     <string name="sign_keep_detail">Se guarda solo en el almacenamiento privado de Usugami en este teléfono y no se incluye en las copias de seguridad. Cualquiera que pueda abrir Usugami en este teléfono puede usarla. Si desactivas esta opción, se elimina.</string>
     <string name="sign_keep_failed">No se pudo conservar tu firma en este teléfono. Aun así, puedes usarla ahora.</string>
+    <string name="sign_keep_no_space">No hay suficiente almacenamiento libre para conservar tu firma en este teléfono. Aun así, puedes usarla ahora.</string>
     <string name="sign_pad">Área de firma</string>
     <string name="sign_pad_hint">Firma con el dedo encima de la línea.</string>
     <string name="sign_ink">Tinta</string>
@@ -868,6 +869,7 @@
     <string name="crop_next">Siguiente</string>
     <string name="crop_stop">Dejar de recortar</string>
     <string name="crop_failed">No se pudo recortar la página. Se dejó como estaba.</string>
+    <string name="crop_no_space">No hay suficiente almacenamiento libre para recortar la página. Se dejó como estaba.</string>
     <string name="filter_title">Filtros</string>
     <string name="filter_preview_description">La página, tal como quedará en el PDF</string>
     <string name="filter_brightness">Brillo</string>

@@ -224,6 +224,7 @@
     <string name="sign_keep">Manter minha assinatura neste celular</string>
     <string name="sign_keep_detail">Ela fica guardada apenas no armazenamento privado do Usugami neste celular e não entra em backups. Qualquer pessoa que consiga abrir o Usugami neste celular pode usá-la. Se você desativar esta opção, ela será excluída.</string>
     <string name="sign_keep_failed">Não foi possível manter sua assinatura neste celular. Você ainda pode usá-la agora.</string>
+    <string name="sign_keep_no_space">Não há espaço livre suficiente para manter sua assinatura neste celular. Você ainda pode usá-la agora.</string>
     <string name="sign_pad">Área de assinatura</string>
     <string name="sign_pad_hint">Assine acima da linha com o dedo.</string>
     <string name="sign_ink">Tinta</string>
@@ -868,6 +869,7 @@
     <string name="crop_next">Avançar</string>
     <string name="crop_stop">Parar de cortar</string>
     <string name="crop_failed">Não foi possível cortar a página. Ela foi mantida como estava.</string>
+    <string name="crop_no_space">Não há espaço livre suficiente para cortar a página. Ela foi mantida como estava.</string>
     <string name="filter_title">Filtros</string>
     <string name="filter_preview_description">A página, como ficará no PDF</string>
     <string name="filter_brightness">Brilho</string>

@@ -8,7 +8,12 @@ For releases before 4.2.0, see the [full notes in the 4.4.0 changelog](https://g
 
 ## [Unreleased]
 
-## [4.6.3] - 2027-01-01
+### Fixed
+
+- When the storage is too full to crop a page or keep a signature on the phone, Usugami says so.
+  Before, it said only that it couldn't crop the page or keep the signature.
+
+## [4.6.3] - 2027-01-02
 
 ### Fixed
 

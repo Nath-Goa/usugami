@@ -3,9 +3,12 @@ package io.github.nath_goa.usugami.data.files
 import android.content.ContentResolver
 import android.net.Uri
 import android.provider.OpenableColumns
+import android.system.ErrnoException
+import android.system.Os
 import io.github.nath_goa.usugami.core.image.ImageFileType
 import java.io.ByteArrayOutputStream
 import java.io.File
+import java.io.FileOutputStream
 import java.io.FilterOutputStream
 import java.io.IOException
 import java.io.InputStream
@@ -53,6 +56,20 @@ internal fun InputStream.copy(target: File, check: () -> Unit) {
             if (read < 0) break
             output.write(buffer, 0, read)
         }
+    }
+}
+
+/** Has the storage take what was written. Its failure names the reason, which FileDescriptor.sync leaves out. */
+internal fun FileOutputStream.synced() = reasoned { Os.fsync(fd) }
+
+/** Gives this file [target]'s place. Its failure names the reason, where File.renameTo only says false. */
+internal fun File.movedTo(target: File) = reasoned { Os.rename(path, target.path) }
+
+private inline fun reasoned(call: () -> Unit) {
+    try {
+        call()
+    } catch (e: ErrnoException) {
+        throw IOException(e.message, e)
     }
 }
 

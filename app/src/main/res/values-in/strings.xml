@@ -200,6 +200,7 @@
     <string name="sign_keep">Simpan tanda tangan saya di ponsel ini</string>
     <string name="sign_keep_detail">Tanda tangan ini hanya disimpan di penyimpanan pribadi Usugami di ponsel ini dan tidak ikut dicadangkan. Siapa pun yang dapat membuka Usugami di ponsel ini dapat menggunakannya. Menonaktifkan opsi ini akan menghapusnya.</string>
     <string name="sign_keep_failed">Tidak dapat menyimpan tanda tangan Anda di ponsel ini. Anda masih dapat menggunakannya sekarang.</string>
+    <string name="sign_keep_no_space">Ruang penyimpanan kosong tidak cukup untuk menyimpan tanda tangan Anda di ponsel ini. Anda masih dapat menggunakannya sekarang.</string>
     <string name="sign_pad">Area tanda tangan</string>
     <string name="sign_pad_hint">Buat tanda tangan di atas garis dengan jari.</string>
     <string name="sign_ink">Tinta</string>
@@ -784,6 +785,7 @@
     <string name="crop_next">Berikutnya</string>
     <string name="crop_stop">Berhenti memangkas</string>
     <string name="crop_failed">Tidak dapat memangkas halaman. Halaman dibiarkan seperti semula.</string>
+    <string name="crop_no_space">Ruang penyimpanan kosong tidak cukup untuk memangkas halaman. Halaman dibiarkan seperti semula.</string>
     <string name="filter_title">Filter</string>
     <string name="filter_preview_description">Halaman, seperti yang akan tampil di PDF</string>
     <string name="filter_brightness">Kecerahan</string>
